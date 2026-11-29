@@ -431,9 +431,21 @@ function examStatus(p) {
   return tx("未受験");
 }
 
+// アプリに入っているプリント（study/prints/）。ボタンひとつで、このブラウザに追加できる
+const BUNDLED = [{ file: "prints/hoken-1-exam.html", title: "保健 試験対策冊子（1単元 現代社会と健康）" }];
+
 export function printSection(ui) {
-  const { h, icon, button, linkButton } = ui;
+  const { h, icon, button, linkButton, toast, go } = ui;
   const prints = listPrints();
+  const bundled = BUNDLED.filter((b) => !prints.some((p) => p.title === b.title)).map((b) =>
+    button("tonal", tx("{title} を追加", { title: b.title.replace(/（.*）/, "") }), "library_add", async () => {
+      try {
+        const res = await fetch(b.file);
+        if (!res.ok) throw new Error(tx("ファイルを読めませんでした"));
+        go(`/print/${encodeURIComponent(await addPrint(await res.text(), b.title))}`);
+        toast(tx("プリントを追加しました"));
+      } catch (e) { toast(e.message); }
+    }));
   const input = h("input", { type: "file", accept: ".html,.htm,text/html", hidden: true });
   input.addEventListener("change", () => {
     const file = input.files && input.files[0];
@@ -466,6 +478,7 @@ export function printSection(ui) {
       h("h2", null, tx("プリント"), h("span", { class: "soon-pill" }, tx("テスト中"))),
       h("div", { class: "section-actions" },
         linkButton("text", tx("PDF から作る"), "picture_as_pdf", "#/maker"),
+        bundled,
         button("tonal", tx("プリントを追加"), "upload_file", () => input.click()), input)),
     rows.length ? h("div", { class: "set-list" }, rows)
       : h("div", { class: "empty-card" },
