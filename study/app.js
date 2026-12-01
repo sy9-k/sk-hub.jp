@@ -36,7 +36,7 @@ import * as records from "./records.js";
 import { printSection, renderPrint } from "./print.js";
 import { renderMaker } from "./maker.js";
 import { createKeyboard, KEYBOARD_LANGS } from "./keyboard.js";
-import { classSection, renderClass, renderTask, reportProgress, openJoinDialog, openOrgJoinDialog, renderOrgStudent, GROUPS } from "./classroom.js";
+import { classSection, renderClass, renderTask, reportProgress, flushUnsent, openJoinDialog, openOrgJoinDialog, renderOrgStudent, GROUPS } from "./classroom.js";
 import { renderTeach, openStaffCodeDialog } from "./teach.js";
 
 const app = document.getElementById("app");
@@ -438,6 +438,46 @@ function renderMessage(title, text) {
     linkButton("filled", tx("ホームへ"), "home", "#/")));
 }
 
+// ---------- はじめてのチュートリアル（初めてログインして開いたとき、1 回だけ） ----------
+
+const TUTORIAL_KEY = "sk_study_tutorial_done";
+function tutorialDone() { try { return localStorage.getItem(TUTORIAL_KEY) === "1"; } catch (e) { return true; } }
+function markTutorialDone() { try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch (e) { /* 残せなくても使える */ } }
+
+function openTutorial() {
+  const steps = [
+    { ic: "waving_hand", title: tx("SK Study へようこそ"), text: tx("単語を覚えたり、プリントを作ったり、クラスで課題を出したり受けたりできる学習アプリです。かんたんな使い方を見てみましょう。") },
+    { ic: "style", title: tx("単語を覚える"), text: tx("「SK認定コンテンツ」の単語帳をえらんで学習できます。自分で作る「マイ単語帳」も使えます。学習の記録は自動で残ります。") },
+    { ic: "assignment", title: tx("プリントを作る"), text: tx("単語帳から、テスト用のプリントを作って印刷できます。PDF からプリントを作ることもできます。") },
+    { ic: "groups", title: tx("クラスで使う"), text: tx("先生がクラスを作ると、課題を出したり、お知らせを送ったりできます。生徒は課題を受けて、答えを提出します。") },
+    { ic: "key", title: tx("招待コードをお持ちの方"), text: tx("学校やクラスの先生から専用のコードを渡された方は、ここで入力できます。コードを入れると、学校やクラスのプロファイルが加わります。あとで「設定」の「コードを入れる」からも入れられます。"), codes: true }
+  ];
+  let i = 0;
+  const body = h("div", { class: "tutorial" });
+  const dots = h("div", { class: "tutorial-dots", "aria-hidden": "true" }, steps.map(() => h("span", { class: "tutorial-dot" })));
+  const finish = () => { markTutorialDone(); d.close(); };
+  const next = button("filled", tx("次へ"), "arrow_forward", () => { if (i < steps.length - 1) { i++; draw(); } else finish(); });
+  const back = button("text", tx("戻る"), null, () => { if (i > 0) { i--; draw(); } });
+  const skip = button("text", tx("スキップ"), null, finish);
+  const draw = () => {
+    const st = steps[i];
+    body.replaceChildren(
+      h("div", { class: "tutorial-icon" }, icon(st.ic)),
+      h("h3", null, st.title),
+      h("p", null, st.text),
+      st.codes ? h("div", { class: "mk-row tutorial-codes" },
+        button("outlined", tx("学校のコード"), "apartment", () => { finish(); openOrgJoinDialog(printUi); }),
+        button("outlined", tx("クラスの参加コード（従来）"), "groups", () => { finish(); openJoinDialog(printUi); })) : null);
+    dots.querySelectorAll(".tutorial-dot").forEach((x, n) => x.classList.toggle("on", n === i));
+    back.hidden = i === 0;
+    skip.hidden = i === steps.length - 1;
+    next.querySelector("span:last-child").textContent = i === steps.length - 1 ? tx("はじめる") : tx("次へ");
+  };
+  const d = openDialog(tx("はじめての SK Study"), h("div", null, body, dots), [skip, back, next]);
+  d.addEventListener("close", markTutorialDone);
+  draw();
+}
+
 // ---------- ログイン（SK Hub Systems アカウント。cloud.js） ----------
 //   使えるのは、ログインして SK Study に接続したとき（ready）だけ
 //   前にログインしていた端末がオフラインのとき（offline）は、このブラウザの記録で学習を続けられる
@@ -551,10 +591,22 @@ const CLASS_NAV = [
   null,
   ...Object.entries(GROUPS).map(([k, g]) => ({ key: k, href: `#/?k=${k}`, icon: g.icon, label: g.name }))
 ];
+// オフラインで開いたときのために、確かめられたプロファイルを端末に残す
+const CTX_KEY = "sk_study_ctx";
+function saveCtx() {
+  try { if (ctxInfo) localStorage.setItem(CTX_KEY, JSON.stringify(ctxInfo)); } catch (e) { /* 残せなくても使える */ }
+}
+function loadCtx(cid) {
+  try { const c = JSON.parse(localStorage.getItem(CTX_KEY) || "null"); return c && c.cid === cid ? c : null; } catch (e) { return null; }
+}
 async function refreshCtx() {
+  await refreshCtxOnline();
+  saveCtx();
+}
+async function refreshCtxOnline() {
   const cid = cloud.activeClass();
   if (!cid) { ctxInfo = null; return; }
-  if (!auth || auth.status !== "ready") { ctxInfo = ctxInfo && ctxInfo.cid === cid ? ctxInfo : null; return; }
+  if (!auth || auth.status !== "ready") { ctxInfo = ctxInfo && ctxInfo.cid === cid ? ctxInfo : (auth && auth.status === "offline" ? loadCtx(cid) : null); return; }
   try {
     if (cloud.isOrgCtx(cid)) {
       // 学校のプロファイル（組織モデル。学校の名簿のユーザー。生徒・先生）
@@ -578,7 +630,7 @@ async function refreshCtx() {
     const mine = (await cloud.myClasses()).find((c) => c.id === cid && c.profileId);
     if (mine) ctxInfo = { cid, className: mine.name, profileName: mine.profileName || mine.name };
     else { ctxInfo = null; cloud.setActiveClass(""); }
-  } catch (e) { /* ネットワークがないときは、前の表示のまま */ }
+  } catch (e) { if (!ctxInfo || ctxInfo.cid !== cid) ctxInfo = loadCtx(cid); /* ネットワークがないときは、前の表示のまま */ }
 }
 // 個人 / クラスのプロファイルを選ぶ
 // 学校のプロファイル（組織モデル）の一覧 [{ id: "org-<学校の ID>", role, schoolName, name }]
@@ -1334,7 +1386,8 @@ function renderLearn(id, q) {
 function choicePool(item, key) {
   const correct = item.word[key];
   const seen = new Set([correct]);
-  const pick = (words) => shuffle(words).map((w) => w[key]).filter((v) => !seen.has(v) && seen.add(v));
+  // 指定選択肢つきの単語の意味（「正しい」「誤り」など）は、ほかの問題の選択肢には混ぜない
+  const pick = (words) => shuffle(words.filter((w) => !w.c)).map((w) => w[key]).filter((v) => !seen.has(v) && seen.add(v));
   let out = pick(item.set.words);
   if (out.length < 4) {
     const others = store.allSets().filter((s) => s !== item.set && s.lang === item.set.lang && (s.lang !== "custom" || s.langName === item.set.langName));
@@ -1361,9 +1414,15 @@ function makeQuestion(item, format, retry, forceBw = false) {
   else type = tier === 3 && Math.random() < 0.7 ? "write" : "choice";
   if (format === "auto" && type === "write" && Math.random() < 0.75) dir = "bw"; // 書き取りは外国語を答えるほうを多めに
   if (forceBw && type === "write") dir = "bw"; // 画面のキーボードで答えられるように、外国語を答える形にする（日本語はかな漢字変換が要る）
+  // 指定選択肢つき: 決まった選択肢だけで出す（逆にしない・書き取りにしない・「この中にはない」も付けない）
+  if (item.word.c) return { type: "choice", dir: "fw", tier, options: item.word.c.slice(), answer: item.word.m };
+  // 逆にしない単語は、いつも 単語 → 意味 の向き
+  if (item.word.one) dir = "fw";
   const key = dir === "fw" ? "m" : "w";
   const pool = choicePool(item, key);
   if (type === "choice" && pool.length < 3) type = "write";
+  // 画面のキーボードで日本語は答えられないので、逆にしない単語の書き取りは 4 択にする
+  if (type === "write" && item.word.one && forceBw && pool.length >= 3) type = "choice";
   if (type === "write") return { type, dir, tier, answer: item.word[key] };
   // 難易度 2 から「この中にはない」を付ける。4 回に 1 回は正解を選択肢から外す
   const withNone = tier >= 2;
@@ -1462,7 +1521,7 @@ function runSession(cfg) {
       h("div", { class: "sheet-body" }, children),
       nextBtn);
     setVerdict(sheet, ok, title);
-    nextBtn.hidden = false;
+    nextBtn.hidden = ok; // 正解のときは自動で進むのでボタンは出さない（Enter では進める）
     sheetHost.replaceChildren(sheet);
     learnEl.classList.add("is-answered");
     body.style.paddingBottom = `${sheet.offsetHeight + 16}px`; // シートの下にかくれないように
@@ -1672,7 +1731,7 @@ function runSession(cfg) {
   // ---- 単語カード（表は外国語か日本語のどちらか） ----
   function showCard(item) {
     const lang = store.langOf(item.set);
-    const fw = Math.random() < 0.5;
+    const fw = item.word.one || Math.random() < 0.5;
     let flipped = false;
     const la = langAttr(lang);
     const back = h("div", { class: "face face-back" },
@@ -1851,7 +1910,7 @@ function renderEdit(id) {
   document.title = `${editing ? tx("単語帳を編集") : tx("単語帳を作る")} - SK Study`;
   const L = store.LIMITS;
   let dirty = false;
-  const rows = (editing ? editing.words : [{}, {}, {}]).map((w) => ({ w: w.w || "", m: w.m || "", r: w.r || "", ex: w.ex || "", exm: w.exm || "" }));
+  const rows = (editing ? editing.words : [{}, {}, {}]).map((w) => ({ w: w.w || "", m: w.m || "", r: w.r || "", ex: w.ex || "", exm: w.exm || "", one: !!w.one, c: (w.c || []).join(" | ") }));
 
   const title = h("input", { type: "text", class: "field-input", maxlength: String(L.title), value: editing ? editing.title : "", placeholder: tx("例: 英語 期末テスト範囲") });
   const langSel = h("select", { class: "field-select" },
@@ -1876,8 +1935,14 @@ function renderEdit(id) {
         return el;
       };
       const la = langSel.value === "en" ? "en" : langSel.value === "ko" ? "ko" : langSel.value === "zh" ? "zh-CN" : null;
-      const extra = h("div", { class: "edit-extra", hidden: !(row.ex || row.exm) },
-        inp("ex", tx("例文（任意）"), L.ex, la), inp("exm", tx("例文の訳（任意）"), L.ex, "ja"));
+      const oneBox = h("input", { type: "checkbox", checked: row.one || !!row.c.trim(), disabled: !!row.c.trim() });
+      oneBox.addEventListener("change", () => { row.one = oneBox.checked; dirty = true; });
+      const choiceInp = inp("c", tx("指定選択肢（任意）: 「|」で区切る。答えも入れる"), L.m * 8, "ja");
+      choiceInp.addEventListener("input", () => { oneBox.checked = row.one || !!row.c.trim(); oneBox.disabled = !!row.c.trim(); });
+      const extra = h("div", { class: "edit-extra", hidden: !(row.ex || row.exm || row.one || row.c) },
+        inp("ex", tx("例文（任意）"), L.ex, la), inp("exm", tx("例文の訳（任意）"), L.ex, "ja"),
+        h("label", { class: "option" }, oneBox, h("span", null, tx("逆にしない（単語 → 意味 の向きだけで出す）"))),
+        choiceInp);
       return h("li", { class: "edit-row" },
         h("span", { class: "edit-num" }, String(i + 1)),
         h("div", { class: "edit-fields" },
@@ -1912,7 +1977,7 @@ function renderEdit(id) {
     button("tonal", tx("取りこむ"), "download", () => {
       const list = paste.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
         const cols = (l.includes("\t") ? l.split("\t") : l.split(/\s*[,，]\s*/)).map((c) => c.trim());
-        return { w: cols[0] || "", m: cols[1] || "", r: cols[2] || "", ex: cols[3] || "", exm: cols[4] || "" };
+        return { w: cols[0] || "", m: cols[1] || "", r: cols[2] || "", ex: cols[3] || "", exm: cols[4] || "", one: false, c: "" };
       }).filter((r) => r.w || r.m);
       if (!list.length) { toast(tx("取りこめる行がありません")); return; }
       addRows(list);
@@ -1932,6 +1997,13 @@ function renderEdit(id) {
     const half = filled.find((r) => !r.w.trim() || !r.m.trim());
     if (half) { showError(tx("{line} 行目: 単語と意味の両方を入れてください", { line: half.line })); return; }
     if (!filled.length) { showError(tx("単語を 1 つ以上入れてください")); return; }
+    for (const r of filled) {
+      const c = r.c.split(/[|｜]/).map((v) => v.replace(/\s+/g, " ").trim()).filter(Boolean);
+      if (!c.length) continue;
+      if (c.length < 2 || c.length > 8) { showError(tx("{line} 行目: 指定選択肢は 2〜8 個にしてください", { line: r.line })); return; }
+      if (!c.includes(r.m.replace(/\s+/g, " ").trim())) { showError(tx("{line} 行目: 指定選択肢に、答え（意味）も入れてください", { line: r.line })); return; }
+    }
+    filled.forEach((r) => { r.c = r.c.split(/[|｜]/).map((v) => v.trim()).filter(Boolean); });
     if (filled.length > L.words) { showError(tx("単語は {words} 語までです", { words: L.words })); return; }
     const seen = new Map();
     for (const r of filled) {
@@ -1974,7 +2046,7 @@ function renderEdit(id) {
       pasteBox,
       rowsEl,
       button("tonal", tx("行を足す"), "add", () => {
-        rows.push({ w: "", m: "", r: "", ex: "", exm: "" });
+        rows.push({ w: "", m: "", r: "", ex: "", exm: "", one: false, c: "" });
         drawRows();
         const inputs = rowsEl.lastElementChild.querySelectorAll("input");
         if (inputs[0]) inputs[0].focus();
@@ -2110,5 +2182,22 @@ if ("serviceWorker" in navigator) {
   drawDrawer();
   window.addEventListener("hashchange", route);
   route();
+  if (s.status === "ready" && !cloud.activeClass() && !tutorialDone()) openTutorial();
   records.sync().then((changed) => { if (changed) route(); }); // オンラインの記録を合わせる
+  if (s.status === "ready") flushUnsent().catch(() => {});
 })();
+
+// オフラインで学習してオンラインに戻ったら、記録と進み具合・提出を送る
+window.addEventListener("online", async () => {
+  try {
+    if (!auth || auth.status !== "ready") {
+      const s = await cloud.session({ fresh: true });
+      if (s.status !== "ready") return;
+      auth = s;
+      await refreshCtx();
+      drawDrawer();
+    }
+    records.sync().catch(() => {});
+    await flushUnsent();
+  } catch (e) { /* 次の機会に */ }
+});
