@@ -29,7 +29,7 @@ export async function encodeSet(set) {
     l: set.lang,
     d: set.description || "",
     w: set.words.map((x) => {
-      const row = [x.w, x.m, x.r || "", x.ex || "", x.exm || ""];
+      const row = [x.w, x.m, x.r || "", x.ex || "", x.exm || "", x.one || x.c ? { one: x.one ? 1 : 0, c: x.c || [] } : ""];
       while (row.length > 2 && !row[row.length - 1]) row.pop();
       return row;
     })
@@ -58,7 +58,7 @@ export async function decodeSet(code) {
     langName: data.n,
     speech: data.s,
     description: data.d,
-    words: data.w.filter(Array.isArray).map(([w, m, r, ex, exm]) => ({ w, m, r, ex, exm }))
+    words: data.w.filter(Array.isArray).map(([w, m, r, ex, exm, o]) => ({ w, m, r, ex, exm, one: !!(o && o.one), c: o && Array.isArray(o.c) ? o.c : [] }))
   };
 }
 

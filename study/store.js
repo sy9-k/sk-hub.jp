@@ -117,7 +117,11 @@ export function cleanSet(input) {
   const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
   const lang = LANGS[input.lang] ? input.lang : "custom";
   const words = (Array.isArray(input.words) ? input.words : [])
-    .map((x) => ({ w: str(x.w, LIMITS.w), m: str(x.m, LIMITS.m), r: str(x.r, LIMITS.r), ex: str(x.ex, LIMITS.ex), exm: str(x.exm, LIMITS.ex) }))
+    .map((x) => {
+      // one: 逆にしない（単語 → 意味 の一方向だけ出す）。c: 指定選択肢（答え「意味」を含む 2〜8 個。出す順もこのまま）
+      const c = (Array.isArray(x.c) ? x.c : []).map((v) => str(v, LIMITS.m)).filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 8);
+      return { w: str(x.w, LIMITS.w), m: str(x.m, LIMITS.m), r: str(x.r, LIMITS.r), ex: str(x.ex, LIMITS.ex), exm: str(x.exm, LIMITS.ex), one: x.one || c.length >= 2 ? true : "", c: c.length >= 2 ? c : "" };
+    })
     .filter((x) => x.w && x.m)
     .slice(0, LIMITS.words)
     .map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v)));
