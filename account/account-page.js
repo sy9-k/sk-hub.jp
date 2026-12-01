@@ -4,7 +4,7 @@
 import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loadOf8, checkOf8, loginsOf, markNoticesSeen,
-  REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
+  REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
   safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
 } from "/assets/hub/account.js";
 import {
@@ -1032,6 +1032,8 @@ async function renderConsole(user) {
 // ---------- 操作 ----------
 
 // ログインのボタン（data-acct-signin="google" | "github" | "microsoft"）。使える方法（/assets/hub/account.js の availableLogins）だけ出す
+// 地域のサイトでは、LINE などでのログインは sk-hub.jp で行う、と案内する
+if (REGIONAL_HOST) $("[data-acct-regional-note]").hidden = false;
 const logins = availableLogins();
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => { btn.hidden = !logins.includes(btn.dataset.acctSignin || "google"); });
 // 0F8 のポップアップは、ボタンを押した瞬間に開く必要があるので、SDK は先に読んでおく（このページだけ）
@@ -1054,9 +1056,14 @@ function setSigninMode(mode, updateUrl) {
   $("[data-acct-signin-lead]").textContent = signup
     ? t("いつもの {names} のアカウントで、SK Hub Systems アカウントを作れます。パスワードを新しく作る必要はありません。", { names: accountList })
     : t("SK のサービスを、ひとつのアカウントで。前に使った方法でログインしてください。");
+  // 地域のサイトでは、パスキーは使えないので、説明にも入れない
   $("[data-acct-signin-note]").textContent = signup
-    ? t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。パスキーは、アカウントを作ったあとに登録できます。")
-    : t("{names} のアカウントか、登録したパスキーでログインします。", { names: accountList });
+    ? (REGIONAL_HOST
+      ? t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。")
+      : t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。パスキーは、アカウントを作ったあとに登録できます。"))
+    : (REGIONAL_HOST
+      ? t("{names} のアカウントでログインします。", { names: accountList })
+      : t("{names} のアカウントか、登録したパスキーでログインします。", { names: accountList }));
   $("[data-acct-link]").hidden = true;
   message("");
   if (updateUrl) {
