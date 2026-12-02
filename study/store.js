@@ -20,7 +20,7 @@ const CLASS_SETS_KEY = "sk_study_class_sets";
 
 // 箱ごとの、次に出すまでの日数
 const INTERVALS = [0, 1, 2, 4, 7, 15, 30];
-export const MASTERED_BOX = 4; // この箱まで来たら「覚えた」
+export const MASTERED_BOX = 3; // この箱まで来たら「覚えた」
 
 export const LANGS = {
   en: { name: tx("英語"), speech: "en-US", reading: tx("発音（任意）") },
@@ -213,7 +213,7 @@ export function setStats(set) {
 }
 
 // 答えを記録する。ok = 正解か
-//   その日にもう出し終えた単語（due が明日以降）は、正解しても箱を上げない（同じ日に何度も答えて「覚えた」にならないように）
+//   その日にもう出し終えた単語（due が明日以降）は、箱 2 までは同じ日の正解でも上がる（すぐ手応えが出るように）。箱 2 から先は、日をあけないと上がらない（同じ日に何度も答えて「覚えた」にならないように）
 export function recordAnswer(setId, word, ok) {
   const progress = read(K(PROGRESS_KEY), {});
   const p = progress[setId] || (progress[setId] = {});
@@ -221,7 +221,7 @@ export function recordAnswer(setId, word, ok) {
   const rec = p[word] || { b: 0, due: today, ok: 0, ng: 0 };
   if (ok) {
     rec.ok++;
-    if (!p[word] || rec.due <= today) {
+    if (!p[word] || rec.due <= today || rec.b < 2) {
       rec.b = Math.min(rec.b + 1, INTERVALS.length - 1);
       rec.due = today + INTERVALS[rec.b];
     }
