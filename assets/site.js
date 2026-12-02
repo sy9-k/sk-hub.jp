@@ -74,6 +74,7 @@
       items: [
         [t("アカウント"), lp("/account/")],
         [accountUnread ? t("お知らせ（{n}）", { n: accountUnread }) : t("お知らせ"), lp("/account/#notices")],
+        [t("プラン（SK+）"), lp("/account/#plan")],
         [t("招待の状況"), lp("/account/invites/")],
         // 接続しているサービスだけ（接続は、サービスを最初に使うときに確かめる）
         ...((accountHint.services || []).includes("yfilter") ? [[t("Y-FILTER. 管理コンソール"), "/y-filter/"]] : []),
@@ -86,6 +87,7 @@
       items: [
         [t("ログイン・アカウントを作成"), lp("/account/")],
         [t("SK Hub Systems アカウントとは"), lp("https://support.sk-hub.jp/?a=account-about")],
+        [t("SK+ について"), lp("/plus/")],
         [t("早期アクセス（招待制）"), lp("/waiting/")],
         [t("Y-FILTER. 管理コンソール"), "/y-filter/"]
       ]
@@ -103,6 +105,7 @@
           title: t("プロダクト"),
           items: [
             [t("すべてのプロダクト"), lp("/products/")],
+            [t("SK+（有料プラン）"), lp("/plus/")],
             ["SK Hub Systems", lp("/sk-hub-systems/")],
             ["SK's Brand", lp("/brand/")],
             ["SK's Toolbox", lp("/toolbox/")],

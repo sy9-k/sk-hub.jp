@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <script src="/assets/coming-soon.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多言語: /lang/ で選んだ言語で表示する（URL は変わらない）。ページの最後の translatePage() で訳す -->
+  <script src="/assets/i18n.js"></script>
+  <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
+  <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
+  <title>SK Study のプラン | SK</title>
+  <meta name="description" content="SK Study の有料プランの予告ページ（準備中）。個人向けと、先生・学校向けのプランの案。">
+  <meta name="theme-color" content="#ffffff" data-theme-color>
+  <link rel="canonical" href="https://sk-hub.jp/plans/study/">
+  <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SK">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="SK Study のプラン | SK">
+  <meta property="og:description" content="SK Study の有料プランの予告ページ（準備中）。個人向けと、先生・学校向けのプランの案。">
+  <meta property="og:url" content="https://sk-hub.jp/plans/study/">
+  <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <link rel="stylesheet" href="/assets/header.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="alternate" hreflang="ja" href="https://sk-hub.jp/products/study/">
+  <link rel="alternate" hreflang="ko" href="https://kr.sk-hub.jp/products/study/">
+  <link rel="alternate" hreflang="zh-CN" href="https://cn.sk-hub.jp/products/study/">
+  <link rel="alternate" hreflang="zh-TW" href="https://tw.sk-hub.jp/products/study/">
+  <link rel="alternate" hreflang="x-default" href="https://sk-hub.jp/products/study/">
+  <link rel="stylesheet" href="/products/study/study.css">
+  <link rel="stylesheet" href="/plans/plans.css">
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <a class="hd-logo" href="/" aria-label="ホーム">
+      <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
+      <span class="hd-logo-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </a>
+    <a class="hd-item" href="/about/">私について</a>
+    <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item hd-plus" href="/plus/">SK+</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main">
+    <section class="p-hero band band--study">
+      <div class="wrap">
+        <div class="top">
+          <img class="icon" src="/study/ico/icon-192.png" alt="">
+          <div>
+            <h1>SK Study のプラン</h1>
+            <div class="kind">個人・先生・学校向け</div>
+          </div>
+          <span class="badge badge-dev"><span class="dot"></span>準備中</span>
+        </div>
+        <p class="lead">SK Study に、個人向けと、先生・学校向けのプランを考えています。基本の学習は、これからも無料です。</p>
+        <div class="btn-row">
+          <a class="btn btn-primary study-btn" href="#personal">個人向け</a>
+          <a class="btn btn-tonal" href="#business">先生・学校向け</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="pl-note" role="note">
+          <strong>プランは準備中です</strong>
+          <p>内容・料金・始める時期は、まだ決まっていません。このページに書いてあることは、これから変わることがあります。生徒は、これからも無料で使えます。</p>
+        </div>
+
+        <div id="personal"></div>
+        <div class="section-head"><span class="eyebrow">Personal</span><h2>個人向け</h2><p>自分で勉強する人のためのプランです。SK+ は、SK のほかのプロダクトでも使えます（<a href="/plus/">SK+ について</a>）。</p></div>
+        <div class="pl-plans pl-plans--2">
+          <article class="pl-plan">
+            <div class="pl-head"><h3>Free</h3></div>
+            <p class="pl-price">無料</p>
+            <p class="pl-desc">いまのまま、だれでも使えるプラン。</p>
+            <ul class="pl-list"><li>単語カード・小テスト・プリントなど基本の学習</li><li>端末の声での読み上げ</li><li>クラスへの参加（生徒は無料）</li></ul>
+          </article>
+          <article class="pl-plan pl-plan--main">
+            <div class="pl-head"><h3>SK+</h3><span class="pl-badge">おすすめ</span></div>
+            <p class="pl-price">料金は準備中です</p>
+            <p class="pl-desc">もっと使いたい人のための、SK のプラン。</p>
+            <ul class="pl-list"><li>「SK の声」での読み上げ</li><li>学習の記録を長く残す</li><li>多言語の全機能</li><li>SK のほかのプロダクトの SK+ の機能も</li></ul>
+          </article>
+        </div>
+
+        <div id="business"></div>
+        <div class="section-head pl-gap"><span class="eyebrow">For teachers &amp; schools</span><h2>先生・学校向け</h2><p>クラスを教える先生と、学校・塾のためのプランです。</p></div>
+        <div class="pl-plans pl-plans--2">
+          <article class="pl-plan">
+            <div class="pl-head"><h3>For Teachers</h3></div>
+            <p class="pl-price">料金は準備中です</p>
+            <p class="pl-desc">クラスを教える先生のためのプラン。</p>
+            <ul class="pl-list"><li>クラスの数・生徒の数の上限を広げる</li><li>お知らせの配信など、先生向けの機能</li><li>生徒は、これからも無料のまま</li></ul>
+          </article>
+          <article class="pl-plan">
+            <div class="pl-head"><h3>学校・塾向け</h3></div>
+            <p class="pl-price">お問い合わせください</p>
+            <p class="pl-desc">学校や塾でまとめて使うための契約。</p>
+            <ul class="pl-list"><li>導入費とライセンス（生徒・先生ごと）</li><li>請求書払い・年間契約</li><li>Y-FILTER. For Education との連携も相談できます</li></ul>
+          </article>
+        </div>
+
+        <div class="section-head pl-gap"><span class="eyebrow">FAQ</span><h2>気になること</h2></div>
+        <div class="pl-faq"><details><summary>いつ始まりますか？</summary><p>まだ決まっていません。準備ができたら、このページとアップデートでお知らせします。</p></details><details><summary>生徒もお金がかかりますか？</summary><p>かかりません。クラスに参加する生徒は、これからも無料で使えます。</p></details><details><summary>いま使っている機能は、有料になりますか？</summary><p>なりません。いまの無料の機能が、突然有料になることはありません。</p></details></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <a class="logo" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="about" data-region="jp">毎日のネットを、もう少し安心で便利に。Y-FILTER. と MALU を開発しています。</p>
+          <p class="about" data-region="kr" hidden>毎日のネットを、もう少し安心で便利に。アプリを開発しています。</p>
+        </div>
+        <div>
+          <h2>プロダクト</h2>
+          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
+        </div>
+        <div>
+          <h2>困ったとき</h2>
+          <ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://sk-hub.online/">システム稼働状況</a></li></ul>
+        </div>
+        <div>
+          <h2>情報</h2>
+          <ul><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="/about/">私について</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul>
+        </div>
+      </div>
+      <div class="wordmark" aria-hidden="true">SK</div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+
+  <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
+  <script>window.SKI18N && SKI18N.translatePage();</script>
+  <script src="/support/articles.js" defer></script>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/region-hint.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <script src="/assets/maintenance.js" defer></script>
+  <!-- SK Hub Systems アカウントの設定の同期（ログイン中だけ） -->
+  <script src="/assets/hub/sync-loader.js" defer></script>
+  <script src="/frameworks/check.js" defer></script>
+  <!-- アクセス解析（Google アナリティクス。許可した人だけ） -->
+  <script src="/assets/analytics.js" defer></script>
+</body>
+</html>

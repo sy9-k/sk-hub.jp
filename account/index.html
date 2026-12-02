@@ -42,6 +42,7 @@
     </a>
     <a class="hd-item" href="/about/">私について</a>
     <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item hd-plus" href="/plus/">SK+</a>
     <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
     <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
     <a class="hd-item hd-lang" href="/lang/" data-lang-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span class="hd-lang-label">言語</span></a>
@@ -230,6 +231,7 @@
               <a href="#security" data-acct-nav="security">サインインとセキュリティ</a>
               <a href="#notices" data-acct-nav="notices">お知らせ<span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
               <a href="#services" data-acct-nav="services">サービス</a>
+              <a href="#plan" data-acct-nav="plan">プラン</a>
               <a href="#settings" data-acct-nav="settings">設定</a>
               <a href="#privacy" data-acct-nav="privacy">プライバシー</a>
               <a href="#developer" data-acct-nav="developer" data-acct-dev hidden>開発者</a>
@@ -250,6 +252,11 @@
                 <a class="acct-tile" href="#services">
                   <span class="acct-tile-title">サービス</span>
                   <span class="acct-tile-value" data-acct-ov-services>-</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="#plan">
+                  <span class="acct-tile-title">プラン</span>
+                  <span class="acct-tile-value" data-acct-ov-plan>確認中…</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <a class="acct-tile" href="#settings">
@@ -405,6 +412,28 @@
                   <span class="tile-ico ti-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>
                   <span class="acct-tile-title">これからのサービス</span>
                   <span class="acct-tile-value">新しいサービスも、このアカウントで使えるようになります。</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- プラン: SK+・For Teachersの状態（assets/hub/plan.js が hub_entitlements を読む。いまは管理者が手動で付けたものだけ） -->
+            <section class="acct-section" data-acct-section="plan" aria-labelledby="acct-h-plan" hidden>
+              <h2 class="acct-section-title" id="acct-h-plan">プラン</h2>
+              <p class="acct-section-lead">このアカウントのプランです。SK+ は準備中で、お申し込みはまだできません。</p>
+              <div class="acct-plan" data-acct-plan-card data-state="none">
+                <div class="acct-plan-top">
+                  <span class="acct-plan-mark">SK<b>+</b></span>
+                  <span class="acct-plan-badge" data-acct-plan-plus>確認中…</span>
+                </div>
+                <p class="acct-plan-name">SK+ メンバーシップ</p>
+                <p class="acct-plan-note" data-acct-plan-plus-note></p>
+                <a class="acct-plan-link" href="/plus/">SK+ について見る<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+              </div>
+              <div class="acct-tiles">
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">For Teachers</span>
+                  <span class="acct-tile-value" data-acct-plan-teacher>確認中…</span>
+                  <span class="acct-tile-note" data-acct-plan-teacher-note></span>
                 </div>
               </div>
             </section>
@@ -582,7 +611,7 @@
         </div>
         <div>
           <h2>プロダクト</h2>
-          <ul><li><a href="/products/">すべてのプロダクト</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
+          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
         </div>
         <div>
           <h2>困ったとき</h2>

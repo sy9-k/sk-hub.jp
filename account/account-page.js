@@ -122,7 +122,7 @@ function showView(name) {
 
 // ---------- 項目の切り替え（左の一覧 → 右の中身。URL の # で開く項目を決める） ----------
 // ヘッダーのメニューの「お知らせ」「データのダウンロード・削除」は /account/#notices・#privacy に来る
-const SECTIONS = ["overview", "profile", "security", "notices", "services", "settings", "privacy", "developer"];
+const SECTIONS = ["overview", "profile", "security", "notices", "services", "plan", "settings", "privacy", "developer"];
 let section = "";
 
 function sectionFromHash() {
@@ -308,6 +308,7 @@ function renderView(state) {
   showSection(sectionFromHash());
   renderServices(user, account);
   renderNotices(user, account);
+  renderPlan(user);
   renderSettings();
   renderOverview(user, account);
   renderPrivacyTiles();
@@ -639,6 +640,32 @@ function noticeItem(user, n) {
 // ---------- 設定の同期 ----------
 
 // ---------- 概要 ----------
+
+// プラン（SK+・For Teachers）。hub_entitlements を assets/hub/plan.js で読む。読めなかったときは Free として出さず、確認できなかったと出す
+const PLAN_STATE = {
+  none: "ご利用中ではありません", active: "ご利用中です", ending: "ご利用中です（解約の予約済み）", grace: "ご利用中です（お支払いの確認待ち）", expired: "期限が切れました"
+};
+async function renderPlan(user) {
+  const set = (key, text, note) => {
+    $(`[data-acct-plan-${key}]`).textContent = text;
+    $(`[data-acct-plan-${key}-note]`).textContent = note || "";
+  };
+  try {
+    const { myPlan } = await import("/assets/hub/plan.js");
+    const plan = await myPlan(user);
+    if (current.user?.uid !== user.uid) return;
+    $("[data-acct-plan-card]").dataset.state = plan.plans.plus.status;
+    ["plus", "teacher"].forEach((key) => {
+      const p = plan.plans[key];
+      const until = p.until ? t("{date} まで", { date: formatDate(new Date(p.until)) }) : p.status === "none" ? "" : t("期限なし");
+      set(key, t(PLAN_STATE[p.status]), until);
+    });
+    $("[data-acct-ov-plan]").textContent = plan.plus ? t("SK+ をご利用中です") : plan.teacher ? t("For Teachersをご利用中です") : t("無料プラン（Free）");
+  } catch (err) {
+    ["plus", "teacher"].forEach((key) => set(key, t("確認できませんでした")));
+    $("[data-acct-ov-plan]").textContent = t("確認できませんでした");
+  }
+}
 
 function renderOverview(user, account) {
   const p = profileOf(user, account);

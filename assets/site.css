@@ -933,6 +933,23 @@ img.yf-tile.yf-tile {
 .acct-tile-value code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 .acct-tile-note { font-size: 13px; color: var(--acct-muted); line-height: 1.55; }
 .acct-tile-mark { position: absolute; top: 22px; right: 22px; width: 20px; height: 20px; fill: none; stroke: var(--acct-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* プラン: SK+ の会員カード（/plus/ と同じ、黒に金）。SK+ が使えるときだけ金色に光る */
+.acct-plan { position: relative; overflow: hidden; margin-top: 32px; padding: 28px 28px 24px; border-radius: 24px; color: #f3efe6; background: radial-gradient(520px 260px at 90% -20%, rgba(233, 196, 106, .22), transparent 70%), linear-gradient(145deg, #0d0f14 0%, #171a22 100%); box-shadow: inset 0 0 0 1px rgba(233, 196, 106, .22); }
+.acct-plan::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255, 241, 196, .09) 50%, transparent 65%); background-size: 250% 100%; background-position: 120% 0; transition: background-position .9s cubic-bezier(.22, 1, .36, 1); }
+.acct-plan:hover::after { background-position: -20% 0; }
+.acct-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.acct-plan-mark { font-size: 30px; font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+.acct-plan-mark b { margin-left: 1px; background: linear-gradient(100deg, #8c6a2a 0%, #f4d98a 26%, #fff3cf 44%, #d6a94f 62%, #8c6a2a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.acct-plan-badge { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #a8a294; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.acct-plan-name { margin: 36px 0 0; font-size: 20px; font-weight: 800; letter-spacing: .02em; }
+.acct-plan-note { min-height: 1.5em; margin: 4px 0 0; font-size: 14px; color: #a8a294; }
+.acct-plan-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 18px; font-size: 14px; font-weight: 700; color: #e9c46a; text-decoration: none; }
+.acct-plan-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+.acct-plan-link:hover svg { transform: translateX(3px); }
+.acct-plan-link:focus-visible { outline: 2px solid #e9c46a; outline-offset: 4px; border-radius: 4px; }
+.acct-plan[data-state="active"], .acct-plan[data-state="ending"], .acct-plan[data-state="grace"] { box-shadow: inset 0 0 0 1.5px rgba(233, 196, 106, .7), 0 12px 40px -16px rgba(233, 196, 106, .35); }
+.acct-plan[data-state="active"] .acct-plan-badge, .acct-plan[data-state="ending"] .acct-plan-badge, .acct-plan[data-state="grace"] .acct-plan-badge { color: #1a1304; background: linear-gradient(100deg, #d6a94f, #f4d98a 55%, #e9c46a); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .acct-plan::after { transition: none; } .acct-plan-link svg { transition: none; } }
 .acct-tile--app { padding-top: 20px; }
 .acct-tile--app > img, .acct-tile--app > .tile-ico { width: 44px; height: 44px; margin-bottom: 10px; }
 .acct-tile--app > img { border-radius: 12px; padding: 5px; box-sizing: border-box; background: #fff; }
@@ -2017,3 +2034,20 @@ a.ha-service:hover { transform: translateY(-4px); box-shadow: inset 0 0 0 1px va
 .dm-faq details[open] summary::after { content: "−"; }
 .dm-faq details p { padding: 0 20px 18px; color: var(--muted); font-size: 14.5px; }
 .dm-contact { margin-top: 24px; color: var(--muted); }
+
+/* トップページの「SK+」の節: ここだけ、黒に金の特別な見た目にする */
+.hm-plus .wrap { position: relative; }
+.hm-plus-card { position: relative; overflow: hidden; padding: 56px 48px; border-radius: 32px; color: #f3efe6; background: radial-gradient(640px 320px at 88% -10%, rgba(233, 196, 106, .28), transparent 70%), radial-gradient(520px 300px at -5% 110%, rgba(107, 92, 255, .16), transparent 70%), linear-gradient(145deg, #06070a 0%, #14171f 100%); box-shadow: inset 0 0 0 1px rgba(233, 196, 106, .3), 0 24px 60px -24px rgba(0, 0, 0, .5); }
+.hm-plus-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255, 241, 196, .08) 50%, transparent 62%); background-size: 260% 100%; background-position: 120% 0; transition: background-position 1s cubic-bezier(.22, 1, .36, 1); }
+.hm-plus-card:hover::after { background-position: -20% 0; }
+.hm-plus-mark { margin: 0; font-size: clamp(56px, 9vw, 96px); font-weight: 900; letter-spacing: -.04em; line-height: 1; }
+.hm-plus-mark b { background: linear-gradient(100deg, #8c6a2a 0%, #f4d98a 26%, #fff3cf 44%, #d6a94f 62%, #8c6a2a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.hm-plus-title { margin: 20px 0 0; font-size: clamp(22px, 3.4vw, 32px); font-weight: 800; letter-spacing: -.01em; color: #f3efe6; }
+.hm-plus-text { margin: 12px 0 0; max-width: 520px; font-size: 15.5px; line-height: 1.8; color: #a8a294; }
+.hm-plus-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.hm-plus-btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border-radius: 999px; font-size: 15px; font-weight: 700; text-decoration: none; color: #f3efe6; box-shadow: inset 0 0 0 1px rgba(233, 196, 106, .45); transition: transform .15s ease, background .15s ease; }
+.hm-plus-btn:hover { background: rgba(233, 196, 106, .12); transform: translateY(-1px); }
+.hm-plus-btn--gold { color: #1a1304; background: linear-gradient(100deg, #d6a94f, #f4d98a 55%, #e9c46a); box-shadow: none; }
+.hm-plus-btn--gold:hover { background: linear-gradient(100deg, #e0b45a, #fbe7a3 55%, #f0cf78); }
+@media (max-width: 680px) { .hm-plus-card { padding: 36px 24px; border-radius: 26px; } }
+@media (prefers-reduced-motion: reduce) { .hm-plus-card::after, .hm-plus-btn { transition: none; } }
