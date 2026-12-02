@@ -1,6 +1,9 @@
 // メンテナンス・障害のお知らせ（帯と、ページを閉じる画面）
 //   中身は SK Hub Systems の config/maintenance（管理画面 /admin/maintenance/ で変える。だれでも読める）
-//     { active, close, level: info|warning|maintenance, message, services: [], startsAt, endsAt, updatedAt, updatedBy }
+//     { items: [ { id, active, close, level: info|warning|maintenance, message, services: [], startsAt, endsAt } ], updatedAt, updatedBy,
+//       ＋ 古い読み手のために、先頭の 1 件と同じ active・close・level・message・services・startsAt・endsAt }
+//     items が複数あるときは、いま出せるものを全部出す（帯は何本でも重ねる。ページを閉じるのは、そのページに当てはまる最初の 1 件）
+//     items がない（古い形）ときは、ドキュメント全体を 1 件として扱う
 //     close: false … ページのいちばん上に帯を出す（閉じるボタンで消せる。同じお知らせはこのタブでは出さない）
 //     close: true  … ページ全体を「ただいまメンテナンス中です」の画面でおおって、使えなくする（閉じられない）
 //                    1 分ごとに確かめ直し、終わったらページを開き直す。稼働状況・規約・同意と制限の画面（NEVER_CLOSE）は閉じない
@@ -51,6 +54,7 @@
     if ("timestampValue" in v) return Date.parse(v.timestampValue);
     if ("nullValue" in v) return null;
     if ("arrayValue" in v) return (v.arrayValue.values || []).map(plain);
+    if ("mapValue" in v) return fromRest(v.mapValue);
     return null;
   }
   function fromRest(doc) {
@@ -58,6 +62,23 @@
     var out = {};
     Object.keys(f).forEach(function (k) { out[k] = plain(f[k]); });
     return out;
+  }
+  // ドキュメントを、お知らせ 1 件ずつの並びにする（古い形は全体で 1 件）
+  function list(data) {
+    if (!data) return [];
+    if (Array.isArray(data.items)) {
+      return data.items.filter(function (x) { return x && typeof x === "object"; }).map(function (x, i) {
+        var o = {};
+        Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+        o.id = o.id || String(i);
+        o.updatedAt = data.updatedAt;
+        return o;
+      });
+    }
+    var one = {};
+    Object.keys(data).forEach(function (k) { one[k] = data[k]; });
+    one.id = one.id || "0";
+    return [one];
   }
   function ms(v) { return v == null ? null : typeof v === "number" ? v : v.toMillis ? v.toMillis() : Date.parse(v); }
 
@@ -75,6 +96,8 @@
   var SUPPORT_SITE = location.hostname === "support.sk-hub.jp";
   function forThisPage(m, path) { return SUPPORT_SITE || ALWAYS.test(path) || inService(m, path); }
   function closesThisPage(m, path) { return !!m.close && !SUPPORT_SITE && !NEVER_CLOSE.test(path) && inService(m, path); }
+  function key(m) { return m.id + ":" + (ms(m.updatedAt) || m.message); }
+  function dismissed() { try { var v = JSON.parse(sessionStorage.getItem(CLOSED_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function skipping() { try { return sessionStorage.getItem(SKIP_KEY) === "1"; } catch (e) { return false; } }
 
   // M PLUS 1（Google Fonts。EU などでは読み込まない）
@@ -166,7 +189,7 @@
       close.setAttribute("aria-label", t("閉じる"));
       close.addEventListener("click", function () {
         box.remove();
-        try { sessionStorage.setItem(CLOSED_KEY, String(ms(m.updatedAt) || m.message)); } catch (e) { /* 何もしない */ }
+        try { sessionStorage.setItem(CLOSED_KEY, JSON.stringify(dismissed().concat(key(m)))); } catch (e) { /* 何もしない */ }
       });
       box.appendChild(close);
     }
@@ -239,22 +262,26 @@
     var timer = setInterval(function () {
       load(true).then(function (next) {
         if (next === undefined) return; // つながらないときは、閉じたまま次を待つ
-        if (!next || !live(next, Date.now()) || !closesThisPage(next, location.pathname)) { clearInterval(timer); location.reload(); }
+        var still = list(next).some(function (x) { return live(x, Date.now()) && closesThisPage(x, location.pathname); });
+        if (!still) { clearInterval(timer); location.reload(); }
       });
     }, RECHECK_MS);
   }
 
-  function show(m) {
-    var path = location.pathname;
-    if (!live(m, Date.now())) return;
-    if (closesThisPage(m, path) && !skipping()) { close(m); return; }
-    if (!forThisPage(m, path) || (!m.message)) return;
-    try { if (sessionStorage.getItem(CLOSED_KEY) === String(ms(m.updatedAt) || m.message)) return; } catch (e) { /* 出す */ }
-    if (document.querySelector(".skm")) return;
-    document.body.insertBefore(render(m, true), document.body.firstChild);
+  function show(data) {
+    var path = location.pathname, now = Date.now();
+    var items = list(data).filter(function (m) { return live(m, now); });
+    var closing = skipping() ? null : items.filter(function (m) { return closesThisPage(m, path); })[0];
+    if (closing) { close(closing); return; }
+    var gone = dismissed();
+    var banners = items.filter(function (m) { return m.message && forThisPage(m, path) && gone.indexOf(key(m)) < 0; });
+    if (!banners.length || document.querySelector(".skm")) return;
+    var frag = document.createDocumentFragment();
+    banners.forEach(function (m) { frag.appendChild(render(m, true)); });
+    document.body.insertBefore(frag, document.body.firstChild);
   }
 
-  window.SKMaintenance = { render: render, renderClosed: renderClosed, live: live, SERVICE_PATHS: SERVICE_PATHS };
+  window.SKMaintenance = { render: render, renderClosed: renderClosed, live: live, list: list, SERVICE_PATHS: SERVICE_PATHS };
   var me = document.currentScript;
   if (me && me.hasAttribute("data-manual")) return;
   // LINE のミニアプリ・埋め込みでは出さない
