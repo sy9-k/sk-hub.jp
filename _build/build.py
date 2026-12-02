@@ -44,6 +44,7 @@ pages = [
     ("nagi.html", "products/nagi/index.html", "Nagi | SK", "集中と休憩をくり返して、勉強や作業の時間を記録する集中タイマー「Nagi」。1 日の目標と連続日数、端末のあいだの同期。", False, True),
     ("office.html", "products/office/index.html", "SK Hub Office | SK", "文書の「Doc」・表計算の「Sheet」・スライドの「Slide」を、ブラウザだけで使える「SK Hub Office」（開発中）。Office の形式での書き出し、端末のあいだの同期。", False, True),
     ("study.html", "products/study/index.html", "SK Study | SK", "単語カード・4 択・書き取りで、英語・韓国語・中国語や自分で作った単語帳を覚える学習アプリ「SK Study」（招待制）。プリントと小テスト・クラス・端末のあいだの同期。", False, True),
+    ("plus.html", "plus/index.html", "SK+ | SK", "SK のプロダクトをもっと便利に使えるようにする有料のプラン「SK+」の予告ページ（準備中）。考えていること・無料のまま使えるもの・よくある質問。", False, True),
     ("hub-account.html", "sk-hub-systems/account/index.html", "SK Hub Systems アカウント | SK", "SK のサービスを、いつもの Google アカウントひとつで。使えるサービス、端末のあいだの同期、保存する情報、データのダウンロードと削除について。", False, True),
     ("account.html", "account/index.html", "SK Hub Systems アカウント | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, True),
     ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Systems アカウント）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
@@ -134,6 +135,15 @@ EXTRA = {
         '  <script>(function(){var d=document.documentElement;d.classList.add("of-js");setTimeout(function(){if(!window.__ofReady)d.classList.remove("of-js");},3000);})();</script>\n'
         '  <script src="/products/office/office.js" defer></script>\n',
         "of-page",
+    ),
+    # SK+ の予告ページ（黒と金。このページだけは暗い色で出す。/plus/plus.css・plus.js）
+    # 出てくる動きがちらつかないよう、先に印をつける（plus.js が読めなかったら 3 秒で外して、ふつうに見せる）
+    "plus.html": (
+        '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap"></script>\n'
+        '  <link rel="stylesheet" href="/plus/plus.css">\n'
+        '  <script>(function(){var d=document.documentElement;d.setAttribute("data-theme","dark");new MutationObserver(function(){if(d.getAttribute("data-theme")!=="dark")d.setAttribute("data-theme","dark");}).observe(d,{attributes:true,attributeFilter:["data-theme"]});d.classList.add("px-js");setTimeout(function(){if(!window.__pxReady)d.classList.remove("px-js");},3000);})();</script>\n'
+        '  <script src="/plus/plus.js" defer></script>\n',
+        "px-page",
     ),
     "study.html": ('  <link rel="stylesheet" href="/products/study/study.css">\n', None),
     "about.html": ('  <link rel="stylesheet" href="/about/about.css">\n  <script src="/about/about.js" defer></script>\n', None),

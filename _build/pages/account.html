@@ -177,6 +177,7 @@
               <a href="#security" data-acct-nav="security">サインインとセキュリティ</a>
               <a href="#notices" data-acct-nav="notices">お知らせ<span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
               <a href="#services" data-acct-nav="services">サービス</a>
+              <a href="#plan" data-acct-nav="plan">プラン</a>
               <a href="#settings" data-acct-nav="settings">設定</a>
               <a href="#privacy" data-acct-nav="privacy">プライバシー</a>
               <a href="#developer" data-acct-nav="developer" data-acct-dev hidden>開発者</a>
@@ -197,6 +198,11 @@
                 <a class="acct-tile" href="#services">
                   <span class="acct-tile-title">サービス</span>
                   <span class="acct-tile-value" data-acct-ov-services>-</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="#plan">
+                  <span class="acct-tile-title">プラン</span>
+                  <span class="acct-tile-value" data-acct-ov-plan>確認中…</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <a class="acct-tile" href="#settings">
@@ -352,6 +358,28 @@
                   <span class="tile-ico ti-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>
                   <span class="acct-tile-title">これからのサービス</span>
                   <span class="acct-tile-value">新しいサービスも、このアカウントで使えるようになります。</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- プラン: SK+・先生プランの状態（assets/hub/plan.js が hub_entitlements を読む。いまは管理者が手動で付けたものだけ） -->
+            <section class="acct-section" data-acct-section="plan" aria-labelledby="acct-h-plan" hidden>
+              <h2 class="acct-section-title" id="acct-h-plan">プラン</h2>
+              <p class="acct-section-lead">このアカウントのプランです。SK+ は準備中で、お申し込みはまだできません。</p>
+              <div class="acct-plan" data-acct-plan-card data-state="none">
+                <div class="acct-plan-top">
+                  <span class="acct-plan-mark">SK<b>+</b></span>
+                  <span class="acct-plan-badge" data-acct-plan-plus>確認中…</span>
+                </div>
+                <p class="acct-plan-name">SK+ メンバーシップ</p>
+                <p class="acct-plan-note" data-acct-plan-plus-note></p>
+                <a class="acct-plan-link" href="/plus/">SK+ について見る<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+              </div>
+              <div class="acct-tiles">
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">先生プラン</span>
+                  <span class="acct-tile-value" data-acct-plan-teacher>確認中…</span>
+                  <span class="acct-tile-note" data-acct-plan-teacher-note></span>
                 </div>
               </div>
             </section>
