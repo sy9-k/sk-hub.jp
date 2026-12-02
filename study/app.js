@@ -36,6 +36,7 @@ import * as records from "./records.js";
 import { printSection, renderPrint } from "./print.js";
 import { renderMaker } from "./maker.js";
 import { createKeyboard, KEYBOARD_LANGS } from "./keyboard.js";
+import { askJudgement, MAX_ITEMS } from "./judge.js";
 import { classSection, renderClass, renderTask, reportProgress, openJoinDialog, openOrgJoinDialog, renderOrgStudent, GROUPS } from "./classroom.js";
 // 未送信の記録を送る flushUnsent は、classroom.js に用意があるときだけ使う（名前で import すると、
 // まだ無いあいだはモジュールの読み込みごと失敗して画面が止まるため、まとめて受け取って有無を見る）
@@ -1554,7 +1555,10 @@ function runSession(cfg) {
     judge.className = "judge";
     if (pending !== null) {
       const { item, retry } = queue[pos];
-      if (!classTest) store.recordAnswer(item.set.id, item.word.w, pending); // クラスの小テストは、記憶の記録に混ぜない（結果が見えてしまうため）
+      if (!classTest) { // クラスの小テストは、記憶の記録に混ぜない（結果が見えてしまうため）
+        const meta = mode === "card" || !curQn ? {} : { type: curQn.type === "write" ? "w" : "c", dir: curQn.dir === "bw" ? "b" : "f" };
+        store.recordAnswer(item.set.id, item.word.w, pending, meta);
+      }
       if (editing >= 0 || !firstTry.has(keyOf(item))) firstTry.set(keyOf(item), { item, ok: pending, qn: curQn, given });
       // まちがえたら、少しあとにもう一度（学習のときだけ）
       if (!pending && mode === "learn" && retry < RETRY_MAX) {
@@ -1780,8 +1784,24 @@ function runSession(cfg) {
   }
 
   // ---- 結果 ----
+  // 学習が終わったら、答えた単語の覚えぐあいを AI にまとめて判定してもらう（SK 認定・クラスの課題・カードは対象外。使えなければルールのまま）
+  function judgeSession() {
+    if (classTest || mode === "card") return;
+    const targets = [...firstTry.values()].map((r) => r.item).filter((it) => !["class", "sk"].includes(it.set.source)).slice(0, MAX_ITEMS);
+    const items = targets.map((it, id) => {
+      const rec = store.progressOf(it.set.id)[it.word.w];
+      return rec && rec.h ? { id, w: it.word.w, m: it.word.m, lang: it.set.lang, h: rec.h, ok: rec.ok || 0, ng: rec.ng || 0 } : null;
+    }).filter(Boolean);
+    if (!items.length) return;
+    askJudgement(items).then((map) => {
+      if (!map) return;
+      for (const [id, v] of map) store.applyJudgement(targets[id].set.id, targets[id].word.w, v.state, v.days);
+    });
+  }
+
   function finish() {
     keyHandler = null;
+    judgeSession();
     if (isTest) { if (classTest) showReview(); else finishTest(); return; }
     // クラスの単語帳の課題なら、進み具合を先生に送る
     const classSets = new Set(cfg.items.map((it) => it.set).filter((x) => x.source === "class"));

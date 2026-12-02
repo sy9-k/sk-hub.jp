@@ -20,7 +20,7 @@ const CLASS_SETS_KEY = "sk_study_class_sets";
 
 // 箱ごとの、次に出すまでの日数
 const INTERVALS = [0, 1, 2, 4, 7, 15, 30];
-export const MASTERED_BOX = 4; // この箱まで来たら「覚えた」
+export const MASTERED_BOX = 3; // この箱まで来たら「覚えた」
 
 export const LANGS = {
   en: { name: tx("英語"), speech: "en-US", reading: tx("発音（任意）") },
@@ -213,15 +213,19 @@ export function setStats(set) {
 }
 
 // 答えを記録する。ok = 正解か
-//   その日にもう出し終えた単語（due が明日以降）は、正解しても箱を上げない（同じ日に何度も答えて「覚えた」にならないように）
-export function recordAnswer(setId, word, ok) {
+//   その日にもう出し終えた単語（due が明日以降）は、箱 2 までは同じ日の正解でも上がる（すぐ手応えが出るように）。箱 2 から先は、日をあけないと上がらない（同じ日に何度も答えて「覚えた」にならないように）
+//   meta = { type: "c"（4 択・カード）|"w"（書き取り）, dir: "f"（外国語 → 日本語）|"b"（日本語 → 外国語）}。直近の答え方として残し、学習が終わったときの AI の判定に使う
+//   ここでは、まずルールで箱を動かす（オフラインや AI が使えないときも、これで進む）。AI の判定は applyJudgement() が上書きする
+export function recordAnswer(setId, word, ok, meta = {}) {
   const progress = read(K(PROGRESS_KEY), {});
   const p = progress[setId] || (progress[setId] = {});
   const today = dayNumber();
   const rec = p[word] || { b: 0, due: today, ok: 0, ng: 0 };
+  // 直近の答え方（古い順・8 件まで）。AI が「ほんとうに覚えたか」を見るのに使う
+  rec.h = [...(rec.h || []), [ok ? 1 : 0, meta.type === "w" ? "w" : "c", meta.dir === "b" ? "b" : "f"]].slice(-8);
   if (ok) {
     rec.ok++;
-    if (!p[word] || rec.due <= today) {
+    if (!p[word] || rec.due <= today || rec.b < 2) {
       rec.b = Math.min(rec.b + 1, INTERVALS.length - 1);
       rec.due = today + INTERVALS[rec.b];
     }
@@ -243,6 +247,22 @@ export function recordAnswer(setId, word, ok) {
   write(K(DAYS_KEY), days);
   recordsChanged();
   return rec;
+}
+
+// AI の判定を反映する。state: new / weak / learning / mastered、days: 次に出すまでの日数（今日から）。決まった範囲におさめる
+const STATE_BOX = { new: 0, weak: 0, learning: 1, mastered: MASTERED_BOX };
+export function applyJudgement(setId, word, state, days) {
+  const progress = read(K(PROGRESS_KEY), {});
+  const rec = progress[setId] && progress[setId][word];
+  if (!rec || !(state in STATE_BOX)) return false;
+  const d = Math.max(0, Math.min(60, Math.round(Number(days)) || 0));
+  rec.b = state === "learning" && d >= 2 ? 2 : STATE_BOX[state];
+  if (state === "mastered" && d >= 15) rec.b = 5;
+  rec.due = dayNumber() + (state === "weak" || state === "new" ? Math.min(d, 1) : state === "mastered" ? Math.max(d, 2) : Math.max(d, 1));
+  rec.ai = dayNumber();
+  write(K(PROGRESS_KEY), progress);
+  recordsChanged();
+  return true;
 }
 
 // 今日の復習（due が今日以前の単語）。[{ set, word }]
