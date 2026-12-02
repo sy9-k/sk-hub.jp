@@ -1,0 +1,27 @@
+/* SK Study・Y-FILTER. のプランのページ（/plans/study/・/plans/y-filter/。_build/pages/plans-*.html）
+   それぞれのプロダクトのページの見た目（Y-FILTER. は yf.css、SK Study は study.css）に合わせる。ここにあるのは、プランのカードと FAQ だけ。
+   色は Y-FILTER. の変数（--yf-*）があればそれを、なければサイトの変数を使う */
+.pl-group { padding: 8px 0 56px; }
+.pl-gap { margin-top: 56px; }
+.pl-plans { display: grid; gap: 16px; margin-top: 32px; align-items: stretch; }
+.pl-plans--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pl-plans--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-plan { position: relative; display: flex; flex-direction: column; padding: 28px 26px 30px; border-radius: 20px; background: var(--yf-ink-2, var(--surface, #fff)); border: 1px solid var(--yf-line-strong, var(--line, #e1e4e9)); text-align: left; }
+.pl-plan--main { border-color: var(--yf-accent, var(--accent, #2563eb)); box-shadow: 0 0 0 1px var(--yf-accent, var(--accent, #2563eb)); }
+.pl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pl-head h3 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.pl-badge { padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--yf-accent, var(--accent, #2563eb)); color: var(--yf-accent-ink, #fff); }
+.pl-price { margin: 12px 0 0; font-size: 15px; font-weight: 700; color: var(--yf-accent-text, var(--accent, #2563eb)); }
+.pl-desc { margin: 8px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--yf-line, var(--line, #e1e4e9)); font-size: 14.5px; line-height: 1.7; color: var(--yf-muted, var(--muted, #5a6371)); }
+.pl-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+.pl-list li { position: relative; padding-left: 26px; font-size: 14.5px; line-height: 1.6; }
+.pl-list li::before { content: ""; position: absolute; left: 2px; top: .45em; width: 11px; height: 6px; border-left: 2px solid var(--yf-accent-text, var(--accent, #2563eb)); border-bottom: 2px solid var(--yf-accent-text, var(--accent, #2563eb)); transform: rotate(-45deg); }
+.pl-note { margin-bottom: 40px; padding: 18px 22px; border-radius: 16px; background: var(--surface-2, rgba(127, 127, 127, .08)); border: 1px solid var(--line, #e1e4e9); }
+.pl-note strong { display: block; margin-bottom: 4px; }
+.pl-note p { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--muted, #5a6371); }
+.pl-faq { display: grid; gap: 10px; margin-top: 24px; max-width: 760px; text-align: left; }
+.pl-faq details { padding: 16px 20px; border-radius: 14px; background: var(--yf-ink-2, var(--surface, #fff)); border: 1px solid var(--yf-line-strong, var(--line, #e1e4e9)); }
+.pl-faq summary { cursor: pointer; font-weight: 700; }
+.pl-faq p { margin: 10px 0 0; font-size: 14.5px; line-height: 1.75; color: var(--yf-muted, var(--muted, #5a6371)); }
+.yf-hero--plans { grid-template-columns: 1fr; padding-bottom: 40px; }
+@media (max-width: 860px) { .pl-plans--2, .pl-plans--3 { grid-template-columns: 1fr; } }

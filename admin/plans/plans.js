@@ -1,4 +1,4 @@
-// プランの付与（/plans/）。SK+・先生プランを、アカウントに手動で付けたり外したりする（決済はまだつながっていない）
+// プランの付与（/plans/）。SK+・For Teachersを、アカウントに手動で付けたり外したりする（決済はまだつながっていない）
 //   hub_entitlements/{UID} = { plans: { plus?, teacher? }, flags: [...], updatedAt }（形と判定は assets/hub/plan-core.js）
 //   権限は y-filter リポジトリの systems/firestore.rules（本人は読むだけ。書けるのは開発者だけ）
 //   ?uid=… で開くと、そのアカウントをすぐに出す

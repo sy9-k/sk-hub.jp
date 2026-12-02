@@ -641,7 +641,7 @@ function noticeItem(user, n) {
 
 // ---------- 概要 ----------
 
-// プラン（SK+・先生プラン）。hub_entitlements を assets/hub/plan.js で読む。読めなかったときは Free として出さず、確認できなかったと出す
+// プラン（SK+・For Teachers）。hub_entitlements を assets/hub/plan.js で読む。読めなかったときは Free として出さず、確認できなかったと出す
 const PLAN_STATE = {
   none: "ご利用中ではありません", active: "ご利用中です", ending: "ご利用中です（解約の予約済み）", grace: "ご利用中です（お支払いの確認待ち）", expired: "期限が切れました"
 };
@@ -660,7 +660,7 @@ async function renderPlan(user) {
       const until = p.until ? t("{date} まで", { date: formatDate(new Date(p.until)) }) : p.status === "none" ? "" : t("期限なし");
       set(key, t(PLAN_STATE[p.status]), until);
     });
-    $("[data-acct-ov-plan]").textContent = plan.plus ? t("SK+ をご利用中です") : plan.teacher ? t("先生プランをご利用中です") : t("無料プラン（Free）");
+    $("[data-acct-ov-plan]").textContent = plan.plus ? t("SK+ をご利用中です") : plan.teacher ? t("For Teachersをご利用中です") : t("無料プラン（Free）");
   } catch (err) {
     ["plus", "teacher"].forEach((key) => set(key, t("確認できませんでした")));
     $("[data-acct-ov-plan]").textContent = t("確認できませんでした");

@@ -1,4 +1,4 @@
-// SK+ / 先生プランの判定（「このアカウントは使えるか」を、どのサービス・Worker でも同じ方法で決める）
+// SK+ / For Teachersの判定（「このアカウントは使えるか」を、どのサービス・Worker でも同じ方法で決める）
 //   ・このファイルは import を持たない純粋なコード。ブラウザ（assets/hub/plan.js）と Worker（wrangler が束ねる）の両方から読む
 //   ・読むのは hub_entitlements/{uid} だけ。決済の中身は見ない（設計: _sk-plus-foundation.md）
 //
@@ -15,7 +15,7 @@
 //   tiers があるプランは、段階（低い → 高い）を持つ。付与のときに段階を選び、判定は「この段階以上」で行う
 export const PLANS = {
   plus: { name: "SK+" },
-  teacher: { name: "先生プラン" },
+  teacher: { name: "For Teachers" },
   yfilter: { name: "Y-FILTER.", tiers: { professional: "For Professional", max: "For Max" } }
 };
 const TIER_ORDER = { yfilter: ["professional", "max"] };

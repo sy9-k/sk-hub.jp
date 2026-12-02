@@ -9,7 +9,7 @@
   <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
   <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
   <title>Y-FILTER. のプラン | SK</title>
-  <meta name="description" content="Y-FILTER. の有料プランの予告ページ（準備中）。Free・For Professional・For Max で、使えるものの案。">
+  <meta name="description" content="Y-FILTER. の有料プランの予告ページ（準備中）。個人・家庭向けと、会社・学校向けのプランの案。">
   <meta name="theme-color" content="#ffffff" data-theme-color>
   <link rel="canonical" href="https://sk-hub.jp/plans/y-filter/">
   <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
@@ -17,7 +17,7 @@
   <meta property="og:site_name" content="SK">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:title" content="Y-FILTER. のプラン | SK">
-  <meta property="og:description" content="Y-FILTER. の有料プランの予告ページ（準備中）。Free・For Professional・For Max で、使えるものの案。">
+  <meta property="og:description" content="Y-FILTER. の有料プランの予告ページ（準備中）。個人・家庭向けと、会社・学校向けのプランの案。">
   <meta property="og:url" content="https://sk-hub.jp/plans/y-filter/">
   <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -28,12 +28,11 @@
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap"></script>
-  <link rel="stylesheet" href="/plus/plus.css">
-  <script>(function(){var d=document.documentElement;d.setAttribute("data-theme","dark");new MutationObserver(function(){if(d.getAttribute("data-theme")!=="dark")d.setAttribute("data-theme","dark");}).observe(d,{attributes:true,attributeFilter:["data-theme"]});d.classList.add("px-js");setTimeout(function(){if(!window.__pxReady)d.classList.remove("px-js");},3000);})();</script>
-  <script src="/plus/plus.js" defer></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+JP:wght@900&display=swap"></script>
+  <link rel="stylesheet" href="/products/y-filter/yf.css">
+  <link rel="stylesheet" href="/plans/plans.css">
 </head>
-<body class="px-page">
+<body class="yf-page">
   <a class="skip" href="#main">本文へ移動</a>
   <header class="site-header">
     <a class="hd-logo" href="/" aria-label="ホーム">
@@ -51,122 +50,97 @@
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
   <main id="main">
-    <!-- Y-FILTER. の有料プランの予告ページ（準備中）。見た目は /plus/plus.css（px-）。内容のもとは _subscription-design.md。料金は決まっていないので書かない -->
-    <section class="px-hero">
-      <div class="wrap px-hero-inner">
-        <div class="px-hero-text">
-          <p class="px-tag"><i aria-hidden="true"></i><span>準備中</span></p>
-          <h1 class="px-title">
-            <span class="px-gold-text">Y-FILTER.</span>
-            <span class="px-sub"><span>安心を、</span><span>もう少し手厚く。</span></span>
-          </h1>
-          <p class="px-lead">Y-FILTER. に、家庭で使う人のための有料のプランを考えています。拡張機能は無料のままで、ログインして有料の機能を使う形です。いまは準備中で、まだ申し込めません。</p>
-          <div class="btn-row">
-            <a class="px-btn px-btn--gold" href="#plans">プランを見る</a>
-            <a class="px-btn px-btn--line" href="/plus/">SK+ について</a>
+    <div class="yf">
+      <div class="wrap">
+        <section class="yf-hero yf-hero--plans">
+          <div>
+            <div class="yf-top">
+              <div class="yf-wordmark"><img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="34" height="34"><span>Y-FILTER<b>.</b></span></div>
+              <span class="yf-tag">準備中</span>
+            </div>
+            <div class="yf-eyebrow">Plans</div>
+            <h1><span class="nb">家庭にも、学校にも、</span><br><span class="nb"><em>ちょうどいい</em></span><span class="nb">プランを。</span></h1>
+            <p class="yf-lead">Y-FILTER. は、拡張機能を無料で配り、SK アカウントにログインして有料の機能を使う形を考えています。個人・家庭向けと、会社・学校向けのプランを用意する予定です。</p>
+            <div class="yf-cta">
+              <a class="yf-btn yf-btn-accent" href="#personal">個人・家庭向け</a>
+              <a class="yf-btn yf-btn-line" href="#business">会社・学校向け</a>
+            </div>
           </div>
-        </div>
-        <div class="px-stage" aria-hidden="true">
-          <div class="px-orbit"><i></i><i></i></div>
-          <div class="px-card" data-px-card>
-            <div class="px-card-top"><span>SK HUB</span><span class="px-chip"></span></div>
-            <div class="px-card-mark px-gold-text">YF</div>
-            <div class="px-card-bottom"><span>PLANS</span><b>COMING SOON</b></div>
-          </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <div class="wrap">
-      <div class="px-note" role="note" data-px-reveal>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.1"/></svg>
-        <div>
-          <strong>Y-FILTER. のプランは準備中です</strong>
-          <p>内容・料金・始める時期は、まだ決まっていません。このページに書いてあることは、これから変わることがあります。始めるときは、このページとアップデートでお知らせします。</p>
+        <div class="yf-notice" role="note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <div>
+            <strong>プランは準備中です</strong>
+            <p>内容・料金・始める時期は、まだ決まっていません。このページに書いてあることは、これから変わることがあります。安全に関わる基本のブロックは、無料のまま使えます。Y-FILTER. のプランは、SK+ とは別です。</p>
+          </div>
         </div>
+
+        <div id="personal"></div>
+        <section class="pl-group">
+          <div class="yf-label">Personal</div>
+          <h2 class="yf-h2">個人・家庭向け</h2>
+          <p class="yf-sub">家庭で使う人のためのプランです。月と年で選べる形を考えています。</p>
+          <div class="pl-plans pl-plans--3">
+          <article class="pl-plan">
+            <div class="pl-head"><h3>Free</h3></div>
+            <p class="pl-price">無料</p>
+            <p class="pl-desc">まず試したい人のためのプラン。</p>
+            <ul class="pl-list"><li>有害サイトのブロック（基本のリスト）</li><li>1 台での利用時間の制限</li><li>端末のパスコードでの設定変更</li><li>子ども・端末は 1 台</li></ul>
+          </article>
+          <article class="pl-plan pl-plan--main">
+            <div class="pl-head"><h3>For Professional</h3><span class="pl-badge">おすすめ</span></div>
+            <p class="pl-price">料金は準備中です</p>
+            <p class="pl-desc">個人・家庭のためのプラン。家庭でも使えます。</p>
+            <ul class="pl-list"><li>追加のブロックのリスト、自分でのカテゴリ設定</li><li>曜日・時間帯のルール、端末ごとの設定</li><li>離れた場所からの設定変更と通知</li><li>週ごとの利用レポート</li><li>子ども 3 人・端末 5 台まで</li></ul>
+          </article>
+          <article class="pl-plan">
+            <div class="pl-head"><h3>For Max</h3></div>
+            <p class="pl-price">料金は準備中です</p>
+            <p class="pl-desc">子どもや端末が多い家庭のためのプラン。</p>
+            <ul class="pl-list"><li>Professional のすべての機能</li><li>詳細な利用レポート（サイト別・時間帯別）</li><li>優先サポート、新機能の先行利用</li><li>子ども 10 人・端末 20 台まで</li></ul>
+          </article>
+          </div>
+        </section>
+
+        <div id="business"></div>
+        <section class="pl-group">
+          <div class="yf-label">For teams</div>
+          <h2 class="yf-h2">会社・学校向け</h2>
+          <p class="yf-sub">グループや学校で使うためのプランです。席数やライセンス数に合わせて、お問い合わせで個別にご案内します。</p>
+          <div class="pl-plans pl-plans--2">
+          <article class="pl-plan">
+            <div class="pl-head"><h3>For Workspace</h3></div>
+            <p class="pl-price">お問い合わせください</p>
+            <p class="pl-desc">会社・塾・学童などのグループ向け。</p>
+            <ul class="pl-list"><li>グループ・席ごとの設定</li><li>管理コンソール、一括設定</li><li>強制インストール（Chrome の管理ポリシー）</li><li>監査ログ</li><li>席数ごとの年間契約（請求書払い）</li></ul>
+          </article>
+          <article class="pl-plan">
+            <div class="pl-head"><h3>For Education</h3></div>
+            <p class="pl-price">お問い合わせください</p>
+            <p class="pl-desc">学校・教育委員会向け。</p>
+            <ul class="pl-list"><li>クラス・学年・学校ごとの設定</li><li>Workspace のすべての機能</li><li>SK Study のクラスとの連携</li><li>生徒・先生ごとの年間ライセンス（請求書払い）</li></ul>
+          </article>
+          </div>
+        </section>
+
+        <section class="pl-group">
+          <div class="yf-label">FAQ</div>
+          <h2 class="yf-h2">気になること</h2>
+          <div class="pl-faq"><details><summary>いつ始まりますか？</summary><p>まだ決まっていません。準備ができたら、このページとアップデートでお知らせします。</p></details><details><summary>SK+ に入れば使えますか？</summary><p>いいえ。Y-FILTER. のプランは、SK+ とは別です。</p></details><details><summary>安全のための基本のブロックも有料ですか？</summary><p>いいえ。安全に関わる基本のブロックは、無料のまま使えます。</p></details><details><summary>子どもの情報はどうなりますか？</summary><p>利用レポートで何を保存し、だれが見られ、いつ消えるかは、始める前にプライバシーポリシーに書きます。</p></details></div>
+        </section>
+
+        <section class="yf-final">
+          <img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="64" height="64">
+          <h2>会社・学校でのご利用は、お気軽にご相談ください。</h2>
+          <p>Y-FILTER. の機能そのものは、プロダクトのページで紹介しています。</p>
+          <div class="yf-cta">
+            <a class="yf-btn yf-btn-accent" href="https://support.sk-hub.jp/contact/?product=y-filter">お問い合わせ</a>
+            <a class="yf-btn yf-btn-line" href="/products/y-filter/">Y-FILTER. について</a>
+          </div>
+        </section>
       </div>
     </div>
-
-    <section class="px-statement-wrap">
-      <div class="wrap">
-        <p class="px-statement" data-px-statement><span>基本のブロックは、</span><span>ずっと無料のまま。</span><span>そのうえで、</span><span class="g">家庭にもう一段の安心を。</span></p>
-      </div>
-    </section>
-
-    <section class="section" id="plans">
-      <div class="wrap">
-        <div class="section-head" data-px-reveal>
-          <span class="eyebrow">Plans</span>
-          <h2>プランの案</h2>
-          <p>内容は検討中で、料金はまだ決まっていません。</p>
-        </div>
-        <div class="px-plans">
-          <article class="px-plan" data-px-reveal>
-            <p class="px-plan-name">Free</p>
-            <p class="px-plan-price">無料</p>
-            <p class="px-plan-desc">まず試したい人のためのプラン。</p>
-            <ul>
-              <li>有害サイトのブロック（基本のリスト）</li>
-              <li>1 台での利用時間の制限</li>
-              <li>端末のパスコードでの設定変更</li>
-              <li>子ども・端末は 1 台</li>
-            </ul>
-          </article>
-          <article class="px-plan px-plan--main" data-px-reveal style="--d:0.08s">
-            <p class="px-plan-badge">おすすめ</p>
-            <p class="px-plan-name px-gold-text">For Professional</p>
-            <p class="px-plan-price">料金は準備中です</p>
-            <p class="px-plan-desc">個人・家庭のためのプラン（家庭でも使えます）。</p>
-            <ul>
-              <li>追加のブロックのリスト、自分でのカテゴリ設定</li>
-              <li>曜日・時間帯のルール、端末ごとの設定</li>
-              <li>離れた場所からの設定変更と通知</li>
-              <li>週ごとの利用レポート</li>
-              <li>子ども 3 人・端末 5 台まで</li>
-            </ul>
-          </article>
-          <article class="px-plan" data-px-reveal style="--d:0.16s">
-            <p class="px-plan-name">For Max</p>
-            <p class="px-plan-price">料金は準備中です</p>
-            <p class="px-plan-desc">子どもや端末が多い家庭のためのプラン。</p>
-            <ul>
-              <li>Professional のすべての機能</li>
-              <li>詳細な利用レポート（サイト別・時間帯別）</li>
-              <li>優先サポート、新機能の先行利用</li>
-              <li>子ども 10 人・端末 20 台まで</li>
-            </ul>
-          </article>
-        </div>
-        <p class="px-plans-note">会社・塾・学童向けのプラン（For Workspace）と、学校・教育委員会向けのプラン（For Education）は、お問い合わせで別に考えています。</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head" data-px-reveal>
-          <span class="eyebrow">よくある質問</span>
-          <h2>気になること</h2>
-        </div>
-        <div class="px-faq" data-px-reveal>
-          <details>
-            <summary>いつ始まりますか？</summary>
-            <p>まだ決まっていません。準備ができたら、このページとアップデートでお知らせします。</p>
-          </details>
-          <details>
-            <summary>SK+ に入れば使えますか？</summary>
-            <p>いいえ。Y-FILTER. のプランは、SK+ とは別です。</p>
-          </details>
-          <details>
-            <summary>安全のための基本のブロックも有料ですか？</summary>
-            <p>いいえ。安全に関わる基本のブロックは、無料のまま使えます。</p>
-          </details>
-          <details>
-            <summary>子どもの情報はどうなりますか？</summary>
-            <p>利用レポートで何を保存し、だれが見られ、いつ消えるかは、始める前にプライバシーポリシーに書きます。</p>
-          </details>
-        </div>
-      </div>
-    </section>
   </main>
 
   <footer class="site-footer">

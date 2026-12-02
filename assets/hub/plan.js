@@ -1,4 +1,4 @@
-// SK+ / 先生プランの判定（ブラウザ用）。各サービスのページから、こう使う:
+// SK+ / For Teachersの判定（ブラウザ用）。各サービスのページから、こう使う:
 //   import { canUse, myPlan } from "/assets/hub/plan.js";
 //   const r = await canUse(user, "study.voice");   // { ok, reason }  reason: plan / region / invite / unknown-feature
 //   if (!r.ok && r.reason === "plan") …「SK+ の機能です」の案内を出す
