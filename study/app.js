@@ -37,8 +37,14 @@ import { printSection, renderPrint } from "./print.js";
 import { renderMaker } from "./maker.js";
 import { createKeyboard, KEYBOARD_LANGS } from "./keyboard.js";
 import { askJudgement, MAX_ITEMS } from "./judge.js";
-import { classSection, renderClass, renderTask, reportProgress, flushUnsent, openJoinDialog, openOrgJoinDialog, renderOrgStudent, GROUPS } from "./classroom.js";
+import { classSection, renderClass, renderTask, reportProgress, openJoinDialog, openOrgJoinDialog, renderOrgStudent, GROUPS } from "./classroom.js";
+// 未送信の記録を送る flushUnsent は、classroom.js に用意があるときだけ使う（名前で import すると、
+// まだ無いあいだはモジュールの読み込みごと失敗して画面が止まるため、まとめて受け取って有無を見る）
+import * as classroomMod from "./classroom.js";
 import { renderTeach, openStaffCodeDialog } from "./teach.js";
+
+// flushUnsent があれば実行し、無ければ何もしない（失敗しても画面は止めない）
+const flushUnsentIfAny = () => Promise.resolve(classroomMod.flushUnsent?.()).catch(() => {});
 
 const app = document.getElementById("app");
 const toastEl = document.getElementById("toast");
@@ -2204,7 +2210,7 @@ if ("serviceWorker" in navigator) {
   route();
   if (s.status === "ready" && !cloud.activeClass() && !tutorialDone()) openTutorial();
   records.sync().then((changed) => { if (changed) route(); }); // オンラインの記録を合わせる
-  if (s.status === "ready") flushUnsent().catch(() => {});
+  if (s.status === "ready") flushUnsentIfAny();
 })();
 
 // オフラインで学習してオンラインに戻ったら、記録と進み具合・提出を送る
@@ -2218,6 +2224,6 @@ window.addEventListener("online", async () => {
       drawDrawer();
     }
     records.sync().catch(() => {});
-    await flushUnsent();
+    await flushUnsentIfAny();
   } catch (e) { /* 次の機会に */ }
 });
