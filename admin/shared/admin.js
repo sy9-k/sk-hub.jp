@@ -262,7 +262,7 @@ function buildShell(page) {
   const main = $("[data-ad-ready]");
   const app = el("div", "ad-app");
   const bar = el("header", "ad-bar");
-  const menu = iconButton("menu", "メニュー", () => app.classList.toggle("is-nav-open"));
+  const menu = iconButton("menu", "メニュー", () => setNav(!app.classList.contains("is-nav-open")));
   menu.classList.add("ad-bar__menu");
   const brand = el("a", "vw-brand m3-state");
   brand.href = "/";
@@ -299,7 +299,51 @@ function buildShell(page) {
     nav.append(a);
   });
   const scrim = el("div", "ad-scrim");
-  scrim.addEventListener("click", () => app.classList.remove("is-nav-open"));
+  const setNav = (open) => {
+    app.classList.toggle("is-nav-open", open);
+    document.documentElement.classList.toggle("ad-lock", open);
+  };
+  scrim.addEventListener("click", () => setNav(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setNav(false); });
+  // 左へスワイプでドロワーを閉じる／画面の左はしから右へスワイプで開く
+  let sx = 0, sy = 0, tracking = false;
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY;
+    tracking = app.classList.contains("is-nav-open") || (sx < 24 && window.innerWidth <= 900);
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0 && app.classList.contains("is-nav-open")) setNav(false);
+    else if (dx > 0 && !app.classList.contains("is-nav-open") && sx < 24 && !app.classList.contains("is-gate")) setNav(true);
+  }, { passive: true });
+
+  // せまい画面の下のタブバー（親指でよく使うページに届く）
+  const tabbar = el("nav", "ad-tabbar");
+  tabbar.setAttribute("aria-label", "よく使うページ");
+  [["dashboard", "ホーム"], ["inbox", "お問い合わせ"], ["accounts", "アカウント"]].forEach(([id, label]) => {
+    const n = NAV.find((x) => x.id === id);
+    const a = el("a", "ad-tabbar__item m3-state");
+    a.href = n.href;
+    if (id === page) a.setAttribute("aria-current", "page");
+    const b = el("span", "ad-nav__badge");
+    b.dataset.adBadge = id;
+    const ic = el("span", "ad-tabbar__icon");
+    ic.append(icon(n.icon), b);
+    a.append(ic, el("span", "ad-tabbar__label", label));
+    tabbar.append(a);
+  });
+  const more = el("button", "ad-tabbar__item m3-state");
+  more.type = "button";
+  const moreIcon = el("span", "ad-tabbar__icon");
+  moreIcon.append(icon("menu"));
+  more.append(moreIcon, el("span", "ad-tabbar__label", "メニュー"));
+  more.addEventListener("click", () => setNav(true));
+  tabbar.append(more);
 
   // ゲート
   const loading = el("div", "ad-gate");
@@ -338,19 +382,19 @@ function buildShell(page) {
   body.append(nav, scrim, loading, signedOut, denied);
   main.replaceWith(app);
   body.append(main);
-  app.append(bar, body);
+  app.append(bar, body, tabbar);
   return { app, body };
 }
 
 function showView(shell, name) {
   $$("[data-ad-view]").forEach((v) => { v.hidden = v.dataset.adView !== name; });
   shell.body.classList.toggle("is-gate", name !== "ready");
+  shell.app.classList.toggle("is-gate", name !== "ready");
   $("[data-ad-signout]").hidden = name !== "ready";
 }
 
 export function setBadge(id, n) {
-  const b = $(`[data-ad-badge="${id}"]`);
-  if (b) b.textContent = n ? (n > 99 ? "99+" : String(n)) : "";
+  $$(`[data-ad-badge="${id}"]`).forEach((b) => { b.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; });
 }
 
 // ページを始める。onReady({ user }) は管理者だと分かったときに呼ばれる（後始末の関数を返せる。ログアウトしたときに呼ぶ）
