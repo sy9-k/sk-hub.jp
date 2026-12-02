@@ -1,11 +1,11 @@
 /* SK Study — 単語学習。SK Material App System Design1 で作る（Material Design 1 がベース）
    形・影・部品は Material Design 1（2014 年）: 紙を影（z-depth）で浮かせ、角は 2px、ボタンは高さ 36px・大文字、入力欄は下線だけ、押したときはインクの波紋
-   配色は SK Material（SK's Blue）と同じ値: 帯・大きなカード=#2563eb、主ボタン・リンク=#004ac6、FAB=tertiary-container、地=surface-container、紙=surface
+   配色は SK Material をもとに、アプリのアイコン（Figma の y-glass）の青に合わせた: 帯・大きなカード=#2568ed、主ボタン・リンク=#103bd7、FAB=tertiary-container、地=surface-container、紙=surface
    正解・記憶済みは good（SK's Matcha の緑）、まちがい・弱点は error。記憶度は 記憶済み=緑・記憶中=黄・弱点=赤・未学習=灰
    学習の画面は問題を大きく、選択肢は下に横いっぱいで並べる（親指で押しやすく）
    ダークモードはサイトの「表示」で選んだものに合わせる（なければ端末の設定）。SK Material のダーク */
 :root {
-  --primary: #004ac6; --on-primary: #ffffff; --primary-container: #acbfff; --on-primary-container: #394c84;
+  --primary: #103bd7; --on-primary: #ffffff; --primary-container: #acbfff; --on-primary-container: #394c84;
   --secondary: #434655; --on-secondary: #ffffff; --secondary-container: #e1e2ed; --on-secondary-container: #191b23;
   --tertiary: #943700; --on-tertiary: #ffffff; --tertiary-container: #bc4800; --on-tertiary-container: #ffede6;
   --error: #ba1a1a; --on-error: #ffffff; --error-container: #ffdad6; --on-error-container: #93000a;
@@ -16,12 +16,12 @@
   --surface-container-lowest: #faf8ff; --surface-container-low: #faf8ff; --surface-container: #f3f3fe;
   --surface-container-high: #e7e7f3; --surface-container-highest: #e1e2ed;
   --on-surface: #191b23; --on-surface-variant: #434655; --outline: #737686; --outline-variant: #c3c6d7;
-  --inverse-surface: #2e3039; --inverse-on-surface: #f0f0fb; --inverse-primary: #b4c5ff;
+  --inverse-surface: #2e3039; --inverse-on-surface: #f0f0fb; --inverse-primary: #a9c6ff;
   /* 上の帯・大きな色のカード */
-  --app-bar: #2563eb; --on-app-bar: #eeefff; --hero: #2563eb; --on-hero: #eeefff;
+  --app-bar: #2568ed; --on-app-bar: #eeefff; --hero: #2568ed; --on-hero: #eeefff;
   --chip: #e1e2ed; --on-chip: #191b23;
   /* 言語の色 */
-  --lang-en: #004ac6; --lang-ko: #c2185b; --lang-zh: #e64a19; --lang-custom: #00796b; --lang-ja: #546e7a;
+  --lang-en: #103bd7; --lang-ko: #c2185b; --lang-zh: #e64a19; --lang-custom: #00796b; --lang-ja: #546e7a;
   --shadow: rgba(0, 0, 0, .2);
   /* z-depth（MD1 の影） */
   --z1: 0 2px 2px 0 rgba(0, 0, 0, .14), 0 3px 1px -2px rgba(0, 0, 0, .12), 0 1px 5px 0 rgba(0, 0, 0, .2);
@@ -38,7 +38,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --primary: #b4c5ff; --on-primary: #002a78; --primary-container: #33467e; --on-primary-container: #a4b6f5;
+    --primary: #a9c6ff; --on-primary: #002a78; --primary-container: #33467e; --on-primary-container: #a4b6f5;
     --secondary: #c3c6d7; --on-secondary: #2e3039; --secondary-container: #32343d; --on-secondary-container: #e1e2ed;
     --tertiary: #ffb596; --on-tertiary: #561f00; --tertiary-container: #bc4800; --on-tertiary-container: #ffede6;
     --error: #ffb4ab; --on-error: #690005; --error-container: #93000a; --on-error-container: #ffdad6;
@@ -50,15 +50,15 @@
     --surface-container-high: #32343d; --surface-container-highest: #3c3e48;
     --on-surface: #e1e2ed; --on-surface-variant: #c3c6d7; --outline: #8d90a0; --outline-variant: #434655;
     --inverse-surface: #e1e2ed; --inverse-on-surface: #2e3039; --inverse-primary: #0053db;
-    --app-bar: #2563eb; --on-app-bar: #eeefff; --hero: #2563eb; --on-hero: #eeefff;
+    --app-bar: #2568ed; --on-app-bar: #eeefff; --hero: #2568ed; --on-hero: #eeefff;
     --chip: #32343d; --on-chip: #e1e2ed;
-    --lang-en: #b4c5ff; --lang-ko: #f48fb1; --lang-zh: #ff8a65; --lang-custom: #4db6ac; --lang-ja: #90a4ae;
+    --lang-en: #a9c6ff; --lang-ko: #f48fb1; --lang-zh: #ff8a65; --lang-custom: #4db6ac; --lang-ja: #90a4ae;
     --shadow: rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --primary: #b4c5ff; --on-primary: #002a78; --primary-container: #33467e; --on-primary-container: #a4b6f5;
+  --primary: #a9c6ff; --on-primary: #002a78; --primary-container: #33467e; --on-primary-container: #a4b6f5;
   --secondary: #c3c6d7; --on-secondary: #2e3039; --secondary-container: #32343d; --on-secondary-container: #e1e2ed;
   --tertiary: #ffb596; --on-tertiary: #561f00; --tertiary-container: #bc4800; --on-tertiary-container: #ffede6;
   --error: #ffb4ab; --on-error: #690005; --error-container: #93000a; --on-error-container: #ffdad6;
@@ -70,9 +70,9 @@
   --surface-container-high: #32343d; --surface-container-highest: #3c3e48;
   --on-surface: #e1e2ed; --on-surface-variant: #c3c6d7; --outline: #8d90a0; --outline-variant: #434655;
   --inverse-surface: #e1e2ed; --inverse-on-surface: #2e3039; --inverse-primary: #0053db;
-  --app-bar: #2563eb; --on-app-bar: #eeefff; --hero: #2563eb; --on-hero: #eeefff;
+  --app-bar: #2568ed; --on-app-bar: #eeefff; --hero: #2568ed; --on-hero: #eeefff;
   --chip: #32343d; --on-chip: #e1e2ed;
-  --lang-en: #b4c5ff; --lang-ko: #f48fb1; --lang-zh: #ff8a65; --lang-custom: #4db6ac; --lang-ja: #90a4ae;
+  --lang-en: #a9c6ff; --lang-ko: #f48fb1; --lang-zh: #ff8a65; --lang-custom: #4db6ac; --lang-ja: #90a4ae;
   --shadow: rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
@@ -147,7 +147,7 @@ body.drawer-open .drawer { transform: none; visibility: visible; transition: tra
   background:
     radial-gradient(circle at 88% 18%, rgba(255, 255, 255, .16) 0 64px, transparent 65px),
     radial-gradient(circle at 62% 120%, rgba(255, 255, 255, .1) 0 96px, transparent 97px),
-    linear-gradient(135deg, #004ac6, #2563eb);
+    linear-gradient(135deg, #103bd7, #2568ed);
 }
 .drawer-avatar {
   display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; object-fit: cover;
@@ -230,7 +230,7 @@ body[data-view="gate"] .page { max-width: none; padding: 0; }
   display: grid; place-items: center; min-height: 100vh; min-height: 100dvh;
   padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
   background:
-    radial-gradient(640px 360px at 90% 0, color-mix(in srgb, #2563eb 14%, transparent), transparent 70%),
+    radial-gradient(640px 360px at 90% 0, color-mix(in srgb, #2568ed 14%, transparent), transparent 70%),
     radial-gradient(560px 320px at 0 100%, color-mix(in srgb, #16a34a 12%, transparent), transparent 70%),
     var(--surface);
 }
@@ -365,7 +365,7 @@ button:disabled::after { display: none; }
 /* 記録（右に縦に 3 つ） */
 .stat-grid { display: grid; grid-template-rows: repeat(3, 1fr); gap: 16px; }
 .stat-card { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 2px; background: var(--surface-container-low); box-shadow: var(--z1); }
-.stat-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: #2563eb; }
+.stat-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: #2568ed; }
 .tone-fire .stat-icon { background: #bc4800; }
 .tone-good .stat-icon { background: #006b2c; }
 .stat-text { display: flex; flex-direction: column; min-width: 0; }
@@ -1475,3 +1475,14 @@ html[data-reduce-motion]::view-transition-group(*), html[data-reduce-motion]::vi
 .pick-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px; cursor: pointer; }
 .pick-row:hover { background: color-mix(in srgb, var(--on-surface) 4%, transparent); }
 .row-btn { border: 0; background: transparent; padding: 0; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
+
+/* はじめてのチュートリアル */
+.tutorial { text-align: center; padding: 8px 0 0; min-height: 190px; }
+.tutorial-icon { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--primary-container, rgba(0, 0, 0, .06)); color: var(--primary); margin-bottom: 12px; }
+.tutorial-icon .ms { font-size: 34px; }
+.tutorial h3 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
+.tutorial p { text-align: left; line-height: 1.7; }
+.tutorial-codes { justify-content: center; margin-top: 12px; }
+.tutorial-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.tutorial-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--outline-variant, #ccc); }
+.tutorial-dot.on { background: var(--primary); }
