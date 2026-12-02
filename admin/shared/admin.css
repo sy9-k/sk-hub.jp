@@ -213,4 +213,51 @@ a.ad-card:hover { background: var(--md-surface-container); }
   .ad-card { padding: 16px; border-radius: 20px; }
   .ad-main { padding-left: max(16px, env(safe-area-inset-left)); }
   .ad-stat { font-size: 34px; }
+  /* 見出しの横のボタンは、指で押しやすいよう横いっぱいに */
+  .ad-head__actions { width: 100%; }
+  .ad-head__actions > * { flex: 1 1 auto; }
+  /* 一覧の右側の操作は、はみ出さないよう下の段へ */
+  .ad-li { flex-wrap: wrap; }
+  .ad-li__text { min-width: min(60%, 12em); }
+  .ad-li__end { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .ad-search { flex-wrap: wrap; }
+  .ad-search .m3-btn { flex: 1 1 100%; }
+  .ad-bars__row { grid-template-columns: 4.5em minmax(0, 1fr) 5.5em; }
+}
+
+/* タップしやすさ（指で操作する画面）。ダブルタップの待ち時間・タップ時の青い枠をなくす */
+.ad-app a, .ad-app button, .ad-app summary, .ad-app label, .ad-app input, .ad-app select, .ad-app textarea { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html.ad-lock { overflow: hidden; }
+@media (pointer: coarse) {
+  .ad-app .m3-btn, .ad-app .text-btn { min-height: 44px; }
+  .ad-app .ad-btn-sm { height: 44px !important; }
+  .ad-app .ad-tree__item { min-height: 44px; }
+  .ad-app .ad-check, .ad-app .ad-switch-row { min-height: 44px; }
+  .ad-app .ad-check input { width: 22px; height: 22px; }
+  .ad-app summary { padding: 10px 0; cursor: pointer; }
+  .ad-app .ad-table td { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* 下のタブバー（せまい画面だけ。ログイン前は出さない） */
+.ad-tabbar { display: none; }
+@media (max-width: 900px) {
+  .ad-tabbar {
+    position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: var(--md-surface-container); box-shadow: 0 -1px 0 var(--md-outline-variant);
+  }
+  .ad-app.is-gate .ad-tabbar, .ad-app.is-nav-open .ad-tabbar { display: none; }
+  .ad-tabbar__item {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 56px; padding: 0; border: 0; background: none;
+    color: var(--md-on-surface-variant); font: inherit; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer;
+  }
+  .ad-tabbar__icon { position: relative; display: grid; place-items: center; width: 64px; height: 32px; border-radius: 16px; }
+  .ad-tabbar__item[aria-current="page"] { color: var(--md-on-surface); }
+  .ad-tabbar__item[aria-current="page"] .ad-tabbar__icon { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+  .ad-tabbar__item[aria-current="page"] .msr { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+  .ad-tabbar__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ad-tabbar .ad-nav__badge { position: absolute; top: -2px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; line-height: 16px; }
+  /* タブバーに隠れないよう、中身の下に余白を足す */
+  .ad-app:not(.is-gate) .ad-main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body.ve-ready .ve-fab { bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
