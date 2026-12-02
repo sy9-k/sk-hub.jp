@@ -273,6 +273,7 @@ DEVELOP_PAGES = {"develop.html", "develop-docs.html"}
 DEV_NAV = (
     '    <a class="hd-item" href="https://sk-hub.jp/">SK</a>\n'
     '    <a class="hd-item" href="/develop/docs/">Document</a>\n'
+    '    <a class="hd-item hd-plus" href="/plus/">SK+</a>\n'
     '    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">Support &amp; Info</a>\n'
     '    '
 )
