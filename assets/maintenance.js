@@ -202,7 +202,7 @@
       location.reload();
     });
     var status = el("a", "skm-closed__status", t("稼働状況を見る"));
-    status.href = "https://sk-hub.online/"; // sk-hub.jp とは別の場所で動くステータスページ
+    status.href = "https://status.sk-hub.jp/"; // sk-hub.jp とは別の場所で動くステータスページ
     actions.appendChild(reload);
     actions.appendChild(status);
     card.appendChild(actions);

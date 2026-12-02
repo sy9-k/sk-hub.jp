@@ -1,6 +1,6 @@
 {
   "id": "/toolbox/countdown/",
-  "name": "Countdown — SK's Toolbox",
+  "name": "Countdown",
   "short_name": "Countdown",
   "description": "誕生日・テスト・旅行など、大事な日まであと何日かを数えるアプリ。この端末に保存されます。",
   "start_url": "/toolbox/countdown/",

@@ -58,7 +58,7 @@
           {
             title: t("あわせて見る"),
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("アップデート"), `${MAIN}/updates/`]
             ]
           }
@@ -77,7 +77,7 @@
           {
             title: t("先に確かめると早いこと"),
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("お知らせ"), `${SUPPORT}?type=news`],
               [t("サポート記事"), SUPPORT]
             ]
@@ -109,7 +109,7 @@
           {
             title: t("情報"),
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("アップデート"), `${MAIN}/updates/`],
               [t("利用規約とプライバシーポリシー"), `${MAIN}/policies/`],
               [t("私について"), `${MAIN}/about/`]

@@ -96,7 +96,7 @@
   "<a href=\"/account/invites/\">招待の状況</a>で、招待されているプロダクトを確かめて、そのまま開けます。ログインは、招待されたメールアドレスの Google アカウントで行ってください。Google 以外のログインでは開けません。": "<a href=\"/account/invites/\">초대 현황</a>에서 초대받은 프로덕트를 확인하고 바로 열 수 있습니다. 로그인은 초대받은 이메일 주소의 Google 계정으로 해 주세요. Google 이외의 로그인으로는 열 수 없습니다.",
   "<a href=\"/policies/#sk-terms\" target=\"_blank\" rel=\"noopener\">SK 利用規約</a>・<a href=\"/policies/privacy/\" target=\"_blank\" rel=\"noopener\">SK プライバシーポリシー</a>・<a href=\"/policies/#sk-hub-account\" target=\"_blank\" rel=\"noopener\">SK Hub Systems アカウント規約</a>に同意します": "<a href=\"/policies/#sk-terms\" target=\"_blank\" rel=\"noopener\">SK 이용약관</a>, <a href=\"/policies/privacy/\" target=\"_blank\" rel=\"noopener\">SK 개인정보 처리방침</a>, <a href=\"/policies/#sk-hub-account\" target=\"_blank\" rel=\"noopener\">SK Hub Systems 계정 약관</a>에 동의합니다",
   "<a href=\"https://office.sk-hub.jp/\">SK Hub Office</a> は office.sk-hub.jp に移りました。": "<a href=\"https://office.sk-hub.jp/\">SK Hub Office</a>는 office.sk-hub.jp로 이전했습니다.",
-  "<a href=\"https://sk-hub.online/\">システム稼働状況</a>と<a href=\"https://support.sk-hub.jp/?type=news\">お知らせ</a>で、障害や変更がないか確認する": "<a href=\"https://sk-hub.online/\">시스템 가동 상태</a>와 <a href=\"https://support.sk-hub.jp/?type=news\">공지사항</a>에서 장애나 변경이 없는지 확인하기",
+  "<a href=\"https://status.sk-hub.jp/\">システム稼働状況</a>と<a href=\"https://support.sk-hub.jp/?type=news\">お知らせ</a>で、障害や変更がないか確認する": "<a href=\"https://status.sk-hub.jp/\">시스템 가동 상태</a>와 <a href=\"https://support.sk-hub.jp/?type=news\">공지사항</a>에서 장애나 변경이 없는지 확인하기",
   "<b>0.15 秒</b>押したとき": "<b>0.15초</b>누를 때",
   "<b>0.15 秒</b>重ね色": "<b>0.15초</b>겹침 색",
   "<b>0.2 秒</b>色が変わる": "<b>0.2초</b>색이 바뀔 때",

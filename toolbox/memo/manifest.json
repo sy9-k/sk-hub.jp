@@ -1,6 +1,6 @@
 {
   "id": "/toolbox/memo/",
-  "name": "Memo — SK's Toolbox",
+  "name": "Memo",
   "short_name": "Memo",
   "description": "思いついたことを、すぐに書きとめるメモ帳。メモは、この端末に保存されます。",
   "start_url": "/toolbox/memo/",

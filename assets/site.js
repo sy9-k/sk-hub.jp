@@ -134,7 +134,7 @@
             [t("サポート記事"), lp("https://support.sk-hub.jp/")],
             [t("お知らせ"), lp("https://support.sk-hub.jp/?type=news")],
             [t("お問い合わせ"), lp("https://support.sk-hub.jp/contact/")],
-            [t("システム稼働状況"), "https://sk-hub.online/"]
+            [t("システム稼働状況"), "https://status.sk-hub.jp/"]
           ]
         },
         {
