@@ -18,7 +18,7 @@
   --on-surface: #191b23; --on-surface-variant: #434655; --outline: #737686; --outline-variant: #c3c6d7;
   --inverse-surface: #2e3039; --inverse-on-surface: #f0f0fb; --inverse-primary: #a9c6ff;
   /* 上の帯・大きな色のカード */
-  --app-bar: #2568ed; --on-app-bar: #eeefff; --hero: #2568ed; --on-hero: #eeefff;
+  --app-bar: #faf8ff; --on-app-bar: #191b23; --hero: #2568ed; --on-hero: #eeefff;
   --chip: #e1e2ed; --on-chip: #191b23;
   /* 言語の色 */
   --lang-en: #103bd7; --lang-ko: #c2185b; --lang-zh: #e64a19; --lang-custom: #00796b; --lang-ja: #546e7a;
@@ -29,9 +29,9 @@
   --z3: 0 6px 10px 0 rgba(0, 0, 0, .14), 0 1px 18px 0 rgba(0, 0, 0, .12), 0 3px 5px -1px rgba(0, 0, 0, .2);
   --z4: 0 8px 10px 1px rgba(0, 0, 0, .14), 0 3px 14px 2px rgba(0, 0, 0, .12), 0 5px 5px -3px rgba(0, 0, 0, .2);
   --z5: 0 24px 38px 3px rgba(0, 0, 0, .14), 0 9px 46px 8px rgba(0, 0, 0, .12), 0 11px 15px -7px rgba(0, 0, 0, .2);
-  --font: Roboto, "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-ko: Roboto, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", var(--font);
-  --font-zh: Roboto, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", var(--font);
+  --font: "M PLUS 1p", "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-ko: "M PLUS 1p", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", var(--font);
+  --font-zh: "M PLUS 1p", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", var(--font);
   --ease: cubic-bezier(.4, 0, .2, 1);           /* MD1 の標準の動き */
   --ease-emph: cubic-bezier(0, 0, .2, 1);       /* MD1 の減速の動き */
   color-scheme: light;
@@ -50,7 +50,7 @@
     --surface-container-high: #32343d; --surface-container-highest: #3c3e48;
     --on-surface: #e1e2ed; --on-surface-variant: #c3c6d7; --outline: #8d90a0; --outline-variant: #434655;
     --inverse-surface: #e1e2ed; --inverse-on-surface: #2e3039; --inverse-primary: #0053db;
-    --app-bar: #2568ed; --on-app-bar: #eeefff; --hero: #2568ed; --on-hero: #eeefff;
+    --app-bar: #1d1f27; --on-app-bar: #e1e2ed; --hero: #2568ed; --on-hero: #eeefff;
     --chip: #32343d; --on-chip: #e1e2ed;
     --lang-en: #a9c6ff; --lang-ko: #f48fb1; --lang-zh: #ff8a65; --lang-custom: #4db6ac; --lang-ja: #90a4ae;
     --shadow: rgba(0, 0, 0, .5);
@@ -70,7 +70,7 @@
   --surface-container-high: #32343d; --surface-container-highest: #3c3e48;
   --on-surface: #e1e2ed; --on-surface-variant: #c3c6d7; --outline: #8d90a0; --outline-variant: #434655;
   --inverse-surface: #e1e2ed; --inverse-on-surface: #2e3039; --inverse-primary: #0053db;
-  --app-bar: #2568ed; --on-app-bar: #eeefff; --hero: #2568ed; --on-hero: #eeefff;
+  --app-bar: #1d1f27; --on-app-bar: #e1e2ed; --hero: #2568ed; --on-hero: #eeefff;
   --chip: #32343d; --on-chip: #e1e2ed;
   --lang-en: #a9c6ff; --lang-ko: #f48fb1; --lang-zh: #ff8a65; --lang-custom: #4db6ac; --lang-ja: #90a4ae;
   --shadow: rgba(0, 0, 0, .5);
@@ -143,11 +143,11 @@ body.drawer-open .drawer { transform: none; visibility: visible; transition: tra
 @keyframes fade { from { opacity: 0; } }
 .drawer-head {
   display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; flex: none;
-  min-height: 164px; padding: calc(16px + env(safe-area-inset-top)) 16px 12px; color: #fff;
+  min-height: 164px; padding: calc(16px + env(safe-area-inset-top)) 16px 12px; color: var(--on-surface);
   background:
-    radial-gradient(circle at 88% 18%, rgba(255, 255, 255, .16) 0 64px, transparent 65px),
-    radial-gradient(circle at 62% 120%, rgba(255, 255, 255, .1) 0 96px, transparent 97px),
-    linear-gradient(135deg, #103bd7, #2568ed);
+    radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--on-surface) 6%, transparent) 0 64px, transparent 65px),
+    radial-gradient(circle at 62% 120%, color-mix(in srgb, var(--on-surface) 4%, transparent) 0 96px, transparent 97px),
+    var(--surface-container-high);
 }
 .drawer-avatar {
   display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; object-fit: cover;
@@ -159,13 +159,13 @@ body.drawer-open .drawer { transform: none; visibility: visible; transition: tra
 .drawer-switch {
   position: relative; width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; align-items: flex-start;
 }
-.drawer-switch:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.drawer-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; }
 .drawer-switch-icon { position: absolute; right: 12px; bottom: 14px; opacity: .85; }
 .drawer-head.is-class {
   background:
-    radial-gradient(circle at 88% 18%, rgba(255, 255, 255, .16) 0 64px, transparent 65px),
-    radial-gradient(circle at 62% 120%, rgba(255, 255, 255, .1) 0 96px, transparent 97px),
-    linear-gradient(135deg, #0b6b4f, #1a9a6c);
+    radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--on-surface) 6%, transparent) 0 64px, transparent 65px),
+    radial-gradient(circle at 62% 120%, color-mix(in srgb, var(--on-surface) 4%, transparent) 0 96px, transparent 97px),
+    color-mix(in srgb, var(--good) 14%, var(--surface-container-high));
 }
 .drawer-list { flex: 1; padding: 8px 0; }
 .drawer-item {
