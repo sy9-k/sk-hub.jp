@@ -1784,10 +1784,10 @@ function runSession(cfg) {
   }
 
   // ---- 結果 ----
-  // 学習が終わったら、答えた単語の覚えぐあいを AI にまとめて判定してもらう（SK 認定・クラスの課題・カードは対象外。使えなければルールのまま）
+  // 学習が終わったら、答えた単語の覚えぐあいを AI にまとめて判定してもらう（クラスの課題も含む。単語カードは自己申告なので対象外。使えなければルールのまま）
   function judgeSession() {
     if (classTest || mode === "card") return;
-    const targets = [...firstTry.values()].map((r) => r.item).filter((it) => !["class", "sk"].includes(it.set.source)).slice(0, MAX_ITEMS);
+    const targets = [...firstTry.values()].map((r) => r.item).slice(0, MAX_ITEMS);
     const items = targets.map((it, id) => {
       const rec = store.progressOf(it.set.id)[it.word.w];
       return rec && rec.h ? { id, w: it.word.w, m: it.word.m, lang: it.set.lang, h: rec.h, ok: rec.ok || 0, ng: rec.ng || 0 } : null;
@@ -1796,6 +1796,8 @@ function runSession(cfg) {
     askJudgement(items).then((map) => {
       if (!map) return;
       for (const [id, v] of map) store.applyJudgement(targets[id].set.id, targets[id].word.w, v.state, v.days);
+      // クラスの単語帳は、AI の判定を反映した進み具合を、先生にもう一度送る
+      new Set(targets.map((it) => it.set).filter((x) => x.source === "class")).forEach((x) => reportProgress(x));
     });
   }
 
