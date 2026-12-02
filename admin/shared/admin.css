@@ -201,6 +201,9 @@ a.ad-card:hover { background: var(--md-surface-container); }
   .ad-bar__who { display: none; }
   .ad-nav {
     position: fixed; z-index: 40; top: 0; left: 0; bottom: 0; width: min(320px, 86vw); max-height: none;
+    /* 広い画面用の align-self: start が効くと、高さが中身の長さになって画面からはみ出す（スクロールできない）ので、画面の高さに固定する */
+    align-self: stretch; height: 100dvh; overscroll-behavior: contain;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
     padding-top: max(16px, env(safe-area-inset-top)); border-radius: 0 16px 16px 0; background: var(--md-surface-container-low);
     transform: translateX(-105%); transition: transform .3s var(--md-emphasized); visibility: hidden;
   }
