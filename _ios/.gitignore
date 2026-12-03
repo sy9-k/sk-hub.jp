@@ -1,0 +1,9 @@
+# XcodeGen で生成するもの
+*.xcodeproj
+*.xcworkspace
+build/
+DerivedData/
+xcuserdata/
+.DS_Store
+# Firebase を入れるときの設定ファイル（Firebase コンソールから取得。公開しない運用にする場合はここで外す）
+# GoogleService-Info.plist

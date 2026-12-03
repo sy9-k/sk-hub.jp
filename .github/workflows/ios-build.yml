@@ -1,0 +1,61 @@
+name: iOS build
+
+# SK Study の iOS アプリ（_ios/）をビルドしてテストする。Mac がなくても、ここでビルドの確認ができる
+on:
+  push:
+    paths:
+      - "_ios/**"
+      - "study/sets.json"
+      - ".github/workflows/ios-build.yml"
+  pull_request:
+    paths:
+      - "_ios/**"
+      - "study/sets.json"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    # Liquid Glass の API（iOS 26 SDK）が要るので、Xcode 26 が入った runner を使う
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: _ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode のバージョン
+        run: xcodebuild -version
+
+      - name: XcodeGen を入れて、プロジェクトを生成
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: シミュレータを選ぶ
+        id: sim
+        run: |
+          NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+[A-Za-z ]*' | sed 's/ *$//')
+          echo "使うシミュレータ: $NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: ビルドとテスト
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project SKStudy.xcodeproj \
+            -scheme SKStudy \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/xcodebuild.log | tail -n 80
+
+      - name: 結果を保存
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: |
+            _ios/build/TestResults.xcresult
+            _ios/build/xcodebuild.log
