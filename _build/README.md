@@ -112,10 +112,10 @@ URL は変えずに、`/lang/` で選んだ言語でページを訳して表示�
 - 結果は 5 分だけ覚えておくので、管理画面で変えてから出る・消えるまで最大 5 分かかります。
 - 管理画面の「メンテナンスの告知」のプレビューも、このファイルを使います（`data-manual`）。`sy9-k/sy9-k.github.io` にも古い版があります（旧ドメインのページ用）。
 
-## システム稼働状況（sk-hub.online）
+## システム稼働状況（status.sk-hub.jp）
 
-システム稼働状況は https://sk-hub.online/ です。sk-hub.jp とは別の場所（Cloudflare Workers）で動くので、sk-hub.jp が落ちていても見られます。5 分ごとに各システムを確かめて、いまの状態・過去 90 日の記録・停止の履歴を出します。メンテナンス・障害のお知らせ（`config/maintenance`）もそこに出ます。
+システム稼働状況は https://status.sk-hub.jp/ です。sk-hub.jp とは別の場所（Cloudflare Workers）で動くので、sk-hub.jp が落ちていても見られます。5 分ごとに各システムを確かめて、いまの状態・過去 90 日の記録・停止の履歴を出します。メンテナンス・障害のお知らせ（`config/maintenance`）もそこに出ます。
 
 - リポジトリはローカルの `~/Documents/GitHub/sk-status`（GitHub には置かない。公開は手元から `npm run deploy`）。確かめるものを増やすときは、その `src/worker.js` を直します
-- サイト内のリンクはすべて `https://sk-hub.online/` です（フッター・ヘッダーのメニュー・トップ・お問い合わせ・サポート・プロダクト・SK Hub Systems・404・メンテナンスの画面・ターミナル・管理コンソールのヘッダー）。`/status/` は sk-hub.online への転送だけ（build では作らない）
-- sk-hub.online は 2027 年 10 月で手放して `status.sk-hub.jp` に移す予定です。そのときは `https://sk-hub.online/` をまとめて置き換えます
+- サイト内のリンクはすべて `https://status.sk-hub.jp/` です（フッター・ヘッダーのメニュー・トップ・お問い合わせ・サポート・プロダクト・SK Hub Systems・404・メンテナンスの画面・ターミナル・管理コンソールのヘッダー）。`/status/` は status.sk-hub.jp への転送だけ（build では作らない）
+- 2026-12 に sk-hub.online が引けなくなったため、前倒しで status.sk-hub.jp に移した。Worker（sk-status）のカスタムドメインを status.sk-hub.jp にする必要がある

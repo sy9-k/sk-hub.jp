@@ -1,0 +1,48 @@
+// SK Study の読み上げの声（https://tts.sk-hub.jp/）
+// Cloudflare Workers AI の MeloTTS で作った音声（mp3）を返す。同じ言葉は Cloudflare に置いておくので、2 回目からは AI を呼ばない。
+//
+//   GET /?l=en-US&t=Hello   → audio/mpeg
+//   l … 言語（LANGS のキー）  t … 読む言葉（200 文字まで）
+//   速さは端末側（audio.playbackRate）で変える。なので速さが違っても同じ音声を使い回せる
+const MODEL = "@cf/myshell-ai/melotts";
+const LANGS = { "en-US": "en", "ko-KR": "kr", "zh-CN": "zh" };
+const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?sk-hub\.jp$/, /^https:\/\/[a-z0-9-]+\.sk-hub\.jp$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const MAX_CHARS = 200;
+
+function cors(origin) {
+  return { "Access-Control-Allow-Origin": origin, "Vary": "Origin" };
+}
+const fail = (status, message, origin) =>
+  new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...(origin ? cors(origin) : {}) } });
+
+export default {
+  async fetch(request, env, ctx) {
+    const origin = request.headers.get("Origin") || "";
+    const okOrigin = ALLOWED_ORIGINS.some((re) => re.test(origin)) ? origin : "";
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...(okOrigin ? cors(okOrigin) : {}), "Access-Control-Allow-Methods": "GET" } });
+    if (request.method !== "GET") return fail(405, "Method Not Allowed", okOrigin);
+    if (!okOrigin) return fail(403, "Forbidden", "");
+
+    const url = new URL(request.url);
+    const lang = LANGS[url.searchParams.get("l")];
+    const text = (url.searchParams.get("t") || "").trim();
+    if (!lang) return fail(400, "unknown language", okOrigin);
+    if (!text || text.length > MAX_CHARS) return fail(400, "bad text", okOrigin);
+
+    // 同じ言葉・同じ声は置いておく（キーに Origin は入れない）
+    const cache = caches.default;
+    const key = new Request(`https://tts.sk-hub.jp/_c/${url.searchParams.get("l")}/${encodeURIComponent(text)}`);
+    let res = await cache.match(key);
+    if (!res) {
+      let out;
+      try { out = await env.AI.run(MODEL, { prompt: text, lang }); } catch (e) { return fail(502, "tts failed", okOrigin); }
+      if (!out || !out.audio) return fail(502, "tts failed", okOrigin);
+      const bin = Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0));
+      res = new Response(bin, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=31536000, immutable" } });
+      ctx.waitUntil(cache.put(key, res.clone()));
+    }
+    const reply = new Response(res.body, res);
+    for (const [k, v] of Object.entries(cors(okOrigin))) reply.headers.set(k, v);
+    return reply;
+  }
+};
