@@ -1,7 +1,7 @@
 // SK認定コンテンツの「講座」の編集（編集者だけ。#/course-edit/<講座の ID|new>）
 //   講座は 1 つの JSON（course.js の冒頭にある形）。レッスンのブロックも、単語セット（sets）も、この中に入っている
 //   画面は JSON を直接直す形（見出し・レッスン・単語を 1 か所で見渡せる）。保存の前に、形と、単語セットのつながりを確かめる
-//   保存先は Firestore（cloud.saveSkContent）。リポジトリの courses/*.json に同じ ID があれば、保存した内容が上書きする
+//   「申請する」で SK に申請（cloud.submitSkContent）。SK が管理画面で承認すると公開され、courses/*.json に同じ ID があれば上書きする
 import { tx } from "./i18n.js";
 
 const BLOCKS = ["text", "tiles", "tip", "table", "phrases"];
@@ -68,7 +68,9 @@ export function validateCourse(c) {
 
 export async function renderCourseEdit(id, env) {
   const { app, h, icon, button, backLink, toast, go, store, cloud } = env;
-  const existing = id && id !== "new" ? store.getCourses().find((c) => c.id === id) : null;
+  // 申請中（まだ公開されていない）内容があれば、それを開く
+  const draft = id && id !== "new" ? store.draftOf("course", id) : null;
+  const existing = id && id !== "new" ? (draft && draft.data ? { ...draft.data, id } : store.getCourses().find((c) => c.id === id)) || null : null;
   if (id !== "new" && !existing) { env.renderMessage(tx("講座が見つかりません"), tx("リンクがまちがっているかもしれません。")); return; }
   document.title = `${existing ? tx("講座を編集") : tx("講座を作る")} - SK Study`;
   const initial = existing || TEMPLATE("my-course");
@@ -107,25 +109,25 @@ export async function renderCourseEdit(id, env) {
     if (!existing) c.id = String(c.id || "").trim();
     else if (c.id !== existing.id) { show([tx("既存の講座の id は変えられません（{id}）", { id: existing.id })]); return; }
     const errs = validateCourse(c);
-    if (!existing && store.getCourses().some((x) => x.id === c.id)) errs.push(tx("この id の講座はもうあります。別の id にしてください"));
+    if (!existing && (store.getCourses().some((x) => x.id === c.id) || store.draftOf("course", c.id))) errs.push(tx("この id の講座はもうあります。別の id にしてください"));
     show(errs);
     if (errs.length) return;
     try {
-      await cloud.saveSkContent("course", c.id, c);
-      store.upsertSkContent("course", c.id, c);
+      await cloud.submitSkContent("course", c.id, c);
+      store.noteDraft("course", c.id, c);
       dirty = false;
-      toast(tx("保存しました"));
-      go(`/course/${encodeURIComponent(c.id)}`, true);
+      toast(tx("申請しました。SK が確かめると公開されます"));
+      go("/sets", true);
     } catch (e) { show([cloud.explain(e)]); }
   }
 
   async function remove() {
-    if (!(await env.confirmDialog(tx("この講座を消しますか？"), tx("「{title}」を、みんなの一覧から消します。", { title: existing.title }), tx("消す"), true))) return;
+    if (!(await env.confirmDialog(tx("この講座を消す申請を出しますか？"), tx("「{title}」を消す申請を出します。SK が確かめて承認すると、みんなの一覧から消えます。", { title: existing.title }), tx("申請する"), true))) return;
     try {
-      await cloud.deleteSkContent("course", existing.id);
-      store.upsertSkContent("course", existing.id, null);
+      await cloud.submitSkContent("course", existing.id, existing, { deleted: true });
+      store.noteDraft("course", existing.id, existing, true);
       dirty = false;
-      toast(tx("消しました"));
+      toast(tx("申請しました。SK が確かめると反映されます"));
       go("/sets", true);
     } catch (e) { show([cloud.explain(e)]); }
   }
@@ -146,9 +148,10 @@ export async function renderCourseEdit(id, env) {
         e.preventDefault();
         if (await env.confirmDialog(tx("編集をやめますか？"), tx("保存していない変更は消えます。"), tx("変更を捨てる"), true)) { dirty = false; location.hash = existing ? `#/course/${encodeURIComponent(existing.id)}` : "#/sets"; }
       } }, icon("close"), h("span", null, tx("やめる"))),
-      button("filled", tx("保存"), "save", save)),
+      button("filled", tx("申請する"), "send", save)),
     h("h1", { class: "edit-title" }, existing ? tx("講座を編集") : tx("講座を作る")),
-    h("p", { class: "muted small" }, icon("verified"), tx("保存すると、SK認定コンテンツとして、みんなの講座の一覧に出ます。")),
+    h("p", { class: "muted small" }, icon("verified"), tx("「申請する」で SK に申請します。SK が確かめて承認すると、SK認定コンテンツとして公開されます。")),
+    draft ? h("p", { class: "muted small" }, icon("pending"), tx("申請中の内容を開いています。もう一度申請すると、置きかわります。")) : null,
     errorEl,
     h("section", { class: "edit-card" },
       h("label", { class: "field" }, h("span", { class: "field-label" }, tx("講座の id（あとから変えられません）")), idInput),
@@ -165,8 +168,8 @@ export async function renderCourseEdit(id, env) {
       h("div", { class: "lesson-actions" },
         button("tonal", tx("形を整える"), "format_align_left", format),
         button("tonal", tx("確かめる"), "rule", check),
-        existing ? button("outlined", tx("この講座を消す"), "delete", remove, { "data-danger": "" }) : null)),
-    h("div", { class: "edit-bottom" }, button("filled", tx("保存"), "save", save)));
+        existing ? button("outlined", tx("この講座を消す申請"), "delete", remove, { "data-danger": "" }) : null)),
+    h("div", { class: "edit-bottom" }, button("filled", tx("申請する"), "send", save)));
 
   const onBeforeUnload = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", onBeforeUnload);

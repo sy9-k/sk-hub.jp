@@ -377,7 +377,7 @@ async function classView(cid, ui) {
   // 参加の案内 PDF（コードの入れ方つき。1 人 1 枚）
   const sheet = (list) => {
     if (!list.length) { toast(tx("コード待ちの生徒がいません")); return; }
-    if (!openInviteSheet({ kind: "student", orgName: cls.name, subName: cls.teacherName || "", items: list })) toast(tx("案内を開けませんでした。ポップアップを許可してください"));
+    if (!openInviteSheet({ kind: "student", orgName: cls.name, items: list })) toast(tx("案内を開けませんでした。ポップアップを許可してください"));
   };
   const pendingProfiles = members.filter((m) => m.profile && !m.profile.claimedBy).map((m) => ({ name: m.profile.name, code: m.profile.code }));
 

@@ -94,7 +94,7 @@ export function explain(err) {
 
 // ---------- SK認定コンテンツ（編集者が作る・直す） ----------
 //   studyContentEditors/{UID} … 管理画面（/editors/）で権限を付けた人。本人は自分の分だけ読める
-//   studySkContent/{kind}__{ID} … kind: set（単語帳）/ course（講座。単位ごとのレッスンと単語セットも中に入れる）
+//   studySkContent/{kind}__{ID} … 公開されたもの（開発者だけが書く）。kind: set（単語帳）/ course（講座。単位ごとのレッスンと単語セットも中に入れる）
 //       { kind, ref, deleted, json（内容の JSON 文字列。Firestore は配列の配列を持てないので文字列で持つ）, title, updatedAt, updatedBy }
 //       sets.json・courses/*.json（リポジトリの静的ファイル）に同じ ID があれば、こちらが上書きする。deleted: true は「一覧から消す」
 //   権限は y-filter リポジトリの systems/firestore.rules（このリポジトリの _study-content-rules.md に追加分）
@@ -132,22 +132,40 @@ export async function loadSkContent() {
   }
 }
 
-export async function saveSkContent(kind, id, data) {
+// 編集者は、直接は公開できない。「申請」（studySkDrafts/{kind}__{ID}）を出し、開発者が管理画面（/editors/）で確かめて承認すると、studySkContent に入って公開される
+//   申請: { kind, ref, deleted（消す申請）, json, title, author, authorName, status: "pending", updatedAt }。1 つの内容につき 1 件（出し直すと置きかわる）
+export async function submitSkContent(kind, id, data, { deleted = false } = {}) {
   if (kind !== "set" && kind !== "course") throw new Error("kind");
-  const { fs, db, user } = await ready();
-  const json = JSON.stringify(data);
-  if (new TextEncoder().encode(json).length > SK_CONTENT_MAX_BYTES) throw new Error(tx("内容が大きすぎて保存できません（約 900KB まで）。講座を分けてください。"));
-  await fs.setDoc(fs.doc(db, "studySkContent", contentId(kind, id)), {
-    kind, ref: String(id), deleted: false, json, title: String(data.title || "").slice(0, 80), updatedAt: fs.serverTimestamp(), updatedBy: user.uid
+  const { fs, db, user, name } = await ready();
+  const json = deleted ? "" : JSON.stringify(data);
+  if (new TextEncoder().encode(json).length > SK_CONTENT_MAX_BYTES) throw new Error(tx("内容が大きすぎて申請できません（約 900KB まで）。講座を分けてください。"));
+  await fs.setDoc(fs.doc(db, "studySkDrafts", contentId(kind, id)), {
+    kind, ref: String(id), deleted, json, title: String((data && data.title) || "").slice(0, 80),
+    author: user.uid, authorName: String(name || "").slice(0, 40), status: "pending", updatedAt: fs.serverTimestamp()
   });
 }
 
-// 消す（静的ファイルにあるものも一覧から消せるよう、「消した」印を残す）
-export async function deleteSkContent(kind, id) {
-  const { fs, db, user } = await ready();
-  await fs.setDoc(fs.doc(db, "studySkContent", contentId(kind, id)), {
-    kind, ref: String(id), deleted: true, json: "", title: "", updatedAt: fs.serverTimestamp(), updatedBy: user.uid
-  });
+// 自分の申請（確認待ち）。{ kind, ref, deleted, data, title }
+export async function myDrafts() {
+  try {
+    const s = await session();
+    if (s.status !== "ready") return [];
+    const snap = await s.fs.getDocs(s.fs.query(s.fs.collection(s.db, "studySkDrafts"), s.fs.where("author", "==", s.user.uid)));
+    return snap.docs.map((d) => {
+      const x = d.data();
+      let data = null;
+      try { data = x.json ? JSON.parse(x.json) : null; } catch (e) { data = null; }
+      return { kind: x.kind, ref: x.ref, deleted: !!x.deleted, data, title: x.title || "" };
+    });
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+export async function withdrawDraft(kind, id) {
+  const { fs, db } = await ready();
+  await fs.deleteDoc(fs.doc(db, "studySkDrafts", contentId(kind, id)));
 }
 
 // ---------- 生徒 ----------
