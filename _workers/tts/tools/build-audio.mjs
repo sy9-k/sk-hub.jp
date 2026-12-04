@@ -7,7 +7,7 @@
 // 音声の ID は study/speech.js の audioId() と同じ式（SHA-256(言語 + "\n" + 言葉) の先頭 24 文字）。ファイルは out/<言語>/<ID>.mp3
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -35,6 +35,8 @@ const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 function collect() {
   const map = new Map(); // `${lang}\n${text}` -> { lang, text }
   const add = (lang, text) => { text = String(text || "").trim(); if (lang && VOICES[lang] && text) map.set(`${lang}\n${text}`, { lang, text }); };
+  // 設定の「声」の画面の試し聞き（study/app.js の VOICE_LANGS と同じ文）
+  add("en-US", "Hello. Nice to meet you."); add("ko-KR", "안녕하세요. 반갑습니다."); add("zh-CN", "你好，很高兴认识你。"); add("ja-JP", "こんにちは。はじめまして。");
   const study = path.join(root, "study");
   const sets = readJson(path.join(study, "sets.json"));
   for (const s of sets.sets || sets) {
@@ -90,13 +92,25 @@ if (flag("--make")) {
 }
 
 if (flag("--upload")) {
-  let n = 0;
-  for (const x of items) {
-    const f = fileOf(x);
-    if (!existsSync(f)) continue;
-    const r = spawnSync("npx", ["wrangler", "r2", "object", "put", `sk-study-audio/${x.lang}/${x.id}.mp3`, "--file", f, "--content-type", "audio/mpeg", "--remote"], { stdio: "inherit", shell: true, cwd: path.resolve(outDir, "..") });
-    if (r.status !== 0) { console.error(`アップロード失敗: ${x.lang}/${x.id}.mp3`); process.exit(1); }
-    n++;
-  }
-  console.log(`R2 に置いた: ${n} 本`);
+  // 置いたものは out/.uploaded.json に記録し、2 回目からは飛ばす。--concurrency N（既定 8）本ずつ同時に送る
+  const logFile = path.join(outDir, ".uploaded.json");
+  const done = new Set(existsSync(logFile) ? JSON.parse(readFileSync(logFile, "utf8")) : []);
+  const queue = items.filter((x) => existsSync(fileOf(x)) && !done.has(`${x.lang}/${x.id}`));
+  const N = Math.max(1, Number(opt("--concurrency", 8)));
+  const cwd = path.resolve(outDir, "..");
+  console.log(`R2 に置く: ${queue.length} 本（${done.size} 本は置き済み）`);
+  let ok = 0, ng = 0;
+  const put = (x) => new Promise((resolve) => {
+    const c = spawn("npx", ["wrangler", "r2", "object", "put", `sk-study-audio/${x.lang}/${x.id}.mp3`, "--file", fileOf(x), "--content-type", "audio/mpeg", "--remote"], { shell: true, cwd, stdio: "ignore" });
+    c.on("close", (code) => {
+      if (code === 0) { ok++; done.add(`${x.lang}/${x.id}`); } else ng++;
+      if ((ok + ng) % 50 === 0) { writeFileSync(logFile, JSON.stringify([...done])); console.log(`  ${ok + ng} / ${queue.length}`); }
+      resolve();
+    });
+  });
+  const workers = Array.from({ length: N }, async () => { for (let x; (x = queue.shift());) await put(x); });
+  const total = queue.length;
+  await Promise.all(workers);
+  writeFileSync(logFile, JSON.stringify([...done]));
+  console.log(`R2 に置いた: ${ok} 本 / 失敗: ${ng} 本（失敗はもう一度 --upload で再開できます）`);
 }

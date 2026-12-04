@@ -3,7 +3,7 @@
 //     （Mac の Chrome では en-US が「Albert」「Bad News」などのおもしろ音声になる）。なので声を自分で選ぶ
 //   ・選び方: 本人が設定で選んだ声 → なければ「いちばんきれいな声」（rank()）
 //   ・声の一覧はあとから届くことがある（voiceschanged）。届いたら選び直す
-//   ・声は、まずネットから取る（おまかせ = "SK の声"）。端末の声を選んだときだけ、端末の声で読む
+//   ・声は、まずネットから取る（おまかせ = ネットの声）。端末の声を選んだときだけ、端末の声で読む
 //     ネットの声は 2 段: ① 事前に作った音声（tts.sk-hub.jp/a/<言語>/<ID>.mp3。ID は音声の ID の作り方を参照）
 //     ② なければ Worker が Cloudflare AI の MeloTTS で作る mp3（英語・韓国語・中国語だけ）。どちらも使えないときは端末の声で読む
 //   ・設定は localStorage の sk_study_speech = { auto, rate, voices: { "en-US": 声の名前 or "sk", … } }
@@ -30,7 +30,7 @@ const SK_URL = "https://tts.sk-hub.jp/";
 const PACK_URL = "https://tts.sk-hub.jp/a/";                 // 事前に作った音声: <PACK_URL><言語>/<ID>.mp3
 const SK_LANGS = ["en-US", "ko-KR", "zh-CN", "ja-JP"];       // ネットの声がある言語
 const WORKER_LANGS = ["en-US", "ko-KR", "zh-CN"];            // その場で作れる言語（MeloTTS）
-export const SK_VOICES = [["sk", tx("SK の声")]];
+export const SK_VOICES = [["sk", tx("ネットの声")]];
 export const hasSkVoice = (lang) => SK_LANGS.includes(lang);
 export const isSkVoice = (id) => id === "sk";
 // 声を選んでいない（おまかせ）か "sk" のとき、ネットの声を先に使う。端末の声を選んだときだけ端末の声
@@ -114,6 +114,9 @@ export function canSpeak(lang) {
   return !voices.length || voicesFor(lang).length > 0;
 }
 
+// いま音声を取っている・再生している間は true（正解で次の問題に進むのを、読み上げが終わるまで待つのに使う）
+let busy = false;
+export const isBusy = () => busy;
 let current = null; // Chrome は話している途中の発話を片づけて止めてしまうことがあるので、参照を持っておく
 let skPlayer = null;
 function mark(button, on) {
@@ -153,7 +156,7 @@ async function speakSk(text, lang, button) {
   if (!blobUrl) throw new Error("no net voice");
   const a = new Audio(blobUrl);
   a.playbackRate = getSettings().rate;
-  const done = () => { if (skPlayer === a) skPlayer = null; mark(button, false); };
+  const done = () => { if (skPlayer === a) { skPlayer = null; busy = false; } mark(button, false); };
   a.addEventListener("ended", done);
   a.addEventListener("error", done);
   skPlayer = a;
@@ -161,19 +164,17 @@ async function speakSk(text, lang, button) {
 }
 
 function speakDevice(text, lang, button) {
-  if (!supported) return;
+  if (!supported) { busy = false; return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(String(text));
   u.lang = lang;
   const voice = pickVoice(lang);
   if (voice) u.voice = voice;
   u.rate = getSettings().rate;
-  if (button) {
-    mark(button, true);
-    const done = () => mark(button, false);
-    u.addEventListener("end", done);
-    u.addEventListener("error", done);
-  }
+  const done = () => { if (current === u) busy = false; if (button) mark(button, false); };
+  u.addEventListener("end", done);
+  u.addEventListener("error", done);
+  if (button) mark(button, true);
   current = u;
   // Chrome は cancel() の直後の speak() を落とすことがあるので、少し待つ
   setTimeout(() => { if (current === u) speechSynthesis.speak(u); }, 30);
@@ -182,11 +183,12 @@ function speakDevice(text, lang, button) {
 export function speak(text, lang, { button = null } = {}) {
   if (!lang || !text) return;
   stop();
+  busy = true;
   if (button) { clearMarks(); mark(button, true); }
   if (wantsNet(lang)) {
     speakSk(String(text), lang, button).catch((e) => {
       // ネットや Worker が使えない・音声がない・ブラウザが再生を止めた → 端末の声で読む
-      if (e && e.name === "NotAllowedError") { mark(button, false); return; }
+      if (e && e.name === "NotAllowedError") { busy = false; mark(button, false); return; }
       if (e && e.message !== "no net voice" && WORKER_LANGS.includes(lang)) skFailed.add(lang);
       speakDevice(text, lang, button);
     });
@@ -196,6 +198,7 @@ export function speak(text, lang, { button = null } = {}) {
 }
 
 export function stop() {
+  busy = false;
   current = null;
   if (skPlayer) { skPlayer.pause(); skPlayer = null; }
   if (supported) speechSynthesis.cancel();

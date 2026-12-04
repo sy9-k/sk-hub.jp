@@ -189,7 +189,7 @@ function autoSpeak(text, speech, near) {
   tts.speak(text, speech, { button: b });
 }
 
-const VOICE_LANGS = [["en-US", tx("英語"), "Hello. Nice to meet you."], ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다."], ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。")]];
+const VOICE_LANGS = [["ja-JP", tx("日本語"), "こんにちは。はじめまして。"], ["en-US", tx("英語"), "Hello. Nice to meet you."], ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다."], ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。")]];
 
 // 読み上げの設定の中身（ダイアログと設定画面の両方で使う）。stop() で後始末
 function speechPanel() {
@@ -217,7 +217,7 @@ function speechPanel() {
         tts.saveSettings({ voices: voicesSaved });
         tts.speak(sample, lang);
       } },
-      h("option", { value: "" }, net ? tx("おまかせ（SK の声）") : best ? tx("おまかせ（{name}）", { name: best.name }) : tx("おまかせ")),
+      h("option", { value: "" }, net ? tx("おまかせ（ネットの声）") : best ? tx("おまかせ（{name}）", { name: best.name }) : tx("おまかせ")),
       sk.map(([id, label]) => h("option", { value: id, selected: s.voices[lang] === id }, label)),
       list.map((v) => h("option", { value: v.name, selected: s.voices[lang] === v.name }, `${v.name}${v.localService ? "" : tx("（ネット）")}`)));
       const test = h("button", { type: "button", class: "icon-btn speak", "aria-label": tx("{name}を試しに聞く", { name }), title: tx("試しに聞く"),
@@ -910,7 +910,7 @@ function renderSettings() {
         const sk = []; const net = tts.hasSkVoice(lang);
         if (!list.length && !net) return choiceRow(tx("{name}の声", { name }), tx("この端末には入っていません"), null, true);
         const current = s.voices[lang];
-        const auto = net ? tx("おまかせ（SK の声）") : list.length ? tx("おまかせ（{name}）", { name: list[0].name }) : tx("おまかせ");
+        const auto = net ? tx("おまかせ（ネットの声）") : list.length ? tx("おまかせ（{name}）", { name: list[0].name }) : tx("おまかせ");
         const opts = [["", auto], ...sk, ...list.map((v) => [v.name, `${v.name}${v.localService ? "" : tx("（ネット）")}`])];
         const shown = opts.some(([v]) => v && v === current) ? current : null;
         const status = shown ? opts.find(([v]) => v === shown)[1] : auto;
@@ -1537,6 +1537,14 @@ function runSession(cfg) {
   let pos = 0;
   let pending = null; // いまの問題の結果（次へ進むときに記録する。「正解にする」で変えられる）
   let autoNext = 0;
+  // 正解のあと自動で次に進むとき、読み上げが終わるまで待つ（途中で切れないように）。待つのは最大 8 秒
+  const nextAfterSpeech = (ms) => {
+    const t0 = Date.now();
+    autoNext = setTimeout(function check() {
+      if (tts.isBusy() && Date.now() - t0 < 8000) autoNext = setTimeout(check, 120);
+      else next();
+    }, ms);
+  };
   document.title = `${{ card: tx("単語カード"), test: tx("小テスト") }[mode] || tx("学習")} - SK Study`;
 
   const barFill = h("span");
@@ -1688,7 +1696,7 @@ function runSession(cfg) {
         // 小テスト: 正解は見せずに次へ
         given = qn.options[i] === NONE ? tx("この中にはない") : qn.options[i];
         optionEls.forEach((el, j) => { el.disabled = true; if (j === i) el.classList.add("is-picked"); });
-        autoNext = setTimeout(next, 250);
+        nextAfterSpeech(250);
         return;
       }
       optionEls.forEach((el, j) => {
@@ -1700,7 +1708,7 @@ function runSession(cfg) {
       const sheet = openSheet(ok, ok ? tx("正解！") : qn.answer === NONE ? tx("正解は「この中にはない」でした") : tx("ざんねん…"), detail(item), nextBtn);
       if (qn.dir === "bw") autoSpeak(item.word.w, lang.speech, sheet);
       nextBtn.focus({ preventScroll: true });
-      if (ok) autoNext = setTimeout(next, 1100);
+      if (ok) nextAfterSpeech(1100);
     }
     body.append(questionArea(item, qn.dir),
       h("div", { class: "a-area" }, h("div", { class: "choices" }, optionEls)), host);
@@ -1759,7 +1767,7 @@ function runSession(cfg) {
       ], nextBtn);
       if (!fw) autoSpeak(item.word.w, lang.speech, sheet);
       nextBtn.focus({ preventScroll: true });
-      if (ok) autoNext = setTimeout(next, 1100);
+      if (ok) nextAfterSpeech(1100);
     }
 
     const form = h("form", { class: "write-form", onsubmit: (e) => {
