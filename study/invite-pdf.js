@@ -11,7 +11,7 @@ const FONT = `font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic',Meiryo,san
 const R = (x, y, w, h, r, fill, stroke = "none", sw = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
 const T = (x, y, size, txt, { w = 500, c = "#1f2937", a = "start", ls = 0 } = {}) => `<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" fill="${c}" text-anchor="${a}" letter-spacing="${ls}" ${FONT}>${esc(txt)}</text>`;
 // 押すところ・見るところを、赤い点線のわくで囲む
-const HL = (x, y, w, h, r = 5) => `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" rx="${r + 3}" fill="rgba(239,68,68,.08)" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 3"/>`;
+const HL = (x, y, w, h, r = 5) => `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" rx="${r + 3}" fill="rgba(239,68,68,.08)" stroke="#ef4444" stroke-width="2.6" stroke-dasharray="5 3"/>`;
 const CURSOR = (x, y) => `<path transform="translate(${x} ${y})" d="M0 0 L0 16 L4.200 12.200 L7.200 19 L10.400 17.600 L7.400 11 L13 11Z" fill="#111827" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/>`;
 // ふき出し（x, y = 左上。しっぽは左下）
 const CALL = (x, y, txt) => {
@@ -130,41 +130,42 @@ body { font: 14px/1.7 "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Yu Gothi
 svg { display: block; width: 100%; height: auto; }
 .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto 8mm; background: #fff; overflow: hidden; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
 .page:last-child { page-break-after: auto; break-after: auto; }
-.hero { flex: none; position: relative; height: 46mm; padding: 10mm 16mm 0; color: #fff; background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%); overflow: hidden; }
+.hero { flex: none; position: relative; height: 35mm; padding: 7mm 16mm 0; color: #fff; background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%); overflow: hidden; }
 .hero::before { content: ""; position: absolute; width: 90mm; height: 90mm; right: -26mm; top: -48mm; border-radius: 50%; background: rgba(255, 255, 255, .1); }
-.brand { position: relative; display: flex; align-items: center; gap: 9px; margin: 0 0 4mm; font-weight: 700; font-size: 15px; letter-spacing: .06em; }
+.brand { position: relative; display: flex; align-items: center; gap: 9px; margin: 0 0 2mm; font-weight: 700; font-size: 15px; letter-spacing: .06em; }
 .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #fff; color: var(--blue); font-size: 13px; font-weight: 800; letter-spacing: 0; }
-.hero h1 { position: relative; margin: 0; font-size: 28px; line-height: 1.25; letter-spacing: .04em; }
+.hero h1 { position: relative; margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: .04em; }
 .chip { position: relative; display: inline-block; margin-top: 5px; padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .5); font-size: 12.500px; font-weight: 500; }
-.art { position: absolute; right: 12mm; bottom: -2mm; width: 62mm; }
-.body { padding: 5mm 16mm 0; display: flex; flex-direction: column; flex: 1; }
-.who { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; margin-bottom: 3.500mm; }
+.art { position: absolute; right: 12mm; bottom: -1mm; width: 50mm; }
+.body { padding: 4.5mm 15mm 0; display: flex; flex-direction: column; flex: 1; }
+.who { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; margin-bottom: 3mm; }
 .name { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 700; }
 .name small { margin-left: 6px; font-size: 15px; font-weight: 500; color: var(--sub); }
 .meta { margin: 0; text-align: right; color: var(--sub); font-size: 12.500px; line-height: 1.55; }
 .meta b { color: var(--ink); font-weight: 500; }
-.ticket { position: relative; margin-bottom: 4mm; padding: 3mm 8mm 3.500mm 28mm; border-radius: 14px; background: var(--soft); border: 2px dashed #9db8f5; text-align: center; }
-.ticket::before, .ticket::after { content: ""; position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #fff; border: 2px dashed #9db8f5; }
-.ticket::before { left: -9px; clip-path: inset(0 0 0 50%); }
-.ticket::after { right: -9px; clip-path: inset(0 50% 0 0); }
+.ticket { position: relative; margin-bottom: 2.500mm; padding: 3.500mm 8mm 3.500mm 28mm; border-radius: 14px; background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%); outline: 2px dashed rgba(255, 255, 255, .5); outline-offset: -7px; text-align: center; color: #fff; }
+.ticket::before, .ticket::after { content: ""; position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #fff; }
+.ticket::before { left: -8px; clip-path: inset(0 0 0 50%); }
+.ticket::after { right: -8px; clip-path: inset(0 50% 0 0); }
 .ticket .key { position: absolute; left: 7mm; top: 50%; width: 15mm; margin-top: -7.500mm; transform: rotate(-18deg); }
-.ticket .cap { margin: 0; color: var(--blue-d); font-size: 12px; font-weight: 700; letter-spacing: .2em; }
-.code { font: 800 42px/1.2 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .3em; padding-left: .3em; color: var(--blue-d); }
-.ticket .once { margin: 0; color: var(--sub); font-size: 11px; }
-h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2.500mm; font-size: 15px; }
+.ticket .cap { margin: 0; color: #bfdbfe; font-size: 12px; font-weight: 700; letter-spacing: .2em; }
+.code { font: 800 48px/1.15 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .3em; padding-left: .3em; color: #fff; }
+.ticket .once { margin: 0; color: #dbeafe; font-size: 11.500px; }
+h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2mm; font-size: 15px; }
 h2::before { content: ""; width: 5px; height: 16px; border-radius: 3px; background: var(--blue); }
-.steps { list-style: none; margin: 0 0 3mm; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 4mm; }
-.steps li { border: 1px solid var(--line); border-radius: 12px; padding: 2.200mm 2.500mm 2.500mm; background: #fff; }
-.steps .hd { display: flex; align-items: center; gap: 7px; margin-bottom: 1.500mm; }
-.num { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; font-size: 12px; }
-.steps h3 { margin: 0; font-size: 12.500px; line-height: 1.4; }
+.steps { list-style: none; margin: 0 0 2.500mm; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2.500mm 5mm; }
+.steps li { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 2mm 2.500mm 2.200mm; background: #fff; }
+.steps li:nth-child(odd):not(:last-child)::after { content: "▶"; position: absolute; right: -4.200mm; top: 50%; z-index: 1; display: grid; place-items: center; width: 5.500mm; height: 5.500mm; margin-top: -2.700mm; border-radius: 50%; background: var(--blue); color: #fff; font-size: 7px; padding-left: .3mm; }
+.steps .hd { display: flex; align-items: center; gap: 7px; margin-bottom: 1.200mm; }
+.num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 14px; box-shadow: 0 0 0 3px #dbe7ff; }
+.steps h3 { margin: 0; font-size: 13.500px; line-height: 1.35; }
 .steps .pic { border-radius: 8px; overflow: hidden; }
-.steps p { margin: 1.200mm 0 0; color: #3b4252; font-size: 10.500px; line-height: 1.55; }
+.steps p { margin: 1mm 0 0; color: #2b3242; font-size: 11.500px; line-height: 1.5; }
 .steps b { color: var(--ink); background: linear-gradient(transparent 62%, #dbe7ff 62%); font-weight: 700; }
-.notes { margin: 0; padding: 2.500mm 5mm; list-style: none; border-radius: 10px; background: #fff8e6; border: 1px solid #f6dfa1; font-size: 11px; line-height: 1.6; color: #5b4a12; }
+.notes { margin: 0 0 3mm; padding: 2mm 5mm; list-style: none; border-radius: 10px; background: #fff8e6; border: 1px solid #f6dfa1; font-size: 11.500px; line-height: 1.55; color: #5b4a12; }
 .notes li { position: relative; padding-left: 1.300em; }
 .notes li::before { content: "!"; position: absolute; left: 0; top: 3px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; background: #e6a700; color: #fff; font-size: 9px; font-weight: 800; line-height: 1; }
-.foot { margin: auto 16mm 0; padding: 2.500mm 0 5mm; display: flex; justify-content: space-between; align-items: center; color: var(--sub); font-size: 10.500px; border-top: 1px solid var(--line); }
+.foot { margin: auto 15mm 0; padding: 2mm 0 4.500mm; display: flex; justify-content: space-between; align-items: center; color: var(--sub); font-size: 10.500px; border-top: 1px solid var(--line); }
 .foot b { color: var(--blue-d); letter-spacing: .04em; }
 @media print { html, body { background: #fff; } .page { margin: 0; } }
 `;
@@ -197,14 +198,14 @@ export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", 
         <div class="code">${esc(it.code)}</div>
         <p class="once">${esc(k.greet)}　${tx("あなた専用 ・ 1 回だけ使えます")}</p>
       </div>
+      <ul class="notes">${k.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
       <h2>${tx("参加のしかた")}　<small style="font-size:11px;font-weight:500;color:var(--sub)">${tx("赤いわくのところを押します")}</small></h2>
       <ol class="steps">${steps}</ol>
-      <ul class="notes">${k.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
     </div>
     <div class="foot"><span><b>SK Study</b>　${tx("単語・プリント・クラス")}</span><span>${esc(host)}/study/</span></div>
   </section>`;
   }).join("");
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${tx("SK Study 参加のご案内")}</title><style>${CSS}</style></head><body>${pages}<script>addEventListener("load",function(){setTimeout(function(){print()},400)})</script></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${tx("SK Study 参加のご案内")}</title><style>${CSS}</style></head><body>${pages}<script>addEventListener("load",function(){document.querySelectorAll(".page").forEach(function(p){var b=p.querySelector(".body"),f=p.querySelector(".foot"),z=1;while(z>.8&&f.getBoundingClientRect().bottom>p.getBoundingClientRect().bottom+.5){z-=.02;b.style.zoom=z}});setTimeout(function(){print()},400)})</script></body></html>`;
 }
 
 // 印刷の画面を開く（ポップアップをさえぎられたら、false）
