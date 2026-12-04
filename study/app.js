@@ -34,6 +34,7 @@ import * as tts from "./speech.js";
 import "./select.js";
 import * as records from "./records.js";
 import { printSection, renderPrint } from "./print.js";
+import { levelGroups, createLevelTest } from "./leveltest.js";
 import { renderMaker } from "./maker.js";
 import { createKeyboard, KEYBOARD_LANGS } from "./keyboard.js";
 import { askJudgement, MAX_ITEMS } from "./judge.js";
@@ -1158,6 +1159,7 @@ function renderSets() {
   const prefs = store.getPrefs();
   const filters = [["all", tx("すべて")], ["en", tx("英語")], ["ko", tx("韓国語")], ["zh", tx("中国語")]];
   const list = h("div", { class: "set-list" });
+  const tests = h("div", { class: "set-list flat" });
   const chips = h("div", { class: "chips", role: "group", "aria-label": tx("言語でしぼりこむ") });
   function draw(filter) {
     chips.replaceChildren(...filters.map(([key, label]) => h("button", {
@@ -1166,11 +1168,29 @@ function renderSets() {
     }, filter === key ? icon("check") : null, label)));
     const sets = store.getSkSets().filter((s) => filter === "all" || s.lang === filter);
     list.replaceChildren(...(sets.length ? sets.map((s) => setRow(s, { start: true })) : [h("p", { class: "empty" }, tx("この言語のセットはまだありません。"))]));
+    tests.replaceChildren(...levelGroups(sets).map(levelTestRow));
   }
   draw(prefs.filter);
   app.append(
     pageHead(tx("SK認定コンテンツ"), tx("SK が認定したコンテンツです。「自分用にコピー」すると、自由に編集できます。")),
-    chips, list);
+    chips, list,
+    h("section", { class: "section" },
+      h("h2", null, icon("fact_check"), tx("レベル確認テスト")),
+      h("p", { class: "muted small" }, tx("各レベルの終わりに、書き取り・記号問題・例文の空欄をプリントにして出します。押すたびに、問題が入れかわります。")),
+      tests));
+}
+
+// レベル確認テストの行（押すとプリントを作って開く）
+function levelTestRow(g) {
+  const lang = store.langOf(g.sets[0]);
+  return h("div", { class: "set-row" },
+    h("span", { class: "thumb class-thumb", "aria-hidden": "true" }, icon("quiz")),
+    h("div", { class: "set-row-body" }, h("span", { class: "set-row-link" },
+      h("span", { class: "set-row-sub" }, langBadge(lang), h("span", null, g.level)),
+      h("span", { class: "set-row-title" }, tx("{lang} {level} 確認テスト", { lang: lang.name, level: g.level })))),
+    h("div", { class: "set-row-end" }, button("filled", tx("テストを作る"), "print", async () => {
+      try { go(`/print/${await createLevelTest(g, lang.name)}`); } catch (e) { toast(String(e && e.message || e)); }
+    })));
 }
 
 // マイ単語帳（自分で作ったもの・共有リンクで受け取ったもの）
