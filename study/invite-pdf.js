@@ -130,31 +130,28 @@ body { font: 14px/1.7 "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Yu Gothi
 svg { display: block; width: 100%; height: auto; }
 .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto 8mm; background: #fff; overflow: hidden; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
 .page:last-child { page-break-after: auto; break-after: auto; }
-.hero { flex: none; position: relative; height: 35mm; padding: 7mm 16mm 0; color: #fff; background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%); overflow: hidden; }
-.hero::before { content: ""; position: absolute; width: 90mm; height: 90mm; right: -26mm; top: -48mm; border-radius: 50%; background: rgba(255, 255, 255, .1); }
-.brand { position: relative; display: flex; align-items: center; gap: 9px; margin: 0 0 2mm; font-weight: 700; font-size: 15px; letter-spacing: .06em; }
-.mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #fff; color: var(--blue); font-size: 13px; font-weight: 800; letter-spacing: 0; }
-.hero h1 { position: relative; margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: .04em; }
-.chip { position: relative; display: inline-block; margin-top: 5px; padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .5); font-size: 12.500px; font-weight: 500; }
-.art { position: absolute; right: 12mm; bottom: -1mm; width: 50mm; }
+.hero { flex: none; position: relative; height: 36mm; padding: 8mm 15mm 0; color: var(--ink); background: #eef4ff; border-bottom: 3px solid var(--blue); overflow: hidden; }
+.brand { position: relative; display: flex; align-items: center; gap: 8px; margin: 0 0 2.500mm; font-weight: 700; font-size: 14px; letter-spacing: .06em; color: var(--blue-d); }
+.mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--blue); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0; }
+.hero h1 { position: relative; display: inline-block; margin: 0; font-size: 27px; line-height: 1.25; letter-spacing: .05em; }
+.chip { position: relative; display: inline-block; margin-left: 10px; padding: 2px 13px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12.500px; font-weight: 700; vertical-align: 4px; }
+.art { position: absolute; right: 13mm; bottom: 0; width: 48mm; isolation: isolate; }
+.art::before { content: ""; position: absolute; left: 4mm; right: 4mm; top: -2mm; bottom: -14mm; border-radius: 50%; background: #c9dcfd; z-index: -1; }
 .body { padding: 4.5mm 15mm 0; display: flex; flex-direction: column; flex: 1; }
 .who { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; margin-bottom: 3mm; }
 .name { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 700; }
 .name small { margin-left: 6px; font-size: 15px; font-weight: 500; color: var(--sub); }
 .meta { margin: 0; text-align: right; color: var(--sub); font-size: 12.500px; line-height: 1.55; }
 .meta b { color: var(--ink); font-weight: 500; }
-.ticket { position: relative; margin-bottom: 2.500mm; padding: 3.500mm 8mm 3.500mm 28mm; border-radius: 14px; background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%); outline: 2px dashed rgba(255, 255, 255, .5); outline-offset: -7px; text-align: center; color: #fff; }
-.ticket::before, .ticket::after { content: ""; position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #fff; }
-.ticket::before { left: -8px; clip-path: inset(0 0 0 50%); }
-.ticket::after { right: -8px; clip-path: inset(0 50% 0 0); }
+.ticket { position: relative; margin-bottom: 2.500mm; padding: 3mm 8mm 3mm 28mm; border-radius: 16px; background: #fff; border: 3px solid var(--blue); text-align: center; }
 .ticket .key { position: absolute; left: 7mm; top: 50%; width: 15mm; margin-top: -7.500mm; transform: rotate(-18deg); }
-.ticket .cap { margin: 0; color: #bfdbfe; font-size: 12px; font-weight: 700; letter-spacing: .2em; }
-.code { font: 800 48px/1.15 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .3em; padding-left: .3em; color: #fff; }
-.ticket .once { margin: 0; color: #dbeafe; font-size: 11.500px; }
+.ticket .cap { margin: 0; color: var(--blue-d); font-size: 12px; font-weight: 800; letter-spacing: .3em; }
+.code { font: 800 50px/1.15 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .3em; padding-left: .3em; color: var(--ink); }
+.ticket .once { margin: 0; color: var(--sub); font-size: 11.500px; }
 h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2mm; font-size: 15px; }
 h2::before { content: ""; width: 5px; height: 16px; border-radius: 3px; background: var(--blue); }
 .steps { list-style: none; margin: 0 0 2.500mm; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2.500mm 5mm; }
-.steps li { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 2mm 2.500mm 2.200mm; background: #fff; }
+.steps li { position: relative; border: 1.500px solid #d5deef; border-radius: 12px; padding: 2mm 2.500mm 2.200mm; background: #fff; }
 .steps li:nth-child(odd):not(:last-child)::after { content: "▶"; position: absolute; right: -4.200mm; top: 50%; z-index: 1; display: grid; place-items: center; width: 5.500mm; height: 5.500mm; margin-top: -2.700mm; border-radius: 50%; background: var(--blue); color: #fff; font-size: 7px; padding-left: .3mm; }
 .steps .hd { display: flex; align-items: center; gap: 7px; margin-bottom: 1.200mm; }
 .num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 14px; box-shadow: 0 0 0 3px #dbe7ff; }
