@@ -191,10 +191,10 @@ function autoSpeak(text, speech, near) {
 
 // [言語, 名前, 端末の声の試し聞きの文, ネットの声の試し聞きの文（声の自己紹介。事前音声に入れる: _workers/tts/tools/build-audio.mjs の SAMPLES と同じ文）]
 const VOICE_LANGS = [
-  ["ja-JP", tx("日本語"), "こんにちは。はじめまして。", "こんにちは。初めまして。私は、ネットから届く声です。この声で、単語や例文を読み上げます。"],
-  ["en-US", tx("英語"), "Hello. Nice to meet you.", "Hello. Nice to meet you. I'm the online voice. I'll read your words and example sentences aloud."],
-  ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다.", "안녕하세요. 처음 뵙겠습니다. 저는 인터넷에서 오는 목소리예요. 이 목소리로 단어와 예문을 읽어 드릴게요."],
-  ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。"), "你好，初次见面。我是来自网络的声音。我会用这个声音为你朗读单词和例句。"]
+  ["ja-JP", tx("日本語"), "こんにちは。はじめまして。", "こんにちは。初めまして。私は、Google Cloudから届く声です。この声で、単語や例文を読み上げます。"],
+  ["en-US", tx("英語"), "Hello. Nice to meet you.", "Hello. Nice to meet you. I'm the voice from Google Cloud. I'll read your words and example sentences aloud."],
+  ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다.", "안녕하세요. 처음 뵙겠습니다. 저는 Google Cloud에서 오는 목소리예요. 이 목소리로 단어와 예문을 읽어 드릴게요."],
+  ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。"), "你好，初次见面。我是来自 Google Cloud 的声音。我会用这个声音为你朗读单词和例句。"]
 ];
 // 試し聞きの文: おまかせ・ネットの声のときは、声の自己紹介の文。端末の声を選んだときは、ふつうのあいさつ
 const sampleOf = (lang, id, sample, netSample) => (!id || id === "sk") && tts.hasSkVoice(lang) ? netSample : sample;

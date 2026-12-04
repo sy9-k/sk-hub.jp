@@ -38,10 +38,10 @@ function collect() {
   // 設定の「声」の画面の試し聞き（study/app.js の VOICE_LANGS と同じ文）
   //   ネットの声の分は、声の自己紹介（SAMPLES）。端末の声の分（ふつうのあいさつ）は端末で読むので、ここには入れない
   const SAMPLES = {
-    "ja-JP": "こんにちは。初めまして。私は、ネットから届く声です。この声で、単語や例文を読み上げます。",
-    "en-US": "Hello. Nice to meet you. I'm the online voice. I'll read your words and example sentences aloud.",
-    "ko-KR": "안녕하세요. 처음 뵙겠습니다. 저는 인터넷에서 오는 목소리예요. 이 목소리로 단어와 예문을 읽어 드릴게요.",
-    "zh-CN": "你好，初次见面。我是来自网络的声音。我会用这个声音为你朗读单词和例句。"
+    "ja-JP": "こんにちは。初めまして。私は、Google Cloudから届く声です。この声で、単語や例文を読み上げます。",
+    "en-US": "Hello. Nice to meet you. I'm the voice from Google Cloud. I'll read your words and example sentences aloud.",
+    "ko-KR": "안녕하세요. 처음 뵙겠습니다. 저는 Google Cloud에서 오는 목소리예요. 이 목소리로 단어와 예문을 읽어 드릴게요.",
+    "zh-CN": "你好，初次见面。我是来自 Google Cloud 的声音。我会用这个声音为你朗读单词和例句。"
   };
   for (const [l, t] of Object.entries(SAMPLES)) add(l, t);
   const study = path.join(root, "study");
