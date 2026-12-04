@@ -3,8 +3,9 @@
 //     （Mac の Chrome では en-US が「Albert」「Bad News」などのおもしろ音声になる）。なので声を自分で選ぶ
 //   ・選び方: 本人が設定で選んだ声 → なければ「いちばんきれいな声」（rank()）
 //   ・声の一覧はあとから届くことがある（voiceschanged）。届いたら選び直す
-//   ・端末の声のほかに「SK の声」（tts.sk-hub.jp の Worker が Cloudflare AI の MeloTTS で作る mp3）も選べる。
-//     設定の声の名前が "sk" のとき。ネットにつながらない・Worker が使えないときは端末の声で読む
+//   ・声は、まずネットから取る（おまかせ = "SK の声"）。端末の声を選んだときだけ、端末の声で読む
+//     ネットの声は 2 段: ① 事前に作った音声（tts.sk-hub.jp/a/<言語>/<ID>.mp3。ID は音声の ID の作り方を参照）
+//     ② なければ Worker が Cloudflare AI の MeloTTS で作る mp3（英語・韓国語・中国語だけ）。どちらも使えないときは端末の声で読む
 //   ・設定は localStorage の sk_study_speech = { auto, rate, voices: { "en-US": 声の名前 or "sk", … } }
 //     auto（既定 true）… 外国語の単語が出たとき（問題・答え合わせ・カード）に自動で読み上げる。日本語は読まない
 import { tx } from "./i18n.js";
@@ -26,12 +27,25 @@ const GOOD = [
 
 // SK の声（tts.sk-hub.jp）。対応している言語だけ
 const SK_URL = "https://tts.sk-hub.jp/";
-const SK_LANGS = ["en-US", "ko-KR", "zh-CN"];
+const PACK_URL = "https://tts.sk-hub.jp/a/";                 // 事前に作った音声: <PACK_URL><言語>/<ID>.mp3
+const SK_LANGS = ["en-US", "ko-KR", "zh-CN", "ja-JP"];       // ネットの声がある言語
+const WORKER_LANGS = ["en-US", "ko-KR", "zh-CN"];            // その場で作れる言語（MeloTTS）
 export const SK_VOICES = [["sk", tx("SK の声")]];
 export const hasSkVoice = (lang) => SK_LANGS.includes(lang);
 export const isSkVoice = (id) => id === "sk";
-const skFailed = new Set(); // 使えなかった言語（今回の起動のあいだは端末の声にする）
+// 声を選んでいない（おまかせ）か "sk" のとき、ネットの声を先に使う。端末の声を選んだときだけ端末の声
+const wantsNet = (lang) => { const id = getSettings().voices[lang]; return hasSkVoice(lang) && (!id || isSkVoice(id)); };
+const skFailed = new Set(); // Worker が使えなかった言語（今回の起動のあいだは端末の声にする）
 const skAudio = new Map();  // 取ってきた音声を覚えておく（同じ言葉をすぐ読める）
+const packMiss = new Set(); // 事前の音声がなかった言葉
+let packTries = 0, packHits = 0; // 最初の数回がすべて空振りなら、今回の起動のあいだは事前の音声を探さない
+
+// 音声の ID: SHA-256( 言語 + "\n" + 言葉 ) の 16 進の先頭 24 文字。事前に作るスクリプトも同じ式で名前を付ける
+async function audioId(lang, text) {
+  const data = new TextEncoder().encode(`${lang}\n${text}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+}
 
 let voices = [];
 const listeners = new Set();
@@ -94,7 +108,7 @@ export function pickVoice(lang) {
 
 export function canSpeak(lang) {
   if (!lang) return false;
-  if (hasSkVoice(lang) && isSkVoice(getSettings().voices[lang]) && !skFailed.has(lang)) return true;
+  if (wantsNet(lang)) return true;
   if (!supported) return false;
   // 声の一覧がまだ届いていないブラウザでは、とりあえず話せることにする
   return !voices.length || voicesFor(lang).length > 0;
@@ -110,16 +124,33 @@ function clearMarks() {
   document.querySelectorAll(".speak.is-speaking").forEach((b) => b.classList.remove("is-speaking"));
 }
 
-async function speakSk(text, lang, id, button) {
-  const key = `${lang}|${id}|${text}`;
-  let blobUrl = skAudio.get(key);
-  if (!blobUrl) {
+// ネットの音声を取る: ① 事前に作った音声 → ② Worker。どちらもなければ null（端末の声にする）
+async function fetchNet(text, lang) {
+  const key = `${lang}|${text}`;
+  if (skAudio.has(key)) return skAudio.get(key);
+  let blob = null;
+  if (!packMiss.has(key) && !(packTries >= 5 && packHits === 0) && globalThis.crypto && crypto.subtle) {
+    packTries++;
+    try {
+      const res = await fetch(`${PACK_URL}${lang}/${await audioId(lang, text)}.mp3`);
+      if (res.ok) { blob = await res.blob(); packHits++; } else packMiss.add(key);
+    } catch (e) { packMiss.add(key); }
+  }
+  if (!blob && WORKER_LANGS.includes(lang) && !skFailed.has(lang)) {
     const q = new URLSearchParams({ l: lang, t: text });
     const res = await fetch(`${SK_URL}?${q}`);
     if (!res.ok) throw new Error(String(res.status));
-    blobUrl = URL.createObjectURL(await res.blob());
-    skAudio.set(key, blobUrl);
+    blob = await res.blob();
   }
+  if (!blob) return null;
+  const url = URL.createObjectURL(blob);
+  skAudio.set(key, url);
+  return url;
+}
+
+async function speakSk(text, lang, button) {
+  const blobUrl = await fetchNet(text, lang);
+  if (!blobUrl) throw new Error("no net voice");
   const a = new Audio(blobUrl);
   a.playbackRate = getSettings().rate;
   const done = () => { if (skPlayer === a) skPlayer = null; mark(button, false); };
@@ -152,12 +183,11 @@ export function speak(text, lang, { button = null } = {}) {
   if (!lang || !text) return;
   stop();
   if (button) { clearMarks(); mark(button, true); }
-  const id = getSettings().voices[lang];
-  if (hasSkVoice(lang) && isSkVoice(id) && !skFailed.has(lang)) {
-    speakSk(String(text), lang, id, button).catch((e) => {
-      // ネットや Worker が使えない・ブラウザが再生を止めた → 端末の声で読む
+  if (wantsNet(lang)) {
+    speakSk(String(text), lang, button).catch((e) => {
+      // ネットや Worker が使えない・音声がない・ブラウザが再生を止めた → 端末の声で読む
       if (e && e.name === "NotAllowedError") { mark(button, false); return; }
-      skFailed.add(lang);
+      if (e && e.message !== "no net voice" && WORKER_LANGS.includes(lang)) skFailed.add(lang);
       speakDevice(text, lang, button);
     });
     return;
