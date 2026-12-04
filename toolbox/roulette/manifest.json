@@ -1,6 +1,6 @@
 {
   "id": "/toolbox/roulette/",
-  "name": "Roulette — SK's Toolbox",
+  "name": "Roulette",
   "short_name": "Roulette",
   "description": "名前や選択肢を入れて回すルーレット。順番決め・当番・ごはん決めに。この端末に保存されます。",
   "start_url": "/toolbox/roulette/",

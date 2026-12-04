@@ -158,9 +158,41 @@ export function openOrgJoinDialog(ui) {
 
 // ---------- クラス ----------
 
-async function needReady(ui) {
+// 配られた単語帳を、この端末に入れておく（オフラインでも開けるように）。開いたときだけでなく、一覧を見たときに全部入れる
+function prefetchWords(cls, assigns) {
+  for (const a of assigns) {
+    if (a.kind !== "words" || !a.set) continue;
+    try { store.cacheClassSet(cls.id, a.id, "words", a.set, a.title, { noCopy: !!a.noCopy, teacherName: cls.teacherName || "" }); } catch (e) { /* 入らなくても動く */ }
+  }
+}
+
+// オフラインのとき: この端末に入っている、配られた単語帳だけを出す（cid があれば、そのクラスのものだけ）
+function offlineView(ui, group = "", cid = "") {
+  const { h, icon, linkButton, app } = ui;
+  const sets = store.getClassSets().filter((s) => s.classRef && s.classRef.kind === "words" && (!cid || s.classRef.cid === cid));
+  const g = GROUPS[group] || null;
+  const showWords = !g || g.has({ kind: "words" });
+  document.title = "SK Study";
+  const list = showWords ? sets : [];
+  app.replaceChildren(
+    h("p", { class: "muted small" }, icon("cloud_off"), tx("オフラインです。この端末に入っている単語帳だけ開けます。小テスト・プリント・提出は、オンラインになってからできます。")),
+    h("section", { class: "section" },
+      h("h2", null, `${g ? g.name : tx("単語帳")}（${list.length}）`),
+      list.length ? h("div", { class: "set-list" }, list.map((s) => h("div", { class: "set-row" },
+        h("span", { class: "thumb kind-words", "aria-hidden": "true" }, icon("menu_book")),
+        h("div", { class: "set-row-body" },
+          h("a", { class: "set-row-link", href: `#/set/${encodeURIComponent(s.id)}` },
+            h("span", { class: "set-row-sub" }, h("span", { class: "kind-pill" }, tx("単語帳")), s.teacherName ? h("span", null, tx("{teacherName} 先生", { teacherName: s.teacherName })) : null),
+            h("span", { class: "set-row-title" }, s.assignTitle || s.title))),
+        h("div", { class: "set-row-end" }, icon("chevron_right")))))
+        : h("p", { class: "muted" }, showWords ? tx("この端末には、まだ単語帳が入っていません。一度オンラインで開くと、オフラインでも使えます。") : tx("この画面は、オンラインのときだけ開けます。"))),
+    linkButton("text", tx("ホームへ"), "home", "#/"));
+}
+
+async function needReady(ui, offline = null) {
   const s = await cloud.session();
   if (s.status === "ready") return true;
+  if (s.status === "offline" && offline) { offline(); return false; }
   const { h, linkButton, app } = ui;
   app.replaceChildren(h("section", { class: "message" },
     ui.icon("lock", "message-icon"),
@@ -178,7 +210,7 @@ export async function renderClass(cid, ui, group = "") {
   const { h, icon, button, toast, confirmDialog, go, app } = ui;
   const hash = location.hash;
   loading(ui);
-  if (!(await needReady(ui))) return;
+  if (!(await needReady(ui, () => offlineView(ui, group, cloud.activeClass() === cid ? cid : "")))) return;
   let cls, assigns, notices = [];
   try {
     cls = await cloud.getClass(cid);
@@ -195,6 +227,7 @@ export async function renderClass(cid, ui, group = "") {
         ui.linkButton("text", tx("ホームへ"), "home", "#/"))));
     return;
   }
+  prefetchWords(cls, assigns);
   const g = GROUPS[group] || null;
   const allAssigns = assigns;
   if (g) assigns = assigns.filter(g.has);
@@ -220,7 +253,7 @@ export async function renderClass(cid, ui, group = "") {
       h("div", null,
         h("p", { class: "set-row-sub" }, h("span", null, cls.teacherName ? tx("{teacherName} 先生", { teacherName: cls.teacherName }) : tx("クラス"))),
         h("h1", null, cls.name))),
-    g ? null : noticeSection(notices, ui),
+    ...(g ? [] : [noticeSection(notices, ui)].filter(Boolean)),
     h("section", { class: "section" },
       h("h2", null, `${g ? g.name : tx("配られたもの")}（${assigns.length}）`),
       assigns.length ? h("div", { class: "set-list" }, assigns.map((a, i) => assignRow(cid, a, subs[i], now, ui))) : h("p", { class: "muted" }, g ? g.empty : tx("まだ配られたものはありません。"))),
@@ -381,7 +414,7 @@ export async function renderOrgStudent(info, ui, group = "") {
   const { h, icon, app } = ui;
   const hash = location.hash;
   loading(ui);
-  if (!(await needReady(ui))) return;
+  if (!(await needReady(ui, () => offlineView(ui, group)))) return;
   let list;
   try { list = (await cloud.personClasses(info.sid, info.personId)).filter((k) => k.role === "student"); } catch (e) {
     if (location.hash !== hash) return;
@@ -397,6 +430,7 @@ export async function renderOrgStudent(info, ui, group = "") {
   }))).filter(Boolean);
   if (location.hash !== hash) return;
   document.title = `${info.className} - SK Study`;
+  loaded.forEach(({ cls, assigns }) => prefetchWords(cls, assigns));
   const now = Date.now();
   const items = loaded.flatMap(({ cls, assigns, subs }) => assigns.map((a, i) => ({ cid: cls.id, a, sub: subs[i], className: cls.name })));
   const g = GROUPS[group] || null;
@@ -422,7 +456,11 @@ export async function renderTask(cid, aid, ui) {
   const { h, icon, button, toast, go, app } = ui;
   const hash = location.hash;
   loading(ui);
-  if (!(await needReady(ui))) return;
+  const cached = store.getSet(`cls-${cid}-${aid}`);
+  if (!(await needReady(ui, () => {
+    if (cached && cached.classRef && cached.classRef.kind === "words") { go(`/set/${encodeURIComponent(cached.id)}`, true); return; }
+    ui.message(tx("接続できませんでした"), tx("オフラインです。この課題は、オンラインになってから開いてください。"));
+  }))) return;
   let a, sub, grade;
   try {
     [a, sub, grade] = await Promise.all([cloud.getAssignment(cid, aid), cloud.mySubmission(cid, aid), cloud.myGrade(cid, aid)]);
@@ -549,13 +587,43 @@ export async function renderTask(cid, aid, ui) {
 }
 
 // 単語帳の課題: 学習したあとに、進み具合（記憶度）を先生に送る
+//   送れなかったもの（オフラインなど）は sk_study_unsent に残し、オンラインに戻ったとき flushUnsent() で送り直す
+const UNSENT_KEY = "sk_study_unsent";
+function markUnsent(id, on) {
+  try {
+    const m = JSON.parse(localStorage.getItem(UNSENT_KEY) || "{}") || {};
+    if (on) m[id] = 1; else delete m[id];
+    localStorage.setItem(UNSENT_KEY, JSON.stringify(m));
+  } catch (e) { /* 残せなくても動く */ }
+}
 export async function reportProgress(set) {
   if (!set || set.source !== "class" || !set.classRef || set.classRef.kind !== "words") return;
   const { cid, aid } = set.classRef;
   const s = store.setStats(set);
   const data = { kind: "words", progress: { total: s.total, mastered: s.mastered, learning: s.learning, weak: s.weak, new: s.new, memory: s.memory } };
+  markUnsent(set.id, true);
   try {
     const existing = await cloud.mySubmission(cid, aid);
     await cloud.submit(cid, aid, { ok: s.mastered, total: s.total }, data, { update: !!existing });
-  } catch (e) { /* 次の学習のときにまた送る */ }
+    markUnsent(set.id, false);
+  } catch (e) { /* オンラインに戻ったときに送り直す */ }
+}
+
+// オンラインに戻ったとき: 送れていなかった単語帳の進み具合と、小テストなどの提出を送り直す
+export async function flushUnsent() {
+  let ids = [];
+  try { ids = Object.keys(JSON.parse(localStorage.getItem(UNSENT_KEY) || "{}") || {}); } catch (e) { /* なし */ }
+  for (const id of ids) {
+    const set = store.getSet(id);
+    if (set) await reportProgress(set); else markUnsent(id, false);
+  }
+  const pending = readPending();
+  for (const key of Object.keys(pending)) {
+    const [cid, aid] = key.split("/");
+    try {
+      if (!(await cloud.mySubmission(cid, aid))) await cloud.submit(cid, aid, pending[key].score, pending[key].data);
+      delete pending[key];
+      writePending(pending);
+    } catch (e) { /* また次に */ }
+  }
 }

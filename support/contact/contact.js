@@ -25,6 +25,18 @@
   const preset = new URLSearchParams(location.search).get("product");
   if (preset && [...form.elements.product.options].some((o) => o.value === preset)) form.elements.product.value = preset;
 
+  // その地域で出していないプロダクトは「どれについてか」から外す（地域は support/support.js の SKRegion。アカウントの地域は橋渡しで届くので少し待つ）
+  const OPTION_PRODUCT = { "y-filter": "y-filter", malu: "malu", hub: "systems", account: "systems", lab: "lab" };
+  if (window.SKRegion) {
+    window.SKRegion.resolve().then((region) => {
+      if (!region) return;
+      [...form.elements.product.options].forEach((o) => {
+        const p = OPTION_PRODUCT[o.value];
+        if (p && !window.SKRegion.hasProduct(region, p)) o.remove();
+      });
+    });
+  }
+
   message.addEventListener("input", () => { count.textContent = `${message.value.length} / ${MAX}`; });
 
   const lastSent = () => { try { return Number(localStorage.getItem(COOLDOWN_KEY) || 0); } catch (e) { return 0; } };

@@ -151,6 +151,49 @@ window.addEventListener("hashchange", () => {
   if (window.matchMedia("(max-width: 860px)").matches) $(".acct-main").scrollIntoView({ block: "start" });
 });
 
+// ---------- 項目の検索（上の帯の検索欄。入力に合う項目を出して、選ぶとその項目へ） ----------
+const SEARCH_INDEX = [
+  ["overview", "概要", "ホーム 安全度 おすすめ"],
+  ["profile", "個人情報", "名前 アイコン プロフィール メールアドレス アカウント ID 作成日"],
+  ["security", "サインインとセキュリティ", "ログイン パスキー Google GitHub LINE Kakao 0F8 ログアウト 安全"],
+  ["notices", "お知らせ", "通知 返事 お問い合わせ 未読"],
+  ["services", "サービス", "接続 解除 Y-FILTER MALU Nagi Toolbox Study"],
+  ["plan", "プラン", "SK+ For Teachers 無料 会員"],
+  ["settings", "設定", "言語 表示言語 地域 同期 テーマ"],
+  ["privacy", "プライバシー", "データ ダウンロード 削除 アカウントの削除 アクセス解析 規約 サポートID ポリシー"],
+  ["developer", "開発者", "管理画面 管理者"]
+];
+(() => {
+  const input = $("[data-acct-search]");
+  const box = $("[data-acct-search-results]");
+  if (!input || !box) return;
+  const close = () => { box.hidden = true; box.replaceChildren(); };
+  const go = (name) => { close(); input.value = ""; location.hash = "#" + name; };
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { close(); return; }
+    const hits = SEARCH_INDEX.filter(([name, label, words]) => {
+      if (name === "developer" && $('[data-acct-nav="developer"]').hidden) return false;
+      return (t(label) + " " + label + " " + words).toLowerCase().includes(q);
+    });
+    box.replaceChildren(...(hits.length ? hits.map(([name, label]) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.tabIndex = 0;
+      li.textContent = t(label);
+      li.addEventListener("click", () => go(name));
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter") go(name); });
+      return li;
+    }) : (() => { const li = document.createElement("li"); li.className = "is-empty"; li.textContent = t("見つかりませんでした"); return [li]; })()));
+    box.hidden = false;
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { input.value = ""; close(); }
+    if (e.key === "Enter") box.querySelector("li:not(.is-empty)")?.click();
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("[data-acct-search-box]")) close(); });
+})();
+
 // 表示中の画面のメッセージ欄に出す
 function message(text) {
   root.querySelectorAll("[data-acct-msg]").forEach((el) => {
@@ -675,6 +718,49 @@ function renderOverview(user, account) {
     ? t("{names} に接続しています", { names: connected.join("・") })
     : t("接続しているサービスはありません");
   renderOverviewSettings();
+  renderSafety(user, account);
+}
+
+// アカウントの安全度: やることの一覧（済んでいるものは ✓、まだのものは「#security」などへのリンク）
+function renderSafety(user, account) {
+  const items = [
+    { done: loginsOf(user).length > 0, label: t("ログイン方法を設定済み"), href: "#security" },
+    { done: !!account.termsAgreedAt, label: t("規約に同意済み"), href: "#privacy" },
+    { done: !!regionOf(account), label: t("地域を設定済み"), href: "#settings" }
+  ];
+  if (availableLogins().includes("passkey")) {
+    const has = (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0) > 0;
+    items.push({ done: has, label: has ? t("パスキーを登録済み") : t("パスキーを登録する"), href: "#security", tag: t("おすすめ") });
+  }
+  const done = items.filter((i) => i.done).length;
+  const left = items.length - done;
+  const box = $("[data-acct-safety]");
+  box.dataset.state = left ? "todo" : "done";
+  $("[data-acct-safety-ring]").style.setProperty("--p", String(Math.round((done / items.length) * 100)));
+  $("[data-acct-safety-count]").textContent = `${done}/${items.length}`;
+  $("[data-acct-safety-bar]").style.width = `${Math.round((done / items.length) * 100)}%`;
+  $("[data-acct-safety-sub]").textContent = left ? t("あと {n} つで完了です", { n: left }) : t("すべて設定済みです");
+  const list = $("[data-acct-safety-list]");
+  list.replaceChildren(...items.map((i) => {
+    const li = document.createElement("li");
+    li.className = i.done ? "is-done" : "is-todo";
+    const mark = document.createElement("span");
+    mark.className = "acct-todo-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = i.done ? "✓" : "!";
+    const text = i.done ? document.createElement("span") : document.createElement("a");
+    if (!i.done) text.href = i.href;
+    text.className = "acct-todo-text";
+    text.textContent = i.label;
+    li.append(mark, text);
+    if (!i.done && i.tag) {
+      const tag = document.createElement("span");
+      tag.className = "acct-todo-tag";
+      tag.textContent = i.tag;
+      li.appendChild(tag);
+    }
+    return li;
+  }));
 }
 
 function renderOverviewSettings() {
