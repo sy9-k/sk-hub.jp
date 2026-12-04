@@ -205,9 +205,9 @@ function speechPanel() {
     drawRates(s.rate);
     const rows = VOICE_LANGS.map(([lang, name, sample]) => {
       const list = tts.voicesFor(lang);
-      const sk = tts.hasSkVoice(lang) ? tts.SK_VOICES : [];
+      const sk = []; const net = tts.hasSkVoice(lang);
       const best = list[0];
-      if (!list.length && !sk.length) {
+      if (!list.length && !net) {
         return h("div", { class: "voice-row" }, h("span", { class: "voice-name" }, name),
           h("p", { class: "muted small" }, icon("info"), tx("この端末には{name}の声がありません。端末の設定で追加できます。", { name })));
       }
@@ -217,7 +217,7 @@ function speechPanel() {
         tts.saveSettings({ voices: voicesSaved });
         tts.speak(sample, lang);
       } },
-      h("option", { value: "" }, best ? tx("おまかせ（{name}）", { name: best.name }) : tx("おまかせ")),
+      h("option", { value: "" }, net ? tx("おまかせ（SK の声）") : best ? tx("おまかせ（{name}）", { name: best.name }) : tx("おまかせ")),
       sk.map(([id, label]) => h("option", { value: id, selected: s.voices[lang] === id }, label)),
       list.map((v) => h("option", { value: v.name, selected: s.voices[lang] === v.name }, `${v.name}${v.localService ? "" : tx("（ネット）")}`)));
       const test = h("button", { type: "button", class: "icon-btn speak", "aria-label": tx("{name}を試しに聞く", { name }), title: tx("試しに聞く"),
@@ -907,10 +907,10 @@ function renderSettings() {
         onchange: (e) => { tts.saveSettings({ auto: e.target.checked }); draw(); } });
       const voiceRows = VOICE_LANGS.map(([lang, name, sample]) => {
         const list = tts.voicesFor(lang);
-        const sk = tts.hasSkVoice(lang) ? tts.SK_VOICES : [];
-        if (!list.length && !sk.length) return choiceRow(tx("{name}の声", { name }), tx("この端末には入っていません"), null, true);
+        const sk = []; const net = tts.hasSkVoice(lang);
+        if (!list.length && !net) return choiceRow(tx("{name}の声", { name }), tx("この端末には入っていません"), null, true);
         const current = s.voices[lang];
-        const auto = list.length ? tx("おまかせ（{name}）", { name: list[0].name }) : tx("おまかせ");
+        const auto = net ? tx("おまかせ（SK の声）") : list.length ? tx("おまかせ（{name}）", { name: list[0].name }) : tx("おまかせ");
         const opts = [["", auto], ...sk, ...list.map((v) => [v.name, `${v.name}${v.localService ? "" : tx("（ネット）")}`])];
         const shown = opts.some(([v]) => v && v === current) ? current : null;
         const status = shown ? opts.find(([v]) => v === shown)[1] : auto;

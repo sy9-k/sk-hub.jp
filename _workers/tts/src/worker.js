@@ -3,6 +3,7 @@
 //
 //   GET /?l=en-US&t=Hello   → audio/mpeg
 //   l … 言語（LANGS のキー）  t … 読む言葉（200 文字まで）
+//   GET /a/<言語>/<ID>.mp3  → 事前に作った音声（R2）。ID は SHA-256(言語 + "\n" + 言葉) の 16 進の先頭 24 文字
 //   速さは端末側（audio.playbackRate）で変える。なので速さが違っても同じ音声を使い回せる
 const MODEL = "@cf/myshell-ai/melotts";
 const LANGS = { "en-US": "en", "ko-KR": "kr", "zh-CN": "zh" };
@@ -24,6 +25,15 @@ export default {
     if (!okOrigin) return fail(403, "Forbidden", "");
 
     const url = new URL(request.url);
+
+    // 事前に作った音声: GET /a/<言語>/<ID>.mp3（R2 の sk-study-audio）。なければ 404（クライアントは端末の声などに回る）
+    const pack = url.pathname.match(/^\/a\/(en-US|ko-KR|zh-CN|ja-JP)\/([0-9a-f]{24})\.mp3$/);
+    if (pack) {
+      const obj = env.AUDIO ? await env.AUDIO.get(`${pack[1]}/${pack[2]}.mp3`) : null;
+      if (!obj) return fail(404, "not found", okOrigin);
+      return new Response(obj.body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=31536000, immutable", ...cors(okOrigin) } });
+    }
+
     const lang = LANGS[url.searchParams.get("l")];
     const text = (url.searchParams.get("t") || "").trim();
     if (!lang) return fail(400, "unknown language", okOrigin);
