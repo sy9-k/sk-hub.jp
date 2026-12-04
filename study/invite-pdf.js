@@ -132,11 +132,13 @@ addEventListener("load",function(){
 // name = 案内をもらう人の名前、org = 学校・クラスの名前（絵の中の表示に使う）
 export function inviteSheetHtml({ kind = "student", orgName = "", items = [], origin = location.origin }) {
   const k = KINDS[kind] || KINDS.student;
+  origin = origin.replace("//admin.", "//");   // 管理サイト（admin.sk-hub.jp）から出しても、案内の URL・QR・画像は公開のサイトのものにする
   const url = `${origin}/study/`;
   const icon = `${origin}/study/ico/icon-192.png`;
   const host = origin.replace(/^https?:\/\//, "");
   const pages = items.map((it) => {
-    const ctx = { url, host, name: it.name, org: orgName, code: it.code };
+    const org = it.org != null ? it.org : orgName;   // 1 人ごとに組織名を変えられる（学校ごとの先生など）
+    const ctx = { url, host, name: it.name, org, code: it.code };
     // 「開く・ログイン・つなぐ」の 3 つは、だれでも同じ作業なので 1 つにまとめる（絵はログインの画面）
     const list = k.steps(ctx);
     const cells = list.map(([t, d, img, hls], i) => `<li class="st"><div class="hd"><span class="num">${i + 1}</span><h3>${esc(t)}</h3></div>${PHONE(origin, img, hls)}<p>${d}</p></li>`);
@@ -148,7 +150,7 @@ export function inviteSheetHtml({ kind = "student", orgName = "", items = [], or
       <div class="logo"><img src="${esc(icon)}" alt="">SK Study</div>
     </div>
     <div class="body">
-      <p class="who"><b>${esc(it.name)}</b>${tx("さん")}${orgName ? `<span>${esc(orgName)}</span>` : ""}</p>
+      <p class="who"><b>${esc(it.name)}</b>${tx("さん")}${org ? `<span>${esc(org)}</span>` : ""}</p>
       <h2>${tx("参加のしかた")}<small>${tx("赤いわくのところを押します")}</small></h2>
       <ol class="steps" style="grid-template-columns:repeat(${list.length},1fr)">${cells.join("")}</ol>
       <div class="faq"><h3>${tx("ご注意")}</h3>${notes}</div>
