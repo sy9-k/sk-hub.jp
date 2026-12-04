@@ -189,7 +189,15 @@ function autoSpeak(text, speech, near) {
   tts.speak(text, speech, { button: b });
 }
 
-const VOICE_LANGS = [["ja-JP", tx("日本語"), "こんにちは。はじめまして。"], ["en-US", tx("英語"), "Hello. Nice to meet you."], ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다."], ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。")]];
+// [言語, 名前, 端末の声の試し聞きの文, ネットの声の試し聞きの文（声の自己紹介。事前音声に入れる: _workers/tts/tools/build-audio.mjs の SAMPLES と同じ文）]
+const VOICE_LANGS = [
+  ["ja-JP", tx("日本語"), "こんにちは。はじめまして。", "こんにちは。初めまして。私は、ネットから届く声です。この声で、単語や例文を読み上げます。"],
+  ["en-US", tx("英語"), "Hello. Nice to meet you.", "Hello. Nice to meet you. I'm the online voice. I'll read your words and example sentences aloud."],
+  ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다.", "안녕하세요. 처음 뵙겠습니다. 저는 인터넷에서 오는 목소리예요. 이 목소리로 단어와 예문을 읽어 드릴게요."],
+  ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。"), "你好，初次见面。我是来自网络的声音。我会用这个声音为你朗读单词和例句。"]
+];
+// 試し聞きの文: おまかせ・ネットの声のときは、声の自己紹介の文。端末の声を選んだときは、ふつうのあいさつ
+const sampleOf = (lang, id, sample, netSample) => (!id || id === "sk") && tts.hasSkVoice(lang) ? netSample : sample;
 
 // 読み上げの設定の中身（ダイアログと設定画面の両方で使う）。stop() で後始末
 function speechPanel() {
@@ -203,7 +211,7 @@ function speechPanel() {
       onclick: () => { tts.saveSettings({ rate: v }); drawRates(v); }
     }, label)));
     drawRates(s.rate);
-    const rows = VOICE_LANGS.map(([lang, name, sample]) => {
+    const rows = VOICE_LANGS.map(([lang, name, sample, netSample]) => {
       const list = tts.voicesFor(lang);
       const sk = []; const net = tts.hasSkVoice(lang);
       const best = list[0];
@@ -215,13 +223,13 @@ function speechPanel() {
         const voicesSaved = { ...tts.getSettings().voices };
         if (e.target.value) voicesSaved[lang] = e.target.value; else delete voicesSaved[lang];
         tts.saveSettings({ voices: voicesSaved });
-        tts.speak(sample, lang);
+        tts.speak(sampleOf(lang, e.target.value, sample, netSample), lang);
       } },
       h("option", { value: "" }, net ? tx("おまかせ（ネットの声）") : best ? tx("おまかせ（{name}）", { name: best.name }) : tx("おまかせ")),
       sk.map(([id, label]) => h("option", { value: id, selected: s.voices[lang] === id }, label)),
       list.map((v) => h("option", { value: v.name, selected: s.voices[lang] === v.name }, `${v.name}${v.localService ? "" : tx("（ネット）")}`)));
       const test = h("button", { type: "button", class: "icon-btn speak", "aria-label": tx("{name}を試しに聞く", { name }), title: tx("試しに聞く"),
-        onclick: () => tts.speak(sample, lang, { button: test }) }, icon("play_arrow"));
+        onclick: () => tts.speak(sampleOf(lang, tts.getSettings().voices[lang], sample, netSample), lang, { button: test }) }, icon("play_arrow"));
       return h("div", { class: "voice-row" }, h("span", { class: "voice-name" }, name), h("div", { class: "voice-pick" }, sel, test));
     });
     body.replaceChildren(
@@ -905,7 +913,7 @@ function renderSettings() {
       const s = tts.getSettings();
       const auto = h("input", { type: "checkbox", checked: s.auto, "aria-label": tx("自動で読み上げる"),
         onchange: (e) => { tts.saveSettings({ auto: e.target.checked }); draw(); } });
-      const voiceRows = VOICE_LANGS.map(([lang, name, sample]) => {
+      const voiceRows = VOICE_LANGS.map(([lang, name, sample, netSample]) => {
         const list = tts.voicesFor(lang);
         const sk = []; const net = tts.hasSkVoice(lang);
         if (!list.length && !net) return choiceRow(tx("{name}の声", { name }), tx("この端末には入っていません"), null, true);
@@ -918,7 +926,7 @@ function renderSettings() {
           const saved = { ...tts.getSettings().voices };
           if (v) saved[lang] = v; else delete saved[lang];
           tts.saveSettings({ voices: saved });
-          tts.speak(sample, lang);
+          tts.speak(sampleOf(lang, v, sample, netSample), lang);
           draw();
         }));
       });
