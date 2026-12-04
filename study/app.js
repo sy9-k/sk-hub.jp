@@ -189,7 +189,7 @@ function autoSpeak(text, speech, near) {
   tts.speak(text, speech, { button: b });
 }
 
-const VOICE_LANGS = [["en-US", tx("英語"), "Hello. Nice to meet you."], ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다."], ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。")], ["ja-JP", tx("日本語"), "こんにちは。はじめまして。"]];
+const VOICE_LANGS = [["ja-JP", tx("日本語"), "こんにちは。はじめまして。"], ["en-US", tx("英語"), "Hello. Nice to meet you."], ["ko-KR", tx("韓国語"), "안녕하세요. 반갑습니다."], ["zh-CN", tx("中国語"), tx("你好，很高兴认识你。")]];
 
 // 読み上げの設定の中身（ダイアログと設定画面の両方で使う）。stop() で後始末
 function speechPanel() {
