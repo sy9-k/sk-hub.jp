@@ -55,15 +55,6 @@ const MOCKS = {
   switchProfile: ({ who }) => MOCK(`${DRAWER(8, 7, 120, [tx("指導者メニュー"), tx("SK認定コンテンツ"), tx("マイ単語帳")], tx("指導者メニュー"), tx("個人"))}${HL(10, 11, 116, 18, 6)}${CURSOR(104, 24)}${ARROW(132, 22)}${R(150, 7, 94, 56, 7, "#fff", "#cbd5e1")}${T(158, 22, 8, tx("個人"), { c: "#475569" })}${R(154, 30, 86, 15, 7, "#dbeafe")}${T(160, 40.200, 6.600, who, { w: 700, c: "#1d4ed8" })}${HL(154, 30, 86, 15, 7)}${CURSOR(226, 42)}${T(158, 56, 6.500, tx("↑ これを選ぶ"), { w: 700, c: "#ef4444" })}`)
 };
 
-// ---------- ヘッダーのイラスト ----------
-const star = (x, y, s, c = "#fff") => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-10 L2.6-2.6 L10 0 L2.6 2.6 L0 10 L-2.6 2.6 L-10 0 L-2.6-2.6Z" fill="${c}"/>`;
-const HERO = {
-  student: `<svg viewBox="0 0 270 150" xmlns="http://www.w3.org/2000/svg"><path d="M28 130 L135 144 L242 130 L242 62 L135 76 L28 62Z" fill="#fff"/><path d="M135 76 L135 144" stroke="#93c5fd" stroke-width="3"/><path d="M44 80 L120 92 M44 96 L120 108 M150 92 L226 80 M150 108 L226 96" stroke="#bfdbfe" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-12 70 36)"><rect x="34" y="12" width="72" height="46" rx="10" fill="#fbbf24"/><text x="70" y="45" font-size="26" font-weight="800" text-anchor="middle" fill="#fff" ${FONT}>Abc</text></g><g transform="rotate(9 200 34)"><rect x="166" y="8" width="68" height="46" rx="10" fill="#f472b6"/><text x="200" y="43" font-size="28" font-weight="800" text-anchor="middle" fill="#fff" ${FONT}>あ</text></g><g transform="rotate(-4 135 18)"><rect x="104" y="0" width="62" height="40" rx="10" fill="#34d399"/><text x="135" y="28" font-size="22" font-weight="800" text-anchor="middle" fill="#fff" ${FONT}>안녕</text></g>${star(22, 30, 1)}${star(252, 80, .9)}</svg>`,
-  teacher: `<svg viewBox="0 0 270 150" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="8" width="210" height="116" rx="10" fill="#b45309"/><rect x="38" y="16" width="194" height="100" rx="6" fill="#14532d"/><text x="62" y="62" font-size="30" font-weight="800" fill="#fff" ${FONT}>Hello!</text><text x="62" y="98" font-size="24" font-weight="700" fill="#fde68a" ${FONT}>こんにちは</text><path d="M150 46 Q172 30 196 48 T230 40" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="2 7"/><rect x="30" y="124" width="210" height="8" rx="4" fill="#92400e"/><circle cx="214" cy="120" r="12" fill="#ef4444"/><path d="M214 109 q-1 -8 7 -10" stroke="#166534" stroke-width="3" fill="none" stroke-linecap="round"/>${star(18, 28, 1)}${star(256, 12, .8)}</svg>`,
-  admin: `<svg viewBox="0 0 270 150" xmlns="http://www.w3.org/2000/svg"><rect x="130" y="2" width="4" height="30" fill="#e5e7eb"/><path d="M134 4 L168 12 L134 22Z" fill="#f472b6"/><path d="M52 62 L135 30 L218 62Z" fill="#fff"/><rect x="62" y="62" width="146" height="76" fill="#eef4ff"/><rect x="52" y="136" width="166" height="10" rx="3" fill="#fff"/><g fill="#bfdbfe"><rect x="76" y="70" width="14" height="60" rx="3"/><rect x="104" y="70" width="14" height="60" rx="3"/><rect x="152" y="70" width="14" height="60" rx="3"/><rect x="180" y="70" width="14" height="60" rx="3"/></g><path d="M124 138 v-38 a11 11 0 0 1 22 0 v38Z" fill="#2563eb"/><g transform="translate(206 84)"><path d="M0 0 L34 0 L34 28 Q34 46 17 54 Q0 46 0 28Z" fill="#34d399"/><circle cx="17" cy="20" r="6.500" fill="none" stroke="#fff" stroke-width="3.200"/><path d="M17 27 v12 M17 33 h5" stroke="#fff" stroke-width="3.200" stroke-linecap="round"/></g>${star(24, 44, 1)}${star(252, 36, .9)}</svg>`
-};
-const TICKET_KEY = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="22" cy="32" r="14" fill="#fbbf24"/><circle cx="22" cy="32" r="6" fill="#fff7d6"/><rect x="34" y="28" width="26" height="8" rx="3" fill="#fbbf24"/><rect x="48" y="36" width="6" height="9" rx="2" fill="#fbbf24"/><rect x="38" y="36" width="6" height="6" rx="2" fill="#fbbf24"/></svg>`;
-
 // 手順は [見出し, 説明, 絵の種類, 絵に渡すもの]。説明の <b> は強調（ここで書いた文字だけ。名前などの入力は esc を通す）
 const STEPS = {
   open: (url) => [tx("SK Study を開く"), tx("ブラウザで <b>{url}</b> を開きます。", { url: esc(url) }), "open"],
@@ -130,57 +121,56 @@ body { font: 14px/1.7 "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Yu Gothi
 svg { display: block; width: 100%; height: auto; }
 .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto 8mm; background: #fff; overflow: hidden; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
 .page:last-child { page-break-after: auto; break-after: auto; }
-.hero { flex: none; position: relative; height: 27mm; padding: 6mm 15mm 0; background: #eef4ff; border-bottom: 3px solid var(--blue); overflow: hidden; }
-.brand { display: flex; align-items: center; gap: 8px; margin: 0 0 1mm; font-weight: 700; font-size: 13px; letter-spacing: .06em; color: var(--blue-d); }
-.mark { display: block; width: 28px; height: 28px; border-radius: 7px; }
-.hero h1 { display: inline-block; margin: 0; font-size: 25px; line-height: 1.3; letter-spacing: .05em; }
-.chip { display: inline-block; margin-left: 10px; padding: 1px 13px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12.500px; font-weight: 700; vertical-align: 3px; }
-.art { position: absolute; right: 13mm; bottom: 0; width: 38mm; isolation: isolate; }
-.art::before { content: ""; position: absolute; left: 3mm; right: 3mm; top: -2mm; bottom: -12mm; border-radius: 50%; background: #c9dcfd; z-index: -1; }
-.body { padding: 5mm 15mm 0; display: flex; flex-direction: column; flex: 1; }
-.who { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; margin-bottom: 3.500mm; }
-.name { margin: 0; font-size: 27px; line-height: 1.25; font-weight: 700; }
-.name small { margin-left: 6px; font-size: 15px; font-weight: 500; color: var(--sub); }
-.meta { margin: 0; text-align: right; color: var(--sub); font-size: 12.500px; line-height: 1.55; }
-.meta b { color: var(--ink); font-weight: 500; }
-.top { display: flex; gap: 4mm; margin-bottom: 3mm; }
-.ticket { position: relative; flex: 1; padding: 3.500mm 5mm 3.500mm 24mm; border-radius: 16px; border: 3px solid var(--blue); text-align: center; display: flex; flex-direction: column; justify-content: center; }
-.ticket .key { position: absolute; left: 5mm; top: 50%; width: 14mm; margin-top: -7mm; transform: rotate(-18deg); }
-.ticket .cap { margin: 0; color: var(--blue-d); font-size: 12px; font-weight: 800; letter-spacing: .3em; }
-.code { font: 800 46px/1.15 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .26em; padding-left: .26em; color: var(--ink); }
-.ticket .once { margin: 0; color: var(--sub); font-size: 11px; }
-.qrbox { flex: none; width: 47mm; padding: 2.500mm; border-radius: 16px; border: 1.500px solid #d5deef; text-align: center; background: #fff; }
-.qrbox .qr { width: 30mm; height: 30mm; margin: 0 auto 1.500mm; }
-.qrbox .qr img, .qrbox .qr canvas { width: 100% !important; height: 100% !important; display: block; }
-.qrbox p { margin: 0; font-size: 9.500px; line-height: 1.45; color: var(--sub); word-break: keep-all; overflow-wrap: anywhere; }
-.qrbox b { display: block; color: var(--ink); font-size: 11px; }
-.notes { margin: 0 0 3.500mm; padding: 2mm 5mm; list-style: none; border-radius: 10px; background: #fff8e6; border: 1px solid #f6dfa1; font-size: 11.500px; line-height: 1.55; color: #5b4a12; }
-.notes li { position: relative; padding-left: 1.300em; }
-.notes li::before { content: "!"; position: absolute; left: 0; top: 3px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; background: #e6a700; color: #fff; font-size: 9px; font-weight: 800; line-height: 1; }
-h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2.500mm; font-size: 16px; }
-h2::before { content: ""; width: 5px; height: 17px; border-radius: 3px; background: var(--blue); }
-h2 small { font-size: 11.500px; font-weight: 500; color: var(--sub); }
-.steps { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3mm; }
-.steps::before { content: ""; position: absolute; left: 5.200mm; top: 8mm; bottom: 8mm; border-left: 3px dotted #aac4f7; }
-.steps li { position: relative; display: grid; grid-template-columns: 11mm 92mm 1fr; gap: 4mm; align-items: center; }
-.num { position: relative; z-index: 1; display: grid; place-items: center; width: 11mm; height: 11mm; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 20px; box-shadow: 0 0 0 3px #dbe7ff, 0 0 0 6px #fff; }
-.steps .pic { border-radius: 10px; overflow: hidden; border: 1.500px solid #d5deef; }
-.steps h3 { margin: 0 0 1mm; font-size: 15.500px; line-height: 1.4; }
-.steps p { margin: 0; color: #2b3242; font-size: 12px; line-height: 1.65; }
-.steps li:last-child::after { content: ""; position: absolute; left: 0; width: 11mm; top: calc(50% + 7mm); bottom: 0; background: #fff; }
-.steps p span { display: block; margin-bottom: .6mm; }
-.steps b { color: var(--ink); background: linear-gradient(transparent 72%, #dbe7ff 72%); font-weight: 700; }
-.foot { margin: auto 15mm 0; padding: 2mm 0 4.500mm; display: flex; justify-content: space-between; align-items: center; color: var(--sub); font-size: 10.500px; border-top: 1px solid var(--line); }
-.foot b { color: var(--blue-d); letter-spacing: .04em; }
+.head { flex: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 9mm 15mm 0; }
+.tag { display: inline-block; margin: 0 0 2.500mm; padding: 1px 12px; border: 1.500px solid var(--ink); border-radius: 4px; font-size: 11.500px; font-weight: 700; }
+.head small { display: block; font-size: 14px; font-weight: 700; letter-spacing: .12em; color: var(--blue-d); line-height: 1.2; }
+.head h1 { margin: 0; font-size: 34px; line-height: 1.25; letter-spacing: .03em; }
+.logo { display: flex; align-items: center; gap: 8px; margin-top: 1mm; font-weight: 800; font-size: 17px; letter-spacing: .03em; color: var(--blue-d); }
+.logo img { width: 15mm; height: 15mm; border-radius: 4mm; }
+.body { padding: 3mm 15mm 0; display: flex; flex-direction: column; flex: 1; }
+.who { margin: 0 0 3.500mm; font-size: 14px; color: var(--sub); }
+.who b { font-size: 24px; color: var(--ink); font-weight: 700; margin-right: 4px; }
+.who span { margin-left: 8mm; }
+.who span b { font-size: 14px; font-weight: 600; }
+h2 { margin: 0 0 3mm; font-size: 21px; line-height: 1.3; }
+h2 small { margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--sub); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8mm 9mm; flex: 1; align-content: start; }
+.st { position: relative; }
+.st:nth-child(odd):has(+ .st)::after { content: ""; position: absolute; right: -7.500mm; top: 38%; border-left: 6px solid var(--blue); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+.st .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 1.500mm; }
+.num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--blue); color: var(--blue-d); font-weight: 800; font-size: 13px; }
+.st h3 { margin: 0; font-size: 15.500px; line-height: 1.35; }
+.st .pic { border-radius: 10px; overflow: hidden; border: 1.500px solid #cfd8ea; }
+.st p { margin: 2mm 0 0; color: #2b3242; font-size: 12.500px; line-height: 1.65; }
+.st p span { display: block; }
+.st b { color: var(--ink); background: linear-gradient(transparent 72%, #dbe7ff 72%); font-weight: 700; }
+.faq { align-self: stretch; padding: 4mm 5mm; border-radius: 12px; background: #f1f6ff; }
+.faq h3 { margin: 0 0 2mm; font-size: 14.500px; color: var(--blue-d); }
+.faq ul { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.65; }
+.faq li { position: relative; padding-left: 1.300em; margin-bottom: 1.500mm; }
+.faq li::before { content: "!"; position: absolute; left: 0; top: 4px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 9px; font-weight: 800; line-height: 1; }
+.faqwide { margin: 2mm 0 6mm; }
+.band { flex: none; margin-top: auto; display: flex; align-items: center; gap: 7mm; padding: 8mm 15mm 4mm; background: linear-gradient(180deg, #2f6df0, #1f56d6); color: #fff; position: relative; }
+.band .side { flex: none; width: 34mm; text-align: center; }
+.band .qr { width: 32mm; height: 32mm; padding: 1.500mm; margin: 0 auto 1.500mm; background: #fff; border-radius: 6px; }
+.band .qr img, .band .qr canvas { width: 100% !important; height: 100% !important; display: block; }
+.band .side p { margin: 0; font-size: 9px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; color: #dbe7ff; }
+.band .main { flex: 1; }
+.band h2 { margin: 0 0 2.500mm; font-size: 19px; color: #fff; letter-spacing: .05em; }
+.codebox { padding: 2mm 4mm 2.200mm; border-radius: 12px; background: #fff; border: 3px solid #fff; text-align: center; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.code { font: 800 54px/1.15 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .26em; padding-left: .26em; color: var(--blue-d); }
+.band .once { margin: 2.500mm 0 0; font-size: 12.500px; color: #eaf1ff; text-align: center; }
+.band .foot { position: absolute; left: 15mm; right: 15mm; bottom: 1.800mm; display: flex; justify-content: space-between; font-size: 9px; color: #bcd2fb; }
+.band { padding-bottom: 9mm; }
 @media print { html, body { background: #fff; } .page { margin: 0; } }
 `;
 
 // QR コードの部品（cdnjs の qrcodejs。読めなかったら QR の欄ごと消す）
 const QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
 const SCRIPT = `
-function fit(){document.querySelectorAll(".page").forEach(function(p){var b=p.querySelector(".body"),f=p.querySelector(".foot"),z=1;while(z>.8&&f.getBoundingClientRect().bottom>p.getBoundingClientRect().bottom+.5){z-=.02;b.style.zoom=z}})}
+function fit(){document.querySelectorAll(".page").forEach(function(p){var b=p.querySelector(".body"),f=p.querySelector(".band"),z=1;while(z>.8&&f.getBoundingClientRect().bottom>p.getBoundingClientRect().bottom+.5){z-=.02;b.style.zoom=z}})}
 var done=false;function go(){if(done)return;done=true;fit();setTimeout(function(){print()},400)}
-function noqr(){document.querySelectorAll(".qrbox").forEach(function(e){e.remove()})}
+function noqr(){document.querySelectorAll(".band .side").forEach(function(e){e.remove()})}
 addEventListener("load",function(){
   var s=document.createElement("script");s.src="${QR_LIB}";
   s.onload=function(){try{document.querySelectorAll(".qr").forEach(function(e){new QRCode(e,{text:e.getAttribute("data-url"),width:256,height:256,correctLevel:QRCode.CorrectLevel.M})})}catch(x){noqr()}setTimeout(go,300)};
@@ -191,7 +181,6 @@ addEventListener("load",function(){
 // name = 案内をもらう人の名前、org = 学校・クラスの名前（絵の中の表示に使う）
 export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", items = [], origin = location.origin }) {
   const k = KINDS[kind] || KINDS.student;
-  const art = HERO[kind.replace("org", "").toLowerCase()] || HERO.student;
   const url = `${origin}/study/`;
   const icon = `${origin}/study/ico/icon-192.png`;
   const host = origin.replace(/^https?:\/\//, "");
@@ -201,32 +190,30 @@ export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", 
     const raw = k.steps(ctx);
     const merged = [[raw[1][0], raw.slice(0, 3).map((r) => `<span>${r[1]}</span>`).join(""), "login"], ...raw.slice(3)];
     const steps = merged.map(([t, d, mk, extra], i) => `<li><span class="num">${i + 1}</span><div class="pic">${MOCKS[mk]({ ...ctx, ...(extra || {}) })}</div><div><h3>${esc(t)}</h3><p>${d}</p></div></li>`).join("");
+    const cells = merged.map(([t, d, mk, extra], i) => `<li class="st"><div class="hd"><span class="num">${i + 1}</span><h3>${esc(t)}</h3></div><div class="pic">${MOCKS[mk]({ ...ctx, ...(extra || {}) })}</div><p>${d}</p></li>`);
+    const notes = `<ul>${k.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+    const odd = merged.length % 2 === 1;   // 手順が奇数なら、空いたマスに注意書きを入れる
     return `
   <section class="page">
-    <div class="hero">
-      <p class="brand"><img class="mark" src="${esc(icon)}" alt="">SK Study</p>
-      <h1>${tx("参加のご案内")}</h1><span class="chip">${esc(k.role)}</span>
-      <div class="art">${art}</div>
+    <div class="head">
+      <div><p class="tag">${esc(k.role)}</p><small>SK Study</small><h1>${tx("参加のご案内")}</h1></div>
+      <div class="logo"><img src="${esc(icon)}" alt="">SK Study</div>
     </div>
     <div class="body">
-      <div class="who">
-        <p class="name">${esc(it.name)}<small>${tx("さん")}</small></p>
-        <p class="meta">${orgName && kind !== "teacher" ? `${esc(k.label)}　<b>${esc(orgName)}</b><br>` : ""}${subName ? `${esc(k.subLabel)}　<b>${esc(subName)}</b>` : ""}</p>
-      </div>
-      <div class="top">
-        <div class="ticket">
-          <div class="key">${TICKET_KEY}</div>
-          <p class="cap">${tx("参加コード")}</p>
-          <div class="code">${esc(it.code)}</div>
-          <p class="once">${esc(k.greet)}　${tx("あなた専用 ・ 1 回だけ使えます")}</p>
-        </div>
-        <div class="qrbox"><div class="qr" data-url="${esc(url)}"></div><p><b>SK Study</b>${tx("スマホ・タブレットは、ここから開けます")}</p></div>
-      </div>
-      <ul class="notes">${k.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
-      <h2>${tx("参加のしかた")}　<small>${tx("赤いわくのところを押します")}</small></h2>
-      <ol class="steps">${steps}</ol>
+      <p class="who"><b>${esc(it.name)}</b>${tx("さん")}${orgName && kind !== "teacher" ? `<span>${esc(k.label)}　<b>${esc(orgName)}</b></span>` : ""}${subName ? `<span>${esc(k.subLabel)}　<b>${esc(subName)}</b></span>` : ""}</p>
+      <h2>${tx("参加のしかた")}<small>${tx("赤いわくのところを押します")}</small></h2>
+      <ol class="steps">${cells.join("")}${odd ? `<li class="faq"><h3>${tx("ご注意")}</h3>${notes}</li>` : ""}</ol>
+      ${odd ? "" : `<div class="faq faqwide"><h3>${tx("ご注意")}</h3>${notes}</div>`}
     </div>
-    <div class="foot"><span><b>SK Study</b>　${tx("単語・プリント・クラス")}</span><span>${esc(host)}/study/</span></div>
+    <div class="band">
+      <div class="side"><div class="qr" data-url="${esc(url)}"></div><p>${tx("スマホ・タブレットは、ここから開けます")}</p></div>
+      <div class="main">
+        <h2>${tx("参加コードはこちら")}</h2>
+        <div class="codebox"><div class="code">${esc(it.code)}</div></div>
+        <p class="once">${esc(k.greet)}　${tx("あなた専用 ・ 1 回だけ使えます")}</p>
+      </div>
+      <div class="foot"><span>SK Study　${tx("単語・プリント・クラス")}</span><span>${esc(host)}/study/</span></div>
+    </div>
   </section>`;
   }).join("");
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${tx("SK Study 参加のご案内")}</title><style>${CSS}</style></head><body>${pages}<script>${SCRIPT}</script></body></html>`;
