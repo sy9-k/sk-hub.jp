@@ -58,7 +58,7 @@
           {
             title: t("あわせて見る"),
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("アップデート"), `${MAIN}/updates/`]
             ]
           }
@@ -77,7 +77,7 @@
           {
             title: t("先に確かめると早いこと"),
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("お知らせ"), `${SUPPORT}?type=news`],
               [t("サポート記事"), SUPPORT]
             ]
@@ -109,7 +109,7 @@
           {
             title: t("情報"),
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("アップデート"), `${MAIN}/updates/`],
               [t("利用規約とプライバシーポリシー"), `${MAIN}/policies/`],
               [t("私について"), `${MAIN}/about/`]
@@ -138,7 +138,7 @@
   // SKBridge.ready … sk-hub.jp の設定をこのページに写し終わったら解決する（届かなければ 4 秒であきらめる）
   // SKBridge.token() … ログイン中なら { uid, token }（お問い合わせ）
   // SKBridge.set(key, value) … このページで変えたものを sk-hub.jp にも保存する
-  const SYNCED = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown"];
+  const SYNCED = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_region"];
   const bridge = (function () {
     if (!ON_SUBDOMAIN) {
       // sk-hub.jp の /support/ をそのまま開いているとき（手元での確認など）は、同じ保存場所なので何もしない
@@ -202,6 +202,53 @@
     };
   })();
   window.SKBridge = bridge;
+
+  // ---------- 地域（window.SKRegion） ----------
+  // いまの地域: ①?region=（地域のサイトからのリンクが付ける。覚えておく）②覚えておいた地域 ③アカウントの地域（sk-hub.jp の skhub_region を橋渡しで受け取る）
+  // どれもなければ "" （絞り込まない。日本のサイトから来た人もここ）。
+  // 地域ごとに出すプロダクトは _workers/kr/src/worker.js の REGIONS.products と同じ。変えるときは両方そろえる。
+  const REGION_CODES = ["jp", "kr", "cn", "tw", "eu", "global"];
+  const REGION_PRODUCTS = {
+    jp: null, // null = すべて
+    kr: ["nagi", "toolbox", "study", "office", "systems", "invites"],
+    cn: ["nagi", "toolbox"],
+    tw: ["nagi", "toolbox", "systems"],
+    eu: ["nagi", "toolbox", "systems"],
+    global: ["nagi", "toolbox", "systems"]
+  };
+  // 記事のカテゴリ → プロダクト（ここにないカテゴリ = このサイト・情報と規約は、どの地域でも出す）
+  const CATEGORY_PRODUCT = {
+    "MALU": "malu", "Nagi": "nagi", "Y-FILTER.": "y-filter", "SK Hub Systems": "systems", "SK's Toolbox": "toolbox",
+    "SK Hub Office": "office", "アカウント": "systems", "SK's Lab": "lab"
+  };
+  const SKRegion = {
+    codes: REGION_CODES,
+    get() {
+      const fromUrl = new URLSearchParams(location.search).get("region");
+      if (REGION_CODES.includes(fromUrl)) { write("sk_support_region", fromUrl); return fromUrl; }
+      const saved = read("sk_support_region");
+      if (REGION_CODES.includes(saved)) return saved;
+      const account = read("skhub_region");
+      return REGION_CODES.includes(account) ? account : "";
+    },
+    // プロダクト（nagi・study など）をこの地域で出すか
+    hasProduct(region, product) {
+      const list = REGION_PRODUCTS[region];
+      return !list || list.includes(product);
+    },
+    // 記事をこの地域で出すか。記事に regions（["jp","kr"]）があればそれに従い、なければカテゴリのプロダクトで決める
+    showsArticle(region, article) {
+      if (!region) return true;
+      if (Array.isArray(article.regions) && article.regions.length) return article.regions.includes(region);
+      const product = CATEGORY_PRODUCT[article.category];
+      return !product || SKRegion.hasProduct(region, product);
+    },
+    // 橋渡しの答えを少しだけ待ってから地域を決める（アカウントの地域は橋渡しで届く）
+    resolve() {
+      return Promise.race([bridge.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => SKRegion.get());
+    }
+  };
+  window.SKRegion = SKRegion;
 
   // ---------- このページで変えたものを sk-hub.jp にも ----------
   bridge.ready.then((synced) => {

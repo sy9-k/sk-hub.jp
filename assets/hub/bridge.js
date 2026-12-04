@@ -12,7 +12,7 @@
 //   office.sk-hub.jp（SK Hub Office）は、ログイン中かのヒント（skhub_account）と、招待されているか（op: "invite"。office/shared/invite-gate.js）を使う
 
 const ORIGINS = ["https://support.sk-hub.jp", "https://office.sk-hub.jp"];
-const PREFS = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_uuid", "skhub_account"];
+const PREFS = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_uuid", "skhub_account", "skhub_region"];
 const WRITABLE = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown"];
 const WRITE_IF_EMPTY = ["skhub_uuid"];
 const INVITE_PRODUCTS = ["study", "office"];

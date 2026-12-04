@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "courses": [
+    {
+      "id": "ko-1",
+      "file": "courses/ko-1.json"
+    },
+    {
+      "id": "ko-2",
+      "file": "courses/ko-2.json"
+    },
+    {
+      "id": "ko-3",
+      "file": "courses/ko-3.json"
+    },
+    {
+      "id": "ko-4",
+      "file": "courses/ko-4.json"
+    },
+    {
+      "id": "ko-5",
+      "file": "courses/ko-5.json"
+    },
+    {
+      "id": "ja-1",
+      "file": "courses/ja-1.json"
+    },
+    {
+      "id": "ja-2",
+      "file": "courses/ja-2.json"
+    },
+    {
+      "id": "ja-3",
+      "file": "courses/ja-3.json"
+    },
+    {
+      "id": "ja-4",
+      "file": "courses/ja-4.json"
+    },
+    {
+      "id": "ja-5",
+      "file": "courses/ja-5.json"
+    }
+  ]
+}

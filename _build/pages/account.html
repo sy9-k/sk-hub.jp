@@ -1,9 +1,14 @@
-    <!-- ログイン前・アカウントの作成: 中央にまとめた画面 / ログイン後: 左に項目の一覧、右にタイル（Apple Account のページの形） -->
+    <!-- ログイン前・アカウントの作成: 中央にまとめた画面 / ログイン後: 左に項目のレール、中央にあいさつと検索、カードと行のリスト（Google アカウント風） -->
     <section class="acct" data-acct>
-      <!-- ログイン後だけ出す、ページの見出しの帯 -->
+      <!-- ログイン後だけ出す、ページの上の帯（タイトル・検索・ログアウト） -->
       <div class="acct-localnav" data-acct-localnav hidden>
         <div class="wrap">
           <span class="acct-localnav-title">SK Hub Systems アカウント</span>
+          <div class="acct-search" data-acct-search-box>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input type="search" data-acct-search placeholder="アカウントの項目を検索" aria-label="アカウントの項目を検索" autocomplete="off">
+            <ul class="acct-search-results" data-acct-search-results role="listbox" hidden></ul>
+          </div>
           <button class="acct-localnav-link" type="button" data-acct-signout>ログアウト</button>
         </div>
       </div>
@@ -165,52 +170,69 @@
           <div class="acct-next" data-acct-next hidden>ログインしました。元のページに戻ります…</div>
 
           <aside class="acct-sidebar">
-            <div class="acct-me">
-              <img class="acct-avatar" data-acct-photo alt="" width="96" height="96" referrerpolicy="no-referrer" hidden>
-              <span class="acct-avatar acct-avatar--letter" data-acct-letter aria-hidden="true"></span>
-              <h2 class="acct-me-name" data-acct-name></h2>
-              <p class="acct-me-email" data-acct-email></p>
-            </div>
             <nav class="acct-nav" aria-label="アカウントの項目">
-              <a href="#overview" data-acct-nav="overview">概要</a>
-              <a href="#profile" data-acct-nav="profile">個人情報</a>
-              <a href="#security" data-acct-nav="security">サインインとセキュリティ</a>
-              <a href="#notices" data-acct-nav="notices">お知らせ<span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
-              <a href="#services" data-acct-nav="services">サービス</a>
-              <a href="#plan" data-acct-nav="plan">プラン</a>
-              <a href="#settings" data-acct-nav="settings">設定</a>
-              <a href="#privacy" data-acct-nav="privacy">プライバシー</a>
-              <a href="#developer" data-acct-nav="developer" data-acct-dev hidden>開発者</a>
+              <a href="#overview" data-acct-nav="overview"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="acct-nav-label">概要</span></a>
+              <a href="#profile" data-acct-nav="profile"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="acct-nav-label">個人情報</span></a>
+              <a href="#security" data-acct-nav="security"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="acct-nav-label">サインインとセキュリティ</span></a>
+              <a href="#notices" data-acct-nav="notices"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></span><span class="acct-nav-label">お知らせ</span><span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
+              <a href="#services" data-acct-nav="services"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span><span class="acct-nav-label">サービス</span></a>
+              <a href="#plan" data-acct-nav="plan"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span class="acct-nav-label">プラン</span></a>
+              <a href="#settings" data-acct-nav="settings"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="acct-nav-label">設定</span></a>
+              <a href="#privacy" data-acct-nav="privacy"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.500 7-4.500 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="acct-nav-label">プライバシー</span></a>
+              <a href="#developer" data-acct-nav="developer" data-acct-dev hidden><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span><span class="acct-nav-label">開発者</span></a>
             </nav>
           </aside>
 
           <div class="acct-main">
             <!-- 概要: ほかの項目の状態をまとめて見る（account-page.js が中身を入れる） -->
             <section class="acct-section" data-acct-section="overview" aria-labelledby="acct-h-overview">
-              <h2 class="acct-section-title" id="acct-h-overview" data-acct-greeting>概要</h2>
-              <p class="acct-section-lead">SK Hub Systems アカウントの状態を、ここでまとめて確認できます。</p>
+              <header class="acct-hero">
+                <div class="acct-hero-avatar">
+                  <img class="acct-avatar" data-acct-photo alt="" width="96" height="96" referrerpolicy="no-referrer" hidden>
+                  <span class="acct-avatar acct-avatar--letter" data-acct-letter aria-hidden="true"></span>
+                </div>
+                <h2 class="acct-section-title" id="acct-h-overview" data-acct-greeting>概要</h2>
+                <p class="acct-me-name" data-acct-name hidden></p>
+                <p class="acct-me-email" data-acct-email></p>
+                <p class="acct-section-lead">SK Hub Systems アカウントの状態を、ここでまとめて確認できます。</p>
+              </header>
+              <!-- アカウントの安全度（account-page.js の renderSafety が、やることの一覧を入れる） -->
+              <div class="acct-safety" data-acct-safety data-state="done">
+                <div class="acct-safety-ring" data-acct-safety-ring style="--p:0"><span data-acct-safety-count>-</span></div>
+                <div class="acct-safety-body">
+                  <p class="acct-safety-title" data-acct-safety-title>アカウントの安全度</p>
+                  <p class="acct-safety-sub" data-acct-safety-sub></p>
+                  <div class="acct-safety-bar" aria-hidden="true"><i data-acct-safety-bar></i></div>
+                </div>
+              </div>
+              <ul class="acct-todo" data-acct-safety-list data-i18n-skip></ul>
               <div class="acct-tiles">
                 <a class="acct-tile" href="#notices">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></span>
                   <span class="acct-tile-title">お知らせ</span>
                   <span class="acct-tile-value" data-acct-ov-notices>確認中…</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <a class="acct-tile" href="#services">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span>
                   <span class="acct-tile-title">サービス</span>
                   <span class="acct-tile-value" data-acct-ov-services>-</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <a class="acct-tile" href="#plan">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>
                   <span class="acct-tile-title">プラン</span>
                   <span class="acct-tile-value" data-acct-ov-plan>確認中…</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <a class="acct-tile" href="#settings">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
                   <span class="acct-tile-title">設定</span>
                   <span class="acct-tile-value" data-acct-ov-settings>-</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <a class="acct-tile" href="#privacy">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.500 7-4.500 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
                   <span class="acct-tile-title">プライバシー</span>
                   <span class="acct-tile-value">データのダウンロード・アカウントの削除・アクセス解析</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>

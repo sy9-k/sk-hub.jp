@@ -76,12 +76,24 @@ export function dayNumber(d = new Date()) {
 // ---------- 単語セット ----------
 
 let skSets = [];
+let courseList = [];
+export const getCourses = () => courseList;
 
 export async function loadSkSets() {
   const res = await fetch("sets.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(`sets.json: ${res.status}`);
   const data = await res.json();
   skSets = (data.sets || []).map((s) => ({ ...s, source: "sk" }));
+  // 講座（courses.json に講座の一覧、courses/<ID>.json に講座ごとの内容と単語セット）。講座の単語セットは course に講座の ID が入る（SK認定コンテンツの一覧には出さない）
+  try {
+    const index = await fetch("courses.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { courses: [] }));
+    const files = await Promise.all((index.courses || []).map((e) => fetch(e.file, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+    courseList = files.filter(Boolean);
+    for (const c of courseList) for (const s of c.sets || []) skSets.push({ ...s, source: "sk", course: c.id, level: s.level || c.title });
+  } catch (e) {
+    console.error(e);
+    courseList = [];
+  }
   return skSets;
 }
 export const getSkSets = () => skSets;

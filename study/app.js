@@ -42,6 +42,7 @@ import { classSection, renderClass, renderTask, reportProgress, openJoinDialog, 
 // まだ無いあいだはモジュールの読み込みごと失敗して画面が止まるため、まとめて受け取って有無を見る）
 import * as classroomMod from "./classroom.js";
 import { renderTeach, openStaffCodeDialog } from "./teach.js";
+import { renderCourse, mountCourseList } from "./course.js";
 
 // flushUnsent があれば実行し、無ければ何もしない（失敗しても画面は止めない）
 const flushUnsentIfAny = () => Promise.resolve(classroomMod.flushUnsent?.()).catch(() => {});
@@ -110,6 +111,11 @@ function shuffle(list) {
 }
 
 // 文字の言語（読み上げ・書体・入力の切りかえに使う）
+// 単語セットの「意味」の言語。ふつうは日本語。set.meaning = "ko" のセット（日本語を学ぶ韓国語話者向けの講座）は韓国語
+function meaningOf(set) {
+  return set && set.meaning === "ko" ? { key: "ko", name: store.LANGS.ko.name, attr: "ko" } : { key: "ja", name: JA_NAME, attr: "ja" };
+}
+
 function langAttr(lang) {
   if (lang.key === "en") return "en";
   if (lang.key === "ko") return "ko";
@@ -287,7 +293,7 @@ function go(path, replace = false) {
 }
 
 // 画面 → 横のメニューのどれを選んだ状態にするか
-const SECTION_OF = { "": "home", sets: "sets", mine: "mine", edit: "mine", import: "mine", prints: "prints", print: "prints", maker: "maker", classes: "classes", class: "classes", task: "classes", teach: "teach", settings: "settings", about: "settings", account: "account" };
+const SECTION_OF = { "": "home", sets: "sets", course: "sets", mine: "mine", edit: "mine", import: "mine", prints: "prints", print: "prints", maker: "maker", classes: "classes", class: "classes", task: "classes", teach: "teach", settings: "settings", about: "settings", account: "account" };
 const TITLES = { home: tx("ホーム"), sets: tx("SK認定コンテンツ"), mine: tx("マイ単語帳"), prints: tx("プリント"), maker: tx("PDF からプリントを作る"), classes: tx("クラス"), teach: tx("指導者メニュー"), settings: tx("設定"), about: tx("アプリ情報"), account: tx("アカウント") };
 
 // ---------- 画面の切りかえの動き（Android と同じ） ----------
@@ -301,7 +307,7 @@ let lastNav = null;
 
 function depthOf(view, parts) {
   if (view === "learn" || view === "print") return 2;
-  if (["set", "edit", "import", "class", "task", "about"].includes(view)) return 1;
+  if (["set", "edit", "import", "class", "task", "about", "course"].includes(view)) return 1;
   if (view === "teach" && parts.length > 1) return 1;
   return 0;
 }
@@ -411,6 +417,7 @@ function renderRoute(nav) {
     else if (view === "prints") { document.title = tx("プリント - SK Study"); app.append(printSection(printUi)); }
     else if (view === "classes") { document.title = tx("クラス - SK Study"); app.append(classSection(printUi)); }
     else if (view === "set") renderSet(id);
+    else if (view === "course") renderCourse(parts.slice(1), courseEnv()).catch(showError);
     else if (view === "learn") renderLearn(id, q);
     else if (view === "edit") renderEdit(id);
     else if (view === "import") renderImport(parts.slice(1).join("/"));
@@ -526,13 +533,28 @@ function renderGate(s) {
           status === "offline"
             ? button("filled", info[2], info[3], recheckAuth, { class: "filled-btn gate-btn" })
             : linkButton("filled", info[2], info[3], status === "not-invited" ? "/waiting/?product=study" : cloud.accountUrl(true)),
-          status === "not-invited" ? linkButton("outlined", tx("別のアカウントでログイン"), "switch_account", cloud.accountUrl(false)) : null
+          status === "not-invited" ? button("outlined", tx("別のアカウントでログイン"), "switch_account", switchAccount) : null
         ] : h("p", { class: "loading" }, h("span", { class: "spinner", "aria-hidden": "true" }), tx("ログインを確かめています…")),
         h("ul", { class: "gate-features", "aria-hidden": "true" },
           feature("style", tx("単語")),
           feature("assignment", tx("プリント")),
           feature("groups", tx("クラス")))))));
   app.querySelectorAll(".gate-body > a, .gate-body > button").forEach((b) => b.classList.add("gate-btn"));
+}
+
+// 招待されていないアカウントでログインしているとき: いまのアカウントからログアウトしてから、ログインの画面へ
+//   （ログインしたまま /account/?next=… を開くと、アカウントの画面がすぐ next（この画面）に戻してしまうため）
+async function switchAccount() {
+  try {
+    const hub = await import("/assets/hub/account.js");
+    await hub.signOutAccount();
+  } catch (e) {
+    console.error(e);
+    toast(tx("ログアウトできませんでした"));
+    return;
+  }
+  cloud.resetSession();
+  location.href = cloud.accountUrl(false);
 }
 
 async function recheckAuth() {
@@ -861,7 +883,20 @@ function renderSettings() {
         pick(ctxInfo.staff ? tx("締め切りが近い配信を知らせる") : tx("締め切りが近い課題を知らせる"), SOONS, prefs.soonDays, "soonDays", true)));
     }
 
+    // 表示言語（サイト全体の言語。/lang/ と同じ sk_lang。選ぶとこの画面を開き直す）
+    const I = window.SKI18N;
+    const langOpts = I && I.LANGS ? I.LANGS.map((l) => [l.code, l.name]) : [];
     rows.push(divider(), group(tx("表示"),
+      langOpts.length ? choiceRow(tx("表示言語"), find(langOpts, I.lang), () => choiceDialog(tx("表示言語"), langOpts, I.lang, async (v) => {
+        if (v === I.lang) return;
+        // ログイン中は、アカウントにも保存する（保存しないと、アカウントの設定の同期でもとの言語に戻ってしまう）
+        try {
+          const hub = await import("/assets/hub/account.js");
+          if (hub.auth && hub.auth.currentUser) await hub.saveLanguage(hub.auth.currentUser, v);
+        } catch (e) { console.error(e); }
+        I.setLang(v, location.href);
+        location.reload();
+      })) : null,
       choiceRow(tx("テーマ"), find(THEMES, readTheme()), () => choiceDialog(tx("テーマ"), THEMES, readTheme(), (v) => { setTheme(v); draw(); })),
       pick(tx("文字の大きさ"), TEXT_SIZES, prefs.textSize, "textSize"),
       pick(tx("画面の動き"), MOTIONS, prefs.motion, "motion")));
@@ -1164,13 +1199,16 @@ function renderSets() {
       type: "button", class: "chip", "aria-pressed": String(filter === key),
       onclick: () => { store.setPrefs({ filter: key }); draw(key); }
     }, filter === key ? icon("check") : null, label)));
-    const sets = store.getSkSets().filter((s) => filter === "all" || s.lang === filter);
+    const sets = store.getSkSets().filter((s) => !s.course && (filter === "all" || s.lang === filter));
     list.replaceChildren(...(sets.length ? sets.map((s) => setRow(s, { start: true })) : [h("p", { class: "empty" }, tx("この言語のセットはまだありません。"))]));
   }
   draw(prefs.filter);
+  // 講座（順番に学ぶコース）。個人のプロファイルだけ
+  const courseBox = h("section", { class: "course-box" });
+  if (!cloud.activeClass()) mountCourseList(courseBox, courseEnv());
   app.append(
     pageHead(tx("SK認定コンテンツ"), tx("SK が認定したコンテンツです。「自分用にコピー」すると、自由に編集できます。")),
-    chips, list);
+    courseBox, h("h2", { class: "course-h2" }, tx("単語セット")), chips, list);
 }
 
 // マイ単語帳（自分で作ったもの・共有リンクで受け取ったもの）
@@ -1273,8 +1311,8 @@ function renderSet(id) {
             h("span", { class: "word-w", lang: la }, w.w),
             w.r ? h("span", { class: "word-r" }, w.r) : null)),
         h("div", { class: "word-line" },
-          h("span", { class: "word-tag lang-ja" }, JA_NAME),
-          h("span", { class: "word-text" }, h("span", { class: "word-m" }, w.m))),
+          h("span", { class: `word-tag lang-${meaningOf(set).key}` }, meaningOf(set).name),
+          h("span", { class: "word-text" }, h("span", { class: "word-m", lang: meaningOf(set).attr }, w.m))),
         w.ex ? h("div", { class: "word-ex" }, h("span", { lang: la }, w.ex), w.exm ? h("span", null, w.exm) : null) : null),
       speakButton(w.w, lang.speech),
       h("span", { class: "word-status", title: STATUS[store.statusOf(rec)].label }, wordRing(rec)));
@@ -1365,6 +1403,11 @@ function pickItems(set, count) {
   return shuffle(words.slice(0, n)).map((word) => ({ set, word }));
 }
 
+// 講座の画面（course.js）に渡す部品
+function courseEnv() {
+  return { app, h, icon, button, linkButton, backLink, pageHead, speakButton, toast, langAttr, thumb, langBadge, renderMessage, go, tts, tx, meaningOf };
+}
+
 function renderLearn(id, q) {
   const mode = ["card", "test"].includes(q.get("mode")) ? q.get("mode") : "learn";
   const prefs = store.getPrefs();
@@ -1386,7 +1429,10 @@ function renderLearn(id, q) {
   const items = mode === "test"
     ? shuffle(set.words).slice(0, prefs.count > 0 ? prefs.count : set.words.length).map((word) => ({ set, word }))
     : pickItems(set, prefs.count);
-  runSession({ items, mode, format: prefs.format, title: set.title, backHref: `#/set/${encodeURIComponent(set.id)}` });
+  // 講座から開いたときは、終わったあとに講座のユニットへ戻る（back は #/course/ で始まるものだけ）
+  const back = q.get("back");
+  const backHref = back && /^\/course\/[\w%-]+(\/\d+)?$/.test(back) ? `#${back}` : `#/set/${encodeURIComponent(set.id)}`;
+  runSession({ items, mode, format: prefs.format, title: set.title, backHref });
 }
 
 // 選択肢に使える言葉（同じセット。足りなければ同じ言語のほかのセットから）
@@ -1599,10 +1645,11 @@ function runSession(cfg) {
   function questionArea(item, dir) {
     const lang = store.langOf(item.set);
     const fw = dir === "fw";
+    const mn = meaningOf(item.set);
     return h("div", { class: "q-area" },
-      h("p", { class: "q-tag" }, h("span", { class: `lang-badge ${fw ? `lang-${lang.key}` : "lang-ja"}` }, fw ? lang.name : JA_NAME),
-        icon("sync_alt"), h("span", { class: `lang-badge ${fw ? "lang-ja" : `lang-${lang.key}`}` }, fw ? JA_NAME : lang.name)),
-      h("p", { class: "q-text", lang: fw ? langAttr(lang) : "ja" }, fw ? item.word.w : item.word.m),
+      h("p", { class: "q-tag" }, h("span", { class: `lang-badge ${fw ? `lang-${lang.key}` : `lang-${mn.key}`}` }, fw ? lang.name : mn.name),
+        icon("sync_alt"), h("span", { class: `lang-badge ${fw ? `lang-${mn.key}` : `lang-${lang.key}`}` }, fw ? mn.name : lang.name)),
+      h("p", { class: "q-text", lang: fw ? langAttr(lang) : mn.attr }, fw ? item.word.w : item.word.m),
       fw && item.word.r ? h("p", { class: "q-reading" }, item.word.r) : null,
       fw ? speakButton(item.word.w, lang.speech) : null);
   }
@@ -1745,13 +1792,13 @@ function runSession(cfg) {
     let flipped = false;
     const la = langAttr(lang);
     const back = h("div", { class: "face face-back" },
-      h("p", { class: "face-big", lang: fw ? "ja" : la }, fw ? item.word.m : item.word.w),
+      h("p", { class: "face-big", lang: fw ? meaningOf(item.set).attr : la }, fw ? item.word.m : item.word.w),
       !fw && item.word.r ? h("p", { class: "face-reading" }, item.word.r) : null,
       fw ? h("p", { class: "face-sub", lang: la }, item.word.w, item.word.r ? `（${item.word.r}）` : "") : speakButton(item.word.w, lang.speech),
       item.word.ex ? h("p", { class: "face-ex" }, h("span", { lang: la }, item.word.ex), item.word.exm ? h("span", null, item.word.exm) : null) : null);
     const front = h("div", { class: "face face-front" },
-      h("span", { class: `lang-badge ${fw ? `lang-${lang.key}` : "lang-ja"}` }, fw ? lang.name : JA_NAME),
-      h("p", { class: "face-big", lang: fw ? la : "ja" }, fw ? item.word.w : item.word.m),
+      h("span", { class: `lang-badge ${fw ? `lang-${lang.key}` : `lang-${meaningOf(item.set).key}`}` }, fw ? lang.name : meaningOf(item.set).name),
+      h("p", { class: "face-big", lang: fw ? la : meaningOf(item.set).attr }, fw ? item.word.w : item.word.m),
       fw ? speakButton(item.word.w, lang.speech) : null,
       h("p", { class: "face-tap" }, icon("touch_app"), tx("タップでめくる")));
     const card = h("div", { class: "flashcard", role: "button", tabindex: "0", "aria-label": tx("カードをめくる"), "aria-pressed": "false" },

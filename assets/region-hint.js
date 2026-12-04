@@ -48,6 +48,8 @@
     var regional = !!window.SK_REGION && !cross && !HERE_MIRRORED.some(function (re) { return re.test(u.pathname); });
     if (!cross && !regional) return;
     u.searchParams.set("setlang", lang);
+    // サポートへは、いまの地域も渡す（サポートが、その地域で出さないプロダクトの記事を隠す。support/support.js の SKRegion）
+    if (window.SK_REGION && u.hostname === "support.sk-hub.jp") u.searchParams.set("region", window.SK_REGION);
     a.href = u.toString();
   }
   function onLink(e) { decorate(e.target && e.target.closest ? e.target.closest("a[href]") : null); }
