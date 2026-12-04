@@ -2,7 +2,7 @@
 // 試作のあいだは変更が多いので、/study/ の中は通信優先（オフラインのときだけキャッシュ）。直してもすぐ届く
 // アイコンの書体（Google Fonts）はキャッシュ優先（オフラインでもアイコンが消えないように）
 // アクセスチェック（/frameworks/）・アカウント（/assets/hub/）・Firestore などほかのサイトはキャッシュしない
-const CACHE_NAME = 'study-v61';
+const CACHE_NAME = 'study-v62';
 const urlsToCache = [
   '/study/',
   '/study/index.html',
@@ -46,6 +46,13 @@ const urlsToCache = [
   '/study/icon.svg',
   '/study/manifest.json',
   '/study/ico/icon-192.png',
+  '/study/guide/login.jpg',
+  '/study/guide/menu.jpg',
+  '/study/guide/acct-code.jpg',
+  '/study/guide/dlg-class.jpg',
+  '/study/guide/dlg-school.jpg',
+  '/study/guide/dlg-staff.jpg',
+  '/study/guide/profiles.jpg',
   '/study/ico/icon-512.png',
   '/study/ico/icon-192-maskable.png',
   '/study/ico/icon-512-maskable.png',
