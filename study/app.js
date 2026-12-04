@@ -43,6 +43,7 @@ import { classSection, renderClass, renderTask, reportProgress, openJoinDialog, 
 import * as classroomMod from "./classroom.js";
 import { renderTeach, openStaffCodeDialog } from "./teach.js";
 import { renderCourse, mountCourseList } from "./course.js";
+import { renderCourseEdit } from "./content-edit.js";
 
 // flushUnsent があれば実行し、無ければ何もしない（失敗しても画面は止めない）
 const flushUnsentIfAny = () => Promise.resolve(classroomMod.flushUnsent?.()).catch(() => {});
@@ -94,6 +95,9 @@ function backLink(label, href) {
 }
 
 let toastTimer = 0;
+// SK認定コンテンツの編集者（管理画面で権限を付けた人）。起動時に確かめる
+let isEditor = false;
+
 function toast(message) {
   toastEl.textContent = message;
   toastEl.classList.add("show");
@@ -418,6 +422,7 @@ function renderRoute(nav) {
     else if (view === "classes") { document.title = tx("クラス - SK Study"); app.append(classSection(printUi)); }
     else if (view === "set") renderSet(id);
     else if (view === "course") renderCourse(parts.slice(1), courseEnv()).catch(showError);
+    else if (view === "course-edit") { if (isEditor) renderCourseEdit(id, courseEnv()); else renderMessage(tx("ページが見つかりません"), tx("リンクがまちがっているかもしれません。")); }
     else if (view === "learn") renderLearn(id, q);
     else if (view === "edit") renderEdit(id);
     else if (view === "import") renderImport(parts.slice(1).join("/"));
@@ -1207,7 +1212,8 @@ function renderSets() {
   const courseBox = h("section", { class: "course-box" });
   if (!cloud.activeClass()) mountCourseList(courseBox, courseEnv());
   app.append(
-    pageHead(tx("SK認定コンテンツ"), tx("SK が認定したコンテンツです。「自分用にコピー」すると、自由に編集できます。")),
+    pageHead(tx("SK認定コンテンツ"), tx("SK が認定したコンテンツです。「自分用にコピー」すると、自由に編集できます。"),
+      isEditor && !cloud.activeClass() ? [linkButton("outlined", tx("講座を作る"), "school", "#/course-edit/new"), linkButton("filled", tx("認定の単語帳を作る"), "add", "#/edit/sk:new")] : null),
     courseBox, h("h2", { class: "course-h2" }, tx("単語セット")), chips, list);
 }
 
@@ -1283,8 +1289,22 @@ function renderSet(id) {
 
   const mine = set.source !== "sk" && set.source !== "class";
   const fromClass = set.source === "class" && set.classRef;
+  // 編集者は、SK認定の単語帳を直せる（講座の中の単語セットは、講座の編集画面で直す）
+  const skEditable = isEditor && set.source === "sk" && !set.course && !cloud.activeClass();
   const actions = h("div", { class: "set-actions" },
     mine ? linkButton("outlined", tx("編集"), "edit", `#/edit/${encodeURIComponent(set.id)}`) : null,
+    skEditable ? linkButton("outlined", tx("認定コンテンツを編集"), "edit", `#/edit/sk:${encodeURIComponent(set.id)}`) : null,
+    isEditor && set.source === "sk" && set.course ? linkButton("outlined", tx("講座を編集"), "edit", `#/course-edit/${encodeURIComponent(set.course)}`) : null,
+    skEditable ? button("outlined", tx("認定コンテンツから消す"), "delete", async () => {
+      if (await confirmDialog(tx("この単語帳を、SK認定コンテンツから消しますか？"), tx("「{title}」を、みんなの一覧から消します。", { title: set.title }), tx("消す"), true)) {
+        try {
+          await cloud.deleteSkContent("set", set.id);
+          store.upsertSkContent("set", set.id, null);
+          toast(tx("消しました"));
+          go("/sets", true);
+        } catch (e) { toast(cloud.explain(e)); }
+      }
+    }, { "data-danger": "" }) : null,
     fromClass ? null : button("outlined", tx("共有"), "share", () => openShare(set)),
     !mine && !set.noCopy ? button("outlined", tx("自分用にコピー"), "content_copy", () => {
       const copy = store.copySet(set);
@@ -1405,7 +1425,7 @@ function pickItems(set, count) {
 
 // 講座の画面（course.js）に渡す部品
 function courseEnv() {
-  return { app, h, icon, button, linkButton, backLink, pageHead, speakButton, toast, langAttr, thumb, langBadge, renderMessage, go, tts, tx, meaningOf };
+  return { app, h, icon, button, linkButton, backLink, pageHead, speakButton, toast, langAttr, thumb, langBadge, renderMessage, go, tts, tx, meaningOf, confirmDialog, isEditor, store, cloud };
 }
 
 function renderLearn(id, q) {
@@ -1985,9 +2005,18 @@ function textField(label, input, note) {
 }
 
 function renderEdit(id) {
-  const editing = id && id !== "new" ? store.getMySets().find((s) => s.id === id) : null;
-  if (id !== "new" && !editing) {
-    renderMessage(tx("単語帳が見つかりません"), tx("編集できるのは、マイ単語帳だけです。"));
+  // "sk:new" / "sk:<ID>" … SK認定コンテンツの単語帳（編集者だけ）。保存先は Firestore（cloud.saveSkContent）
+  const skMode = typeof id === "string" && id.startsWith("sk:");
+  if (skMode && (!isEditor || cloud.activeClass())) {
+    renderMessage(tx("ページが見つかりません"), tx("リンクがまちがっているかもしれません。"));
+    return;
+  }
+  const skId = skMode ? id.slice(3) : "";
+  const editing = skMode
+    ? (skId !== "new" ? store.getSkSets().find((s) => s.id === skId && !s.course) || null : null)
+    : id && id !== "new" ? store.getMySets().find((s) => s.id === id) : null;
+  if (skMode ? skId !== "new" && !editing : id !== "new" && !editing) {
+    renderMessage(tx("単語帳が見つかりません"), skMode ? tx("講座の中の単語セットは、講座の編集画面で直します。") : tx("編集できるのは、マイ単語帳だけです。"));
     return;
   }
   document.title = `${editing ? tx("単語帳を編集") : tx("単語帳を作る")} - SK Study`;
@@ -2003,6 +2032,7 @@ function renderEdit(id) {
     store.SPEECH_CHOICES.map(([v, label]) => h("option", { value: v, selected: (editing && editing.speech || "") === v }, label)));
   const customRow = h("div", { class: "field-row" }, textField(tx("言語・教科の名前"), langName), textField(tx("読み上げ"), speechSel));
   const desc = h("textarea", { class: "field-input", rows: "2", maxlength: String(L.description), placeholder: tx("どんな単語帳か（任意）") }, editing && editing.description || "");
+  const level = h("input", { type: "text", class: "field-input", maxlength: "30", value: editing && editing.level || "", placeholder: tx("例: 中学 1〜2 年") });
 
   const rowsEl = h("ol", { class: "edit-rows" });
   const countEl = h("span", { class: "muted small" });
@@ -2050,7 +2080,7 @@ function renderEdit(id) {
 
   langSel.addEventListener("change", () => { customRow.hidden = langSel.value !== "custom"; dirty = true; drawRows(); });
   customRow.hidden = langSel.value !== "custom";
-  for (const el of [title, langName, speechSel, desc]) el.addEventListener("input", () => { dirty = true; });
+  for (const el of [title, langName, speechSel, desc, level]) el.addEventListener("input", () => { dirty = true; });
 
   const paste = h("textarea", { class: "field-input", rows: "5", placeholder: "apple\t" + tx("りんご") + "\nbanana\t" + tx("バナナ") });
   const pasteBox = h("details", { class: "paste" },
@@ -2094,6 +2124,20 @@ function renderEdit(id) {
       if (seen.has(k)) { showError(tx("「{k}」が 2 回あります（{k2} 行目と {line} 行目）", { k, k2: seen.get(k), line: r.line })); return; }
       seen.set(k, r.line);
     }
+    if (skMode) {
+      const clean = store.cleanSet({ title: title.value, lang: langSel.value, langName: langName.value, speech: speechSel.value, description: desc.value, words: filled });
+      const base = editing ? Object.fromEntries(Object.entries(editing).filter(([k]) => !["source", "cloud", "course"].includes(k))) : {};
+      if (clean.lang !== "custom") { delete base.langName; delete base.speech; }
+      const data = { ...base, ...clean, id: editing ? editing.id : "sk-" + [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, "0")).join("") };
+      if (level.value.trim()) data.level = level.value.trim().slice(0, 30); else delete data.level;
+      cloud.saveSkContent("set", data.id, data).then(() => {
+        store.upsertSkContent("set", data.id, data);
+        dirty = false;
+        toast(tx("保存しました"));
+        go(`/set/${encodeURIComponent(data.id)}`, true);
+      }).catch((e) => showError(cloud.explain(e)));
+      return;
+    }
     try {
       const saved = store.saveMySet({
         title: title.value, lang: langSel.value, langName: langName.value, speech: speechSel.value, description: desc.value,
@@ -2107,7 +2151,7 @@ function renderEdit(id) {
     }
   }
 
-  const cancelHref = editing ? `#/set/${encodeURIComponent(editing.id)}` : "#/mine";
+  const cancelHref = editing ? `#/set/${encodeURIComponent(editing.id)}` : skMode ? "#/sets" : "#/mine";
   const cancel = h("a", { class: "back-link", href: cancelHref, onclick: async (e) => {
     if (!dirty) return;
     e.preventDefault();
@@ -2117,10 +2161,12 @@ function renderEdit(id) {
   drawRows();
   app.append(
     h("div", { class: "edit-bar" }, cancel, button("filled", tx("保存"), "save", save)),
-    h("h1", { class: "edit-title" }, editing ? tx("単語帳を編集") : tx("単語帳を作る")),
+    h("h1", { class: "edit-title" }, skMode ? (editing ? tx("認定コンテンツを編集") : tx("認定の単語帳を作る")) : editing ? tx("単語帳を編集") : tx("単語帳を作る")),
+    skMode ? h("p", { class: "muted small" }, icon("verified"), tx("保存すると、SK認定コンテンツとして、みんなの一覧に出ます。")) : null,
     errorEl,
     h("section", { class: "edit-card" },
       textField(tx("タイトル"), title),
+      skMode ? textField(tx("レベル（任意）"), level) : null,
       h("div", { class: "field-row" }, textField(tx("言語"), langSel)),
       customRow,
       textField(tx("説明"), desc)),
@@ -2258,6 +2304,12 @@ if ("serviceWorker" in navigator) {
     cloud.session().catch((e) => { console.error(e); return { status: "offline" }; })
   ]);
   auth = s;
+  // 編集者が作った・直したSK認定コンテンツを重ねる（ログインしているときだけ）
+  if (s.status === "ready") {
+    const [docs, editor] = await Promise.all([cloud.loadSkContent(), cloud.isContentEditor()]);
+    store.applySkContent(docs);
+    isEditor = editor;
+  }
   // 組織モデルに移されたクラス・学校に入っていたら、自分の「入っている学校」の目印を作る（本人しか書けないため。なければ何もしない）
   if (s.status === "ready") cloud.adoptOrgLinks().catch(() => {});
   await refreshCtx();
