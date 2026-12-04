@@ -116,8 +116,16 @@ export function applySkContent(docs) {
     }
   }
 }
-// 保存・削除した直後に、いまの画面の内容にも反映する
-export function upsertSkContent(kind, id, data) { applySkContent([{ kind, ref: id, deleted: !data, data }]); }
+// 編集者の申請（確認待ち。cloud.myDrafts）。公開されるまでは、一覧には出さず、編集するときの下書きとして使う
+let drafts = [];
+export const getDrafts = () => drafts;
+export const setDrafts = (list) => { drafts = list || []; };
+export const draftOf = (kind, id) => drafts.find((d) => d.kind === kind && d.ref === id) || null;
+export function noteDraft(kind, id, data, deleted = false) {
+  drafts = drafts.filter((d) => !(d.kind === kind && d.ref === id));
+  drafts.push({ kind, ref: id, deleted, data: deleted ? null : data, title: (data && data.title) || "" });
+}
+export function dropDraft(kind, id) { drafts = drafts.filter((d) => !(d.kind === kind && d.ref === id)); }
 export const getMySets = () => read(K(SETS_KEY), []);
 export const getClassSets = () => Object.values(read(CLASS_SETS_KEY, {}));
 export const allSets = () => [...skSets, ...getMySets(), ...getClassSets()];

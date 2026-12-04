@@ -232,6 +232,8 @@ export const LOG_LABEL = {
   "teacher.revoke": "SK Study の指導者を取り消した",
   "editor.grant": "SK認定コンテンツの編集者の権限を付けた",
   "editor.revoke": "SK認定コンテンツの編集者の権限を外した",
+  "content.publish": "SK認定コンテンツの申請を公開した",
+  "content.reject": "SK認定コンテンツの申請を差し戻した",
   "invite.add": "SK Study・SK Office に招待した",
   "invite.mail": "招待のメールを送った",
   "invite.remove": "招待を取り消した",
