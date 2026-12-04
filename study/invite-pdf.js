@@ -19,7 +19,8 @@ const CALL = (x, y, txt) => {
   return `<g><path d="M${x + 8} ${y + 16} l-3 6 l9 -6Z" fill="#ef4444"/>${R(x, y, w, 17, 8.500, "#ef4444")}${T(x + w / 2, y + 12.200, 9.500, txt, { w: 700, c: "#fff", a: "middle" })}</g>`;
 };
 const BTN = (x, y, w, h, label, { fill = "#2563eb", c = "#fff", size = 9.500 } = {}) => `${R(x, y, w, h, 5, fill)}${T(x + w / 2, y + h / 2 + size * 0.36, size, label, { w: 700, c, a: "middle" })}`;
-const MOCK = (inner) => `<svg viewBox="0 0 252 108" xmlns="http://www.w3.org/2000/svg">${R(0, 0, 252, 108, 8, "#eef2f9")}${inner}</svg>`;
+// スマホ（横向き）の枠の中に、画面の絵を入れる
+const MOCK = (inner) => `<svg viewBox="0 0 276 126" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="phclip"><rect width="252" height="108" rx="9"/></clipPath></defs>${R(0, 0, 276, 126, 19, "#1f2937")}${R(1.500, 1.500, 273, 123, 17.500, "none", "#4b5563", 1.500)}<circle cx="6.500" cy="63" r="2.400" fill="#4b5563"/><rect x="270.500" y="50" width="2.400" height="26" rx="1.200" fill="#6b7280"/><g transform="translate(12 9)" clip-path="url(#phclip)">${R(0, 0, 252, 108, 0, "#eef2f9")}${inner}</g></svg>`;
 const ARROW = (x, y) => `<path d="M${x} ${y} h14 m-5 -5 l5 5 l-5 5" stroke="#2563eb" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
 // ブラウザの窓
 const WIN = (title) => `${R(8, 7, 236, 94, 7, "#fff", "#cbd5e1")}${R(8, 7, 236, 20, 7, "#e2e8f0")}<rect x="8" y="20" width="236" height="7" fill="#e2e8f0"/><circle cx="19" cy="17" r="2.600" fill="#f87171"/><circle cx="27" cy="17" r="2.600" fill="#fbbf24"/><circle cx="35" cy="17" r="2.600" fill="#34d399"/>${R(46, 11, 190, 12, 6, "#fff", "#94a3b8")}${T(54, 19.800, 8, title, { c: "#475569" })}`;
@@ -63,7 +64,7 @@ const STEPS = {
 };
 const KINDS = {
   student: {
-    role: tx("生徒として参加"), label: tx("クラス"), subLabel: tx("管理人"), greet: tx("さあ、クラスに参加しよう！"),
+    role: tx("生徒として参加"), greet: tx("さあ、クラスに参加しよう！"),
     steps: (c) => [
       STEPS.open(c.url), STEPS.login(tx("先生")), STEPS.link(),
       [tx("「クラス」→「参加コードを入れる」"), tx("左のメニューの<b>「クラス」</b>を開き、<b>「参加コードを入れる」</b>を押します。"), "classStudent"],
@@ -72,7 +73,7 @@ const KINDS = {
     notes: [tx("このコードは、あなた専用です。ほかの人に教えないでください。"), tx("コードは 1 回だけ使えます。参加したあとは、左上のアカウントの欄から、個人とクラスのプロファイルを切り替えられます。")]
   },
   teacher: {
-    role: tx("先生として参加"), label: tx("学校"), subLabel: tx("担当"), greet: tx("学校の先生として、はじめよう！"),
+    role: tx("先生として参加"), greet: tx("学校の先生として、はじめよう！"),
     steps: (c) => [
       STEPS.open(c.url), STEPS.login(tx("総合管理者")), STEPS.link(),
       [tx("「先生・管理者の方はこちら」"), tx("左のメニューの「クラス」で<b>「先生・管理者の方はこちら」</b>を押し、<b>「コードを入れる」</b>を押します。"), "staffEntry"],
@@ -83,7 +84,7 @@ const KINDS = {
   },
   // 学校のユーザー（組織モデル。学校の名簿のコード）。生徒・先生とも、学校に入ると、クラスは学校の側で紐づけられる
   orgStudent: {
-    role: tx("生徒として参加"), label: tx("学校"), subLabel: "", greet: tx("さあ、学校に参加しよう！"),
+    role: tx("生徒として参加"), greet: tx("さあ、学校に参加しよう！"),
     steps: (c) => [
       STEPS.open(c.url), STEPS.login(tx("先生")), STEPS.link(),
       [tx("「アカウント」→「コードを入れる」"), tx("左のメニューの<b>「アカウント」</b>を開き、<b>「学校のコード」</b>を押します。"), "accountCode"],
@@ -92,7 +93,7 @@ const KINDS = {
     notes: [tx("このコードは、あなた専用です。ほかの人に教えないでください。"), tx("コードは 1 回だけ使えます。クラスに入るのに、コードは要りません（学校の先生が、あなたをクラスに入れます）。")]
   },
   orgTeacher: {
-    role: tx("先生として参加"), label: tx("学校"), subLabel: "", greet: tx("学校の先生として、はじめよう！"),
+    role: tx("先生として参加"), greet: tx("学校の先生として、はじめよう！"),
     steps: (c) => [
       STEPS.open(c.url), STEPS.login(tx("総合管理者")), STEPS.link(),
       [tx("「アカウント」→「コードを入れる」"), tx("左のメニューの<b>「アカウント」</b>を開き、<b>「学校のコード」</b>を押します。"), "accountCode"],
@@ -101,7 +102,7 @@ const KINDS = {
     notes: [tx("このコードは、あなた専用です。ほかの人に教えないでください。"), tx("コードは 1 回だけ使えます。")]
   },
   admin: {
-    role: tx("総合管理者として参加"), label: tx("役割"), subLabel: tx("担当"), greet: tx("学校をまとめる総合管理者へ！"),
+    role: tx("総合管理者として参加"), greet: tx("学校をまとめる総合管理者へ！"),
     steps: (c) => [
       STEPS.open(c.url), STEPS.login("SK"), STEPS.link(),
       [tx("「先生・管理者の方はこちら」"), tx("左のメニューの「クラス」で<b>「先生・管理者の方はこちら」</b>を押し、<b>「コードを入れる」</b>を押します。"), "staffEntry"],
@@ -123,15 +124,15 @@ svg { display: block; width: 100%; height: auto; }
 .page:last-child { page-break-after: auto; break-after: auto; }
 .head { flex: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 9mm 15mm 0; }
 .tag { display: inline-block; margin: 0 0 2.500mm; padding: 1px 12px; border: 1.500px solid var(--ink); border-radius: 4px; font-size: 11.500px; font-weight: 700; }
-.head small { display: block; font-size: 14px; font-weight: 700; letter-spacing: .12em; color: var(--blue-d); line-height: 1.2; }
+.head small { display: block; font: 800 15px/1.2 "M PLUS 1", "Noto Sans JP", sans-serif; letter-spacing: .08em; color: #000; }
 .head h1 { margin: 0; font-size: 34px; line-height: 1.25; letter-spacing: .03em; }
-.logo { display: flex; align-items: center; gap: 8px; margin-top: 1mm; font-weight: 800; font-size: 17px; letter-spacing: .03em; color: var(--blue-d); }
+.logo { display: flex; align-items: center; gap: 8px; margin-top: 1mm; font: 800 20px/1 "M PLUS 1", "Noto Sans JP", sans-serif; letter-spacing: .03em; color: #000; }
 .logo img { width: 15mm; height: 15mm; border-radius: 4mm; }
 .body { padding: 3mm 15mm 0; display: flex; flex-direction: column; flex: 1; }
 .who { margin: 0 0 3.500mm; font-size: 14px; color: var(--sub); }
 .who b { font-size: 24px; color: var(--ink); font-weight: 700; margin-right: 4px; }
 .who span { margin-left: 8mm; }
-.who span b { font-size: 14px; font-weight: 600; }
+.who span { font-weight: 600; color: var(--ink); }
 h2 { margin: 0 0 3mm; font-size: 21px; line-height: 1.3; }
 h2 small { margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--sub); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8mm 9mm; flex: 1; align-content: start; }
@@ -140,7 +141,7 @@ h2 small { margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--su
 .st .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 1.500mm; }
 .num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--blue); color: var(--blue-d); font-weight: 800; font-size: 13px; }
 .st h3 { margin: 0; font-size: 15.500px; line-height: 1.35; }
-.st .pic { border-radius: 10px; overflow: hidden; border: 1.500px solid #cfd8ea; }
+.st .pic { padding: 0 1mm; }
 .st p { margin: 2mm 0 0; color: #2b3242; font-size: 12.500px; line-height: 1.65; }
 .st p span { display: block; }
 .st b { color: var(--ink); background: linear-gradient(transparent 72%, #dbe7ff 72%); font-weight: 700; }
@@ -169,7 +170,7 @@ h2 small { margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--su
 const QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
 const SCRIPT = `
 function fit(){document.querySelectorAll(".page").forEach(function(p){var b=p.querySelector(".body"),f=p.querySelector(".band"),z=1;while(z>.8&&f.getBoundingClientRect().bottom>p.getBoundingClientRect().bottom+.5){z-=.02;b.style.zoom=z}})}
-var done=false;function go(){if(done)return;done=true;fit();setTimeout(function(){print()},400)}
+var done=false;function go(){if(done)return;done=true;(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){fit();setTimeout(function(){print()},400)})}
 function noqr(){document.querySelectorAll(".band .side").forEach(function(e){e.remove()})}
 addEventListener("load",function(){
   var s=document.createElement("script");s.src="${QR_LIB}";
@@ -179,7 +180,7 @@ addEventListener("load",function(){
 });`;
 
 // name = 案内をもらう人の名前、org = 学校・クラスの名前（絵の中の表示に使う）
-export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", items = [], origin = location.origin }) {
+export function inviteSheetHtml({ kind = "student", orgName = "", items = [], origin = location.origin }) {
   const k = KINDS[kind] || KINDS.student;
   const url = `${origin}/study/`;
   const icon = `${origin}/study/ico/icon-192.png`;
@@ -200,7 +201,7 @@ export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", 
       <div class="logo"><img src="${esc(icon)}" alt="">SK Study</div>
     </div>
     <div class="body">
-      <p class="who"><b>${esc(it.name)}</b>${tx("さん")}${orgName && kind !== "teacher" ? `<span>${esc(k.label)}　<b>${esc(orgName)}</b></span>` : ""}${subName ? `<span>${esc(k.subLabel)}　<b>${esc(subName)}</b></span>` : ""}</p>
+      <p class="who"><b>${esc(it.name)}</b>${tx("さん")}${orgName ? `<span>${esc(orgName)}</span>` : ""}</p>
       <h2>${tx("参加のしかた")}<small>${tx("赤いわくのところを押します")}</small></h2>
       <ol class="steps">${cells.join("")}${odd ? `<li class="faq"><h3>${tx("ご注意")}</h3>${notes}</li>` : ""}</ol>
       ${odd ? "" : `<div class="faq faqwide"><h3>${tx("ご注意")}</h3>${notes}</div>`}
@@ -216,7 +217,7 @@ export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", 
     </div>
   </section>`;
   }).join("");
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${tx("SK Study 参加のご案内")}</title><style>${CSS}</style></head><body>${pages}<script>${SCRIPT}</script></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@800&amp;text=SK%20Study&amp;display=block"><title>${tx("SK Study 参加のご案内")}</title><style>${CSS}</style></head><body>${pages}<script>${SCRIPT}</script></body></html>`;
 }
 
 // 印刷の画面を開く（ポップアップをさえぎられたら、false）
