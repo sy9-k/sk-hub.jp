@@ -149,10 +149,10 @@ svg { display: block; width: 100%; height: auto; }
 .ticket .cap { margin: 0; color: var(--blue-d); font-size: 12px; font-weight: 800; letter-spacing: .3em; }
 .code { font: 800 46px/1.15 "Consolas", "SF Mono", "Courier New", monospace; letter-spacing: .26em; padding-left: .26em; color: var(--ink); }
 .ticket .once { margin: 0; color: var(--sub); font-size: 11px; }
-.qrbox { flex: none; width: 44mm; padding: 2.500mm; border-radius: 16px; border: 1.500px solid #d5deef; text-align: center; background: #fff; }
+.qrbox { flex: none; width: 47mm; padding: 2.500mm; border-radius: 16px; border: 1.500px solid #d5deef; text-align: center; background: #fff; }
 .qrbox .qr { width: 30mm; height: 30mm; margin: 0 auto 1.500mm; }
 .qrbox .qr img, .qrbox .qr canvas { width: 100% !important; height: 100% !important; display: block; }
-.qrbox p { margin: 0; font-size: 10px; line-height: 1.45; color: var(--sub); }
+.qrbox p { margin: 0; font-size: 9.500px; line-height: 1.45; color: var(--sub); word-break: keep-all; overflow-wrap: anywhere; }
 .qrbox b { display: block; color: var(--ink); font-size: 11px; }
 .notes { margin: 0 0 3.500mm; padding: 2mm 5mm; list-style: none; border-radius: 10px; background: #fff8e6; border: 1px solid #f6dfa1; font-size: 11.500px; line-height: 1.55; color: #5b4a12; }
 .notes li { position: relative; padding-left: 1.300em; }
@@ -169,7 +169,7 @@ h2 small { font-size: 11.500px; font-weight: 500; color: var(--sub); }
 .steps p { margin: 0; color: #2b3242; font-size: 12px; line-height: 1.65; }
 .steps li:last-child::after { content: ""; position: absolute; left: 0; width: 11mm; top: calc(50% + 7mm); bottom: 0; background: #fff; }
 .steps p span { display: block; margin-bottom: .6mm; }
-.steps b { color: var(--ink); background: linear-gradient(transparent 62%, #dbe7ff 62%); font-weight: 700; }
+.steps b { color: var(--ink); background: linear-gradient(transparent 72%, #dbe7ff 72%); font-weight: 700; }
 .foot { margin: auto 15mm 0; padding: 2mm 0 4.500mm; display: flex; justify-content: space-between; align-items: center; color: var(--sub); font-size: 10.500px; border-top: 1px solid var(--line); }
 .foot b { color: var(--blue-d); letter-spacing: .04em; }
 @media print { html, body { background: #fff; } .page { margin: 0; } }
