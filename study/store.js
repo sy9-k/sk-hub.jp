@@ -97,6 +97,27 @@ export async function loadSkSets() {
   return skSets;
 }
 export const getSkSets = () => skSets;
+
+// 編集者が作った・直したSK認定コンテンツ（cloud.loadSkContent）を重ねる。同じ ID は上書き、deleted は消す
+export function applySkContent(docs) {
+  for (const d of docs || []) {
+    if (d.kind === "set") {
+      skSets = skSets.filter((s) => s.course || s.id !== d.ref);
+      if (!d.deleted && d.data) skSets.push({ ...d.data, id: d.ref, source: "sk", cloud: true });
+    } else if (d.kind === "course") {
+      skSets = skSets.filter((s) => s.course !== d.ref);
+      const at = courseList.findIndex((c) => c.id === d.ref);
+      if (at >= 0) courseList.splice(at, 1);
+      if (!d.deleted && d.data) {
+        const c = { ...d.data, id: d.ref };
+        courseList.splice(at >= 0 ? at : courseList.length, 0, c);
+        for (const s of c.sets || []) skSets.push({ ...s, source: "sk", course: c.id, level: s.level || c.title, cloud: true });
+      }
+    }
+  }
+}
+// 保存・削除した直後に、いまの画面の内容にも反映する
+export function upsertSkContent(kind, id, data) { applySkContent([{ kind, ref: id, deleted: !data, data }]); }
 export const getMySets = () => read(K(SETS_KEY), []);
 export const getClassSets = () => Object.values(read(CLASS_SETS_KEY, {}));
 export const allSets = () => [...skSets, ...getMySets(), ...getClassSets()];

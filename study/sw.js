@@ -2,7 +2,7 @@
 // 試作のあいだは変更が多いので、/study/ の中は通信優先（オフラインのときだけキャッシュ）。直してもすぐ届く
 // アイコンの書体（Google Fonts）はキャッシュ優先（オフラインでもアイコンが消えないように）
 // アクセスチェック（/frameworks/）・アカウント（/assets/hub/）・Firestore などほかのサイトはキャッシュしない
-const CACHE_NAME = 'study-v59';
+const CACHE_NAME = 'study-v60';
 const urlsToCache = [
   '/study/',
   '/study/index.html',
@@ -42,6 +42,7 @@ const urlsToCache = [
   '/study/courses/ja-4.json',
   '/study/courses/ja-5.json',
   '/study/course.js',
+  '/study/content-edit.js',
   '/study/icon.svg',
   '/study/manifest.json',
   '/study/ico/icon-192.png',
