@@ -132,7 +132,7 @@ svg { display: block; width: 100%; height: auto; }
 .page:last-child { page-break-after: auto; break-after: auto; }
 .hero { flex: none; position: relative; height: 27mm; padding: 6mm 15mm 0; background: #eef4ff; border-bottom: 3px solid var(--blue); overflow: hidden; }
 .brand { display: flex; align-items: center; gap: 8px; margin: 0 0 1mm; font-weight: 700; font-size: 13px; letter-spacing: .06em; color: var(--blue-d); }
-.mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--blue); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0; }
+.mark { display: block; width: 28px; height: 28px; border-radius: 7px; }
 .hero h1 { display: inline-block; margin: 0; font-size: 25px; line-height: 1.3; letter-spacing: .05em; }
 .chip { display: inline-block; margin-left: 10px; padding: 1px 13px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12.500px; font-weight: 700; vertical-align: 3px; }
 .art { position: absolute; right: 13mm; bottom: 0; width: 38mm; isolation: isolate; }
@@ -193,6 +193,7 @@ export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", 
   const k = KINDS[kind] || KINDS.student;
   const art = HERO[kind.replace("org", "").toLowerCase()] || HERO.student;
   const url = `${origin}/study/`;
+  const icon = `${origin}/study/ico/icon-192.png`;
   const host = origin.replace(/^https?:\/\//, "");
   const pages = items.map((it) => {
     const ctx = { url, host, name: it.name, org: orgName, code: it.code };
@@ -203,7 +204,7 @@ export function inviteSheetHtml({ kind = "student", orgName = "", subName = "", 
     return `
   <section class="page">
     <div class="hero">
-      <p class="brand"><span class="mark">SK</span>SK Study</p>
+      <p class="brand"><img class="mark" src="${esc(icon)}" alt="">SK Study</p>
       <h1>${tx("参加のご案内")}</h1><span class="chip">${esc(k.role)}</span>
       <div class="art">${art}</div>
     </div>
