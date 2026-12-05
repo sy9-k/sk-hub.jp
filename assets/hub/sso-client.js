@@ -52,9 +52,14 @@ export function ssoAsk(op) {
 //   ・account でログイン中で、ここにヒントがない（または別のメールアドレス）→ account のヒントを写す
 //   ・account でログアウトしていて、ここのセッションが引き継ぎ由来（SSO_FLAG）→ ヒントを消す
 //   Firebase のセッションそのものは、Firebase を読み込むページ（assets/hub/account.js の ssoSync）が、次に開いたときにそろえる
-let lastCheck = 0;
-export async function ssoHeaderSync() {
-  if (!ssoActive()) return;
+let lastCheck = 0, headerInflight = null;
+// ログインの判断をする前（ヒントがないとき）に、これを待つと、account でログインしたばかりの人も「ログイン中」と判断できる。同時に呼ばれても、確認は 1 回
+export function ssoHeaderSync() {
+  if (!ssoActive()) return Promise.resolve();
+  if (!headerInflight) headerInflight = headerSyncRun().finally(() => { headerInflight = null; });
+  return headerInflight;
+}
+async function headerSyncRun() {
   lastCheck = Date.now();
   const hint = await ssoAsk("hint");
   if (hint === undefined) return; // 確かめられなかったときは、そのまま

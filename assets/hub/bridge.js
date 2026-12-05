@@ -17,6 +17,12 @@ const WRITABLE = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted",
 const WRITE_IF_EMPTY = ["skhub_uuid"];
 const INVITE_PRODUCTS = ["study", "office"];
 
+// ログイン引き継ぎ（account.sk-hub.jp）: ヒントがまだないときは、account のログインにそろえてから答える（assets/hub/sso-client.js）
+async function syncHint() {
+  if (read("skhub_account")) return;
+  try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 今までどおり */ }
+}
+
 const read = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 
 async function answer(msg) {
@@ -32,6 +38,7 @@ async function answer(msg) {
     try { localStorage.setItem(msg.key, msg.value); return true; } catch (e) { return false; }
   }
   if (msg.op === "token") {
+    await syncHint();
     if (!read("skhub_account")) return null; // ログインしていなければ Firebase を読み込まない
     const { currentUser } = await import("/assets/hub/account.js");
     const user = await currentUser();
@@ -39,6 +46,7 @@ async function answer(msg) {
   }
   if (msg.op === "invite") {
     if (!INVITE_PRODUCTS.includes(msg.product)) return null;
+    await syncHint();
     if (!read("skhub_account")) return null; // ログインしていなければ Firebase を読み込まない
     try {
       const [{ currentUser }, { inviteStatus }] = await Promise.all([import("/assets/hub/account.js"), import("/assets/hub/invite.js")]);

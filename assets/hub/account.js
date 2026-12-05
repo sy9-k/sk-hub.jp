@@ -486,10 +486,12 @@ export const externalResult = (async () => {
 let pending = null;
 
 // いまログインしているユーザー（ログイン状態が読み込まれるのを待つ。ログインしていなければ null）
+//   ログイン引き継ぎ（account.sk-hub.jp）が有効なサイトでは、account のログインに先にそろえてから答える（Firebase のセッションを、ここで入れ直すことがある）
 export function currentUser() {
-  return new Promise((resolve) => {
+  const synced = ssoActive() ? ssoSyncRecent() : Promise.resolve();
+  return synced.then(() => new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, (user) => { stop(); resolve(user); });
-  });
+  }));
 }
 
 export async function signIn(key = "google") {
@@ -764,7 +766,18 @@ async function ssoSession() {
 // account.sk-hub.jp のログインに、このブラウザのセッションをそろえる
 //   ログイン中 → 同じ UID でなければ、api.sk-hub.jp からカスタムトークンをもらって入る（別の UID なら入れ替える）
 //   ログインしていない → 引き継ぎで入ったセッションなら、ログアウトする（最初から sk-hub.jp にだけあったセッションは、そのまま）
-async function ssoSync() {
+// 同時に何度も呼ばれても、確認は 1 回（currentUser・watchAccount・別のタブから戻ったとき）。直前（5 秒以内）に済んでいれば、もう一度は聞かない
+let ssoInflight = null;
+function ssoSync() {
+  if (!ssoInflight) ssoInflight = ssoSyncRun().finally(() => { ssoInflight = null; });
+  return ssoInflight;
+}
+function ssoSyncRecent() {
+  if (ssoInflight) return ssoInflight.catch(() => {});
+  if (Date.now() - ssoLastCheck < 5000) return Promise.resolve();
+  return ssoSync().catch(() => {});
+}
+async function ssoSyncRun() {
   ssoLastCheck = Date.now();
   const session = await ssoSession();
   if (session === undefined) return;

@@ -101,8 +101,15 @@ function render() {
 
 // ---------- 読み込み ----------
 
+// ログイン引き継ぎ（account.sk-hub.jp）: ヒントがまだないとき（ログインして戻ってきた直後など）は、account のログインに表示をそろえてから判断する
+//   （assets/hub/sso-client.js。SSO_ENABLED が false なら、すぐ戻る）
+async function syncHintFromAccount() {
+  try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 読めなければ今までどおり */ }
+}
+
 async function init() {
   if (!NAGI) return; // 更新の直後で app.js が古いときは何もしない（次に開いたときに動く）
+  if (!hasHint()) await syncHintFromAccount();
   if (!hasHint()) {
     state.status = "signed-out";
     render();

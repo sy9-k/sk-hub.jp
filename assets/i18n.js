@@ -184,7 +184,7 @@
   //   （account.sk-hub.jp は sk-hub.jp とログイン状態が別なので、先に向けると、ログイン中の人がログアウト状態の画面を見ることになる）
   var ACCOUNT_SUBDOMAIN = true;
   function path(url) {
-    var m = ACCOUNT_SUBDOMAIN && /^\/account(\/invites)?\/?([?#].*)?$/.exec(url);
+    var m = ACCOUNT_SUBDOMAIN && location.hostname === "sk-hub.jp" && /^\/account(\/invites)?\/?([?#].*)?$/.exec(url);
     return m ? "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "") : url;
   }
 

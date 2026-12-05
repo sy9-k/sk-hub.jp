@@ -12,6 +12,24 @@ import {
   writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// account.sk-hub.jp は、SK のサイトの一部ではなく、アカウントだけのページ（Search3958 など、ほかのサイトからも開く）。
+//   上のメニュー（私について・プロダクト・SK+・サポート・アカウント）と、フッターのプロダクトの列・SK の紹介文は出さない。
+//   このスクリプトは assets/site.js（ヘッダーのメニューを作る）より先に動くので、先に外しておけば、スマホのメニューにも出ない
+if (location.hostname === "account.sk-hub.jp") {
+  document.documentElement.classList.add("acct-host");
+  document.querySelectorAll(".site-header .hd-item:not(.hd-lang)").forEach((el) => el.remove());
+  const menuButton = document.querySelector(".site-header .hd-menu-btn");
+  if (menuButton) menuButton.style.display = "none";
+  const columns = document.querySelectorAll(".site-footer .cols > div");
+  if (columns[1]) columns[1].remove(); // プロダクト
+  document.querySelectorAll(".site-footer .about, .site-footer .wordmark").forEach((el) => el.remove());
+  // SK の紹介・ブランド・アップデートなど、SK のサイトの項目は外す（規約・プライバシー・アクセス解析の設定・サポートは残す）
+  document.querySelectorAll(".site-footer li a").forEach((a) => {
+    const href = a.getAttribute("href") || "";
+    if (["/updates/", "/brand/", "/credits/", "/about/"].includes(href) || href.startsWith("https://github.com/")) (a.closest("li") || a).remove();
+  });
+}
+
 const root = document.querySelector("[data-acct]");
 const $ = (sel) => root.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
