@@ -5360,5 +5360,18 @@
   "💡 Googleカレンダーの「設定と共有」＞「カレンダーの統合」から「iCal形式の秘密のアドレス」を取得して貼り付けてください。": "💡 In Google Calendar, open \"Settings and sharing\" > \"Integrate calendar\", copy the \"Secret address in iCal format\", and paste it here.",
   "🔥 集中タイム (25分)": "🔥 Focus (25 min)",
   "ID とパスワード": "ID and password",
-  "「ID とパスワード」は、Search3958 のアカウントと同じものです。パスワードを忘れると、再設定できません。": "\"ID and password\" is the same as your Search3958 account. If you forget the password, it can't be reset."
+  "「ID とパスワード」は、Search3958 のアカウントと同じものです。パスワードを忘れると、再設定できません。": "\"ID and password\" is the same as your Search3958 account. If you forget the password, it can't be reset.",
+  "Search3958 のアプリ": "Search3958 apps",
+  "このアカウントを Search3958 のアプリ（ニュータブ・YanLang など）に接続すると、アプリに SK Hub Systems アカウントでログインして、設定や保存したデータをこのアカウントで使えるようになります。": "Connect this account to Search3958 apps (New Tab, YanLang, and more) to sign in to them with your SK Hub Systems account and use your settings and saved data with this account.",
+  "Search3958 のアプリが使う情報": "Information Search3958 apps use",
+  "アカウントの ID と表示名（アプリの中でのあなたの名前として使います）": "Your account ID and display name (used as your name inside the apps)",
+  "アプリで保存する設定やデータを、このアカウントに結びつけます": "Settings and data saved in the apps are tied to this account",
+  "Search3958 のアプリは、SK Hub Systems とは別の運営（Search3958）のサービスです。接続は、アカウントのページの「サービス」からいつでも解除できます。": "Search3958 apps are run separately from SK Hub Systems (by Search3958). You can disconnect at any time from \"Services\" on the account page.",
+  "Search3958 の利用規約・個人情報政策": "Search3958 Terms and Privacy Policy",
+  "解除すると、Search3958 のアプリは、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。": "If you disconnect, Search3958 apps will no longer be able to sign in with this account. Data saved to the account stays as it is.",
+  "ログインしました。Search3958 に戻ります…": "Signed in. Returning to Search3958…",
+  "Search3958 に、ログインの結果を渡せませんでした。もう一度お試しください。": "Couldn't pass the sign-in result to Search3958. Try again.",
+  "このサイトからのログインは、受け付けていません。": "Sign-in from this site isn't accepted.",
+  "ニュータブ・YanLang などで、このアカウントでログインできます。": "You can sign in to New Tab, YanLang, and more with this account.",
+  "ニュータブ・YanLang などを、このアカウントでログインして使えます。": "Use New Tab, YanLang, and more by signing in with this account."
 }

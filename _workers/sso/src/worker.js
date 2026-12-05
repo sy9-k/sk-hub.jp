@@ -7,6 +7,10 @@
 //     ・Origin が ALLOWED_ORIGINS のときだけ（ブラウザの CORS）
 //     ・ID トークンは Firebase（Identity Toolkit の accounts:lookup）に確かめてもらう（期限・失効・無効化も見てくれる）
 //     ・accounts/{UID}（アカウントの登録）がなければ 404 no-account
+//   POST /grant      Authorization: Bearer <ID トークン>   body: { "rp": "https://search3958.github.io" }   →   { token }（カスタムトークン）
+//     ・別のサイト（RP_ORIGINS。Search3958 など）に SK Hub ID のログインを渡す。ポップアップの account.sk-hub.jp から、本人が「連携する」を選んだあとに呼ぶ
+//     ・Origin が account.sk-hub.jp のときだけ。rp が RP_ORIGINS にあるときだけ。トークンの確かめ方は /exchange と同じ
+//     ・トークンには claims { sso: true, rp: "<rp のオリジン>" } を付ける（Firestore のルールで、どのサイトから入ったかを見分けられる）
 //   GET  /health     動いているかだけ
 //
 // 設定（wrangler.jsonc の vars とシークレット。README.md）
@@ -17,6 +21,8 @@
 //   RATE_LIMIT（任意） … Workers の rate limiting のバインド。あれば IP ごとに制限する
 
 const ALLOWED_ORIGINS = ["https://sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
+const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
+const RP_ORIGINS = ["https://search3958.github.io"]; // /grant で渡してよいサイト。account.js の RP_GRANT_ORIGINS と同じにする
 const TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.toolkit.v1.IdentityToolkit";
 const TOKEN_LIFETIME = 3600; // カスタムトークンの寿命（秒。Firebase の上限）
 
@@ -100,11 +106,11 @@ async function accountExists(env, uid) {
   return true;
 }
 
-async function customToken(env, uid) {
+async function customToken(env, uid, extraClaims) {
   const now = Math.floor(Date.now() / 1000);
   return signJwt(env, {
     iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: TOKEN_AUDIENCE, iat: now, exp: now + TOKEN_LIFETIME,
-    uid, claims: { sso: true }
+    uid, claims: { sso: true, ...(extraClaims || {}) }
   });
 }
 
@@ -128,11 +134,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
-    const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : "";
+    const allowedExchange = ALLOWED_ORIGINS.includes(origin) ? origin : "";
 
     if (url.pathname === "/health") return json(200, { ok: true }, "");
 
-    if (url.pathname !== "/exchange") return json(404, { error: "not-found" }, allowed);
+    if (url.pathname !== "/exchange" && url.pathname !== "/grant") return json(404, { error: "not-found" }, allowedExchange);
+    const isGrant = url.pathname === "/grant";
+    // /grant は account.sk-hub.jp だけ、/exchange は sk-hub.jp だけ
+    const allowed = isGrant ? (origin === GRANT_ORIGIN ? origin : "") : allowedExchange;
     if (request.method === "OPTIONS") {
       return allowed ? new Response(null, { status: 204, headers: cors(allowed) }) : json(403, { error: "origin" }, "");
     }
@@ -153,6 +162,13 @@ export default {
       if (!user) return json(401, { error: "invalid-token" }, allowed);
       if (user.disabled) return json(403, { error: "disabled" }, allowed);
       if (!(await accountExists(env, user.uid))) return json(404, { error: "no-account" }, allowed);
+      if (isGrant) {
+        let body = null;
+        try { body = await request.json(); } catch (e) { /* なければ null */ }
+        const rp = body && typeof body.rp === "string" ? body.rp : "";
+        if (!RP_ORIGINS.includes(rp)) return json(400, { error: "rp" }, allowed); // 完全一致だけ
+        return json(200, { token: await customToken(env, user.uid, { rp }) }, allowed);
+      }
       return json(200, { token: await customToken(env, user.uid) }, allowed);
     } catch (e) {
       // トークン・鍵はログに出さない（エラーの種類だけ）

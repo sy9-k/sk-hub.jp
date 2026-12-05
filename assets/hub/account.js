@@ -123,8 +123,13 @@ export const SERVICES = {
   //   中身は端末で暗号化したものだけ（同期用のパスフレーズは本人だけが知っている）。接続しても、Toolbox の設定で同期を始めるまでは何も保存しない
   toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms" },
   // SK Study のデータ: 参加しているクラスの一覧 accounts/{UID}/studyClasses/{cid}。クラス・課題・提出は studyClasses/{cid}/…（study/cloud.js）
-  study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" }
+  study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
+  // Search3958 のアプリ（ニュータブ・YanLang など）。別のサイト（search3958.github.io）が、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）
+  search3958: { name: "Search3958 のアプリ", url: "https://search3958.github.io/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/" }
 };
+
+// アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
+export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
 
 export function isConnected(account, key) {
   return !!(account && account.services && account.services[key]);
@@ -808,6 +813,23 @@ async function ssoSyncRun() {
   await signInWithCustomToken(auth, res.token);
   try { localStorage.setItem(SSO_FLAG, "1"); } catch (e) { /* 立てられなくても動く */ }
 }
+function coded(code, message) { const e = new Error(message); e.code = code; return e; }
+// 外部のサイト用: ログイン中のアカウントのカスタムトークンを、sso Worker からもらう（rp は RP_GRANT_ORIGINS のどれか）
+export async function requestRpGrant(user, rp) {
+  if (!RP_GRANT_ORIGINS.includes(rp)) throw coded("sk/rp-invalid", "rp");
+  const token = await user.getIdToken();
+  let reply;
+  try { reply = await fetch(SSO_API + "/grant", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ rp }) }); }
+  catch (e) { throw coded("sk/rp-failed", "network"); }
+  const res = await reply.json().catch(() => ({}));
+  if (!reply.ok || !res.token) throw coded("sk/rp-failed", res.error || String(reply.status));
+  return res.token;
+}
+// 外部のサイト側（search3958.github.io）で、もらったトークンでログインする
+export async function signInWithGrant(token) {
+  return signInWithCustomToken(auth, token);
+}
+
 function watchAuth(callback) {
   return onAuthStateChanged(auth, async (user) => {
     if (!user) {
