@@ -192,7 +192,7 @@ function renderMain(user, account) {
     row("apps", "#334155", "SK's Toolbox", "時計・Todo・時間割など", null, () => open(MINI)),
     row("sync", "#007f9d", "同期・Toolbox の設定", "オンライン同期・テーマなど", null, () => open(`${MINI}/settings/`)),
     row("chat", "#7c3aed", "お問い合わせ", "公式 LINE のトークで送る", null, () => open(CONTACT_URL)),
-    row("manage_accounts", "#2563eb", "アカウントのくわしい設定", "プロフィール・データのダウンロード・削除", null, () => { location.href = "/account/"; })
+    row("manage_accounts", "#2563eb", "アカウントのくわしい設定", "プロフィール・データのダウンロード・削除", null, () => { location.href = window.SKI18N ? window.SKI18N.path("/account/") : "/account/"; })
   );
   app.appendChild(oCard);
 

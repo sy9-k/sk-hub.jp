@@ -1071,7 +1071,7 @@ async function renderAccount() {
       linkButton("outlined", tx("設定"), "settings", "#/settings"),
       button("outlined", tx("学習の記録を書き出す"), "download", exportRecords),
       button("outlined", tx("ログアウト"), "logout", logout, { "data-danger": "" })),
-    h("p", { class: "muted small" }, tx("メールアドレスやパスワードの変更は、SK Hub Systems アカウントで行います。"), h("a", { href: "/account/" }, tx("SK Hub Systems アカウントを開く")), "。")));
+    h("p", { class: "muted small" }, tx("メールアドレスやパスワードの変更は、SK Hub Systems アカウントで行います。"), h("a", { href: window.SKI18N ? window.SKI18N.path("/account/") : "/account/" }, tx("SK Hub Systems アカウントを開く")), "。")));
 
   if (!auth || auth.status !== "ready") { profiles.querySelector("p").textContent = tx("オフラインのため、プロファイルは表示できません。"); return; }
   const hash = location.hash;

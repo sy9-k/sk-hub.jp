@@ -173,7 +173,7 @@ document.addEventListener("skconsole:disconnect", async () => {
   if (!confirm("この SK Hub Systems アカウントと管理コンソールの接続を解除します。管理グループと接続している端末はそのまま残り、次に管理コンソールを開いたときに、もう一度接続するか確認します。よろしいですか？")) return;
   try {
     await disconnectService(state.user, "yfilter");
-    location.href = "/account/#services";
+    location.href = (window.SKI18N ? window.SKI18N.path("/account/#services") : "/account/#services");
   } catch (err) {
     toast(`接続を解除できませんでした: ${errText(err)}`, true);
   }

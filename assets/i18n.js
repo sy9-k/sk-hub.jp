@@ -179,7 +179,14 @@
   }
 
   // URL は言語で変わらない（以前の /en/ 方式の名残の呼び出しのため、そのまま返す）
-  function path(url) { return url; }
+  // アカウントのページ（/account/ と /account/invites/。?query・#hash 付きも）の行き先だけは、ACCOUNT_SUBDOMAIN が true のとき account.sk-hub.jp にする。
+  //   アプリ内の「アカウントを管理」などのリンクは、ここを通す（/_account-sso-design.md）。ログインの引き継ぎ（SSO）ができるまでは false のまま
+  //   （account.sk-hub.jp は sk-hub.jp とログイン状態が別なので、先に向けると、ログイン中の人がログアウト状態の画面を見ることになる）
+  var ACCOUNT_SUBDOMAIN = false;
+  function path(url) {
+    var m = ACCOUNT_SUBDOMAIN && /^\/account(\/invites)?\/?([?#].*)?$/.exec(url);
+    return m ? "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "") : url;
+  }
 
   window.SKI18N = { LANGS: LANGS, lang: lang, locale: byCode(lang).locale, t: t, date: date, path: path, setLang: setLang, stored: stored, translatePage: translatePage, apply: translatePage };
 })();
