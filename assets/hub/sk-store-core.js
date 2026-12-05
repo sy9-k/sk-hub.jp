@@ -1,0 +1,57 @@
+// Search3958 のアプリ向けの保存庫の本体（Firebase を読み込まない部分。sk-store.js が Firestore をつないで使う）。テスト: node assets/hub/sk-store.test.mjs
+export const LIMITS = { value: 900000, key: 200, app: 40 };
+
+export function fail(code, message) { const e = new Error(message || code); e.code = code; return e; }
+
+// キーを、Firestore の文書 ID にする（"/" は使えない・"." ".." と __ で始まって終わるものは使えない）
+export function keyToId(key) {
+  if (typeof key !== "string" || !key || [...key].length > LIMITS.key) throw fail("sk/store-key", "キーは 1〜200 文字の文字列にしてください。");
+  const id = encodeURIComponent(key).replace(/\./g, "%2E");
+  return /^__.*__$/.test(id) ? "k_" + id : id;
+}
+
+export function checkApp(appId) {
+  if (typeof appId !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(appId)) throw fail("sk/store-app", "アプリの名前は、英数字・-・_ の 1〜40 文字にしてください。");
+  return appId;
+}
+
+// 本体。user() は今のユーザー（{ uid, ... } か null）を返す。auth とバックエンドは、テストのために引数で受け取れる
+export function createStore(appId, { user, backend, login, logout }) {
+  checkApp(appId);
+  const need = () => { const u = user(); if (!u) throw fail("sk/store-login", "ログインしてください。"); return u; };
+  return {
+    app: appId,
+    login,
+    logout,
+    isLoggedIn: async () => !!user(),
+    accountInfo: async () => {
+      const u = user();
+      return u ? { id: u.uid, name: u.displayName || "", email: u.email || "", photoURL: u.photoURL || "" } : null;
+    },
+    async getItem(key) { return backend.get(need().uid, appId, keyToId(key)); },
+    async setItem(key, value) {
+      const id = keyToId(key);
+      if (typeof value !== "string") throw fail("sk/store-value", "値は文字列にしてください。");
+      if (value.length > LIMITS.value) throw fail("sk/store-too-large", "値が大きすぎます（" + LIMITS.value + " 文字まで）。");
+      await backend.set(need().uid, appId, id, key, value);
+    },
+    async removeItem(key) { await backend.remove(need().uid, appId, keyToId(key)); },
+    async clear() { await backend.clear(need().uid, appId); },
+    async keys() { return (await backend.all(need().uid, appId)).map((r) => r.key).sort(); },
+    async length() { return (await backend.all(need().uid, appId)).length; },
+    async key(index) { return (await this.keys())[index] ?? null; },
+    async sync() {
+      const items = {};
+      (await backend.all(need().uid, appId)).forEach((r) => { items[r.key] = r.value; });
+      return { items };
+    },
+    async usage() {
+      const rows = await backend.all(need().uid, appId);
+      return { items: rows.length, bytes: rows.reduce((n, r) => n + new TextEncoder().encode(r.key + r.value).length, 0) };
+    },
+    // 0F8 と同じ名前で呼ばれても動くように
+    getAccountInfo() { return this.accountInfo(); },
+    getUsage() { return this.usage(); },
+    deleteDomainData() { return this.clear(); }
+  };
+}
