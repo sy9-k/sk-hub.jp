@@ -252,10 +252,11 @@ export function loginsOf(user) {
 //   戻ってきたら、このモジュールを読み込んだときに externalResult でコードを引き換えて、ログインする
 let externalLogins = { uid: null, list: [] };
 
-async function api(path, { method = "GET", body, user } = {}) {
+async function api(path, { method = "GET", body, user, token } = {}) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
-  if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  else if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
   let res;
   try {
     res = await fetch(API_ORIGIN + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -543,10 +544,15 @@ export async function unlinkLogin(user, key) {
 // SK's Toolbox のオンライン同期の、この端末の設定（暗号化の鍵を含む）。ログアウトしたら消す
 const TOOLBOX_SYNC_KEY = "sk_toolbox_sync";
 
-export function signOutAccount() {
+export async function signOutAccount() {
   clearHint();
-  try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); } catch (e) { /* 同上 */ }
-  return signOut(auth);
+  try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
+  await signOut(auth);
+  // ログイン引き継ぎが有効なサイトでは、account.sk-hub.jp のログインも消してから戻ってくる（そうしないと、次に開いたときに引き継ぎで戻ってしまう）
+  if (ssoActive()) {
+    location.assign(`${SSO_ORIGIN}/?signout=1&next=${encodeURIComponent(location.href)}`);
+    return new Promise(() => {});
+  }
 }
 
 // 大事な操作（アカウントの削除）の前に、もう一度確認する（つないでいる方法で。Google があれば Google）
@@ -725,8 +731,89 @@ async function recordSeen(user, account) {
 export function watchAccount(callback) {
   let stopped = false, stop = () => { stopped = true; };
   // LINE・Kakao から戻ってきたときは、ログインし終わってから知らせる（一瞬「ログインしていない」と出ないように）
-  externalResult.finally(() => { if (!stopped) stop = watchAuth(callback); });
+  // ログイン引き継ぎ（account.sk-hub.jp）がある場合は、それも確かめてから。いまログイン中らしい（ヒントがある）ときは待たずに始める
+  const sso = ssoActive() ? ssoSync().catch(() => {}) : Promise.resolve();
+  const wait = readHint() ? Promise.resolve() : sso;
+  Promise.all([externalResult.catch(() => {}), wait]).then(() => { if (!stopped) stop = watchAuth(callback); });
+  if (ssoActive()) {
+    // 別のタブでログイン・ログアウトしたあと、このタブに戻ってきたときにそろえる
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ssoLastCheck > 5000) ssoSync().catch(() => {}); });
+  }
   return () => stop();
+}
+
+// ---------- ログイン引き継ぎ（account.sk-hub.jp） ----------
+// 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
+//   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
+//   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
+export const SSO_ENABLED = false;
+export const SSO_ORIGIN = "https://account.sk-hub.jp";
+const SSO_API = "https://sso.sk-hub.jp";
+// 引き継ぎを受けてよいサイト（account.sk-hub.jp 側の sso.js と同じ一覧）
+export const SSO_RP_ORIGINS = ["https://sk-hub.jp"];
+const SSO_FRAME_URL = SSO_ORIGIN + "/assets/hub/sso.html";
+const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは、引き継ぎで入ったもの
+const SSO_TIMEOUT = 2500;
+let ssoFrame = null, ssoLastCheck = 0;
+
+// 引き継ぎを受ける側（sk-hub.jp）か。account.sk-hub.jp 自身と、手元（localhost）は受けない
+export function ssoActive() {
+  return SSO_ENABLED && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
+}
+
+// account.sk-hub.jp に、ログイン中か聞く。{ uid, token }（ログイン中）| null（ログインしていない）| undefined（確かめられなかった）
+function ssoSession() {
+  return new Promise((resolve) => {
+    let done = false;
+    const id = Math.random().toString(36).slice(2);
+    const finish = (value) => { if (done) return; done = true; window.removeEventListener("message", onMessage); clearTimeout(timer); resolve(value); };
+    const onMessage = (event) => {
+      const msg = event.data;
+      if (event.origin !== SSO_ORIGIN || !msg || msg.sk !== "sso" || msg.id !== id) return;
+      finish(msg.value && msg.value.uid && msg.value.token ? msg.value : msg.value === null ? null : undefined);
+    };
+    const timer = setTimeout(() => finish(undefined), SSO_TIMEOUT);
+    window.addEventListener("message", onMessage);
+    const ask = () => { try { ssoFrame.contentWindow.postMessage({ sk: "sso", id, op: "session" }, SSO_ORIGIN); } catch (e) { finish(undefined); } };
+    if (ssoFrame && ssoFrame.dataset.ready === "1") { ask(); return; }
+    if (!ssoFrame) {
+      ssoFrame = document.createElement("iframe");
+      ssoFrame.src = SSO_FRAME_URL;
+      ssoFrame.hidden = true;
+      ssoFrame.setAttribute("aria-hidden", "true");
+      ssoFrame.tabIndex = -1;
+      ssoFrame.title = "";
+      (document.body || document.documentElement).appendChild(ssoFrame);
+    }
+    ssoFrame.addEventListener("load", () => { ssoFrame.dataset.ready = "1"; ask(); }, { once: true });
+  });
+}
+
+// account.sk-hub.jp のログインに、このブラウザのセッションをそろえる
+//   ログイン中 → 同じ UID でなければ、api.sk-hub.jp からカスタムトークンをもらって入る（別の UID なら入れ替える）
+//   ログインしていない → 引き継ぎで入ったセッションなら、ログアウトする（最初から sk-hub.jp にだけあったセッションは、そのまま）
+async function ssoSync() {
+  ssoLastCheck = Date.now();
+  const session = await ssoSession();
+  if (session === undefined) return;
+  const current = auth.currentUser;
+  if (session === null) {
+    if (current && localStorage.getItem(SSO_FLAG) === "1") {
+      clearHint();
+      try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
+      await signOut(auth);
+    }
+    return;
+  }
+  if (current && current.uid === session.uid) return;
+  // ID トークンを渡して、同じ UID のカスタムトークンをもらう（断られたとき・届かないときは、手元のセッションのまま）
+  const reply = await fetch(SSO_API + "/exchange", { method: "POST", headers: { Authorization: `Bearer ${session.token}` } });
+  if (!reply.ok) return;
+  const res = await reply.json().catch(() => ({}));
+  if (!res.token) return;
+  if (current) await signOut(auth);
+  await signInWithCustomToken(auth, res.token);
+  try { localStorage.setItem(SSO_FLAG, "1"); } catch (e) { /* 立てられなくても動く */ }
 }
 function watchAuth(callback) {
   return onAuthStateChanged(auth, async (user) => {
@@ -813,12 +900,20 @@ export async function agreeLatestTerms(user) {
 //   connect … サービスの key（SERVICES）。アカウントが使えるようになったあと、そのサービスに接続するか確かめる
 export function accountPageUrl(next = location.pathname + location.search + location.hash, connect = "") {
   // いまの言語のアカウントのページ（assets/i18n.js があれば）
-  const base = window.SKI18N ? window.SKI18N.path("/account/") : "/account/";
-  return `${base}?${connect ? `connect=${encodeURIComponent(connect)}&` : ""}next=${encodeURIComponent(next)}`;
+  const base = ssoActive() ? `${SSO_ORIGIN}/` : window.SKI18N ? window.SKI18N.path("/account/") : "/account/";
+  // account.sk-hub.jp から戻ってくるので、戻り先は絶対 URL にする
+  const back = ssoActive() && next.startsWith("/") ? location.origin + next : next;
+  return `${base}?${connect ? `connect=${encodeURIComponent(connect)}&` : ""}next=${encodeURIComponent(back)}`;
 }
 
 // ?next= で受け取った戻り先。このサイトの中のページだけ許可する
+//   ログイン引き継ぎ（SSO_RP_ORIGINS）の、許可したサイトの絶対 URL（https://sk-hub.jp/…）も通す。許可リストとの完全一致だけ（部分一致・ワイルドカードは使わない）
 export function safeNext(raw) {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "";
-  return raw;
+  if (!raw) return "";
+  if (raw.startsWith("/")) return raw.startsWith("//") || raw.startsWith("/\\") ? "" : raw;
+  try {
+    const u = new URL(raw);
+    if (u.protocol === "https:" && SSO_RP_ORIGINS.includes(u.origin) && u.username === "" && u.password === "") return u.href;
+  } catch (e) { /* 絶対 URL ではない */ }
+  return "";
 }

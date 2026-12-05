@@ -1,0 +1,87 @@
+// node _workers/sso/test.mjs  （鍵を作り、Firebase・Google への問い合わせを差し替えて、/exchange の振る舞いを確かめる）
+import crypto from "node:crypto";
+import assert from "node:assert/strict";
+import worker from "./src/worker.js";
+
+const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+const env = {
+  FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT: "proj", SA_EMAIL: "sa@proj.iam.gserviceaccount.com",
+  // シークレットに \n の文字のまま入っていた場合も読めること
+  SA_PRIVATE_KEY: pem.split("\n").join("\\n")
+};
+
+let users = { good: { localId: "uid-1" }, off: { localId: "uid-2", disabled: true }, noacct: { localId: "uid-3" } };
+let accounts = new Set(["uid-1", "uid-2"]);
+const calls = [];
+globalThis.fetch = async (url, init) => {
+  url = String(url);
+  calls.push(url);
+  if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup")) {
+    const { idToken } = JSON.parse(init.body);
+    const u = users[idToken];
+    if (!u) return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
+    return new Response(JSON.stringify({ users: [u] }));
+  }
+  if (url === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
+  if (url.startsWith("https://firestore.googleapis.com/")) {
+    const uid = decodeURIComponent(url.split("/accounts/")[1]);
+    return accounts.has(uid) ? new Response("{}") : new Response("{}", { status: 404 });
+  }
+  throw new Error("unexpected fetch " + url);
+};
+
+const call = (init = {}, path = "/exchange") => worker.fetch(new Request("https://sso.sk-hub.jp" + path, init), env);
+const post = (token, origin = "https://sk-hub.jp") => call({ method: "POST", headers: { ...(origin ? { Origin: origin } : {}), ...(token ? { Authorization: "Bearer " + token } : {}) } });
+
+// 正常: 同じ UID のカスタムトークン。署名が検証でき、claims が正しい
+let r = await post("good");
+assert.equal(r.status, 200);
+assert.equal(r.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
+assert.equal(r.headers.get("cache-control"), "no-store");
+const { token } = await r.json();
+const [h, b, s] = token.split(".");
+assert.ok(crypto.verify("sha256", Buffer.from(h + "." + b), publicKey, Buffer.from(s, "base64url")), "署名");
+const claims = JSON.parse(Buffer.from(b, "base64url"));
+assert.equal(claims.uid, "uid-1");
+assert.equal(claims.iss, env.SA_EMAIL);
+assert.equal(claims.sub, env.SA_EMAIL);
+assert.equal(claims.aud, "https://identitytoolkit.googleapis.com/google.identity.toolkit.v1.IdentityToolkit");
+assert.deepEqual(claims.claims, { sso: true });
+assert.ok(claims.exp - claims.iat <= 3600);
+assert.equal(JSON.parse(Buffer.from(h, "base64url")).alg, "RS256");
+
+// 使えないトークン・無効化・アカウント未登録
+r = await post("bad"); assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-token");
+r = await post("off"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "disabled");
+r = await post("noacct"); assert.equal(r.status, 404); assert.equal((await r.json()).error, "no-account");
+r = await post(""); assert.equal(r.status, 401);
+
+// Origin: 許可していないもの・ないものは断る（CORS ヘッダーも付けない）
+for (const o of ["https://evil.example", "https://sk-hub.jp.evil.example", "http://sk-hub.jp", "https://account.sk-hub.jp", ""]) {
+  r = await post("good", o);
+  assert.equal(r.status, 403, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), null, o);
+}
+
+// プリフライト
+r = await call({ method: "OPTIONS", headers: { Origin: "https://sk-hub.jp", "Access-Control-Request-Method": "POST" } });
+assert.equal(r.status, 204);
+assert.equal(r.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
+assert.match(r.headers.get("access-control-allow-headers"), /Authorization/);
+r = await call({ method: "OPTIONS", headers: { Origin: "https://evil.example" } }); assert.equal(r.status, 403);
+
+// そのほか
+r = await call({ method: "GET" }); assert.equal(r.status, 405, "GET は断る");
+r = await call({}, "/health"); assert.equal(r.status, 200);
+r = await call({}, "/nope"); assert.equal(r.status, 404);
+
+// 回数制限
+const limited = { ...env, RATE_LIMIT: { limit: async () => ({ success: false }) } };
+r = await worker.fetch(new Request("https://sso.sk-hub.jp/exchange", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer good" } }), limited);
+assert.equal(r.status, 429);
+
+// アクセストークンは使い回す（oauth の問い合わせが 1 回だけ）
+assert.equal(calls.filter((u) => u === "https://oauth2.googleapis.com/token").length, 1);
+
+console.log("sso worker: all tests passed");
