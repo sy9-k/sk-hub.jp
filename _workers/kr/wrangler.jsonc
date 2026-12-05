@@ -29,6 +29,8 @@
     { "pattern": "sk-hub.jp/account/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/waiting/*", "zone_name": "sk-hub.jp" }
   ],
+  // sk-hub.jp/account/ を account.sk-hub.jp へ移す切り替え。ログインの引き継ぎ（api.sk-hub.jp）が揃ったら "1" にして deploy
+  "vars": { "ACCOUNT_SUBDOMAIN": "0" },
   "workers_dev": false,
   "observability": { "enabled": true }
 }

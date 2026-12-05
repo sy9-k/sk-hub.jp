@@ -257,8 +257,22 @@ async function regionHost(request, url, code) {
   return out;
 }
 
-async function apexHost(request, url, country) {
+// sk-hub.jp/account/ → account.sk-hub.jp（env.ACCOUNT_SUBDOMAIN が "1" のときだけ。wrangler.jsonc の vars）。
+//   ログインの引き継ぎ（api.sk-hub.jp）が揃うまでは "0"。account.sk-hub.jp の Worker（_workers/account）が取りに来たときは移さない
+function accountRedirect(request, url, env) {
+  if (!env || env.ACCOUNT_SUBDOMAIN !== "1" || request.headers.get("X-SK-Account-Proxy")) return null;
+  const m = /^\/account(\/invites)?\/?$/.exec(url.pathname);
+  if (!m) return null;
+  return new Response(null, {
+    status: 302,
+    headers: { Location: "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + url.search, "Cache-Control": "private, no-cache" }
+  });
+}
+
+async function apexHost(request, url, country, env) {
   if (request.method !== "GET" && request.method !== "HEAD") return fetch(request);
+  const toAccount = accountRedirect(request, url, env);
+  if (toAccount) return toAccount;
 
   // ?site=jp … 日本のサイトを見る。30 日のあいだ、現地の地域サイトへ移すのをやめる印をつける
   if (url.searchParams.get("site") === "jp") {
@@ -288,7 +302,7 @@ async function apexHost(request, url, country) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const country = (request.cf && request.cf.country) || "";
     const code = HOSTS[url.hostname];
@@ -296,6 +310,6 @@ export default {
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
       return regionHost(request, url, code);
     }
-    return apexHost(request, url, country);
+    return apexHost(request, url, country, env);
   }
 };
