@@ -748,47 +748,17 @@ export function watchAccount(callback) {
 // 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
 //   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
 //   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
-export const SSO_ENABLED = true;
-export const SSO_ORIGIN = "https://account.sk-hub.jp";
+import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive, ssoAsk } from "/assets/hub/sso-client.js";
+// 切り替え（SSO_ENABLED）・許可するサイトの一覧・account.sk-hub.jp への問い合わせは、Firebase を読み込まない assets/hub/sso-client.js にある
+export { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive };
 const SSO_API = "https://sso.sk-hub.jp";
-// 引き継ぎを受けてよいサイト（account.sk-hub.jp 側の sso.js と同じ一覧）
-export const SSO_RP_ORIGINS = ["https://sk-hub.jp"];
-const SSO_FRAME_URL = SSO_ORIGIN + "/assets/hub/sso.html";
 const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは、引き継ぎで入ったもの
-const SSO_TIMEOUT = 2500;
-let ssoFrame = null, ssoLastCheck = 0;
-
-// 引き継ぎを受ける側（sk-hub.jp）か。account.sk-hub.jp 自身と、手元（localhost）は受けない
-export function ssoActive() {
-  return SSO_ENABLED && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
-}
+let ssoLastCheck = 0;
 
 // account.sk-hub.jp に、ログイン中か聞く。{ uid, token }（ログイン中）| null（ログインしていない）| undefined（確かめられなかった）
-function ssoSession() {
-  return new Promise((resolve) => {
-    let done = false;
-    const id = Math.random().toString(36).slice(2);
-    const finish = (value) => { if (done) return; done = true; window.removeEventListener("message", onMessage); clearTimeout(timer); resolve(value); };
-    const onMessage = (event) => {
-      const msg = event.data;
-      if (event.origin !== SSO_ORIGIN || !msg || msg.sk !== "sso" || msg.id !== id) return;
-      finish(msg.value && msg.value.uid && msg.value.token ? msg.value : msg.value === null ? null : undefined);
-    };
-    const timer = setTimeout(() => finish(undefined), SSO_TIMEOUT);
-    window.addEventListener("message", onMessage);
-    const ask = () => { try { ssoFrame.contentWindow.postMessage({ sk: "sso", id, op: "session" }, SSO_ORIGIN); } catch (e) { finish(undefined); } };
-    if (ssoFrame && ssoFrame.dataset.ready === "1") { ask(); return; }
-    if (!ssoFrame) {
-      ssoFrame = document.createElement("iframe");
-      ssoFrame.src = SSO_FRAME_URL;
-      ssoFrame.hidden = true;
-      ssoFrame.setAttribute("aria-hidden", "true");
-      ssoFrame.tabIndex = -1;
-      ssoFrame.title = "";
-      (document.body || document.documentElement).appendChild(ssoFrame);
-    }
-    ssoFrame.addEventListener("load", () => { ssoFrame.dataset.ready = "1"; ask(); }, { once: true });
-  });
+async function ssoSession() {
+  const value = await ssoAsk("session");
+  return value && value.uid && value.token ? value : value === null ? null : undefined;
 }
 
 // account.sk-hub.jp のログインに、このブラウザのセッションをそろえる

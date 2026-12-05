@@ -939,4 +939,10 @@
       });
     }
   }
+
+  // ログイン引き継ぎ（account.sk-hub.jp）: Firebase を読み込まないページでも、ヘッダーのログイン表示を account のログイン・ログアウトにそろえる
+  //   （assets/hub/sso-client.js。SSO_ENABLED が false なら何もしない）
+  if (location.origin === "https://sk-hub.jp") {
+    import("/assets/hub/sso-client.js").then(function (m) { m.ssoHeaderWatch(); }).catch(function () { /* 読めなければ今までどおり */ });
+  }
 })();

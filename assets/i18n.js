@@ -180,7 +180,7 @@
 
   // URL は言語で変わらない（以前の /en/ 方式の名残の呼び出しのため、そのまま返す）
   // アカウントのページ（/account/ と /account/invites/。?query・#hash 付きも）の行き先だけは、ACCOUNT_SUBDOMAIN が true のとき account.sk-hub.jp にする。
-  //   アプリ内の「アカウントを管理」などのリンクは、ここを通す（/_account-sso-design.md）。ログインの引き継ぎ（SSO。assets/hub/account.js の SSO_ENABLED）と同じ値にする（戻すときは、どちらも false）
+  //   アプリ内の「アカウントを管理」などのリンクは、ここを通す（/_account-sso-design.md）。ログインの引き継ぎ（SSO。assets/hub/sso-client.js の SSO_ENABLED）と同じ値にする（戻すときは、どちらも false）
   //   （account.sk-hub.jp は sk-hub.jp とログイン状態が別なので、先に向けると、ログイン中の人がログアウト状態の画面を見ることになる）
   var ACCOUNT_SUBDOMAIN = true;
   function path(url) {

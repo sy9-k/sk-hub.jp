@@ -201,3 +201,7 @@ sk-api のソースが手元にない（Cloudflare に deploy されたものだ
 ### 切り替えるとき
 
 `assets/hub/account.js` の `SSO_ENABLED = true`、`assets/i18n.js` の `ACCOUNT_SUBDOMAIN = true`、`_workers/kr/wrangler.jsonc` の `ACCOUNT_SUBDOMAIN = "1"`（kr を deploy）。順番は 7 章。`_workers/account`（`sso.html` と `frame-ancestors` が要る）と `_workers/sso` を先に deploy する。
+
+### ヘッダーだけのページ（2026-12-05 追記）
+
+ヘッダー（`assets/site.js`・`assets/hub/account-button.js`）は Firebase を読み込まず、ヒント（`skhub_account`）だけで描く。そのため、`watchAccount` を呼ばないページ（トップなど）では、account でログイン・ログアウトしても表示が変わらなかった。`assets/hub/sso-client.js`（Firebase を読み込まない）の `ssoHeaderSync` が、iframe の `op: "hint"`（トークンを含まない表示用の情報）で、ヒントを account にそろえる（`site.js` が読み込む。タブに戻ったとき・戻る/進むでも実行）。`SSO_ENABLED`・許可するサイトの一覧・iframe への問い合わせは、`account.js` ではなく `sso-client.js` にある。
