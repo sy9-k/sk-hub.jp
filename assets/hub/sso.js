@@ -1,6 +1,7 @@
 // ログイン引き継ぎの相手（/assets/hub/sso.html の中身。account.sk-hub.jp で開いたときだけ答える）
 // account.sk-hub.jp が本物のログインを持つ。sk-hub.jp のページが見えない iframe でこのページを開き、postMessage で聞く。
 //   { sk: "sso", id, op: "session" }  → ログイン中なら { uid, token（Firebase の ID トークン）}、ログインしていなければ null
+//   { sk: "sso", id, op: "hint" }     → ヘッダー用の表示（名前・アイコン・メールアドレスなど。トークンは含まない）、ログインしていなければ null。Firebase は読み込まない
 // 答えるのは ALLOWED_ORIGINS（account.js の SSO_RP_ORIGINS）のページだけ。ほかのサイトに埋め込まれても何も渡さない。
 // sk-hub.jp では、このページを開いても何も答えない（sk-hub.jp の Firebase のセッションは「写し」で、本物ではないため）。
 // ID トークンは URL・保存場所・ログに出さない。受け取った側は、api.sk-hub.jp の POST /sso/exchange でカスタムトークンに替える。
@@ -10,9 +11,10 @@ const ALLOWED_ORIGINS = ["https://sk-hub.jp"]; // account.js の SSO_RP_ORIGINS 
 const HINT_KEY = "skhub_account"; // ログイン中らしいか（assets/hub/account.js）。なければ Firebase を読み込まない
 
 async function answer(msg) {
-  if (msg.op !== "session") return null;
+  if (msg.op !== "session" && msg.op !== "hint") return null;
   let hint = null;
   try { hint = localStorage.getItem(HINT_KEY); } catch (e) { /* 読めなければ確かめる */ }
+  if (msg.op === "hint") { try { return hint ? JSON.parse(hint) : null; } catch (e) { return null; } }
   if (!hint) return null; // ログインしていなければ Firebase を読み込まない（ログインしていない人のページを重くしない）
   const { currentUser } = await import("/assets/hub/account.js");
   const user = await currentUser();
