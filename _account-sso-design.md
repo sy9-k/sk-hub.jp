@@ -205,3 +205,18 @@ sk-api のソースが手元にない（Cloudflare に deploy されたものだ
 ### ヘッダーだけのページ（2026-12-05 追記）
 
 ヘッダー（`assets/site.js`・`assets/hub/account-button.js`）は Firebase を読み込まず、ヒント（`skhub_account`）だけで描く。そのため、`watchAccount` を呼ばないページ（トップなど）では、account でログイン・ログアウトしても表示が変わらなかった。`assets/hub/sso-client.js`（Firebase を読み込まない）の `ssoHeaderSync` が、iframe の `op: "hint"`（トークンを含まない表示用の情報）で、ヒントを account にそろえる（`site.js` が読み込む。タブに戻ったとき・戻る/進むでも実行）。`SSO_ENABLED`・許可するサイトの一覧・iframe への問い合わせは、`account.js` ではなく `sso-client.js` にある。
+
+### sk-api（api.sk-hub.jp）をダッシュボードで直した記録（2026-12-05）
+
+sk-api のソースが手元になく（Cloudflare に deploy されたバンドルだけ）、account.sk-hub.jp から LINE・Kakao・パスキー・0F8 のログインと `/logins` を使えるように、**Cloudflare のダッシュボード（sk-api → Edit code）で 2 か所だけ直して deploy した**（deploy 後のバージョン ID は 03636222）。ソースの repo がないので、**次に sk-api を wrangler などで deploy し直すときは、この 2 か所を必ず入れる**（入れないと、account.sk-hub.jp の LINE・Kakao・パスキー・0F8 が止まる）。
+
+1. 許可する Origin（CORS・`returnTo`・`/auth/exchange`・LIFF・0F8 すべてがここを見る）:
+   - 前: `var SITE_ORIGINS = ["https://sk-hub.jp"];`
+   - 後: `var SITE_ORIGINS = ["https://sk-hub.jp", "https://account.sk-hub.jp"];`
+2. パスキーの rpID（以前は Origin のホスト名＝`sk-hub.jp`。account.sk-hub.jp から使うと `account.sk-hub.jp` になり、いまのパスキーが使えなくなるので、固定する）:
+   - 前: `return { origin, rpID: new URL(origin).hostname };`（`relyingParty` の中）
+   - 後: `return { origin, rpID: "sk-hub.jp" };`
+
+確認した（本番）: `OPTIONS /logins`・`/auth/start` が account.sk-hub.jp に `Access-Control-Allow-Origin` を返す。sk-hub.jp はそのまま。許可していない Origin は返さず、`returnTo` も `bad-return` で断る。`POST /auth/start`（LINE）が account.sk-hub.jp から認可 URL を返す。**まだ実機で確かめていない**: account.sk-hub.jp での LINE・Kakao の最後までのログイン、パスキー（登録・ログイン）、0F8（`OF8_ORIGIN` は 0F8 に名乗る Origin で、sk-hub.jp のままにしてある）。
+
+LINE・Kakao の開発者コンソールのコールバック URL は `https://api.sk-hub.jp/auth/callback/<provider>`（api.sk-hub.jp 側）なので、Origin を足しても変わらない。LIFF（LINE のミニアプリ）のエンドポイントは sk-hub.jp のままで、account.sk-hub.jp では LIFF は使わない。

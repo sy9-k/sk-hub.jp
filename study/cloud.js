@@ -37,9 +37,18 @@ function hasHint() {
 let cached = null;
 // ログアウトしたとき・ログインし直したときに、覚えている状態を消す
 export function resetSession() { cached = null; }
+// ログイン引き継ぎ（account.sk-hub.jp）: ヒントがまだないとき（ログインして戻ってきた直後など）は、account のログインに表示をそろえてから判断する
+//   （assets/hub/sso-client.js。SSO_ENABLED が false なら、すぐ戻る）
+async function syncHintFromAccount() {
+  try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 読めなければ今までどおり */ }
+}
+
 export async function session({ fresh = false } = {}) {
   if (cached && !fresh) return cached;
-  if (!hasHint()) return (cached = { status: "signed-out" });
+  if (!hasHint()) {
+    await syncHintFromAccount();
+    if (!hasHint()) return (cached = { status: "signed-out" });
+  }
   let m;
   try { m = await load(); } catch (e) { return { status: "offline" }; }
   const { hub, fs, invite } = m;
