@@ -194,13 +194,10 @@ Search3958 は Firebase を使っていない（0F8 の独自のアカウント�
 
 **まだ**: 3.4（iframe が使えないときのコード）・8 章（移行。割り切りで「ログインし直し」）・9 章（0F8）。
 
-### sk-api への依頼（`POST /sso/exchange`）
+### 引き継ぎの口は別の Worker（`_workers/sso`、sso.sk-hub.jp）
 
-- リクエスト: `Authorization: Bearer <Firebase の ID トークン>`、ボディなし。ブラウザの `Origin` が `https://sk-hub.jp` のときだけ許可（CORS も同じ。`account.sk-hub.jp` は不要）。
-- 処理: ID トークンを確かめる（失効も確認）→ `accounts/{UID}` があるか確かめる（なければ 404 `no-account`）→ 同じ UID の Firebase のカスタムトークンを作る（`sso: true` のクレーム）。
-- レスポンス: `{ "token": "<カスタムトークン>" }`。エラーは既存の `{ "error": "<コード>" }`。
-- レート制限（IP・UID あたり）。トークンはログに残さない。
+sk-api のソースが手元にない（Cloudflare に deploy されたものだけ）ため、sk-api には触らず、**`POST https://sso.sk-hub.jp/exchange`** だけを持つ別の Worker にした（4 章の `/sso/exchange` は、ここに読み替える）。ID トークンを Firebase に確かめてもらい、`accounts/{UID}` があれば、同じ UID のカスタムトークンを返す。Origin は `https://sk-hub.jp` だけ。手順・応答は `_workers/sso/README.md`、テストは `node _workers/sso/test.mjs`。**使うには、サービスアカウントの鍵（`SA_PRIVATE_KEY`）の登録が要る。**
 
 ### 切り替えるとき
 
-`assets/hub/account.js` の `SSO_ENABLED = true`、`assets/i18n.js` の `ACCOUNT_SUBDOMAIN = true`、`_workers/kr/wrangler.jsonc` の `ACCOUNT_SUBDOMAIN = "1"`（kr を deploy）。順番は 7 章。`_workers/account` は先に deploy する（`sso.html` と `frame-ancestors` が要る）。
+`assets/hub/account.js` の `SSO_ENABLED = true`、`assets/i18n.js` の `ACCOUNT_SUBDOMAIN = true`、`_workers/kr/wrangler.jsonc` の `ACCOUNT_SUBDOMAIN = "1"`（kr を deploy）。順番は 7 章。`_workers/account`（`sso.html` と `frame-ancestors` が要る）と `_workers/sso` を先に deploy する。

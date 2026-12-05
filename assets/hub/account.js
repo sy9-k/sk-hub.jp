@@ -744,10 +744,11 @@ export function watchAccount(callback) {
 
 // ---------- ログイン引き継ぎ（account.sk-hub.jp） ----------
 // 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
-//   SSO_ENABLED が true のときだけ動く。api.sk-hub.jp の POST /sso/exchange（sk-api）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
+//   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
 //   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
 export const SSO_ENABLED = false;
 export const SSO_ORIGIN = "https://account.sk-hub.jp";
+const SSO_API = "https://sso.sk-hub.jp";
 // 引き継ぎを受けてよいサイト（account.sk-hub.jp 側の sso.js と同じ一覧）
 export const SSO_RP_ORIGINS = ["https://sk-hub.jp"];
 const SSO_FRAME_URL = SSO_ORIGIN + "/assets/hub/sso.html";
@@ -805,7 +806,10 @@ async function ssoSync() {
     return;
   }
   if (current && current.uid === session.uid) return;
-  const res = await api("/sso/exchange", { method: "POST", token: session.token });
+  // ID トークンを渡して、同じ UID のカスタムトークンをもらう（断られたとき・届かないときは、手元のセッションのまま）
+  const reply = await fetch(SSO_API + "/exchange", { method: "POST", headers: { Authorization: `Bearer ${session.token}` } });
+  if (!reply.ok) return;
+  const res = await reply.json().catch(() => ({}));
   if (!res.token) return;
   if (current) await signOut(auth);
   await signInWithCustomToken(auth, res.token);
