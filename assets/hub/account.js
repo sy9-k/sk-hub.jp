@@ -126,9 +126,9 @@ export const SERVICES = {
   study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
   // Search3958 のアプリ。別のサイト（search3958.github.io）のアプリが、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）。アプリごとに接続する（rp: true）
   saetab: { name: "SaeTab 7", url: "https://search3958.github.io/newtab/", icon: "/assets/search3958/saetab.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  girog: { name: "記録メモ", url: "https://search3958.github.io/tools/girog/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/", rp: true }
+  girog: { name: "記録メモ", url: "https://search3958.github.io/tools/girog/", icon: "https://search3958.github.io/project/logos/girog_main.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/namu/zhibox/sight/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/namu/zhibox/summary/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true }
 };
 
 // アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
