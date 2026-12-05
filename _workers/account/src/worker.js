@@ -17,7 +17,8 @@ const SHARED = [
   /^\/(dictionary\/ico|nagi\/ico|toolbox\/icon|study\/ico|study\/icon)/
 ];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
-const HOST = "account.sk-hub.jp";
+const FRAME_ALLOW = "frame-ancestors https://sk-hub.jp"; // assets/hub/sso.js の ALLOWED_ORIGINS と同じにする
+const isHtml = (res) => (res.headers.get("Content-Type") || "").includes("text/html");
 
 export default {
   async fetch(request) {
@@ -66,6 +67,8 @@ export default {
     let out = new Response(res.body, res);
     // 検索に出すのは、切り替えまでは sk-hub.jp/account/ のまま（canonical は HTML のまま）。ここは noindex にしておく
     out.headers.set("X-Robots-Tag", "noindex");
+    // iframe に入れていいのは sso.html だけ（sk-hub.jp のページから、ログイン中かを聞く）。ほかのページは入れさせない
+    if (isHtml(res)) out.headers.set("Content-Security-Policy", path === "/assets/hub/sso.html" ? FRAME_ALLOW : "frame-ancestors 'none'");
     out.headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
     for (const h of ["x-github-request-id", "x-served-by", "x-cache", "x-cache-hits", "x-timer", "x-fastly-request-id", "via"]) out.headers.delete(h);
     return out;

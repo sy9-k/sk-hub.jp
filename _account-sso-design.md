@@ -180,3 +180,27 @@ Search3958 は Firebase を使っていない（0F8 の独自のアカウント�
 | Firebase の承認済みドメイン・LINE・Kakao・パスキー | あなた（コンソール） | 小 |
 | 0F8（9 章: authorize ページ・SDK・sk-api の口・Search3958 のページの修正） | 3 章のあと。9.3 を Sentaro さんと決めてから | 中〜大（Search3958 のリポジトリの作業を含む） |
 | 移行（8 章） | 方針が決まってから | — |
+
+## 12. 実装の状況（2026-12-05）
+
+**このリポジトリ側（3.1・3.3・5 章）は入れた。`SSO_ENABLED = false` なので、何も変わらない。**
+
+| もの | 場所 |
+|---|---|
+| account 側の iframe の相手 | `assets/hub/sso.html`・`sso.js`（`op: "session"` だけ。account.sk-hub.jp 以外・許可していないオリジンには答えない。ログインのヒントがなければ Firebase を読み込まない） |
+| RP 側（`ssoSession`・`ssoSync`・`watchAccount`・`signOutAccount`・`accountPageUrl`・`safeNext`） | `assets/hub/account.js`（`SSO_ENABLED`・`SSO_ORIGIN`・`SSO_RP_ORIGINS`） |
+| `?signout=1&next=…` のあと next に戻す | `account/account-page.js` |
+| iframe に入れていいのは sso.html だけ（`frame-ancestors`） | `_workers/account/src/worker.js` |
+
+**まだ**: 3.4（iframe が使えないときのコード）・8 章（移行。割り切りで「ログインし直し」）・9 章（0F8）。
+
+### sk-api への依頼（`POST /sso/exchange`）
+
+- リクエスト: `Authorization: Bearer <Firebase の ID トークン>`、ボディなし。ブラウザの `Origin` が `https://sk-hub.jp` のときだけ許可（CORS も同じ。`account.sk-hub.jp` は不要）。
+- 処理: ID トークンを確かめる（失効も確認）→ `accounts/{UID}` があるか確かめる（なければ 404 `no-account`）→ 同じ UID の Firebase のカスタムトークンを作る（`sso: true` のクレーム）。
+- レスポンス: `{ "token": "<カスタムトークン>" }`。エラーは既存の `{ "error": "<コード>" }`。
+- レート制限（IP・UID あたり）。トークンはログに残さない。
+
+### 切り替えるとき
+
+`assets/hub/account.js` の `SSO_ENABLED = true`、`assets/i18n.js` の `ACCOUNT_SUBDOMAIN = true`、`_workers/kr/wrangler.jsonc` の `ACCOUNT_SUBDOMAIN = "1"`（kr を deploy）。順番は 7 章。`_workers/account` は先に deploy する（`sso.html` と `frame-ancestors` が要る）。
