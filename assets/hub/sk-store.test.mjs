@@ -88,3 +88,15 @@ console.log("sk-store: all tests passed");
   connectedApps.add("zhisight");
   assert.equal(await z.isLoggedIn(), true);
 }
+
+// idToken: ログイン中で連携しているときだけ
+{
+  const u2 = { uid: "u9", getIdToken: async () => "TOKEN" };
+  const prev = user; user = u2;
+  const ok = createStore("zhiboxsummary", { user: () => user, backend: { ...backend, connected: async () => true }, login: async () => {}, logout: async () => {} });
+  const no = createStore("zhiboxsummary", { user: () => user, backend: { ...backend, connected: async () => false }, login: async () => {}, logout: async () => {} });
+  assert.equal(await ok.idToken(), "TOKEN");
+  assert.equal(await no.idToken(), null);
+  user = null; assert.equal(await ok.idToken(), null);
+  user = prev;
+}

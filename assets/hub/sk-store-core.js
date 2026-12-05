@@ -34,6 +34,8 @@ export function createStore(appId, { user, backend, login, logout, ready }) {
     login,
     logout,
     isLoggedIn: async () => !!(await who()),
+    // 自分の Worker などに、SK Hub Systems アカウントのログインを示すもの（Firebase の ID トークン。連携していなければ null）
+    idToken: async () => { const u = await who(); return u && u.getIdToken ? u.getIdToken() : null; },
     accountInfo: async () => {
       const u = await who();
       return u ? { id: u.uid, name: u.displayName || "", email: u.email || "", photoURL: u.photoURL || "" } : null;
