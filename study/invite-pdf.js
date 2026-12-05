@@ -169,14 +169,34 @@ export function inviteSheetHtml({ kind = "student", orgName = "", items = [], or
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@800&amp;text=SK%20Study&amp;display=block"><title>${tx("SK Study 参加のご案内")}</title><style>${CSS}</style></head><body>${pages}<script>${SCRIPT}</script></body></html>`;
 }
 
-// 印刷の画面を開く（ポップアップをさえぎられたら、false）
+// 画像を、PDF の中に埋め込める形（data URL）にする。別のサイトから出すとき・Service Worker・読み込みの待ち時間に左右されず、印刷の前に必ず揃う
+async function toDataUrl(url) {
+  const res = await fetch(url, { mode: "cors" });
+  if (!res.ok) throw new Error(String(res.status));
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => { const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = reject; fr.readAsDataURL(blob); });
+}
+async function embedImages(html) {
+  const urls = [...new Set([...html.matchAll(/src="(https?:\/\/[^"]+\.(?:jpg|png))"/g)].map((m) => m[1]))];
+  const got = await Promise.all(urls.map((u) => toDataUrl(u).then((d) => [u, d]).catch(() => null)));   // 読めなかった画像は、そのまま（アドレスで読む）
+  for (const g of got) if (g) html = html.split(`src="${g[0]}"`).join(`src="${g[1]}"`);
+  return html;
+}
+
+// 印刷の画面を開く（ポップアップをさえぎられたら、false）。ボタンを押した直後に窓を開き、画像をそろえてから中身を書く
 export function openInviteSheet(opts) {
   const items = (opts.items || []).filter((i) => i && i.code);
   if (!items.length) return false;
   const w = window.open("", "_blank");
   if (!w) return false;
   w.document.open();
-  w.document.write(inviteSheetHtml({ ...opts, items }));
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(tx("SK Study 参加のご案内"))}</title><p style="font:14px sans-serif;color:#5b6475;padding:24px">${esc(tx("案内を作っています…"))}</p>`);
   w.document.close();
+  embedImages(inviteSheetHtml({ ...opts, items })).then((html) => {
+    if (w.closed) return;
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  });
   return true;
 }
