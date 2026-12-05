@@ -24,6 +24,8 @@ export function firestoreBackend(db) {
   return {
     async get(uid, appId, id) { const s = await getDoc(doc(col(uid, appId), id)); return s.exists() ? s.data().value : null; },
     async set(uid, appId, id, key, value) { await setDoc(doc(col(uid, appId), id), { key, value, updatedAt: serverTimestamp() }); },
+    // accounts/{UID}.services.{アプリ} があるか（連携の確認に同意したか）
+    async connected(uid, appId) { return !!(await getDoc(doc(db, "accounts", uid))).data()?.services?.[appId]; },
     async remove(uid, appId, id) { await deleteDoc(doc(col(uid, appId), id)); },
     async all(uid, appId) { const s = await getDocs(col(uid, appId)); return s.docs.map((d) => ({ key: d.data().key, value: d.data().value })); },
     async clear(uid, appId) {

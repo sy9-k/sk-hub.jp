@@ -74,3 +74,17 @@ await store.deleteDomainData();
 assert.equal(await store.length(), 0);
 assert.equal(await other.length(), 0);
 console.log("sk-store: all tests passed");
+
+// 連携: 同じサイトで、ほかのアプリで入っていても、このアプリと連携していなければ使えない
+{
+  const connectedApps = new Set(["girog"]);
+  const mkc = (app) => createStore(app, { user: () => user, backend: { ...backend, connected: async (uid, a) => connectedApps.has(a) }, login: async () => {}, logout: async () => {} });
+  const g = mkc("girog"), z = mkc("zhisight");
+  assert.equal(await g.isLoggedIn(), true);
+  assert.equal(await z.isLoggedIn(), false);
+  assert.equal(await z.accountInfo(), null);
+  await rejects(() => z.getItem("a"), "sk/store-login");
+  await rejects(() => z.setItem("a", "1"), "sk/store-login");
+  connectedApps.add("zhisight");
+  assert.equal(await z.isLoggedIn(), true);
+}

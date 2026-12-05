@@ -20,39 +20,46 @@ export function checkApp(appId) {
 export function createStore(appId, { user, backend, login, logout, ready }) {
   checkApp(appId);
   const wait = async () => { if (ready) await ready(); };
-  const need = () => { const u = user(); if (!u) throw fail("sk/store-login", "ログインしてください。"); return u; };
+  // ログイン中で、しかもこのアプリと連携しているときだけ、使える（Search3958 のアプリは同じサイトなので、ほかのアプリでログインしていても、連携していなければ使えない）
+  const who = async () => {
+    await wait();
+    const u = user();
+    if (!u) return null;
+    if (backend.connected && !(await backend.connected(u.uid, appId))) return null;
+    return u;
+  };
+  const need = async () => { const u = await who(); if (!u) throw fail("sk/store-login", "ログインしてください。"); return u; };
   return {
     app: appId,
     login,
     logout,
-    isLoggedIn: async () => { await wait(); return !!user(); },
+    isLoggedIn: async () => !!(await who()),
     accountInfo: async () => {
-      await wait();
-      const u = user();
+      const u = await who();
       return u ? { id: u.uid, name: u.displayName || "", email: u.email || "", photoURL: u.photoURL || "" } : null;
     },
-    async getItem(key) { await wait(); return backend.get(need().uid, appId, keyToId(key)); },
+    async getItem(key) { await wait(); return backend.get((await need()).uid, appId, keyToId(key)); },
     async setItem(key, value) {
       const id = keyToId(key);
       if (typeof value !== "string") throw fail("sk/store-value", "値は文字列にしてください。");
       if (value.length > LIMITS.value) throw fail("sk/store-too-large", "値が大きすぎます（" + LIMITS.value + " 文字まで）。");
       await wait();
-      await backend.set(need().uid, appId, id, key, value);
+      await backend.set((await need()).uid, appId, id, key, value);
     },
-    async removeItem(key) { await wait(); await backend.remove(need().uid, appId, keyToId(key)); },
-    async clear() { await wait(); await backend.clear(need().uid, appId); },
-    async keys() { await wait(); return (await backend.all(need().uid, appId)).map((r) => r.key).sort(); },
-    async length() { await wait(); return (await backend.all(need().uid, appId)).length; },
+    async removeItem(key) { await wait(); await backend.remove((await need()).uid, appId, keyToId(key)); },
+    async clear() { await wait(); await backend.clear((await need()).uid, appId); },
+    async keys() { await wait(); return (await backend.all((await need()).uid, appId)).map((r) => r.key).sort(); },
+    async length() { await wait(); return (await backend.all((await need()).uid, appId)).length; },
     async key(index) { return (await this.keys())[index] ?? null; },
     async sync() {
       await wait();
       const items = {};
-      (await backend.all(need().uid, appId)).forEach((r) => { items[r.key] = r.value; });
+      (await backend.all((await need()).uid, appId)).forEach((r) => { items[r.key] = r.value; });
       return { items };
     },
     async usage() {
       await wait();
-      const rows = await backend.all(need().uid, appId);
+      const rows = await backend.all((await need()).uid, appId);
       return { items: rows.length, bytes: rows.reduce((n, r) => n + new TextEncoder().encode(r.key + r.value).length, 0) };
     },
     // 0F8 と同じ名前で呼ばれても動くように
