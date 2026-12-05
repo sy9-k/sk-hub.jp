@@ -16,36 +16,42 @@ export function checkApp(appId) {
 }
 
 // 本体。user() は今のユーザー（{ uid, ... } か null）を返す。auth とバックエンドは、テストのために引数で受け取れる
-export function createStore(appId, { user, backend, login, logout }) {
+// ready: ページを開いた直後に、ログインの復元を待つ関数（なければ待たない）
+export function createStore(appId, { user, backend, login, logout, ready }) {
   checkApp(appId);
+  const wait = async () => { if (ready) await ready(); };
   const need = () => { const u = user(); if (!u) throw fail("sk/store-login", "ログインしてください。"); return u; };
   return {
     app: appId,
     login,
     logout,
-    isLoggedIn: async () => !!user(),
+    isLoggedIn: async () => { await wait(); return !!user(); },
     accountInfo: async () => {
+      await wait();
       const u = user();
       return u ? { id: u.uid, name: u.displayName || "", email: u.email || "", photoURL: u.photoURL || "" } : null;
     },
-    async getItem(key) { return backend.get(need().uid, appId, keyToId(key)); },
+    async getItem(key) { await wait(); return backend.get(need().uid, appId, keyToId(key)); },
     async setItem(key, value) {
       const id = keyToId(key);
       if (typeof value !== "string") throw fail("sk/store-value", "値は文字列にしてください。");
       if (value.length > LIMITS.value) throw fail("sk/store-too-large", "値が大きすぎます（" + LIMITS.value + " 文字まで）。");
+      await wait();
       await backend.set(need().uid, appId, id, key, value);
     },
-    async removeItem(key) { await backend.remove(need().uid, appId, keyToId(key)); },
-    async clear() { await backend.clear(need().uid, appId); },
-    async keys() { return (await backend.all(need().uid, appId)).map((r) => r.key).sort(); },
-    async length() { return (await backend.all(need().uid, appId)).length; },
+    async removeItem(key) { await wait(); await backend.remove(need().uid, appId, keyToId(key)); },
+    async clear() { await wait(); await backend.clear(need().uid, appId); },
+    async keys() { await wait(); return (await backend.all(need().uid, appId)).map((r) => r.key).sort(); },
+    async length() { await wait(); return (await backend.all(need().uid, appId)).length; },
     async key(index) { return (await this.keys())[index] ?? null; },
     async sync() {
+      await wait();
       const items = {};
       (await backend.all(need().uid, appId)).forEach((r) => { items[r.key] = r.value; });
       return { items };
     },
     async usage() {
+      await wait();
       const rows = await backend.all(need().uid, appId);
       return { items: rows.length, bytes: rows.reduce((n, r) => n + new TextEncoder().encode(r.key + r.value).length, 0) };
     },

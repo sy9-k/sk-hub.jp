@@ -2,7 +2,7 @@
 //
 // 使い方（search3958.github.io のアプリ）:
 //   import { skStore } from "https://sk-hub.jp/assets/hub/sk-store.js";
-//   const store = skStore("girog");              // アプリごとの名前（英数字・-・_）
+//   const store = skStore("girog");              // アプリごとの名前（英数字・-・_）。assets/hub/account.js の SERVICES のキー（saetab / girog / zhisight / zhiboxsummary）と同じにする。login() はそのアプリの連携の確認つき
 //   await store.login();                         // SK Hub Systems アカウントでログイン（ボタンのクリックの中で）
 //   await store.setItem("memo-1", "本文");        // 文字列だけ
 //   await store.getItem("memo-1");               // "本文" | null
@@ -38,6 +38,6 @@ export function firestoreBackend(db) {
 }
 
 export function skStore(appId) {
-  return createStore(appId, { user: () => auth.currentUser, backend: firestoreBackend(getFirestore(app)), login: skLogin, logout: skLogout });
+  return createStore(appId, { user: () => auth.currentUser, backend: firestoreBackend(getFirestore(app)), login: () => skLogin({ service: appId }), logout: skLogout, ready: () => auth.authStateReady() });
 }
 export { skOnUser };
