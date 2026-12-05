@@ -295,7 +295,12 @@
       var w = this.panel.offsetWidth;
       // 右にそろえる。ボタンが左にあって、はみ出すときは、画面の左にそろえる
       var left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
-      var top = Math.min(r.bottom + 8, window.innerHeight - 80);
+      // 下に収まらず、上のほうが広いときは、上に開く（画面の下にあるボタン用）
+      var h = this.panel.offsetHeight;
+      var below = window.innerHeight - r.bottom - 8, above = r.top - 8;
+      var up = h > below && above > below;
+      var top = up ? Math.max(8, r.top - 8 - h) : Math.max(8, Math.min(r.bottom + 8, window.innerHeight - h - 8));
+      this.panel.style.transformOrigin = (up ? "bottom" : "top") + " right";
       this.panel.style.right = "auto";
       this.panel.style.left = left + "px";
       this.panel.style.top = top + "px";
