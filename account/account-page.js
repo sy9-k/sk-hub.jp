@@ -5,7 +5,7 @@ import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loadOf8, checkOf8, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
-  safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
+  RP_GRANT_ORIGINS, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
 } from "/assets/hub/account.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
@@ -63,6 +63,25 @@ async function handoffToDesktop(user, account) {
   location.replace(`http://127.0.0.1:${desktopPort}/callback?state=${encodeURIComponent(desktopState)}&hint=${b64}${invite}`);
 }
 let connectKey = SERVICES[new URLSearchParams(location.search).get("connect")] ? new URLSearchParams(location.search).get("connect") : "";
+// 外部のサイト（Search3958 など）のログイン用のポップアップ（?rp=<サイトの origin>&state=<確認用の文字列>）:
+//   ログインして、そのサイトとの接続（services.search3958）に同意できたら、カスタムトークンを window.opener に postMessage で渡して閉じる
+//   rp は許可した origin（RP_GRANT_ORIGINS）だけ。window.opener がないとき（ふつうに開いたとき）は、この動きはしない
+const rpQuery = new URLSearchParams(location.search);
+let rpOrigin = RP_GRANT_ORIGINS.includes(rpQuery.get("rp") || "") && /^[A-Za-z0-9_-]{8,80}$/.test(rpQuery.get("state") || "") && window.opener ? rpQuery.get("rp") : "";
+const rpState = rpOrigin ? rpQuery.get("state") : "";
+if (rpOrigin) connectKey = "search3958";
+async function finishRp(user) {
+  $("[data-acct-next]").textContent = t("ログインしました。Search3958 に戻ります…");
+  $("[data-acct-next]").hidden = false;
+  const token = await requestRpGrant(user, rpOrigin);
+  window.opener.postMessage({ sk: "rp-grant", state: rpState, token }, rpOrigin);
+  setTimeout(() => window.close(), 150);
+}
+function cancelRp() {
+  try { window.opener.postMessage({ sk: "rp-cancel", state: rpState }, rpOrigin); } catch (e) { /* 渡せない */ }
+  rpOrigin = "";
+  window.close();
+}
 // 多言語（assets/i18n.js）
 const I18N = window.SKI18N;
 const t = I18N.t;
@@ -84,6 +103,8 @@ const errText = (err) => {
   if (code === "sk/api-unreachable") return t("SK Hub のログインのサーバー（api.sk-hub.jp）に接続できませんでした。フィルタリングや広告ブロックのアプリ・設定が止めていないか確かめてください。");
   if (code === "sk/signed-out") return t("ログインが切れました。ページを開き直してから、もう一度お試しください。");
   if (code === "sk/unknown-provider") return t("このログインの方法は、まだ使えません。");
+  if (code === "sk/rp-failed") return t("Search3958 に、ログインの結果を渡せませんでした。もう一度お試しください。");
+  if (code === "sk/rp-invalid") return t("このサイトからのログインは、受け付けていません。");
   if (code === "sk/cancelled") return t("ログインをやめました。");
   if (code === "sk/passkey-exists") return t("この端末のパスキーは、もう登録されています。");
   if (code === "sk/unknown-passkey") return t("このパスキーは、SK Hub Systems アカウントに登録されていません。ほかの方法でログインしてから、パスキーを登録してください。");
@@ -351,6 +372,11 @@ function renderView(state) {
     showView("connect");
     fillConnect(connectKey);
     $("[data-acct-connect-user]").replaceChildren(userChip(user));
+    return;
+  }
+  if (rpOrigin) {
+    showView("ready");
+    finishRp(user).catch((err) => { message(errText(err)); });
     return;
   }
   if (desktopPort && desktopState) handoffToDesktop(user, account);
@@ -929,7 +955,7 @@ $("[data-acct-sync]").addEventListener("click", async (e) => {
 // ---------- サービス（接続しているものだけ出す） ----------
 
 // サービスごとの文言（接続の確認・接続の解除）
-const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study" };
+const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", search3958: t("Search3958 のアプリ") };
 const SERVICE_TEXT = {
   yfilter: {
     lead: t("このアカウントを管理コンソールに接続すると、端末の設定をまとめて管理できるようになります。"),
@@ -980,6 +1006,16 @@ const SERVICE_TEXT = {
     disconnect: t("解除すると、新しくクラスに参加したり、提出したりできなくなります。参加しているクラスと提出した答えは、そのまま残ります。"),
     wipe: t("参加しているクラスから抜けて、クラスの一覧も削除する"),
     wipeNote: t("元に戻せません。提出した答えは、先生のクラスに残ります")
+  },
+  search3958: {
+    lead: t("このアカウントを Search3958 のアプリ（ニュータブ・YanLang など）に接続すると、アプリに SK Hub Systems アカウントでログインして、設定や保存したデータをこのアカウントで使えるようになります。"),
+    usesTitle: t("Search3958 のアプリが使う情報"),
+    uses: [t("アカウントの ID と表示名（アプリの中でのあなたの名前として使います）"), t("アプリで保存する設定やデータを、このアカウントに結びつけます")],
+    note: t("Search3958 のアプリは、SK Hub Systems とは別の運営（Search3958）のサービスです。接続は、アカウントのページの「サービス」からいつでも解除できます。"),
+    termsName: t("Search3958 の利用規約・個人情報政策"),
+    disconnect: t("解除すると、Search3958 のアプリは、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。"),
+    wipe: "",
+    wipeNote: ""
   }
 };
 
@@ -1078,6 +1114,7 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
   setBusy(true, btn);
   try {
     await connectService(user, connectKey);
+    if (rpOrigin) { await finishRp(user); return; }
     location.replace(next || SERVICES[connectKey].url);
   } catch (err) {
     message(errText(err));
@@ -1086,6 +1123,7 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
 });
 
 $("[data-acct-connect-cancel]").addEventListener("click", () => {
+  if (rpOrigin) { cancelRp(); return; }
   connectKey = "";
   next = "";
   history.replaceState(null, "", `${I18N.path("/account/")}#services`);
@@ -1104,6 +1142,7 @@ root.querySelectorAll("[data-acct-disconnect]").forEach((btn) => btn.addEventLis
   disconnectDialog.querySelector("[data-acct-disconnect-text]").textContent = text.disconnect;
   disconnectDialog.querySelector("[data-acct-disconnect-wipe-label]").textContent = text.wipe;
   disconnectDialog.querySelector("[data-acct-disconnect-wipe-note]").textContent = text.wipeNote;
+  disconnectDialog.querySelector("[data-acct-disconnect-wipe]").closest("label").hidden = !text.wipe;
   disconnectWipe.checked = false;
   disconnectDialog.returnValue = "";
   disconnectDialog.showModal();

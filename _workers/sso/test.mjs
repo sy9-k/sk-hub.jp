@@ -71,6 +71,42 @@ assert.equal(r.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
 assert.match(r.headers.get("access-control-allow-headers"), /Authorization/);
 r = await call({ method: "OPTIONS", headers: { Origin: "https://evil.example" } }); assert.equal(r.status, 403);
 
+// /grant（Search3958 など、別のサイトに SK Hub ID のログインを渡す）。呼べるのは account.sk-hub.jp だけ
+const grant = (token, rp, origin = "https://account.sk-hub.jp", body) => call({
+  method: "POST",
+  headers: { ...(origin ? { Origin: origin } : {}), ...(token ? { Authorization: "Bearer " + token } : {}), "Content-Type": "application/json" },
+  body: body === undefined ? JSON.stringify({ rp }) : body
+}, "/grant");
+r = await grant("good", "https://search3958.github.io");
+assert.equal(r.status, 200);
+assert.equal(r.headers.get("access-control-allow-origin"), "https://account.sk-hub.jp");
+{
+  const [gh, gb, gs] = (await r.json()).token.split(".");
+  assert.ok(crypto.verify("sha256", Buffer.from(gh + "." + gb), publicKey, Buffer.from(gs, "base64url")), "grant の署名");
+  const gc = JSON.parse(Buffer.from(gb, "base64url"));
+  assert.equal(gc.uid, "uid-1");
+  assert.deepEqual(gc.claims, { sso: true, rp: "https://search3958.github.io" });
+}
+// rp: 一覧にないもの・部分一致・なし・壊れた中身は断る（完全一致だけ）
+for (const rp of ["https://evil.example", "https://search3958.github.io.evil.example", "http://search3958.github.io", "https://search3958.github.io/", "https://sk-hub.jp", "", undefined]) {
+  r = await grant("good", rp); assert.equal(r.status, 400, String(rp));
+}
+r = await grant("good", "", "https://account.sk-hub.jp", "not json"); assert.equal(r.status, 400);
+// Origin: account.sk-hub.jp 以外は断る（sk-hub.jp からも、RP のサイトからも呼べない）
+for (const o of ["https://sk-hub.jp", "https://search3958.github.io", "https://evil.example", "https://account.sk-hub.jp.evil.example", ""]) {
+  r = await grant("good", "https://search3958.github.io", o);
+  assert.equal(r.status, 403, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), null, o);
+}
+r = await grant("bad", "https://search3958.github.io"); assert.equal(r.status, 401);
+r = await grant("off", "https://search3958.github.io"); assert.equal(r.status, 403);
+r = await grant("noacct", "https://search3958.github.io"); assert.equal(r.status, 404);
+r = await grant("", "https://search3958.github.io"); assert.equal(r.status, 401);
+r = await call({ method: "OPTIONS", headers: { Origin: "https://account.sk-hub.jp" } }, "/grant"); assert.equal(r.status, 204);
+r = await call({ method: "OPTIONS", headers: { Origin: "https://sk-hub.jp" } }, "/grant"); assert.equal(r.status, 403);
+// /exchange は、account.sk-hub.jp からは呼べないまま
+r = await post("good", "https://account.sk-hub.jp"); assert.equal(r.status, 403);
+
 // そのほか
 r = await call({ method: "GET" }); assert.equal(r.status, 405, "GET は断る");
 r = await call({}, "/health"); assert.equal(r.status, 200);
