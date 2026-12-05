@@ -26,7 +26,7 @@ globalThis.fetch = async (url, init) => {
   if (url === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
   if (url.startsWith("https://firestore.googleapis.com/")) {
     const uid = decodeURIComponent(url.split("/accounts/")[1]);
-    return accounts.has(uid) ? new Response("{}") : new Response("{}", { status: 404 });
+    return accounts.has(uid) ? new Response(JSON.stringify({ fields: { services: { mapValue: { fields: uid === "uid-1" ? { saetab: {} } : {} } } } })) : new Response("{}", { status: 404 });
   }
   throw new Error("unexpected fetch " + url);
 };
@@ -87,6 +87,12 @@ assert.equal(r.headers.get("access-control-allow-origin"), "https://account.sk-h
   assert.equal(gc.uid, "uid-1");
   assert.deepEqual(gc.claims, { sso: true, rp: "https://search3958.github.io" });
 }
+// service: 連携しているアプリだけ。していない・一覧にないものは断る
+const grantSvc = (service) => call({ method: "POST", headers: { Origin: "https://account.sk-hub.jp", Authorization: "Bearer good", "Content-Type": "application/json" }, body: JSON.stringify({ rp: "https://search3958.github.io", service }) }, "/grant");
+r = await grantSvc("saetab"); assert.equal(r.status, 200);
+assert.deepEqual(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).claims, { sso: true, rp: "https://search3958.github.io", service: "saetab" });
+r = await grantSvc("girog"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "not-connected");
+r = await grantSvc("toolbox"); assert.equal(r.status, 400);
 // rp: 一覧にないもの・部分一致・なし・壊れた中身は断る（完全一致だけ）
 for (const rp of ["https://evil.example", "https://search3958.github.io.evil.example", "http://search3958.github.io", "https://search3958.github.io/", "https://sk-hub.jp", "", undefined]) {
   r = await grant("good", rp); assert.equal(r.status, 400, String(rp));
