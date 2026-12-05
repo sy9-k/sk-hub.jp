@@ -746,7 +746,7 @@ export function watchAccount(callback) {
 // 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
 //   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
 //   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
-export const SSO_ENABLED = false;
+export const SSO_ENABLED = true;
 export const SSO_ORIGIN = "https://account.sk-hub.jp";
 const SSO_API = "https://sso.sk-hub.jp";
 // 引き継ぎを受けてよいサイト（account.sk-hub.jp 側の sso.js と同じ一覧）
