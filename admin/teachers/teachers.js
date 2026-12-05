@@ -83,7 +83,8 @@ async function load() {
     aList.append(listItem({ iconName: "admin_panel_settings", title: a.name, sub: `${fmtDateTime(a.createdAt)} に参加 ・ UID ${d.id}`, end: [rm] }));
   }
   const openSheet = async (kind, items) => {
-    const { openInviteSheet } = await import("/study/invite-pdf.js");
+    // 管理サイト（admin.sk-hub.jp）には /study/ が無い（Worker が中継するのは /admin/ と SHARED だけ）ので、公開のサイトから読む（CORS は * で許可されている）
+    const { openInviteSheet } = await import("https://sk-hub.jp/study/invite-pdf.js");
     if (!openInviteSheet({ kind, items })) toast("案内を開けませんでした。ポップアップを許可してください");
   };
   const sheet = async (list) => {
