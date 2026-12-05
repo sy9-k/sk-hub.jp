@@ -188,5 +188,17 @@
     return m ? "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "") : url;
   }
 
+  // 「ログアウト」のリンク（account.sk-hub.jp/?signout=1）を押したとき: この場所の「ログイン中らしい」表示（ヒント）を先に消し、
+  //   ログアウトしたあと、いまのページに戻ってこられるように next を付ける。Firebase のセッションは、戻ってきたページが account のログアウトに合わせて外す
+  //   （assets/hub/account.js の ssoSync）。アカウントのページ自身では何もしない
+  if (ACCOUNT_SUBDOMAIN && typeof document !== "undefined" && location.hostname !== "account.sk-hub.jp") {
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a || a.href.indexOf("https://account.sk-hub.jp/?signout=1") !== 0) return;
+      if (a.href.indexOf("&next=") < 0) a.href += "&next=" + encodeURIComponent(location.href);
+      try { localStorage.removeItem("skhub_account"); document.dispatchEvent(new CustomEvent("skhub:account")); } catch (err) { /* 消せなくても進む */ }
+    }, true);
+  }
+
   window.SKI18N = { LANGS: LANGS, lang: lang, locale: byCode(lang).locale, t: t, date: date, path: path, setLang: setLang, stored: stored, translatePage: translatePage, apply: translatePage };
 })();
