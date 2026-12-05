@@ -52,6 +52,7 @@
   };
 
   var CSS = [
+    ":host([hidden]) { display: none; }",
     ":host { --ska-size: 36px; --ska-accent: #2563eb; position: relative; display: inline-flex; flex: none; font: inherit; }",
     "*, *::before, *::after { box-sizing: border-box; }",
     // ボタン
