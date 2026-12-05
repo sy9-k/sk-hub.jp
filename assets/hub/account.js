@@ -738,6 +738,8 @@ export function watchAccount(callback) {
   if (ssoActive()) {
     // 別のタブでログイン・ログアウトしたあと、このタブに戻ってきたときにそろえる
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ssoLastCheck > 5000) ssoSync().catch(() => {}); });
+    // 戻る・進む（ページがそのまま復元される）で戻ってきたとき
+    window.addEventListener("pageshow", (event) => { if (event.persisted) ssoSync().catch(() => {}); });
   }
   return () => stop();
 }
@@ -805,7 +807,11 @@ async function ssoSync() {
     }
     return;
   }
-  if (current && current.uid === session.uid) return;
+  if (current && current.uid === session.uid) {
+    // 前から sk-hub.jp にあった同じ UID のセッションも、これからは account.sk-hub.jp に従う（印を付ける。付けないと、account でログアウトしても外れない）
+    try { localStorage.setItem(SSO_FLAG, "1"); } catch (e) { /* 立てられなくても動く */ }
+    return;
+  }
   // ID トークンを渡して、同じ UID のカスタムトークンをもらう（断られたとき・届かないときは、手元のセッションのまま）
   const reply = await fetch(SSO_API + "/exchange", { method: "POST", headers: { Authorization: `Bearer ${session.token}` } });
   if (!reply.ok) return;
