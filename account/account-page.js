@@ -90,15 +90,15 @@ const errText = (err) => {
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-not-ready") return t("0F8 の準備がまだです。少し待ってから、もう一度お試しください。");
-  if (code === "sk/of8-failed") return t("0F8 のログインを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-invalid") return t("0F8 のログインを確かめられませんでした。もう一度ログインしてください。");
-  if (code === "sk/of8-upstream") return t("0F8 に接続できませんでした。時間をおいて、もう一度お試しください。");
+  if (code === "sk/of8-not-ready") return t("ID とパスワードのログインの準備がまだです。少し待ってから、もう一度お試しください。");
+  if (code === "sk/of8-failed") return t("ID とパスワードのログインを確かめられませんでした。もう一度お試しください。");
+  if (code === "sk/of8-invalid") return t("ID とパスワードのログインを確かめられませんでした。もう一度ログインしてください。");
+  if (code === "sk/of8-upstream") return t("ID とパスワードのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
   if (code === "sk/of8-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
-  if (code === "sk/of8-in-use") return t("その 0F8 のアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
-  if (code === "sk/of8-already-linked") return t("このアカウントには、別の 0F8 のアカウントがつながっています。先に 0F8 を外してください。");
-  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている 0F8 のアカウントで、もう一度ログインしてください。");
-  if (code === "sk/of8-unknown-account") return t("0F8 のアカウントを確かめられませんでした。");
+  if (code === "sk/of8-in-use") return t("その ID とパスワードのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
+  if (code === "sk/of8-already-linked") return t("このアカウントには、別の ID とパスワードのアカウントがつながっています。先に ID とパスワードを外してください。");
+  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている ID とパスワードのアカウントで、もう一度ログインしてください。");
+  if (code === "sk/of8-unknown-account") return t("ID とパスワードのアカウントを確かめられませんでした。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   if (code === "TypeError" || err instanceof TypeError) return t("通信できませんでした。インターネットの接続を確認してください。");
   return t("うまくいきませんでした（{code}）", { code: code || err?.message || err });
@@ -173,7 +173,7 @@ window.addEventListener("hashchange", () => {
 const SEARCH_INDEX = [
   ["overview", "概要", "ホーム 安全度 おすすめ"],
   ["profile", "個人情報", "名前 アイコン プロフィール メールアドレス アカウント ID 作成日"],
-  ["security", "サインインとセキュリティ", "ログイン パスキー Google GitHub LINE Kakao 0F8 ログアウト 安全"],
+  ["security", "サインインとセキュリティ", "ログイン パスキー Google GitHub LINE Kakao 0F8 ID パスワード ログアウト 安全"],
   ["notices", "お知らせ", "通知 返事 お問い合わせ 未読"],
   ["services", "サービス", "接続 解除 Y-FILTER MALU Nagi Toolbox Study"],
   ["plan", "プラン", "SK+ For Teachers 無料 会員"],
@@ -404,7 +404,7 @@ function checkOf8Link(user) {
       if (r.valid || current.user !== user) return;
       await loadExternalLogins(user);
       renderLogins(user);
-      message(t("0F8 の連携が切れました。「サインインとセキュリティ」の 0F8 の「つなぐ」から、もう一度つないでください。"));
+      message(t("ID とパスワードの連携が切れました。「サインインとセキュリティ」の ID とパスワードの「つなぐ」から、もう一度つないでください。"));
     } catch (err) {
       // 通信できなかったときは、次の確認で
     }
@@ -1168,7 +1168,7 @@ if (REGIONAL_HOST) $("[data-acct-regional-note]").hidden = false;
 const logins = availableLogins();
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => { btn.hidden = !logins.includes(btn.dataset.acctSignin || "google"); });
 // 0F8 のポップアップは、ボタンを押した瞬間に開く必要があるので、SDK は先に読んでおく（このページだけ）
-if (logins.includes("of8")) loadOf8().catch(() => {});
+if (logins.includes("of8")) { loadOf8().catch(() => {}); const of8Note = root.querySelector("[data-acct-of8-note]"); if (of8Note) of8Note.hidden = false; }
 // ---------- ログインと新規登録 ----------
 // 画面は分けるが、どちらから入っても同じ流れ（はじめての人は「アカウントを作成」、前からある人はそのまま使える）。
 // 新規登録ではパスキー（アカウントを作ったあとに登録するもの）と準備中のボタンを出さない。?signup で新規登録から開く
