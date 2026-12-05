@@ -6,7 +6,7 @@
 //   button.onclick = () => skLogin().catch((e) => { if (e.code !== "sk/rp-cancelled") alert(e.message); });
 //
 // 仕組み:
-//   1. skLogin() が account.sk-hub.jp のポップアップを開く（?rp=<このサイトの origin>&state=<乱数>&connect=search3958）
+//   1. skLogin() が account.sk-hub.jp のポップアップを開く（?rp=<このサイトの origin>&state=<乱数>&connect=<アプリ>。skLogin({ service }) のときだけ）
 //   2. ポップアップの中で、SK Hub Systems アカウントにログインして、「このアプリと連携しますか？」に同意する
 //   3. ポップアップが、sso.sk-hub.jp の /grant で作ったカスタムトークンを、window.opener に postMessage で渡して閉じる
 //   4. ここでは、account.sk-hub.jp から来た・state が合うメッセージだけを受け取り、signInWithCustomToken でログインする
@@ -23,7 +23,6 @@ const firebaseConfig = {
   appId: "1:70230546608:web:530ff4609b3fba94cbc375"
 };
 const ACCOUNT_ORIGIN = "https://account.sk-hub.jp";
-const SERVICE = "search3958";
 
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -39,10 +38,11 @@ function randomState() {
 let pending = null;
 
 // ポップアップで SK Hub Systems アカウントにログインする（ボタンのクリックの中で呼ぶ。そうしないと、ポップアップがブロックされる）
-export function skLogin() {
+// service: 接続を確かめるアプリの名前（assets/hub/account.js の SERVICES のうち rp: true のもの。なければ、ログインだけ）
+export function skLogin({ service = "" } = {}) {
   if (pending) return pending;
   const state = randomState();
-  const url = `${ACCOUNT_ORIGIN}/?rp=${encodeURIComponent(location.origin)}&state=${state}&connect=${SERVICE}`;
+  const url = `${ACCOUNT_ORIGIN}/?rp=${encodeURIComponent(location.origin)}&state=${state}${/^[a-z0-9_-]{1,30}$/.test(service) ? "&connect=" + service : ""}`;
   const popup = window.open(url, "sk-hub-id-login", "width=480,height=760");
   if (!popup) return Promise.reject(fail("sk/rp-blocked", "ログインのウィンドウを開けませんでした。ポップアップを許可してください。"));
   pending = new Promise((resolve, reject) => {
