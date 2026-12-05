@@ -70,6 +70,10 @@
     ".scrim { position: fixed; inset: 0; z-index: 2147482000; background: transparent; }",
     ".panel { position: fixed; z-index: 2147482001; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 30px; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .22); transform-origin: top right; animation: in .28s cubic-bezier(.22, 1, .36, 1); scrollbar-width: thin; }",
     ".panel.out { animation: out .16s ease forwards; }",
+    // popover（最前面の層）に出す。変形（transform）やはみ出しの隠し（overflow）のある入れ物の中に置かれても、切れない
+    ".scrim[popover], .panel[popover] { margin: 0; border: 0; }",
+    ".scrim[popover] { inset: 0; width: auto; height: auto; padding: 0; }",
+    ".panel[popover] { inset: auto; overflow: auto; }",
     "@keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.94); } }",
     "@keyframes out { to { opacity: 0; transform: translateY(-4px) scale(.97); } }",
     "@media (max-width: 480px) {",
@@ -262,6 +266,9 @@
       this.scrim = wrap.firstChild;
       this.panel = wrap.lastChild;
       this.root.append(this.scrim, this.panel);
+      [this.scrim, this.panel].forEach(function (el) {
+        try { el.setAttribute("popover", "manual"); el.showPopover(); } catch (e) { el.removeAttribute("popover"); }
+      });
       this.scrim.addEventListener("click", () => this.close());
       this.panel.querySelector(".x").addEventListener("click", () => this.close());
       this.panel.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", (e) => {
@@ -282,11 +289,23 @@
     // ボタンの右下にそろえて開く（スマホでは下から出る。CSS）
     place() {
       if (!this.panel) return;
+      if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) return; // スマホでは下から出る（CSS）
       var r = this.button.getBoundingClientRect();
-      var right = Math.max(8, window.innerWidth - r.right);
-      this.panel.style.right = right + "px";
-      this.panel.style.left = "auto";
-      this.panel.style.top = Math.min(r.bottom + 8, window.innerHeight - 80) + "px";
+      var w = this.panel.offsetWidth;
+      // 右にそろえる。ボタンが左にあって、はみ出すときは、画面の左にそろえる
+      var left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+      var top = Math.min(r.bottom + 8, window.innerHeight - 80);
+      this.panel.style.right = "auto";
+      this.panel.style.left = left + "px";
+      this.panel.style.top = top + "px";
+      // 変形（transform）のある入れ物の中に置かれたとき、fixed の基準がずれるので、見えている位置に合わせて直す
+      this.panel.style.animation = "none"; // 開くときの拡大の途中で測らない
+      var at = this.panel.getBoundingClientRect();
+      this.panel.style.animation = "";
+      if (Math.abs(at.left - left) > 1 || Math.abs(at.top - top) > 1) {
+        this.panel.style.left = left + (left - at.left) + "px";
+        this.panel.style.top = top + (top - at.top) + "px";
+      }
     }
 
     close(instant) {
