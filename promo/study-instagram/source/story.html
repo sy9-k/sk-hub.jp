@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>SK Study Story</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#000}
+.s{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:"M PLUS 1","Hiragino Sans",sans-serif;
+ background:linear-gradient(160deg,#2568ed 0%,#103bd7 55%,#0a2a9e 100%);display:none}
+.s.on{display:block}
+.glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.g1{width:760px;height:760px;left:-240px;top:-160px;background:#6f9bff;opacity:.55}
+.g2{width:700px;height:700px;right:-260px;bottom:-120px;background:#ffb300;opacity:.28}
+.abs{position:absolute;left:0;width:1080px;text-align:center}
+.brand{top:130px;font-size:44px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:20px}
+.brand img{width:72px;height:72px;border-radius:18px}
+.icon{display:block;width:380px;height:380px;border-radius:88px;margin:0 auto;box-shadow:0 40px 90px -20px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.14) inset}
+h1{margin:0;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.sub{font-size:52px;font-weight:500;line-height:1.55;opacity:.94}
+.chips{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;padding:0 90px}
+.chip{padding:16px 34px;border-radius:999px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.24);font-size:40px;font-weight:500}
+.dots{bottom:90px;display:flex;justify-content:center;gap:16px}
+.dots i{width:16px;height:16px;border-radius:8px;background:rgba(255,255,255,.35)}
+.dots i.a{width:48px;background:#fff}
+/* card */
+.card{position:absolute;left:150px;width:780px;height:520px;border-radius:64px;background:#faf8ff;color:#191b23;box-shadow:0 50px 100px -30px rgba(0,0,0,.5);text-align:center;padding-top:120px}
+.card .w{font-size:140px;font-weight:800;color:#103bd7;line-height:1.1}
+.card .m{font-size:64px;font-weight:700;margin-top:30px;color:#434655}
+.card .t{position:absolute;top:36px;left:0;right:0;font-size:34px;font-weight:700;color:#737686}
+.back{position:absolute;left:150px;width:780px;height:520px;border-radius:64px;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.25)}
+/* modes */
+.mode{position:absolute;left:90px;width:900px;height:230px;border-radius:60px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.2);display:flex;align-items:center;gap:40px;padding:0 50px}
+.mode .n{width:120px;height:120px;border-radius:40px;background:#fff;color:#103bd7;font-size:72px;font-weight:800;display:grid;place-items:center;flex:none}
+.mode b{display:block;font-size:60px;font-weight:800;line-height:1.2}
+.mode span{font-size:38px;font-weight:500;opacity:.9}
+.lang{position:absolute;padding:20px 44px;border-radius:999px;font-size:48px;font-weight:800;color:#fff;box-shadow:0 20px 40px -14px rgba(0,0,0,.4)}
+.url{display:inline-flex;align-items:center;padding:34px 64px;border-radius:999px;background:#fff;color:#103bd7;font-size:60px;font-weight:800;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+</style></head><body>
+
+<!-- 1 表紙 -->
+<div class="s" id="s1"><div class="glow g1"></div><div class="glow g2"></div>
+ <div class="abs" style="top:300px"><img class="icon" src="icon.png"></div>
+ <h1 class="abs" style="top:760px;font-size:150px">SK Study</h1>
+ <div class="abs sub" style="top:960px;font-size:64px;font-weight:700">単語を、サクッと<br>覚えよう。</div>
+ <div class="abs chips" style="top:1260px;display:flex"><span class="chip">単語カード</span><span class="chip">4 択</span><span class="chip">書き取り</span></div>
+ <div class="abs sub" style="top:1500px;font-size:42px;opacity:.85">英語・韓国語・中国語・自分の単語帳</div>
+ <div class="abs dots"><i class="a"></i><i></i><i></i><i></i></div>
+</div>
+
+<!-- 2 単語カード -->
+<div class="s" id="s2"><div class="glow g1"></div><div class="glow g2"></div>
+ <div class="abs brand"><img src="icon.png">SK Study</div>
+ <h1 class="abs" style="top:290px;font-size:104px">めくって、<br>覚える。</h1>
+ <div class="back" style="top:760px;transform:rotate(-6deg) translateY(30px)"></div>
+ <div class="back" style="top:760px;transform:rotate(4deg) translateY(14px);background:rgba(255,255,255,.28)"></div>
+ <div class="card" style="top:760px"><div class="t">単語カード</div><div class="w">apple</div><div class="m">りんご</div></div>
+ <div class="abs sub" style="top:1420px">1 枚ずつ、テンポよく。<br>すきま時間にぴったり。</div>
+ <div class="abs dots"><i></i><i class="a"></i><i></i><i></i></div>
+</div>
+
+<!-- 3 3つの学び方 -->
+<div class="s" id="s3"><div class="glow g1"></div><div class="glow g2"></div>
+ <div class="abs brand"><img src="icon.png">SK Study</div>
+ <h1 class="abs" style="top:290px;font-size:104px">3 つの学び方で、<br>忘れにくく。</h1>
+ <div class="mode" style="top:720px"><div class="n">1</div><div><b>単語カード</b><span>めくって確認</span></div></div>
+ <div class="mode" style="top:990px"><div class="n">2</div><div><b>4 択</b><span>選んで思い出す</span></div></div>
+ <div class="mode" style="top:1260px"><div class="n">3</div><div><b>書き取り</b><span>書いて身につける</span></div></div>
+ <div class="abs sub" style="top:1590px;font-size:44px">オフラインでも学習できます</div>
+ <div class="abs dots"><i></i><i></i><i class="a"></i><i></i></div>
+</div>
+
+<!-- 4 CTA -->
+<div class="s" id="s4"><div class="glow g1"></div><div class="glow g2"></div>
+ <div class="lang" style="left:90px;top:250px;background:#103bd7;border:3px solid #a9c6ff;transform:rotate(-6deg)">English</div>
+ <div class="lang" style="left:700px;top:330px;background:#c2185b;transform:rotate(5deg)">한국어</div>
+ <div class="lang" style="left:140px;top:470px;background:#e64a19;transform:rotate(4deg)">中文</div>
+ <div class="lang" style="left:640px;top:560px;background:#00796b;transform:rotate(-4deg)">自分の単語帳</div>
+ <div class="abs" style="top:800px"><img class="icon" style="width:300px;height:300px;border-radius:70px" src="icon.png"></div>
+ <h1 class="abs" style="top:1180px;font-size:124px">今日から<br>はじめよう</h1>
+ <div class="abs sub" style="top:1490px;font-size:46px">スマホのホーム画面に追加できます</div>
+ <div class="abs" style="top:1590px"><span class="url">sk-hub.jp/study</span></div>
+ <div class="abs dots"><i></i><i></i><i></i><i class="a"></i></div>
+</div>
+</body></html>
