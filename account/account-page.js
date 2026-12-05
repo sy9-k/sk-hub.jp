@@ -5,7 +5,7 @@ import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loadOf8, checkOf8, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
-  RP_GRANT_ORIGINS, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
+  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
 } from "/assets/hub/account.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
@@ -64,12 +64,12 @@ async function handoffToDesktop(user, account) {
 }
 let connectKey = SERVICES[new URLSearchParams(location.search).get("connect")] ? new URLSearchParams(location.search).get("connect") : "";
 // 外部のサイト（Search3958 など）のログイン用のポップアップ（?rp=<サイトの origin>&state=<確認用の文字列>）:
-//   ログインして、そのサイトとの接続（services.search3958）に同意できたら、カスタムトークンを window.opener に postMessage で渡して閉じる
+//   ログインして、そのアプリとの接続（services.<アプリ>。&connect=<アプリ> のとき）に同意できたら、カスタムトークンを window.opener に postMessage で渡して閉じる
 //   rp は許可した origin（RP_GRANT_ORIGINS）だけ。window.opener がないとき（ふつうに開いたとき）は、この動きはしない
 const rpQuery = new URLSearchParams(location.search);
 let rpOrigin = RP_GRANT_ORIGINS.includes(rpQuery.get("rp") || "") && /^[A-Za-z0-9_-]{8,80}$/.test(rpQuery.get("state") || "") && window.opener ? rpQuery.get("rp") : "";
 const rpState = rpOrigin ? rpQuery.get("state") : "";
-if (rpOrigin) connectKey = "search3958";
+if (rpOrigin) connectKey = RP_SERVICE_KEYS.includes(rpQuery.get("connect") || "") ? rpQuery.get("connect") : "";
 async function finishRp(user) {
   $("[data-acct-next]").textContent = t("ログインしました。Search3958 に戻ります…");
   $("[data-acct-next]").hidden = false;
@@ -111,15 +111,15 @@ const errText = (err) => {
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-not-ready") return t("ID とパスワードのログインの準備がまだです。少し待ってから、もう一度お試しください。");
-  if (code === "sk/of8-failed") return t("ID とパスワードのログインを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-invalid") return t("ID とパスワードのログインを確かめられませんでした。もう一度ログインしてください。");
-  if (code === "sk/of8-upstream") return t("ID とパスワードのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
+  if (code === "sk/of8-not-ready") return t("SK Hub IDのログインの準備がまだです。少し待ってから、もう一度お試しください。");
+  if (code === "sk/of8-failed") return t("SK Hub IDのログインを確かめられませんでした。もう一度お試しください。");
+  if (code === "sk/of8-invalid") return t("SK Hub IDのログインを確かめられませんでした。もう一度ログインしてください。");
+  if (code === "sk/of8-upstream") return t("SK Hub IDのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
   if (code === "sk/of8-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
-  if (code === "sk/of8-in-use") return t("その ID とパスワードのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
-  if (code === "sk/of8-already-linked") return t("このアカウントには、別の ID とパスワードのアカウントがつながっています。先に ID とパスワードを外してください。");
-  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている ID とパスワードのアカウントで、もう一度ログインしてください。");
-  if (code === "sk/of8-unknown-account") return t("ID とパスワードのアカウントを確かめられませんでした。");
+  if (code === "sk/of8-in-use") return t("その SK Hub IDのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
+  if (code === "sk/of8-already-linked") return t("このアカウントには、別の SK Hub IDのアカウントがつながっています。先に SK Hub IDを外してください。");
+  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている SK Hub IDのアカウントで、もう一度ログインしてください。");
+  if (code === "sk/of8-unknown-account") return t("SK Hub IDのアカウントを確かめられませんでした。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   if (code === "TypeError" || err instanceof TypeError) return t("通信できませんでした。インターネットの接続を確認してください。");
   return t("うまくいきませんでした（{code}）", { code: code || err?.message || err });
@@ -430,7 +430,7 @@ function checkOf8Link(user) {
       if (r.valid || current.user !== user) return;
       await loadExternalLogins(user);
       renderLogins(user);
-      message(t("ID とパスワードの連携が切れました。「サインインとセキュリティ」の ID とパスワードの「つなぐ」から、もう一度つないでください。"));
+      message(t("SK Hub IDの連携が切れました。「サインインとセキュリティ」の SK Hub IDの「つなぐ」から、もう一度つないでください。"));
     } catch (err) {
       // 通信できなかったときは、次の確認で
     }
@@ -955,7 +955,7 @@ $("[data-acct-sync]").addEventListener("click", async (e) => {
 // ---------- サービス（接続しているものだけ出す） ----------
 
 // サービスごとの文言（接続の確認・接続の解除）
-const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", search3958: t("Search3958 のアプリ") };
+const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", saetab: t("SaeTab 7"), girog: t("記録メモ"), zhisight: t("ZhiSight 統計"), zhiboxsummary: t("Zhibox 要約") };
 const SERVICE_TEXT = {
   yfilter: {
     lead: t("このアカウントを管理コンソールに接続すると、端末の設定をまとめて管理できるようになります。"),
@@ -1006,18 +1006,22 @@ const SERVICE_TEXT = {
     disconnect: t("解除すると、新しくクラスに参加したり、提出したりできなくなります。参加しているクラスと提出した答えは、そのまま残ります。"),
     wipe: t("参加しているクラスから抜けて、クラスの一覧も削除する"),
     wipeNote: t("元に戻せません。提出した答えは、先生のクラスに残ります")
-  },
-  search3958: {
-    lead: t("このアカウントを Search3958 のアプリ（ニュータブ・YanLang など）に接続すると、アプリに SK Hub Systems アカウントでログインして、設定や保存したデータをこのアカウントで使えるようになります。"),
-    usesTitle: t("Search3958 のアプリが使う情報"),
+  }
+};
+// Search3958 のアプリ（アプリごとに接続する）。文面は共通で、アプリの名前だけ入れる
+for (const key of RP_SERVICE_KEYS) {
+  const name = SERVICE_NAMES[key];
+  SERVICE_TEXT[key] = {
+    lead: t("このアカウントを {name} に接続すると、{name} に SK Hub Systems アカウントでログインできるようになります。", { name }),
+    usesTitle: t("{name} が使う情報", { name }),
     uses: [t("アカウントの ID と表示名（アプリの中でのあなたの名前として使います）"), t("アプリで保存する設定やデータを、このアカウントに結びつけます")],
     note: t("Search3958 のアプリは、SK Hub Systems とは別の運営（Search3958）のサービスです。接続は、アカウントのページの「サービス」からいつでも解除できます。"),
     termsName: t("Search3958 の利用規約・個人情報政策"),
-    disconnect: t("解除すると、Search3958 のアプリは、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。"),
+    disconnect: t("解除すると、{name} は、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。", { name }),
     wipe: "",
     wipeNote: ""
-  }
-};
+  };
+}
 
 function fillConnect(key) {
   const s = SERVICES[key];

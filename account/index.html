@@ -112,17 +112,17 @@
           </button>
           <!-- 0F8（Search3958 の 0F8 アカウント）。/assets/hub/account.js の OF8_LOGIN が true のときだけ出す。ログインも新規登録も、このボタンから -->
           <button class="acct-google acct-0f8" type="button" data-acct-signin="of8" hidden>
-            <img height="24px" width="24px" src="https://search3958.github.io/project/logos/3958logo_main.svg">
-            <span data-acct-for="login">ID とパスワードでログイン</span><span data-acct-for="signup">ID とパスワードで登録</span>
+            <img height="24px" width="24px" src="/assets/logo.svg" alt="">
+            <span data-acct-for="login">SK Hub IDでログイン</span><span data-acct-for="signup">SK Hub IDで登録</span>
           </button>
           </div>
-          <p class="acct-center-note" data-acct-of8-note hidden>「ID とパスワード」は、Search3958 のアカウントと同じものです。パスワードを忘れると、再設定できません。</p>
+          <p class="acct-center-note" data-acct-of8-note hidden>「SK Hub ID」は、Search3958 のアカウントと同じものです。パスワードを忘れると、再設定できません。</p>
           <!-- 同じメールアドレスで、別の方法のアカウントがあるとき -->
           <div class="acct-link-box" data-acct-link hidden>
             <p data-acct-link-text data-i18n-skip></p>
             <div class="acct-signins" data-acct-link-buttons data-i18n-skip></div>
           </div>
-          <p class="acct-regional-note" data-acct-regional-note hidden>LINE・Kakao・パスキー・ID とパスワードでのログインは、<a href="https://sk-hub.jp/account/" data-acct-regional-link>sk-hub.jp</a> で行ってください。</p>
+          <p class="acct-regional-note" data-acct-regional-note hidden>LINE・Kakao・パスキー・SK Hub IDでのログインは、<a href="https://sk-hub.jp/account/" data-acct-regional-link>sk-hub.jp</a> で行ってください。</p>
           <p class="acct-msg" data-acct-msg role="alert"></p>
           <p class="acct-center-note" data-acct-signin-note>Google か GitHub のアカウントでログインします。はじめての方も、このボタンからアカウントを作成できます。</p>
           <!-- もう一方への切り替え -->
@@ -402,14 +402,44 @@
                     <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="study">接続を解除</button>
                   </span>
                 </div>
-                <div class="acct-tile acct-tile--app is-static" data-acct-service="search3958" hidden>
-                  <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
-                  <span class="acct-tile-title">Search3958 のアプリ</span>
-                  <span class="acct-tile-value">ニュータブ・YanLang などで、このアカウントでログインできます。</span>
-                  <span class="acct-tile-note" data-acct-connected-at="search3958"></span>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="saetab" hidden>
+                  <img src="/assets/search3958/saetab.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SaeTab 7</span>
+                  <span class="acct-tile-value">ニュータブの設定を、端末のあいだで同期できます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="saetab"></span>
                   <span class="acct-tile-actions">
-                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/" target="_blank" rel="noopener">開く</a>
-                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="search3958">接続を解除</button>
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/newtab/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="saetab">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="girog" hidden>
+                  <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">記録メモ</span>
+                  <span class="acct-tile-value">記録メモを、アカウントに保存して端末のあいだで同期できます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="girog"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/tools/girog/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="girog">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="zhisight" hidden>
+                  <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">ZhiSight 統計</span>
+                  <span class="acct-tile-value">アプリの一覧を、アカウントに保存して端末のあいだで同期できます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="zhisight"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/namu/zhibox/sight/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="zhisight">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="zhiboxsummary" hidden>
+                  <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Zhibox 要約</span>
+                  <span class="acct-tile-value">このアカウントでログインして、要約を使えます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="zhiboxsummary"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/namu/zhibox/summary/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="zhiboxsummary">接続を解除</button>
                   </span>
                 </div>
               </div>
@@ -441,10 +471,28 @@
                   <span class="acct-tile-value">Todo・Memo などを、暗号化して端末のあいだで同期できます（任意）。</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
-                <a class="acct-tile acct-tile--app" href="/account/?connect=search3958" data-acct-available="search3958" hidden>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=saetab" data-acct-available="saetab" hidden>
+                  <img src="/assets/search3958/saetab.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SaeTab 7</span>
+                  <span class="acct-tile-value">ニュータブの設定を、端末のあいだで同期できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=girog" data-acct-available="girog" hidden>
                   <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
-                  <span class="acct-tile-title">Search3958 のアプリ</span>
-                  <span class="acct-tile-value">ニュータブ・YanLang などを、このアカウントでログインして使えます。</span>
+                  <span class="acct-tile-title">記録メモ</span>
+                  <span class="acct-tile-value">記録メモを、アカウントに保存して端末のあいだで同期できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=zhisight" data-acct-available="zhisight" hidden>
+                  <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">ZhiSight 統計</span>
+                  <span class="acct-tile-value">アプリの一覧を、アカウントに保存して端末のあいだで同期できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=zhiboxsummary" data-acct-available="zhiboxsummary" hidden>
+                  <img src="https://search3958.github.io/project/logos/3958logo_main.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Zhibox 要約</span>
+                  <span class="acct-tile-value">このアカウントでログインして、要約を使えます。</span>
                   <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
                 <div class="acct-tile acct-tile--app is-static is-soon">

@@ -124,12 +124,17 @@ export const SERVICES = {
   toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms" },
   // SK Study のデータ: 参加しているクラスの一覧 accounts/{UID}/studyClasses/{cid}。クラス・課題・提出は studyClasses/{cid}/…（study/cloud.js）
   study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
-  // Search3958 のアプリ（ニュータブ・YanLang など）。別のサイト（search3958.github.io）が、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）
-  search3958: { name: "Search3958 のアプリ", url: "https://search3958.github.io/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/" }
+  // Search3958 のアプリ。別のサイト（search3958.github.io）のアプリが、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）。アプリごとに接続する（rp: true）
+  saetab: { name: "SaeTab 7", url: "https://search3958.github.io/newtab/", icon: "/assets/search3958/saetab.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  girog: { name: "記録メモ", url: "https://search3958.github.io/tools/girog/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/project/logos/3958logo_main.svg", terms: "https://search3958.github.io/policies/", rp: true }
 };
 
 // アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
 export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
+// 上のうち、外部のサイトのアプリ（?rp=…&connect=<key> のポップアップで接続を確かめる）
+export const RP_SERVICE_KEYS = Object.keys(SERVICES).filter((key) => SERVICES[key].rp);
 
 export function isConnected(account, key) {
   return !!(account && account.services && account.services[key]);
@@ -212,7 +217,7 @@ export const LOGIN_PROVIDERS = {
   line: { id: "line", name: "LINE", security: "https://account.line.me/", external: true },
   kakao: { id: "kakao", name: "Kakao", security: "https://accounts.kakao.com/weblogin/account/info", external: true },
   passkey: { id: "passkey", name: "パスキー", security: "", external: true, passkey: true },
-  of8: { id: "of8", name: "ID とパスワード", security: "https://search3958.github.io/accounts/index.html", external: true, of8: true } // 中身は Search3958 の 0F8 アカウント。表では「ID とパスワード」と呼ぶ
+  of8: { id: "of8", name: "SK Hub ID", security: "https://search3958.github.io/accounts/index.html", external: true, of8: true } // 中身は Search3958 の 0F8 アカウント。表では「SK Hub ID」と呼ぶ
 };
 const LOGIN_FLAGS = { github: GITHUB_LOGIN, microsoft: MICROSOFT_LOGIN, line: LINE_LOGIN, kakao: KAKAO_LOGIN, passkey: PASSKEY_LOGIN, of8: OF8_LOGIN };
 // パスキーは、ブラウザが対応しているときだけ
