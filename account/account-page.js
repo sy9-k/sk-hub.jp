@@ -1477,7 +1477,7 @@ async function deleteConsoleData(uid) {
 
 // ヘッダーのメニューの「ログアウト」（/account/?signout=1）
 if (new URLSearchParams(location.search).has("signout")) {
-  history.replaceState(null, "", I18N.path("/account/"));
+  history.replaceState(null, "", location.hostname === "account.sk-hub.jp" ? "/" : I18N.path("/account/")); // account.sk-hub.jp では / がアカウントのページ（/account/ だと二重になる）
   // sk-hub.jp から ?signout=1&next=… で来たとき（ログイン引き継ぎ）は、ログアウトしたあと next に戻す（next は safeNext が許可したものだけ）
   const back = next;
   signOutAccount().finally(() => { if (back && /^https:/.test(back)) { location.replace(back); return; } watchAccount(render); });

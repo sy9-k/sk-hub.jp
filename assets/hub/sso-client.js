@@ -15,8 +15,11 @@ const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは
 let frame = null;
 
 // 引き継ぎを受ける側（sk-hub.jp）か。account.sk-hub.jp 自身と、手元（localhost）は受けない
+// ログアウトを始めたあとは止める（account のログアウトが終わる前に、引き継ぎで入り直さないように）
+let paused = false;
+export function ssoPause() { paused = true; }
 export function ssoActive() {
-  return SSO_ENABLED && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
+  return SSO_ENABLED && !paused && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
 }
 
 // account.sk-hub.jp の sso.html に聞く。答え（null・オブジェクトなど）か、確かめられなかったとき（iframe が開けない・時間切れ）は undefined

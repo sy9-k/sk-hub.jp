@@ -547,11 +547,15 @@ export async function unlinkLogin(user, key) {
 const TOOLBOX_SYNC_KEY = "sk_toolbox_sync";
 
 export async function signOutAccount() {
+  // 引き継ぎが有効なサイトか（止める前に確かめる）。ログアウトを始めたら、account のログアウトが終わるまで、引き継ぎの同期は止める
+  //   （止めないと、手元のセッションを消した直後に currentUser() などが呼ばれて、まだログイン中の account から入り直してしまう）
+  const viaAccount = ssoActive();
+  if (viaAccount) ssoPause();
   clearHint();
   try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
   await signOut(auth);
   // ログイン引き継ぎが有効なサイトでは、account.sk-hub.jp のログインも消してから戻ってくる（そうしないと、次に開いたときに引き継ぎで戻ってしまう）
-  if (ssoActive()) {
+  if (viaAccount) {
     location.assign(`${SSO_ORIGIN}/?signout=1&next=${encodeURIComponent(location.href)}`);
     return new Promise(() => {});
   }
@@ -750,7 +754,7 @@ export function watchAccount(callback) {
 // 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
 //   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
 //   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
-import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive, ssoAsk } from "/assets/hub/sso-client.js";
+import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive, ssoAsk, ssoPause } from "/assets/hub/sso-client.js";
 // 切り替え（SSO_ENABLED）・許可するサイトの一覧・account.sk-hub.jp への問い合わせは、Firebase を読み込まない assets/hub/sso-client.js にある
 export { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive };
 const SSO_API = "https://sso.sk-hub.jp";
