@@ -5,7 +5,7 @@
 ## 1. 目的と前提
 
 - **目的**: Google のアカウント（accounts.google.com）と Google ドキュメントの関係にする。`account.sk-hub.jp` がアカウントのページとログインの本拠地で、**ほかのプロダクト（sk-hub.jp/study/ など）を開くと、最初からログイン済み**。ログイン・ログアウトも、どこでしても全部に届く。
-- 0F8（Sentaro さんのアカウント）の統合は、この仕組みの**あと**（9 章）。先に account 側に「本物のログイン」を集めておけば、0F8 もそこに足すだけで全プロダクトに届く。
+- 0F8（Sentaro さんのアカウント）の統合は、**Search3958 のページが SK アカウントでログインする形**（9 章）。sk-hub.jp 側の引き継ぎ（3 章）のあとに、cross-site 用のポップアップ＋コードの形で足す。
 - **Firebase のセッションはオリジンごと**（IndexedDB）。account.sk-hub.jp でログインしても、sk-hub.jp には見えない。Google は `.google.com` の共有 cookie で解くが、こちらは Firebase なので、**カスタムトークンで同じ UID のセッションを sk-hub.jp 側にも作る**。
 - account.sk-hub.jp と sk-hub.jp は**同じサイト**（registrable domain が同じ）。iframe の中でも保存場所が分けられない（ストレージのパーティションの対象外）。いまの `assets/hub/bridge.html`（support / office が使っている）と同じ前提。
 
@@ -107,10 +107,59 @@ URL にトークンやコードは載せない（戻るだけ）。`safeNext` �
 - やるのは、**RP にセッションがあって、account にはない**ときだけ（`skhub_sso` が付いていない＝引き継ぎ由来ではない）。1 回済んだら `skhub_sso = "1"` にして、以後は 3.1 の向き。
 - 元のログイン方法（Google・GitHub など）の情報は、カスタムトークンでは account 側のセッションに入らない（`providerData` が空）。account のページの「サインインとセキュリティ」には出ないので、**引き継ぎで入った人には、account のページで「もう一度ログインして」と促す**（最初に account のページを開いたとき）。これを避けたければ、移行は「もう一度ログインしてもらう」に割り切る（人数が少ないうちは、こちらが単純）。
 
-## 9. 0F8 の統合（この設計のあと）
+## 9. 0F8（Search3958）の統合 ＝ Search3958 のページに「SK アカウントでログイン」を入れる
 
-- 0F8 のログイン（ポップアップ・`/frameworks/client-service.js`・`api.sk-hub.jp` の `of8.js`）は、**account のページに集める**（すでに `OF8_LOGIN` がある）。account にログインできれば、RP へは 3.1 で届く。
-- **決めることが残る**: ① 0F8 の人と SK のアカウントの UID の対応（0F8 のアカウントだけの人は SK アカウントを新しく作るか／同じメールで自動でつなぐか）、② 0F8 側のサービス（Sentaro さんのサイト）が SK アカウントを使うのか、SK が 0F8 を使うのか（向き）、③ 規約・個人情報（Sentaro さんとの取り決め）、④ 0F8 の既存のセッションの扱い。**Sentaro さんと決めてから**設計する。
+**向きは決まり**: 0F8 のアカウントを SK に取り込むのではなく、**Search3958 のページが SK アカウントを使う**（Sentaro さんの了承は済み）。Search3958 のページの中に SK のログインを入れる形で、Search3958 は「RP」の 1 つになる。
+
+### 9.1 sk-hub.jp の RP と何がちがうか
+
+Search3958 は `search3958.github.io`（GitHub Pages）で、**sk-hub.jp とは別のサイト（cross-site）**。3 章の iframe での静かな引き継ぎは、ブラウザが別サイトの iframe の保存場所を分けるので（Safari・Firefox・Chrome のサードパーティ保存の制限）、**使えない**。代わりに、Google・LINE・GitHub の「〇〇でログイン」と同じ、**ポップアップ＋コードの形**にする。
+
+```
+search3958.github.io のページ →「SK アカウントでログイン」
+  1. SDK（sk-login.js）が、ポップアップで https://account.sk-hub.jp/authorize?origin=https://search3958.github.io&state=… を開く
+  2. account でログイン（すでにログイン済みなら、確認だけ。account のページそのまま）
+  3. account が api に POST /sso/code（Bearer ID トークン、returnTo = 呼び出し元のオリジン）→ 1 回だけのコード
+  4. ポップアップが window.opener.postMessage({ sk:"sso-code", code, state }, 呼び出し元のオリジン) して閉じる
+  5. SDK が api に POST /sso/token { code } → { uid, name, picture, idToken相当のセッション }（下の 9.2）
+  6. Search3958 のページは、そのセッションを自分のオリジンに保存して「ログイン済み」にする
+```
+
+- ポップアップがブロックされる環境（アプリ内ブラウザなど）は、`account.sk-hub.jp/authorize?…&mode=redirect` で全画面に移し、`#sk-auth=<コード>` で戻す（3.4 と同じ）。
+- **SDK は、いまの 0F8 の SDK（`client-service.js`）と同じ形にする**。Search3958 のページは、その SDK の読み込み先と呼び方を変えるだけで済み、Search3958 の各ページを大きく直さなくてよい。
+
+### 9.2 Search3958 のページが受け取るもの
+
+Search3958 は Firebase を使っていない（0F8 の独自のアカウント）ので、カスタムトークンではなく、**api が署名した短い寿命のトークン**を渡す。
+
+- `POST /sso/token { code, origin }` → `{ uid, name, picture, token, expiresAt }`。`token` は sk-api が署名する JWT（`iss: api.sk-hub.jp`、`aud: 呼び出し元のオリジン`、`sub: SK の UID`、有効 1 時間）。
+- Search3958 の側で必要なら、**検証用の口**（`GET /sso/verify`、または JWKS）を sk-api が公開する。0F8 のサーバー側（Sentaro さんの Worker）が、これまで 0F8 のトークンを見ていた場所で、SK のトークンを見るようにする。
+- 更新は、期限が切れる前に `POST /sso/refresh`（SK の ID トークンではなく、Search3958 に保存した更新用のコード）か、もう一度ポップアップ。**ここは、Search3958 のページが何日ログインを保つ必要があるか**で決める。
+- 保存場所は `search3958.github.io` の localStorage（同じサイトのページ同士で共有される）。Search3958 のページ同士のログインは、いまの 0F8 と同じように続く。
+
+### 9.3 0F8 のいまのアカウントをどうするか（決めること）
+
+- **0F8 のアカウントだけで使っている人**（SK アカウントがない）は、SK アカウントを新しく作る必要がある。同じメールアドレスの SK アカウントがあれば、**つなぐ**か、**新規に作る**か。つなぐ場合は、`api.sk-hub.jp` に残っている 0F8 のログイン（`of8` の連携）を使って、**0F8 でログイン → SK アカウントに移行**できる（いまの `OF8_LOGIN` が、そのまま移行の入口になる）。
+- 0F8 で作った人のデータ（0F8 の側にだけあるもの）を、SK の UID に結びつけるか。結びつけるなら、**対応表（0F8 の ID → SK の UID）**が要る。
+- 0F8 のサーバー側（Sentaro さんの Worker）の変更範囲と、いつ 0F8 のログインを止めるか（併用の期間）。
+- 規約・個人情報の取り扱い（SK Hub Systems アカウント規約に一本化する）。
+- この 4 つは、Sentaro さんと決める。決まるまでは、**0F8 ログインを account のページに残したまま**（今のまま）にして、壊さない。
+
+### 9.4 sk-api に足すもの（9 章ぶん）
+
+| 口 | 中身 |
+|---|---|
+| `POST /sso/code` | 4 章と同じ。`returnTo`（ポップアップの呼び出し元）のオリジンを**許可リスト**（`https://search3958.github.io` と、Search3958 の他のドメイン）で照合 |
+| `POST /sso/token` | コード → Search3958 用の署名つきトークン。コードは 1 回だけ・60 秒・オリジンに結びつけ |
+| `GET /sso/verify`（または JWKS） | Search3958 のサーバー側が、トークンを確かめる |
+| `POST /sso/refresh`（任意） | 9.2 の更新 |
+
+### 9.5 account 側（このリポジトリ）に足すもの
+
+- `account/authorize/`（新規ページ）: ポップアップの中身。ログインしていなければログインを出し、ログイン済みなら「Search3958 にログインしますか？（名前・メールアドレスを渡します）」を出して、同意したらコードを返す。**同意の画面は必須**（どのサービスに何を渡すかを本人が確かめる。OAuth の同意画面と同じ）。
+- `assets/hub/sk-login.js`（SDK。Search3958 のページが読み込む）: ポップアップを開き、コードを受け取り、`/sso/token` を呼ぶ。
+- 許可するオリジンの一覧（`SSO_RP_ORIGINS`）は 1 か所に集める（sk-api と account 側で同じ一覧）。
+- Search3958 の各ページの修正（0F8 の SDK 呼び出しを SK の SDK に）は、**Search3958 のリポジトリ（`search3958.github.io`）**での作業。
 
 ## 10. 確かめること
 
@@ -129,4 +178,5 @@ URL にトークンやコードは載せない（戻るだけ）。`safeNext` �
 | `/sso/exchange`・`/sso/code`・CORS | sk-api（別のセッション） | 小 |
 | `sso.html`・`account.js`・`safeNext`・リンクの付け替え・Worker のヘッダー | このリポジトリ | 中（`account.js` は 1,000 行近いので、差分は小さく） |
 | Firebase の承認済みドメイン・LINE・Kakao・パスキー | あなた（コンソール） | 小 |
-| 移行（8 章）・0F8（9 章） | 方針が決まってから | — |
+| 0F8（9 章: authorize ページ・SDK・sk-api の口・Search3958 のページの修正） | 3 章のあと。9.3 を Sentaro さんと決めてから | 中〜大（Search3958 のリポジトリの作業を含む） |
+| 移行（8 章） | 方針が決まってから | — |
