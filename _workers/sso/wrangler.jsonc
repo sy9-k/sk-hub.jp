@@ -13,7 +13,7 @@
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
     "FIREBASE_PROJECT": "y-filter-systems",
     // サービスアカウント（Firebase コンソール → プロジェクトの設定 → サービスアカウント）のメールアドレス。鍵（private_key）はシークレット SA_PRIVATE_KEY
-    "SA_EMAIL": "firebase-adminsdk-REPLACE@y-filter-systems.iam.gserviceaccount.com"
+    "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com"
   },
   // IP ごとの回数制限（1 分に 30 回）
   "ratelimits": [
