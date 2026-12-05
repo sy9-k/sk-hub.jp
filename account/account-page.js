@@ -1460,7 +1460,9 @@ async function deleteConsoleData(uid) {
 // ヘッダーのメニューの「ログアウト」（/account/?signout=1）
 if (new URLSearchParams(location.search).has("signout")) {
   history.replaceState(null, "", I18N.path("/account/"));
-  signOutAccount().finally(() => watchAccount(render));
+  // sk-hub.jp から ?signout=1&next=… で来たとき（ログイン引き継ぎ）は、ログアウトしたあと next に戻す（next は safeNext が許可したものだけ）
+  const back = next;
+  signOutAccount().finally(() => { if (back && /^https:/.test(back)) { location.replace(back); return; } watchAccount(render); });
 } else {
   watchAccount(render);
 }
