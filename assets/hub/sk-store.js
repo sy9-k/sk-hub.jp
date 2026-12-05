@@ -41,3 +41,17 @@ export function skStore(appId) {
   return createStore(appId, { user: () => auth.currentUser, backend: firestoreBackend(getFirestore(app)), login: () => skLogin({ service: appId }), logout: skLogout, ready: () => auth.authStateReady() });
 }
 export { skOnUser };
+
+// 0F8 の OF8Account と同じ形で呼べるもの（login() と accountInfo() が { account } を返す）。0F8 から差し替えるアプリ向け
+export function of8Compat(appId) {
+  const store = skStore(appId);
+  const info = async () => {
+    const i = await store.accountInfo();
+    return { account: i ? { id: i.id, name: i.name || i.email, photoURL: i.photoURL } : null };
+  };
+  return Object.assign(Object.create(store), {
+    login: async () => { await store.login(); return info(); },
+    accountInfo: info,
+    getAccountInfo: info
+  });
+}
