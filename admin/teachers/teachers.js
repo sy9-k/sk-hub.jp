@@ -82,11 +82,33 @@ async function load() {
     rm.addEventListener("click", () => busy(rm, () => revokeAdmin(d.id, a)));
     aList.append(listItem({ iconName: "admin_panel_settings", title: a.name, sub: `${fmtDateTime(a.createdAt)} に参加 ・ UID ${d.id}`, end: [rm] }));
   }
+  const openSheet = async (kind, items) => {
+    // 管理サイト（admin.sk-hub.jp）には /study/ が無い（Worker が中継するのは /admin/ と SHARED だけ）ので、公開のサイトから読む（CORS は * で許可されている）
+    const { openInviteSheet } = await import("https://sk-hub.jp/study/invite-pdf.js");
+    if (!openInviteSheet({ kind, items })) toast("案内を開けませんでした。ポップアップを許可してください");
+  };
   const sheet = async (list) => {
     if (!list.length) { toast("コード待ちの総合管理者がいません"); return; }
-    const { openInviteSheet } = await import("/study/invite-pdf.js");
-    if (!openInviteSheet({ kind: "admin", orgName: "SK Study の総合管理者", items: list.map((c) => ({ name: c.name, code: c.code })) })) toast("案内を開けませんでした。ポップアップを許可してください");
+    await openSheet("admin", list.map((c) => ({ name: c.name, code: c.code, org: "SK Study の総合管理者" })));
   };
+  // 学校の先生（総合管理者が学校ごとに作ったコード）。コード待ちのものから案内 PDF を出せる
+  const teacherCodes = codes.docs.map((d) => ({ code: d.id, ...d.data() })).filter((c) => c.role === "teacher" && !c.claimedBy)
+    .sort((a, b) => String(a.schoolName || "").localeCompare(String(b.schoolName || ""), "ja") || (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  const teacherSheet = async (list) => {
+    if (!list.length) { toast("コード待ちの先生がいません"); return; }
+    await openSheet("teacher", list.map((c) => ({ name: c.name, code: c.code, org: c.schoolName || "" })));
+  };
+  const tcList = el("ul", "ad-list");
+  if (!teacherCodes.length) tcList.append(empty("コード待ちの先生はいません。", "school"));
+  for (const c of teacherCodes) {
+    const copy = button("コピー", { kind: "text-btn", iconName: "content_copy", small: true });
+    copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(c.code); toast("コピーしました"); } catch (e) { toast("コピーできませんでした"); } });
+    const pdf = button("案内 PDF", { kind: "text-btn", iconName: "picture_as_pdf", small: true });
+    pdf.addEventListener("click", () => teacherSheet([c]));
+    tcList.append(listItem({ iconName: "key", title: c.name, sub: `${c.schoolName || "（学校不明）"} ・ コード ${c.code} ・ ${fmtDateTime(c.createdAt)} に作成 ・ まだ使われていません`, end: [badge("コード待ち", "warn"), copy, pdf] }));
+  }
+  const allTeacherSheet = button("案内 PDF（コード待ちの全員）", { kind: "text-btn", iconName: "picture_as_pdf" });
+  allTeacherSheet.addEventListener("click", () => teacherSheet(teacherCodes));
   const allSheet = button("案内 PDF（コード待ちの全員）", { kind: "text-btn", iconName: "picture_as_pdf" });
   allSheet.addEventListener("click", () => sheet(adminCodes));
   const issue = button("総合管理者のコードを作る", { iconName: "add" });
@@ -96,6 +118,9 @@ async function load() {
     card("admin_panel_settings", `総合管理者（${admins.size}）`,
       note("総合管理者は、学校を作り、先生にコードを配れます。自分の学校のクラスの生徒・提出も見られます。ここで名前ごとにコードを作って渡してください（コードは 1 回だけ使えます）。"),
       issue, allSheet, aList),
+    card("school", `学校の先生のコード（コード待ち ${teacherCodes.length}）`,
+      note("総合管理者が学校ごとに作った、先生のコードです。コード待ちの先生に渡す案内 PDF を、ここから出せます（学校の名前が入ります）。"),
+      allTeacherSheet, tcList),
     card("how_to_reg", `申し込み（確認待ち ${pending.length}）`,
       note("指導者は、自分のクラスの生徒の名前・答え・点数・試験の記録を見られます。所属や使い方を確かめてから承認してください。"),
       appList),
