@@ -207,7 +207,7 @@ export const LOGIN_PROVIDERS = {
   line: { id: "line", name: "LINE", security: "https://account.line.me/", external: true },
   kakao: { id: "kakao", name: "Kakao", security: "https://accounts.kakao.com/weblogin/account/info", external: true },
   passkey: { id: "passkey", name: "パスキー", security: "", external: true, passkey: true },
-  of8: { id: "of8", name: "ID とパスワード", security: "", external: true, of8: true } // 中身は Search3958 の 0F8 アカウント。表では「ID とパスワード」と呼ぶ
+  of8: { id: "of8", name: "SK Hub ID", security: "", external: true, of8: true } // 中身は Search3958 の 0F8 アカウント。表では「SK Hub ID」と呼ぶ
 };
 const LOGIN_FLAGS = { github: GITHUB_LOGIN, microsoft: MICROSOFT_LOGIN, line: LINE_LOGIN, kakao: KAKAO_LOGIN, passkey: PASSKEY_LOGIN, of8: OF8_LOGIN };
 // パスキーは、ブラウザが対応しているときだけ

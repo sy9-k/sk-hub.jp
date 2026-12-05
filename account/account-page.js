@@ -90,15 +90,15 @@ const errText = (err) => {
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-not-ready") return t("ID とパスワードのログインの準備がまだです。少し待ってから、もう一度お試しください。");
-  if (code === "sk/of8-failed") return t("ID とパスワードのログインを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-invalid") return t("ID とパスワードのログインを確かめられませんでした。もう一度ログインしてください。");
-  if (code === "sk/of8-upstream") return t("ID とパスワードのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
+  if (code === "sk/of8-not-ready") return t("SK Hub ID のログインの準備がまだです。少し待ってから、もう一度お試しください。");
+  if (code === "sk/of8-failed") return t("SK Hub ID のログインを確かめられませんでした。もう一度お試しください。");
+  if (code === "sk/of8-invalid") return t("SK Hub ID のログインを確かめられませんでした。もう一度ログインしてください。");
+  if (code === "sk/of8-upstream") return t("SK Hub ID のログインに接続できませんでした。時間をおいて、もう一度お試しください。");
   if (code === "sk/of8-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
-  if (code === "sk/of8-in-use") return t("その ID とパスワードのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
-  if (code === "sk/of8-already-linked") return t("このアカウントには、別の ID とパスワードのアカウントがつながっています。先に ID とパスワードを外してください。");
-  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている ID とパスワードのアカウントで、もう一度ログインしてください。");
-  if (code === "sk/of8-unknown-account") return t("ID とパスワードのアカウントを確かめられませんでした。");
+  if (code === "sk/of8-in-use") return t("その SK Hub ID のアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
+  if (code === "sk/of8-already-linked") return t("このアカウントには、別の SK Hub ID のアカウントがつながっています。先に SK Hub ID を外してください。");
+  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている SK Hub ID のアカウントで、もう一度ログインしてください。");
+  if (code === "sk/of8-unknown-account") return t("SK Hub ID のアカウントを確かめられませんでした。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   if (code === "TypeError" || err instanceof TypeError) return t("通信できませんでした。インターネットの接続を確認してください。");
   return t("うまくいきませんでした（{code}）", { code: code || err?.message || err });
@@ -404,7 +404,7 @@ function checkOf8Link(user) {
       if (r.valid || current.user !== user) return;
       await loadExternalLogins(user);
       renderLogins(user);
-      message(t("ID とパスワードの連携が切れました。「サインインとセキュリティ」の ID とパスワードの「つなぐ」から、もう一度つないでください。"));
+      message(t("SK Hub ID の連携が切れました。「サインインとセキュリティ」の SK Hub ID の「つなぐ」から、もう一度つないでください。"));
     } catch (err) {
       // 通信できなかったときは、次の確認で
     }
