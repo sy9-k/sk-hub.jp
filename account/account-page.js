@@ -73,7 +73,7 @@ if (rpOrigin) connectKey = RP_SERVICE_KEYS.includes(rpQuery.get("connect") || ""
 async function finishRp(user) {
   $("[data-acct-next]").textContent = t("ログインしました。Search3958 に戻ります…");
   $("[data-acct-next]").hidden = false;
-  const token = await requestRpGrant(user, rpOrigin);
+  const token = await requestRpGrant(user, rpOrigin, connectKey);
   window.opener.postMessage({ sk: "rp-grant", state: rpState, token }, rpOrigin);
   setTimeout(() => window.close(), 150);
 }

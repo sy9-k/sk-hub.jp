@@ -820,11 +820,11 @@ async function ssoSyncRun() {
 }
 function coded(code, message) { const e = new Error(message); e.code = code; return e; }
 // 外部のサイト用: ログイン中のアカウントのカスタムトークンを、sso Worker からもらう（rp は RP_GRANT_ORIGINS のどれか）
-export async function requestRpGrant(user, rp) {
+export async function requestRpGrant(user, rp, service = "") {
   if (!RP_GRANT_ORIGINS.includes(rp)) throw coded("sk/rp-invalid", "rp");
   const token = await user.getIdToken();
   let reply;
-  try { reply = await fetch(SSO_API + "/grant", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ rp }) }); }
+  try { reply = await fetch(SSO_API + "/grant", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(service ? { rp, service } : { rp }) }); }
   catch (e) { throw coded("sk/rp-failed", "network"); }
   const res = await reply.json().catch(() => ({}));
   if (!reply.ok || !res.token) throw coded("sk/rp-failed", res.error || String(reply.status));

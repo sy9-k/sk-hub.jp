@@ -22,6 +22,7 @@
 
 const ALLOWED_ORIGINS = ["https://sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
 const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
+const RP_SERVICES = ["saetab", "girog", "zhisight", "zhiboxsummary"]; // service を付けて /grant するときの、連携の確認ができるアプリ。account.js の RP_SERVICE_KEYS と同じにする
 const RP_ORIGINS = ["https://search3958.github.io"]; // /grant で渡してよいサイト。account.js の RP_GRANT_ORIGINS と同じにする
 const TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.toolkit.v1.IdentityToolkit";
 const TOKEN_LIFETIME = 3600; // カスタムトークンの寿命（秒。Firebase の上限）
@@ -97,13 +98,15 @@ async function lookup(env, idToken) {
   return user && user.localId ? { uid: user.localId, disabled: !!user.disabled } : null;
 }
 
-// accounts/{UID}（アカウントの登録）があるか
-async function accountExists(env, uid) {
+// accounts/{UID}（アカウントの登録）を読む。なければ null、あれば { services: 連携しているアプリのキーの一覧 }
+async function readAccount(env, uid) {
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/databases/(default)/documents/accounts/${encodeURIComponent(uid)}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
-  if (res.status === 404) return false;
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error("firestore-" + res.status);
-  return true;
+  const doc = await res.json().catch(() => ({}));
+  const map = doc && doc.fields && doc.fields.services && doc.fields.services.mapValue && doc.fields.services.mapValue.fields;
+  return { services: map ? Object.keys(map) : [] };
 }
 
 async function customToken(env, uid, extraClaims) {
@@ -161,13 +164,20 @@ export default {
       const user = await lookup(env, m[1]);
       if (!user) return json(401, { error: "invalid-token" }, allowed);
       if (user.disabled) return json(403, { error: "disabled" }, allowed);
-      if (!(await accountExists(env, user.uid))) return json(404, { error: "no-account" }, allowed);
+      const account = await readAccount(env, user.uid);
+      if (!account) return json(404, { error: "no-account" }, allowed);
       if (isGrant) {
         let body = null;
         try { body = await request.json(); } catch (e) { /* なければ null */ }
         const rp = body && typeof body.rp === "string" ? body.rp : "";
         if (!RP_ORIGINS.includes(rp)) return json(400, { error: "rp" }, allowed); // 完全一致だけ
-        return json(200, { token: await customToken(env, user.uid, { rp }) }, allowed);
+        // service があるときは、そのアプリと連携しているときだけ渡す（連携の確認をしていないのに、アプリにログインさせない）
+        const service = body && typeof body.service === "string" ? body.service : "";
+        if (service) {
+          if (!RP_SERVICES.includes(service)) return json(400, { error: "service" }, allowed);
+          if (!account.services.includes(service)) return json(403, { error: "not-connected" }, allowed);
+        }
+        return json(200, { token: await customToken(env, user.uid, service ? { rp, service } : { rp }) }, allowed);
       }
       return json(200, { token: await customToken(env, user.uid) }, allowed);
     } catch (e) {
