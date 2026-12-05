@@ -1,5 +1,6 @@
 // 招待と早期アクセス（/invites/）。SK Study・SK Office は、ここで招待した人（の Google アカウント）だけが開ける
 //   招待 hub_invites/{メールアドレス（小文字）} = { products: ["study", "office"], createdAt, createdBy, mailedAt? }
+//   ドメイン招待 hub_invite_domains/{ドメイン（小文字）} = { products, label, createdAt, createdBy }（学校・教育機関ごとに 1 回。そのドメインの Google アカウントは全員開ける）
 //   早期アクセス hub_waitlist/{プロダクト}__{メールアドレス} = { product, email, createdAt }（/waiting/ から登録される）
 //   権限は y-filter リポジトリの systems/firestore.rules（読み書きは開発者だけ。招待された本人は自分の分だけ読める）
 //   招待すると、招待のメールを自動で送る（/api/invite-mail。_workers/admin/src/invite-mail.js。送れたら mailedAt を入れる）
@@ -9,7 +10,7 @@ import {
 import {
   $, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDateTime, logAction, me, num, startAdmin, toMillis, toast
 } from "/shared/admin.js";
-import { INVITE_PRODUCTS, emailKey, validEmail } from "/assets/hub/invite.js";
+import { INVITE_PRODUCTS, domainKey, emailKey, validDomain, validEmail } from "/assets/hub/invite.js";
 
 const root = $("[data-page]");
 
@@ -169,6 +170,81 @@ async function loadInvites() {
   }
 }
 
+// ---------- ドメイン招待（学校・教育機関） ----------
+const domForm = el("form", "ad-form");
+const domInput = el("input", "m3-field__input");
+domInput.placeholder = "例: example-school.ed.jp";
+domInput.autocomplete = "off";
+domInput.spellcheck = false;
+const domField = el("label", "m3-field");
+domField.append(el("span", "m3-field__label", "ドメイン（@ より後ろ）"), domInput);
+const labelInput = el("input", "m3-field__input");
+labelInput.placeholder = "例: ○○中学校（自分用のメモ）";
+labelInput.autocomplete = "off";
+const labelField = el("label", "m3-field");
+labelField.append(el("span", "m3-field__label", "学校・機関の名前"), labelInput);
+const domChecks = el("div", "ad-row");
+const domBoxes = {};
+Object.entries(INVITE_PRODUCTS).forEach(([key, name]) => {
+  const label = el("label", "ad-check");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = key === "study";
+  domBoxes[key] = box;
+  label.append(box, document.createTextNode(` ${name}`));
+  domChecks.append(label);
+});
+const domBtn = button("ドメインを招待する", { kind: "m3-btn", iconName: "domain_add", type: "submit" });
+const domRow = el("div", "ad-row ad-row--end");
+domRow.append(domBtn);
+domForm.append(domField, labelField, domChecks, domRow, el("p", "ad-hint", "登録したドメインの Google アカウント（メールアドレス確認ずみ）は、1 人ずつ招待しなくても開けます。学校の Google Workspace for Education など、その学校だけが使うドメインにだけ使ってください（gmail.com などの無料メールは登録できません）。登録すると、メールは送りません。案内は学校にお願いします。"));
+domForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy(domBtn, async () => {
+    const domain = domainKey(domInput.value);
+    const products = Object.keys(domBoxes).filter((k) => domBoxes[k].checked);
+    if (!validDomain(domain)) { toast("ドメインの形が違うか、無料メールのドメインなので登録できません"); domInput.focus(); return; }
+    if (!products.length) { toast("招待するプロダクトを 1 つ以上選んでください"); return; }
+    try {
+      await setDoc(doc(db, "hub_invite_domains", domain), { products, label: labelInput.value.trim().slice(0, 60), createdAt: serverTimestamp(), createdBy: me().uid });
+      logAction("invite.domain.add", domain, productNames(products));
+      toast("ドメインを招待しました");
+      domInput.value = "";
+      labelInput.value = "";
+      loadDomains();
+    } catch (err) { toast(explain(err)); }
+  });
+});
+
+const domBox = el("div");
+async function loadDomains() {
+  try {
+    const snap = await getDocs(query(collection(db, "hub_invite_domains"), limit(500)));
+    if (snap.empty) { domBox.replaceChildren(empty("招待しているドメインはありません。", "domain")); return; }
+    const rows = snap.docs
+      .slice()
+      .sort((a, b) => (toMillis(b.data().createdAt) || 0) - (toMillis(a.data().createdAt) || 0))
+      .map((d) => {
+        const x = d.data();
+        return [
+          monoCell(`@${d.id}`),
+          x.label || "-",
+          productNames(x.products),
+          x.createdAt ? fmtDateTime(x.createdAt) : "-",
+          nodeCell(
+            button("取り消す", { kind: "text-btn", iconName: "domain_disabled", onClick: async () => {
+              if (!(await confirmDialog({ title: "ドメインの招待を取り消しますか？", text: `@${d.id}。取り消すと、個別に招待していない人は、すぐに開けなくなります。`, ok: "取り消す", icon: "domain_disabled" }))) return;
+              try { await deleteDoc(d.ref); logAction("invite.domain.remove", d.id, productNames(x.products)); toast("取り消しました"); loadDomains(); } catch (err) { toast(explain(err)); }
+            } })
+          )
+        ];
+      });
+    domBox.replaceChildren(el("p", "ad-hint", `${num(snap.size)} ドメイン`), table(["ドメイン", "名前", "プロダクト", "登録した日", ""], rows));
+  } catch (err) {
+    domBox.replaceChildren(errorNote(err));
+  }
+}
+
 // ---------- 早期アクセス ----------
 const waitBox = el("div");
 async function loadWaitlist() {
@@ -219,10 +295,12 @@ async function loadWaitlist() {
 root.append(
   card("person_add", "招待する", form),
   card("mail_lock", "招待している人", inviteBox),
+  card("domain_add", "学校・教育機関をドメインで招待する", domForm),
+  card("domain", "招待しているドメイン", domBox),
   card("hourglass_top", "早期アクセス", waitBox)
 );
 
 startAdmin({
   page: "invites",
-  onReady: () => { loadInvites(); loadWaitlist(); }
+  onReady: () => { loadInvites(); loadDomains(); loadWaitlist(); }
 });
