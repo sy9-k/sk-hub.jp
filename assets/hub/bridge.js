@@ -18,8 +18,8 @@ const WRITE_IF_EMPTY = ["skhub_uuid"];
 const INVITE_PRODUCTS = ["study", "office"];
 
 // ログイン引き継ぎ（account.sk-hub.jp）: ヒントがまだないときは、account のログインにそろえてから答える（assets/hub/sso-client.js）
-async function syncHint() {
-  if (read("skhub_account")) return;
+async function syncHint(force) {
+  if (!force && read("skhub_account")) return;
   try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 今までどおり */ }
 }
 
@@ -27,6 +27,8 @@ const read = (key) => { try { return localStorage.getItem(key); } catch (e) { re
 
 async function answer(msg) {
   if (msg.op === "prefs") {
+    // ヒント（ログイン中か）を account のログインにそろえてから返す。待つのは 1.5 秒まで
+    await Promise.race([syncHint(true), new Promise((resolve) => setTimeout(resolve, 1500))]);
     const prefs = {};
     PREFS.forEach((key) => { prefs[key] = read(key); });
     return prefs;

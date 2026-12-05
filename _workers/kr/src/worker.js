@@ -271,8 +271,6 @@ function accountRedirect(request, url, env) {
 
 async function apexHost(request, url, country, env) {
   if (request.method !== "GET" && request.method !== "HEAD") return fetch(request);
-  const toAccount = accountRedirect(request, url, env);
-  if (toAccount) return toAccount;
 
   // ?site=jp … 日本のサイトを見る。30 日のあいだ、現地の地域サイトへ移すのをやめる印をつける
   if (url.searchParams.get("site") === "jp") {
@@ -286,7 +284,8 @@ async function apexHost(request, url, country, env) {
   //   トップ・読むだけのページ → 地域サイトの同じページ、その地域で出さないプロダクト → 地域サイトのトップ。
   //   アプリ（出すもの）・共通の部品は、そのまま。検索エンジンのクローラーと、日本を選んだ人（?site=jp）には何もしない
   const code = regionForCountry(country);
-  if (!code || wantsJapanese(request) || isBot(request)) return fetch(request);
+  // account.sk-hub.jp へ移すのは、地域のサイトへ移すもの（現地から開いた /account/ は、その言語の地域のサイトの /account/ のまま）より後
+  if (!code || wantsJapanese(request) || isBot(request)) return accountRedirect(request, url, env) || fetch(request);
   const r = REGIONS[code];
   const path = url.pathname;
   if (SHARED.some((re) => re.test(path))) return fetch(request);
@@ -294,7 +293,7 @@ async function apexHost(request, url, country, env) {
   if (path === "/") to = "/";
   else if (blockedRegex(r).test(path)) to = "/";
   else if (MIRROR.some((re) => re.test(path))) to = path + url.search;
-  if (!to) return fetch(request);
+  if (!to) return accountRedirect(request, url, env) || fetch(request);
   return new Response(null, {
     status: 302,
     headers: { Location: `https://${r.host}${to}`, "Cache-Control": "private, no-cache", "Vary": "Cookie" }
