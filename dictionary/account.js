@@ -286,7 +286,7 @@ function profileRow() {
   text.appendChild(el("p", "settings-item__title", p.name || t("（名前なし）")));
   text.appendChild(el("p", "settings-item__description", user.email || ""));
   row.appendChild(text);
-  row.appendChild(linkButton(t("アカウント"), "/account/"));
+  row.appendChild(linkButton(t("アカウント"), window.SKI18N ? window.SKI18N.path("/account/") : "/account/"));
   return row;
 }
 
