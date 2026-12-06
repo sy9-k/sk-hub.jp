@@ -64,3 +64,14 @@ body.press-page { background: #fff; color: #1a1a1a; }
   .release .pair, .release .comment { break-inside: avoid; }
   .release a { color: inherit; text-decoration: none; }
 }
+
+/* リリース系のページ（Newsroom・プレスリリース）のヘッダーは、透かさない（本文の文字が、ヘッダーに重なって見えないように） */
+body.press-page .site-header, body.newsroom-page .site-header {
+  background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.press-page .site-header,
+  :root:not([data-theme="light"]) body.newsroom-page .site-header { background: #0b0e13; }
+}
+:root[data-theme="dark"] body.press-page .site-header,
+:root[data-theme="dark"] body.newsroom-page .site-header { background: #0b0e13; }

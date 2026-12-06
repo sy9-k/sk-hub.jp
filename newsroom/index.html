@@ -9,7 +9,7 @@
   <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
   <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
   <title>Newsroom | SK Hub</title>
-  <meta name="description" content="SK Hub のプレスリリースと、報道関係の方へのご案内。">
+  <meta name="description" content="SK Hub のプレスリリース。">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#ffffff" data-theme-color>
   <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
@@ -17,7 +17,7 @@
   <meta property="og:site_name" content="SK">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:title" content="Newsroom | SK Hub">
-  <meta property="og:description" content="SK Hub のプレスリリースと、報道関係の方へのご案内。">
+  <meta property="og:description" content="SK Hub のプレスリリース。">
   <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -27,9 +27,10 @@
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/press/press.css">
   <link rel="stylesheet" href="/newsroom/newsroom.css">
 </head>
-<body>
+<body class="newsroom-page">
   <a class="skip" href="#main">本文へ移動</a>
   <header class="site-header">
     <a class="hd-logo" href="/" aria-label="ホーム">
@@ -52,7 +53,7 @@
       <div class="wrap">
         <span class="eyebrow">Newsroom</span>
         <h1>Newsroom</h1>
-        <p class="lead">SK Hub のプレスリリースと、報道関係の方へのご案内です。サービスの新機能や小さなお知らせは、<a href="/updates/">アップデート</a>と<a href="https://support.sk-hub.jp/?type=news">サポートのお知らせ</a>に載せています。</p>
+        <p class="lead">SK Hub のプレスリリースを掲載しています。サービスの新機能や小さなお知らせは、<a href="/updates/">アップデート</a>と<a href="https://support.sk-hub.jp/?type=news">サポートのお知らせ</a>に載せています。</p>
       </div>
     </section>
 
@@ -70,8 +71,6 @@
           </li>
         </ol>
 
-        <h2 class="news-heading">報道関係の方へ</h2>
-        <p class="news-contact">取材やお問い合わせは、<a href="/contact/">お問い合わせ</a>からお願いします。掲載しているロゴは、<a href="/brand/">SK's Brand</a>の「使うときの素材」からダウンロードできます。</p>
       </div>
     </section>
   </main>

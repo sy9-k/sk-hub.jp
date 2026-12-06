@@ -25,7 +25,7 @@ home_body, tail = rest.split("  </main>\n", 1)
 pages = [
     ("sk-hub-systems.html", "sk-hub-systems/index.html", "SK Hub Systems | SK", "Y-FILTER. の遠隔管理・ブロックリストの配信・アクセスチェックを支える、SK が運営するサーバー基盤「SK Hub Systems」。", True, True),
     # Newsroom（プレスリリースの一覧）と、リリースの本文。公開するまでは検索に載せない（indexable=False）。訳さない（NOT_TRANSLATED）
-    ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリースと、報道関係の方へのご案内。", False, False),
+    ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
@@ -78,7 +78,7 @@ PAGE_BODY = {"login.html": "account.html"}
 # ページごとに追加する <head> の中身と <body> のクラス
 EXTRA = {
     # Newsroom とプレスリリース。リリースの文字（Sentaro のロゴは Google Sans）は fonts.js で読み込む（EU などでは読み込まない）
-    "newsroom.html": ('  <link rel="stylesheet" href="/newsroom/newsroom.css">\n', None),
+    "newsroom.html": ('  <link rel="stylesheet" href="/press/press.css">\n  <link rel="stylesheet" href="/newsroom/newsroom.css">\n', "newsroom-page"),
     "press-0f8-sk-hub-id.html": (
         '  <link rel="stylesheet" href="/press/press.css">\n'
         '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap"></script>\n',
