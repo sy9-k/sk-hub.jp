@@ -182,13 +182,35 @@
   // アカウントのページ（/account/ と /account/invites/。?query・#hash 付きも）の行き先だけは、ACCOUNT_SUBDOMAIN が true のとき account.sk-hub.jp にする。
   //   アプリ内の「アカウントを管理」などのリンクは、ここを通す（/_account-sso-design.md）。ログインの引き継ぎ（SSO。assets/hub/sso-client.js の SSO_ENABLED）と同じ値にする（戻すときは、どちらも false）
   //   （account.sk-hub.jp は sk-hub.jp とログイン状態が別なので、先に向けると、ログイン中の人がログアウト状態の画面を見ることになる）
+  // ホーム画面から開いたアプリ（PWA）のときは、account.sk-hub.jp ではなく、同じ sk-hub.jp の /login/ に向ける
+  //   （iPhone の PWA では、別のホストに移ると PWA の中ではなく Safari のシートが開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  //   /login/ のページは <html data-account-home="/login/"> を持ち、そこではこのページ自身を使う
   var ACCOUNT_SUBDOMAIN = true;
+  var PWA_LOGIN = "/login/";
+  function pwaStandalone() {
+    try {
+      if (navigator.standalone === true) return true;
+      return !!(window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches);
+    } catch (e) { return false; }
+  }
   function path(url) {
-    var m = ACCOUNT_SUBDOMAIN && location.hostname === "sk-hub.jp" && /^\/account(\/invites)?\/?([?#].*)?$/.exec(url);
-    return m ? "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "") : url;
+    var m = /^\/account(\/invites)?\/?([?#].*)?$/.exec(url);
+    if (!m) return url;
+    var home = document.documentElement.getAttribute("data-account-home");
+    if (home) {
+      // /login/（PWA のログインのページ）の中: アカウントのページはこのページ。招待の状況のページはここにないので account.sk-hub.jp のまま
+      if (m[1]) return "https://account.sk-hub.jp/invites/" + (m[2] || "");
+      return home + (m[2] || "");
+    }
+    if (!ACCOUNT_SUBDOMAIN || location.hostname !== "sk-hub.jp") return url;
+    if (pwaStandalone()) {
+      if (m[1]) return "https://account.sk-hub.jp/invites/" + (m[2] || "");
+      return PWA_LOGIN + (m[2] || "");
+    }
+    return "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "");
   }
 
-  // 「ログアウト」のリンク（account.sk-hub.jp/?signout=1）を押したとき: この場所の「ログイン中らしい」表示（ヒント）を先に消し、
+  // 「ログアウト」のリンク（account.sk-hub.jp/?signout=1。PWA では /login/?signout=1）を押したとき: この場所の「ログイン中らしい」表示（ヒント）を先に消し、
   //   ログアウトしたあと、いまのページに戻ってこられるように next を付ける。Firebase のセッションは、戻ってきたページが account のログアウトに合わせて外す
   //   （assets/hub/account.js の ssoSync）。アカウントのページ自身では何もしない
   // 押した場所から、いちばん近い a[href] を探す。アカウントのボタン（assets/hub/account-button.js）のように Shadow DOM の中の
@@ -208,7 +230,12 @@
   if (ACCOUNT_SUBDOMAIN && typeof document !== "undefined" && location.hostname !== "account.sk-hub.jp") {
     document.addEventListener("click", function (e) {
       var a = linkFromEvent(e);
-      if (!a || a.href.indexOf("https://account.sk-hub.jp/?signout=1") !== 0) return;
+      if (!a) return;
+      // account.sk-hub.jp のログアウトと、PWA の /login/ のログアウトの両方を見る（/login/ のページ自身では何もしない）
+      var href = a.href || "";
+      var isSignout = href.indexOf("https://account.sk-hub.jp/?signout=1") === 0 ||
+        (!document.documentElement.getAttribute("data-account-home") && href.indexOf(location.origin + PWA_LOGIN + "?signout=1") === 0);
+      if (!isSignout) return;
       if (a.href.indexOf("&next=") < 0) a.href += "&next=" + encodeURIComponent(location.href);
       try { localStorage.removeItem("skhub_account"); localStorage.setItem("skhub_signout", "1"); } catch (err) { /* 消せなくても進む */ }
       // ヘッダーなどをすぐ書き替えると、押したリンク（アカウントのボタンの画面の中のリンク）が消えて、移動できなくなることがある。次の番で知らせる

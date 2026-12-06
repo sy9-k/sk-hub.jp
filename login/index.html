@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="ja" data-account-home="/login/">
+<head>
+  <meta charset="utf-8">
+  <script src="/assets/coming-soon.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多言語: /lang/ で選んだ言語で表示する（URL は変わらない）。ページの最後の translatePage() で訳す -->
+  <script src="/assets/i18n.js"></script>
+  <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
+  <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
+  <title>ログイン | SK</title>
+  <meta name="description" content="SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff" data-theme-color>
+  <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SK">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="ログイン | SK">
+  <meta property="og:description" content="SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。">
+  <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <link rel="stylesheet" href="/assets/header.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
+       0F8 のログインの画面は search3958.github.io（SDK）から読み、ポップアップで開く。api.sk-hub.jp・Firebase・Google の通信先を含む -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://search3958.github.io; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://sentaro-0f8-accounts.takesen2278.workers.dev https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <script type="module" src="/account/account-page.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <a class="hd-logo" href="/" aria-label="ホーム">
+      <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
+      <span class="hd-logo-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </a>
+    <a class="hd-item" href="/about/">私について</a>
+    <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item hd-plus" href="/plus/">SK+</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main">
+    <!-- ログイン前・アカウントの作成: 中央にまとめた画面 / ログイン後: 左に項目のレール、中央にあいさつと検索、カードと行のリスト（Google アカウント風） -->
+    <section class="acct" data-acct>
+      <!-- ログイン後だけ出す、ページの上の帯（タイトル・検索・ログアウト） -->
+      <div class="acct-localnav" data-acct-localnav hidden>
+        <div class="wrap">
+          <span class="acct-localnav-title">SK Hub Systems アカウント</span>
+          <div class="acct-search" data-acct-search-box>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input type="search" data-acct-search placeholder="アカウントの項目を検索" aria-label="アカウントの項目を検索" autocomplete="off">
+            <ul class="acct-search-results" data-acct-search-results role="listbox" hidden></ul>
+          </div>
+          <button class="acct-localnav-link" type="button" data-acct-signout>ログアウト</button>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <!-- 読み込み中 -->
+        <div class="acct-loading" data-acct-view="loading" aria-live="polite">
+          <span class="acct-spinner" aria-hidden="true"></span>読み込み中…
+        </div>
+
+        <!-- ログイン前。「ログイン」と「新規登録」に分ける（data-acct-mode。?signup で新規登録から開く）。
+             どちらから入っても、そのあとは同じ（はじめての人はアカウントの作成＝規約への同意、前からある人はそのまま使える） -->
+        <div class="acct-center" data-acct-view="signed-out" data-acct-mode="login" hidden>
+          <img class="acct-center-logo" src="/y-filter/shared/sk-icon.svg" alt="" width="72" height="72">
+          <p class="acct-center-eyebrow">SK Hub Systems アカウント</p>
+          <h1 class="acct-center-title"><span data-acct-for="login">ログイン</span><span data-acct-for="signup">アカウントを作成</span></h1>
+          <div class="acct-mode" role="tablist" aria-label="ログインか新規登録か">
+            <button class="acct-mode-tab" type="button" role="tab" data-acct-mode-tab="login" aria-selected="true">ログイン</button>
+            <button class="acct-mode-tab" type="button" role="tab" data-acct-mode-tab="signup" aria-selected="false">新規登録</button>
+          </div>
+          <p class="acct-center-lead" data-acct-signin-lead>SK のサービスを、ひとつのアカウントで。いつもの Google や GitHub のアカウントで入れて、パスワードを新しく作る必要はありません。</p>
+          <div class="acct-signins">
+          <button class="acct-google" type="button" data-acct-signin="google">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            <span data-acct-for="login">Google でログイン</span><span data-acct-for="signup">Google で登録</span>
+          </button>
+          <!-- GitHub・Microsoft・LINE・Kakao・パスキー（/assets/hub/account.js の GITHUB_LOGIN・MICROSOFT_LOGIN・LINE_LOGIN・KAKAO_LOGIN・PASSKEY_LOGIN が true のときだけ出す） -->
+          <button class="acct-google acct-github" type="button" data-acct-signin="github" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span data-acct-for="login">GitHub でログイン</span><span data-acct-for="signup">GitHub で登録</span>
+          </button>
+          <button class="acct-google acct-microsoft" type="button" data-acct-signin="microsoft" hidden>
+            <svg viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M12 1h10v10H12z"/><path fill="#00a4ef" d="M1 12h10v10H1z"/><path fill="#ffb900" d="M12 12h10v10H12z"/></svg>
+            <span data-acct-for="login">Microsoft でログイン</span><span data-acct-for="signup">Microsoft で登録</span>
+          </button>
+          <button class="acct-google acct-line" type="button" data-acct-signin="line" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#06c755"/><path fill="#fff" d="M12 4.6c-4.4 0-8 2.9-8 6.5 0 3.2 2.9 5.9 6.7 6.4.3.1.6.2.7.4.1.2.1.5 0 .7l-.1.7c0 .2-.2.8.7.4.9-.4 4.8-2.8 6.5-4.8 1.2-1.3 1.5-2.6 1.5-3.8 0-3.6-3.6-6.5-8-6.5z"/><path fill="#06c755" d="M7.3 9.3h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2H7.5V9.5c0-.1-.1-.2-.2-.2zm2.6 0h-.5c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.8 0h-.5c-.1 0-.2.1-.2.2v2l-1.6-2.1-.1-.1h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2v-2l1.6 2.1.1.1h.6c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.3.7v-.5c0-.1-.1-.2-.2-.2h-2.2c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2z"/></svg>
+            <span data-acct-for="login">LINE でログイン</span><span data-acct-for="signup">LINE で登録</span>
+          </button>
+          <button class="acct-google acct-kakao" type="button" data-acct-signin="kakao" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#fee500"/><path fill="#191919" d="M12 5.2c-4.3 0-7.8 2.7-7.8 6.1 0 2.2 1.5 4.1 3.7 5.2l-.9 3.3c-.1.3.3.5.5.3l3.9-2.6c.2 0 .4.1.6.1 4.3 0 7.8-2.7 7.8-6.1S16.3 5.2 12 5.2z"/></svg>
+            <span data-acct-for="login">Kakao でログイン</span><span data-acct-for="signup">Kakao で登録</span>
+          </button>
+          <button class="acct-google acct-passkey" type="button" data-acct-signin="passkey" data-acct-for="login" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9"/><circle cx="18" cy="13" r="2.5"/><path d="M18 15.5V21m0-2h2m-2-1.5h1.5"/></svg>
+            パスキーでログイン
+          </button>
+          <!-- 0F8（Search3958 の 0F8 アカウント）。/assets/hub/account.js の OF8_LOGIN が true のときだけ出す。ログインも新規登録も、このボタンから -->
+          <button class="acct-google acct-0f8" type="button" data-acct-signin="of8" hidden>
+            <img height="24px" width="24px" src="/assets/logo.svg" alt="">
+            <span data-acct-for="login">SK Hub IDでログイン</span><span data-acct-for="signup">SK Hub IDで登録</span>
+          </button>
+          </div>
+          <p class="acct-center-note" data-acct-of8-note hidden>「SK Hub ID」は、Search3958 のアカウントと同じものです。パスワードを忘れると、再設定できません。</p>
+          <!-- 同じメールアドレスで、別の方法のアカウントがあるとき -->
+          <div class="acct-link-box" data-acct-link hidden>
+            <p data-acct-link-text data-i18n-skip></p>
+            <div class="acct-signins" data-acct-link-buttons data-i18n-skip></div>
+          </div>
+          <p class="acct-regional-note" data-acct-regional-note hidden>LINE・Kakao・パスキー・SK Hub IDでのログインは、<a href="https://sk-hub.jp/account/" data-acct-regional-link>sk-hub.jp</a> で行ってください。</p>
+          <p class="acct-msg" data-acct-msg role="alert"></p>
+          <p class="acct-center-note" data-acct-signin-note>Google か GitHub のアカウントでログインします。はじめての方も、このボタンからアカウントを作成できます。</p>
+          <!-- もう一方への切り替え -->
+          <p class="acct-mode-switch" data-acct-for="login">はじめての方は <button type="button" data-acct-mode-tab="signup">新規登録</button></p>
+          <p class="acct-mode-switch" data-acct-for="signup">アカウントをお持ちの方は <button type="button" data-acct-mode-tab="login">ログイン</button></p>
+          <ul class="acct-points" data-acct-for="signup">
+            <li><span class="tile-ico ti-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><strong>ひとつのアカウントで</strong><small>管理コンソールも、これからのサービスも同じアカウントで使えます。</small></li>
+            <li><span class="tile-ico ti-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><strong>保存するのは最小限</strong><small>ログインに必要な情報と、規約に同意した日だけ。閲覧履歴は集めません。</small></li>
+            <li><span class="tile-ico ti-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg></span><strong>いつでも削除できる</strong><small>このページから、アカウントとサービスのデータをまとめて削除できます。</small></li>
+          </ul>
+        </div>
+
+        <!-- アカウントの作成（規約への同意） -->
+        <div class="acct-center acct-center--wide" data-acct-view="register" hidden>
+          <div class="acct-user" data-acct-user></div>
+          <h1 class="acct-center-title" data-acct-register-title>アカウントを作成</h1>
+          <p class="acct-center-lead" data-acct-register-lead>このアカウントで SK Hub Systems アカウントを作成します。内容を確認して、同意してください。</p>
+          <div class="acct-data">
+            <div>
+              <h3>保存する情報</h3>
+              <ul class="acct-list acct-list--yes">
+                <li>ログインに使うアカウント（Google・GitHub）の識別子・名前・メールアドレス・アイコン、LINE・Kakao の識別子・名前・アイコン、登録したパスキーの公開鍵（ログインに使います。LINE・Kakao からメールアドレスは受け取りません。指紋・顔などの情報は端末から出ません）</li>
+                <li>アカウントの作成日と、規約に同意した日</li>
+                <li>選んだ地域（日本・大韓民国など）</li>
+                <li>プロフィール（決めた場合の表示名とアイコン）と、端末のあいだで同期する設定（表示言語・アプリの設定）</li>
+                <li>SK からのお知らせ（お問い合わせへの返事など）</li>
+                <li>使ったブラウザのタイムゾーン（おおまかな地域）とサポートID（お問い合わせ・不正な利用への対応に使います）</li>
+                <li>使ったサービスのデータ（例: 管理コンソールの管理グループ）</li>
+              </ul>
+            </div>
+            <div>
+              <h3>保存しない情報</h3>
+              <ul class="acct-list acct-list--no">
+                <li>Google・GitHub・LINE・Kakao のアカウントのパスワード</li>
+                <li>閲覧履歴・検索語</li>
+                <li>Gmail・Google ドライブ・GitHub のリポジトリなどの中身</li>
+              </ul>
+            </div>
+          </div>
+          <!-- 地域（アカウントを作るときだけ。地域で使えるサービスがちがう。提供していない地域では、アカウントを作れない） -->
+          <div class="acct-region" data-acct-region-row>
+            <label class="acct-region-label" for="acct-region">お住まいの地域</label>
+            <select class="acct-select" id="acct-region" data-acct-region></select>
+            <small data-acct-region-note>地域によって、使えるサービスがちがいます。</small>
+          </div>
+          <label class="acct-agree">
+            <input type="checkbox" data-acct-agree>
+            <span><a href="/policies/#sk-terms" target="_blank" rel="noopener">SK 利用規約</a>・<a href="/policies/privacy/" target="_blank" rel="noopener">SK プライバシーポリシー</a>・<a href="/policies/#sk-hub-account" target="_blank" rel="noopener">SK Hub Systems アカウント規約</a>に同意します</span>
+          </label>
+          <!-- 年齢の確認（アカウントを作るときだけ。年齢は地域で変わる。SK Hub Systems アカウント規約 第六条4） -->
+          <label class="acct-agree" data-acct-age-row hidden>
+            <input type="checkbox" data-acct-age>
+            <span><span data-acct-age-text></span><small>保護者の同意が必要な年齢は、住んでいる地域によって異なります。ここでは、ブラウザのタイムゾーンから判断した地域の年齢を表示しています（SK Hub Systems アカウント規約 第六条）。</small></span>
+          </label>
+          <div class="acct-center-actions">
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-register disabled>アカウントを作成</button>
+            <button class="acct-pill" type="button" data-acct-cancel>別のアカウントでログイン</button>
+          </div>
+          <p class="acct-msg" data-acct-msg role="alert"></p>
+        </div>
+
+        <!-- 提供していない地域のアカウント（ログインしても使えない） -->
+        <div class="acct-center" data-acct-view="unavailable" hidden>
+          <div class="acct-user" data-acct-user-unavailable></div>
+          <h1 class="acct-center-title">この地域では、まだ使えません</h1>
+          <p class="acct-center-lead" data-acct-unavailable-lead>いまは、この地域で SK Hub Systems アカウントを使えません。提供する地域は、これから広げていく予定です。</p>
+          <p class="acct-center-lead">地域を間違えて選んだときは、お問い合わせからお知らせください。</p>
+          <div class="acct-center-actions">
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-signout>ログアウト</button>
+            <a class="acct-pill" href="https://support.sk-hub.jp/contact/">お問い合わせ</a>
+          </div>
+        </div>
+
+        <!-- サービスへの接続の確認（/account/?connect=yfilter&next=/y-filter/。サービスを最初に使うとき） -->
+        <div class="acct-center acct-connect" data-acct-view="connect" hidden>
+          <!-- 文言とアイコンはサービスごとに account-page.js が入れる -->
+          <div class="acct-connect-icons" aria-hidden="true">
+            <img src="/y-filter/shared/sk-icon.svg" alt="" width="64" height="64">
+            <span class="acct-connect-link"><i></i><i></i><i></i></span>
+            <img data-acct-connect-icon src="" alt="" width="64" height="64">
+          </div>
+          <h1 class="acct-center-title" data-acct-connect-title></h1>
+          <p class="acct-center-lead" data-acct-connect-lead></p>
+          <div class="acct-user" data-acct-connect-user></div>
+          <div class="acct-connect-box">
+            <h3 data-acct-connect-uses-title></h3>
+            <ul class="acct-list acct-list--yes" data-acct-connect-uses></ul>
+            <p data-acct-connect-note></p>
+          </div>
+          <div class="acct-center-actions">
+            <button class="acct-pill" type="button" data-acct-connect-cancel>キャンセル</button>
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-connect>続ける</button>
+          </div>
+          <p class="acct-center-note" data-acct-connect-terms></p>
+          <p class="acct-msg" data-acct-msg role="alert"></p>
+        </div>
+
+        <!-- アカウント -->
+        <div class="acct-layout" data-acct-view="ready" hidden>
+          <div class="acct-next" data-acct-next hidden>ログインしました。元のページに戻ります…</div>
+
+          <aside class="acct-sidebar">
+            <nav class="acct-nav" aria-label="アカウントの項目">
+              <a href="#overview" data-acct-nav="overview"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="acct-nav-label">概要</span></a>
+              <a href="#profile" data-acct-nav="profile"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="acct-nav-label">個人情報</span></a>
+              <a href="#security" data-acct-nav="security"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="acct-nav-label">サインインとセキュリティ</span></a>
+              <a href="#notices" data-acct-nav="notices"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></span><span class="acct-nav-label">お知らせ</span><span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
+              <a href="#services" data-acct-nav="services"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span><span class="acct-nav-label">サービス</span></a>
+              <a href="#plan" data-acct-nav="plan"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span class="acct-nav-label">プラン</span></a>
+              <a href="#settings" data-acct-nav="settings"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="acct-nav-label">設定</span></a>
+              <a href="#privacy" data-acct-nav="privacy"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.500 7-4.500 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="acct-nav-label">プライバシー</span></a>
+              <a href="#developer" data-acct-nav="developer" data-acct-dev hidden><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span><span class="acct-nav-label">開発者</span></a>
+            </nav>
+          </aside>
+
+          <div class="acct-main">
+            <!-- 概要: ほかの項目の状態をまとめて見る（account-page.js が中身を入れる） -->
+            <section class="acct-section" data-acct-section="overview" aria-labelledby="acct-h-overview">
+              <header class="acct-hero">
+                <div class="acct-hero-avatar">
+                  <img class="acct-avatar" data-acct-photo alt="" width="96" height="96" referrerpolicy="no-referrer" hidden>
+                  <span class="acct-avatar acct-avatar--letter" data-acct-letter aria-hidden="true"></span>
+                </div>
+                <h2 class="acct-section-title" id="acct-h-overview" data-acct-greeting>概要</h2>
+                <p class="acct-me-name" data-acct-name hidden></p>
+                <p class="acct-me-email" data-acct-email></p>
+                <p class="acct-section-lead">SK Hub Systems アカウントの状態を、ここでまとめて確認できます。</p>
+              </header>
+              <!-- アカウントの安全度（account-page.js の renderSafety が、やることの一覧を入れる） -->
+              <div class="acct-safety" data-acct-safety data-state="done">
+                <div class="acct-safety-ring" data-acct-safety-ring style="--p:0"><span data-acct-safety-count>-</span></div>
+                <div class="acct-safety-body">
+                  <p class="acct-safety-title" data-acct-safety-title>アカウントの安全度</p>
+                  <p class="acct-safety-sub" data-acct-safety-sub></p>
+                  <div class="acct-safety-bar" aria-hidden="true"><i data-acct-safety-bar></i></div>
+                </div>
+              </div>
+              <ul class="acct-todo" data-acct-safety-list data-i18n-skip></ul>
+              <div class="acct-tiles">
+                <a class="acct-tile" href="#notices">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></span>
+                  <span class="acct-tile-title">お知らせ</span>
+                  <span class="acct-tile-value" data-acct-ov-notices>確認中…</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="#services">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span>
+                  <span class="acct-tile-title">サービス</span>
+                  <span class="acct-tile-value" data-acct-ov-services>-</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="#plan">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>
+                  <span class="acct-tile-title">プラン</span>
+                  <span class="acct-tile-value" data-acct-ov-plan>確認中…</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="#settings">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+                  <span class="acct-tile-title">設定</span>
+                  <span class="acct-tile-value" data-acct-ov-settings>-</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="#privacy">
+                  <span class="acct-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.500 7-4.500 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                  <span class="acct-tile-title">プライバシー</span>
+                  <span class="acct-tile-value">データのダウンロード・アカウントの削除・アクセス解析</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+              </div>
+            </section>
+
+            <!-- 個人情報 -->
+            <section class="acct-section" data-acct-section="profile" aria-labelledby="acct-h-profile" hidden>
+              <h2 class="acct-section-title" id="acct-h-profile">個人情報</h2>
+              <p class="acct-section-lead">SK のサービスで表示される名前とアイコン、アカウントの基本情報です。</p>
+              <div class="acct-tiles">
+                <button class="acct-tile" type="button" data-acct-edit-profile>
+                  <span class="acct-tile-title">名前とアイコン</span>
+                  <span class="acct-tile-value" data-acct-profile-summary>-</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">メールアドレス</span>
+                  <span class="acct-tile-value" data-acct-email-tile>-</span>
+                  <span class="acct-tile-note">ログインに使っているアカウントのもの</span>
+                </div>
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">アカウント ID</span>
+                  <span class="acct-tile-value"><code data-acct-uid></code></span>
+                </div>
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">作成日</span>
+                  <span class="acct-tile-value" data-acct-created>-</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- サインインとセキュリティ -->
+            <section class="acct-section" data-acct-section="security" aria-labelledby="acct-h-security" hidden>
+              <h2 class="acct-section-title" id="acct-h-security">サインインとセキュリティ</h2>
+              <p class="acct-section-lead" data-acct-security-lead>このアカウントには、Google か GitHub のアカウントでログインします。SK がパスワードを発行・保存することはありません。2 段階認証などは、それぞれのアカウントで設定します。</p>
+              <h3 class="acct-subtitle">ログインの方法</h3>
+              <div class="acct-logins" data-acct-logins data-i18n-skip></div>
+              <div class="acct-tiles">
+                <button class="acct-tile" type="button" data-acct-signout>
+                  <span class="acct-tile-title">ログアウト</span>
+                  <span class="acct-tile-value">このブラウザからログアウトします</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+                </button>
+              </div>
+            </section>
+
+            <!-- お知らせ: SK からの個別のお知らせ（お問い合わせへの返事など）と、サポートのお知らせ -->
+            <section class="acct-section" data-acct-section="notices" aria-labelledby="acct-h-notices" hidden>
+              <h2 class="acct-section-title" id="acct-h-notices">お知らせ <span class="acct-unread" data-acct-unread hidden></span></h2>
+              <p class="acct-section-lead">SK からのお知らせ（お問い合わせへの返事など）と、サポートのお知らせです。</p>
+              <ul class="acct-notice-list" data-acct-notices>
+                <li class="acct-notice-empty">読み込み中…</li>
+              </ul>
+              <a class="acct-more" href="https://support.sk-hub.jp/?type=news">サポートのお知らせをすべて見る</a>
+            </section>
+
+            <!-- サービス -->
+            <section class="acct-section" data-acct-section="services" aria-labelledby="acct-h-services" hidden>
+              <h2 class="acct-section-title" id="acct-h-services">サービス</h2>
+              <p class="acct-section-lead">このアカウントを接続している SK のサービスです。サービスは、最初に使うときに接続するか確認します。</p>
+              <!-- 接続しているサービス（account-page.js が data-acct-service を出し分ける） -->
+              <div class="acct-tiles" data-acct-connected>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="yfilter" hidden>
+                  <img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Y-FILTER. 管理コンソール</span>
+                  <span class="acct-tile-value" data-acct-console>確認中…</span>
+                  <span class="acct-tile-note" data-acct-connected-at="yfilter"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="/y-filter/">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="yfilter">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="malu" hidden>
+                  <img src="/dictionary/ico/icon-192.png" alt="" width="44" height="44">
+                  <span class="acct-tile-title">MALU</span>
+                  <span class="acct-tile-value" data-acct-malu>確認中…</span>
+                  <span class="acct-tile-note" data-acct-connected-at="malu"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="/dictionary/">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="malu">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="nagi" hidden>
+                  <img src="/nagi/ico/icon-192.png" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Nagi</span>
+                  <span class="acct-tile-value" data-acct-nagi>確認中…</span>
+                  <span class="acct-tile-note" data-acct-connected-at="nagi"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="/nagi/">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="nagi">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="toolbox" hidden>
+                  <img src="/toolbox/icon-192.png" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SK's Toolbox</span>
+                  <span class="acct-tile-value" data-acct-toolbox>確認中…</span>
+                  <span class="acct-tile-note" data-acct-connected-at="toolbox"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="/toolbox/settings/">同期の設定</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="toolbox">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="study" hidden>
+                  <img src="/study/icon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SK Study</span>
+                  <span class="acct-tile-value" data-acct-study>確認中…</span>
+                  <span class="acct-tile-note" data-acct-connected-at="study"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="/study/">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="study">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="saetab" hidden>
+                  <img src="/assets/search3958/saetab.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SaeTab 7</span>
+                  <span class="acct-tile-value">ニュータブの設定を、端末のあいだで同期できます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="saetab"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/newtab/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="saetab">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="zhisight" hidden>
+                  <img src="https://search3958.github.io/namu/zhibox/sight/favicon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">ZhiSight 統計</span>
+                  <span class="acct-tile-value">アプリの一覧を、アカウントに保存して端末のあいだで同期できます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="zhisight"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/namu/zhibox/sight/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="zhisight">接続を解除</button>
+                  </span>
+                </div>
+                <div class="acct-tile acct-tile--app is-static" data-acct-service="zhiboxsummary" hidden>
+                  <img src="https://search3958.github.io/namu/zhibox/summary/favicon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Zhibox 要約</span>
+                  <span class="acct-tile-value">このアカウントでログインして、要約を使えます。</span>
+                  <span class="acct-tile-note" data-acct-connected-at="zhiboxsummary"></span>
+                  <span class="acct-tile-actions">
+                    <a class="acct-pill acct-pill--small acct-pill--primary" href="https://search3958.github.io/namu/zhibox/summary/" target="_blank" rel="noopener">開く</a>
+                    <button class="acct-pill acct-pill--small" type="button" data-acct-disconnect="zhiboxsummary">接続を解除</button>
+                  </span>
+                </div>
+              </div>
+              <p class="acct-empty" data-acct-no-services hidden>まだ接続しているサービスはありません。</p>
+
+              <h3 class="acct-subtitle">使えるサービス</h3>
+              <div class="acct-tiles">
+                <a class="acct-tile acct-tile--app" href="/y-filter/" data-acct-available="yfilter" hidden>
+                  <img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Y-FILTER. 管理コンソール</span>
+                  <span class="acct-tile-value">Y-FILTER. を入れた端末の設定を、まとめて管理できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=malu&amp;next=%2Fdictionary%2F" data-acct-available="malu" hidden>
+                  <img src="/dictionary/ico/icon-192.png" alt="" width="44" height="44">
+                  <span class="acct-tile-title">MALU</span>
+                  <span class="acct-tile-value">単語帳と、検索履歴の端末のあいだの同期が使えます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=nagi&amp;next=%2Fnagi%2F" data-acct-available="nagi" hidden>
+                  <img src="/nagi/ico/icon-192.png" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Nagi</span>
+                  <span class="acct-tile-value">集中の記録と 1 日の目標を、端末のあいだで同期できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=toolbox&amp;next=%2Ftoolbox%2Fsettings%2F" data-acct-available="toolbox" hidden>
+                  <img src="/toolbox/icon-192.png" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SK's Toolbox</span>
+                  <span class="acct-tile-value">Todo・Memo などを、暗号化して端末のあいだで同期できます（任意）。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=saetab" data-acct-available="saetab" hidden>
+                  <img src="/assets/search3958/saetab.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">SaeTab 7</span>
+                  <span class="acct-tile-value">ニュータブの設定を、端末のあいだで同期できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=zhisight" data-acct-available="zhisight" hidden>
+                  <img src="https://search3958.github.io/namu/zhibox/sight/favicon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">ZhiSight 統計</span>
+                  <span class="acct-tile-value">アプリの一覧を、アカウントに保存して端末のあいだで同期できます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile acct-tile--app" href="/account/?connect=zhiboxsummary" data-acct-available="zhiboxsummary" hidden>
+                  <img src="https://search3958.github.io/namu/zhibox/summary/favicon.svg" alt="" width="44" height="44">
+                  <span class="acct-tile-title">Zhibox 要約</span>
+                  <span class="acct-tile-value">このアカウントでログインして、要約を使えます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <div class="acct-tile acct-tile--app is-static is-soon">
+                  <span class="tile-ico ti-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>
+                  <span class="acct-tile-title">これからのサービス</span>
+                  <span class="acct-tile-value">新しいサービスも、このアカウントで使えるようになります。</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- プラン: SK+・For Teachersの状態（assets/hub/plan.js が hub_entitlements を読む。いまは管理者が手動で付けたものだけ） -->
+            <section class="acct-section" data-acct-section="plan" aria-labelledby="acct-h-plan" hidden>
+              <h2 class="acct-section-title" id="acct-h-plan">プラン</h2>
+              <p class="acct-section-lead">このアカウントのプランです。SK+ は準備中で、お申し込みはまだできません。</p>
+              <div class="acct-plan" data-acct-plan-card data-state="none">
+                <div class="acct-plan-top">
+                  <span class="acct-plan-mark">SK<b>+</b></span>
+                  <span class="acct-plan-badge" data-acct-plan-plus>確認中…</span>
+                </div>
+                <p class="acct-plan-name">SK+ メンバーシップ</p>
+                <p class="acct-plan-note" data-acct-plan-plus-note></p>
+                <a class="acct-plan-link" href="/plus/">SK+ について見る<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+              </div>
+              <div class="acct-tiles">
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">For Teachers</span>
+                  <span class="acct-tile-value" data-acct-plan-teacher>確認中…</span>
+                  <span class="acct-tile-note" data-acct-plan-teacher-note></span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 設定（表示言語・設定の同期） -->
+            <section class="acct-section" data-acct-section="settings" aria-labelledby="acct-h-settings" hidden>
+              <h2 class="acct-section-title" id="acct-h-settings">設定</h2>
+              <p class="acct-section-lead">表示言語と、アプリの設定は、このアカウントでログインしている端末のあいだで自動でそろいます。</p>
+              <div class="acct-tiles">
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">表示言語</span>
+                  <span class="acct-tile-note">サイト・MALU・SK's Lab の言語。ここで変えると、ほかの端末にも反映されます。</span>
+                  <select class="acct-select" data-acct-lang aria-label="表示言語"></select>
+                </div>
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">地域</span>
+                  <span class="acct-tile-note">使えるサービスは、地域で変わります。提供していない地域には、変えられません。</span>
+                  <select class="acct-select" data-acct-region-set aria-label="地域"></select>
+                </div>
+                <div class="acct-tile is-static">
+                  <span class="acct-tile-title">アプリの設定</span>
+                  <span class="acct-tile-note">MALU（既定の辞書・結果の開き方・テーマ）と QR Drop（テーマ・転送や履歴の設定）。検索履歴・転送したファイルは同期しません。</span>
+                </div>
+                <button class="acct-tile" type="button" data-acct-sync>
+                  <span class="acct-tile-title">今すぐ同期</span>
+                  <span class="acct-tile-value">最後に同期した日時: <span data-acct-sync-at>-</span></span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
+                </button>
+              </div>
+            </section>
+
+            <!-- プライバシー -->
+            <section class="acct-section" data-acct-section="privacy" aria-labelledby="acct-h-privacy" hidden>
+              <h2 class="acct-section-title" id="acct-h-privacy">プライバシー</h2>
+              <p class="acct-section-lead">SK は、ほかのサイトの閲覧履歴や検索語を集めません。保存している情報は、いつでも確認・削除できます。</p>
+              <div class="acct-tiles">
+                <button class="acct-tile" type="button" data-acct-export>
+                  <span class="acct-tile-title">データをダウンロード</span>
+                  <span class="acct-tile-value">このアカウントについて保存されている情報を、ファイル（JSON）で受け取れます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                </button>
+                <!-- このブラウザのアクセス解析（assets/analytics.js）。測定 ID がないときは出さない -->
+                <button class="acct-tile" type="button" data-acct-analytics hidden>
+                  <span class="acct-tile-title">アクセス解析（このブラウザ）</span>
+                  <span class="acct-tile-value" data-acct-analytics-state>-</span>
+                  <span class="acct-tile-note">Google アナリティクスで、見られたページなどを集計するかどうか。広告には使いません</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+                <button class="acct-tile" type="button" data-acct-support-id>
+                  <span class="acct-tile-title">サポートID（このブラウザ）</span>
+                  <span class="acct-tile-value"><code data-acct-support-id-value>-</code></span>
+                  <span class="acct-tile-note" data-acct-support-id-note>お問い合わせのときに伝えると、調査がスムーズになります。押すとコピーします</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10"/></svg>
+                </button>
+                <a class="acct-tile" href="/policies/#sk-hub-account">
+                  <span class="acct-tile-title">規約への同意</span>
+                  <span class="acct-tile-value" data-acct-terms>-</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <a class="acct-tile" href="/policies/privacy/">
+                  <span class="acct-tile-title">プライバシーポリシー</span>
+                  <span class="acct-tile-value">情報の取り扱いについて読む</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+                <button class="acct-tile acct-tile--danger" type="button" data-acct-delete>
+                  <span class="acct-tile-title" data-acct-delete-label>アカウントを削除</span>
+                  <span class="acct-tile-value">アカウント（プロフィール・同期した設定・お知らせを含む）と、管理コンソールの管理グループ・接続している端末・リクエストをすべて削除します。元に戻すことはできません。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+              </div>
+            </section>
+
+            <!-- 開発者（config/developers に登録された UID）だけに出す -->
+            <section class="acct-section" data-acct-section="developer" aria-labelledby="acct-h-developer" hidden>
+              <h2 class="acct-section-title" id="acct-h-developer">開発者</h2>
+              <p class="acct-section-lead">開発者として登録されているアカウントだけに表示しています。</p>
+              <div class="acct-tiles">
+                <!-- 管理画面は旧ドメインだけに置く（sy9-k/sy9-k.github.io の admin/） -->
+                <a class="acct-tile" href="https://admin.sk-hub.jp/">
+                  <span class="acct-tile-title">管理画面</span>
+                  <span class="acct-tile-value">お問い合わせ・お知らせ・記事・SK Share・アクセスの制限・メンテナンスの告知などをまとめて扱えます。</span>
+                  <svg class="acct-tile-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+              </div>
+            </section>
+
+            <p class="acct-msg acct-msg--toast" data-acct-msg role="alert"></p>
+          </div>
+        </div>
+
+        <!-- 読み込めない -->
+        <div class="acct-center" data-acct-view="error" hidden>
+          <h1 class="acct-center-title">アカウントを読み込めませんでした</h1>
+          <p class="acct-center-lead" data-acct-error>時間をおいて再度お試しください。</p>
+          <div class="acct-center-actions">
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-retry>もう一度読み込む</button>
+            <button class="acct-pill" type="button" data-acct-signout>ログアウト</button>
+          </div>
+        </div>
+
+        <noscript><div class="acct-center">SK Hub Systems アカウントを使うには、JavaScript を有効にしてください。</div></noscript>
+      </div>
+    </section>
+
+    <!-- プロフィールの編集 -->
+    <dialog class="acct-dialog" data-acct-profile-dialog>
+      <form method="dialog" data-acct-profile-form>
+        <h2>名前とアイコン</h2>
+        <p>SK のサービスやサイトのヘッダーに表示される名前とアイコンです。Google や GitHub のアカウントの名前・写真は変わりません。</p>
+        <div class="acct-profile-preview">
+          <span class="acct-avatar acct-avatar--letter" data-acct-preview-letter aria-hidden="true"></span>
+          <img class="acct-avatar" data-acct-preview-photo alt="" width="72" height="72" referrerpolicy="no-referrer" hidden>
+          <strong data-acct-preview-name></strong>
+        </div>
+        <label class="acct-field">
+          <span>表示名</span>
+          <input type="text" name="name" maxlength="40" autocomplete="nickname" data-acct-profile-name>
+          <small>空欄にすると、ログインに使っているアカウントの名前を使います。</small>
+        </label>
+        <fieldset class="acct-field">
+          <legend>アイコン</legend>
+          <label class="acct-radio" data-acct-avatar-google><input type="radio" name="avatar" value="google"> <span>ログインに使っているアカウントの写真</span></label>
+          <label class="acct-radio"><input type="radio" name="avatar" value="letter"> <span>名前の頭文字</span></label>
+          <div class="acct-colors" role="radiogroup" aria-label="アイコンの色" data-acct-colors></div>
+        </fieldset>
+        <div class="acct-dialog-actions">
+          <button class="acct-pill" value="cancel" formnovalidate>キャンセル</button>
+          <button class="acct-pill acct-pill--primary" value="save">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- サービスの接続の解除（文言はサービスごとに account-page.js が入れる） -->
+    <dialog class="acct-dialog" data-acct-disconnect-dialog>
+      <form method="dialog">
+        <h2 data-acct-disconnect-title></h2>
+        <p data-acct-disconnect-text></p>
+        <label class="acct-agree">
+          <input type="checkbox" data-acct-disconnect-wipe>
+          <span><span data-acct-disconnect-wipe-label></span> <small data-acct-disconnect-wipe-note></small></span>
+        </label>
+        <div class="acct-dialog-actions">
+          <button class="acct-pill" value="cancel">キャンセル</button>
+          <button class="acct-pill acct-pill--danger" value="disconnect">接続を解除</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- 削除の確認 -->
+    <dialog class="acct-dialog" data-acct-delete-dialog>
+      <form method="dialog">
+        <h2>アカウントを削除しますか？</h2>
+        <p>管理グループ・接続している端末・リクエストも一緒に削除され、元に戻せません。続けると、確認のためにもう一度ログインの画面が開きます。</p>
+        <p class="acct-reauthed" data-acct-delete-reauthed hidden>本人の確認ができました。もう一度「削除する」を押すと、アカウントを削除します。</p>
+        <p>接続していた端末の Y-FILTER. は遠隔管理が外れ、最後に配信された設定のままフィルタリングを続けます。共同管理者として参加しているグループからは抜けます。</p>
+        <label class="acct-agree">
+          <input type="checkbox" data-acct-delete-agree>
+          <span>削除すると元に戻せないことを理解しました</span>
+        </label>
+        <div class="acct-dialog-actions">
+          <button class="acct-pill" value="cancel">キャンセル</button>
+          <button class="acct-pill acct-pill--danger" value="delete" data-acct-delete-confirm disabled>削除する</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <a class="logo" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="about" data-region="jp">毎日のネットを、もう少し安心で便利に。Y-FILTER. と MALU を開発しています。</p>
+          <p class="about" data-region="kr" hidden>毎日のネットを、もう少し安心で便利に。アプリを開発しています。</p>
+        </div>
+        <div>
+          <h2>プロダクト</h2>
+          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
+        </div>
+        <div>
+          <h2>困ったとき</h2>
+          <ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul>
+        </div>
+        <div>
+          <h2>情報</h2>
+          <ul><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="/about/">私について</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul>
+        </div>
+      </div>
+      <div class="wordmark" aria-hidden="true">SK</div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+
+  <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
+  <script>window.SKI18N && SKI18N.translatePage();</script>
+  <script src="/support/articles.js" defer></script>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/region-hint.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <script src="/assets/maintenance.js" defer></script>
+  <!-- SK Hub Systems アカウントの設定の同期（ログイン中だけ） -->
+  <script src="/assets/hub/sync-loader.js" defer></script>
+  <script src="/frameworks/check.js?check=none" defer></script>
+  <!-- アクセス解析（Google アナリティクス。許可した人だけ） -->
+  <script src="/assets/analytics.js" defer></script>
+</body>
+</html>

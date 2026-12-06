@@ -73,8 +73,10 @@ export async function session({ fresh = false } = {}) {
   return (cached = { ...base, status: "ready" });
 }
 
+// ログイン・接続のページ（assets/i18n.js の path を通す。PWA のときは /login/ になる）
 export const accountUrl = (connect = true) =>
-  `/account/?${connect ? "connect=study&" : ""}next=${encodeURIComponent(location.pathname + location.hash)}`;
+  (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") +
+  `?${connect ? "connect=study&" : ""}next=${encodeURIComponent(location.pathname + location.hash)}`;
 
 async function ready() {
   const s = await session();

@@ -5,7 +5,7 @@ import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loadOf8, checkOf8, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
-  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
+  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
 } from "/assets/hub/account.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
@@ -113,6 +113,17 @@ if (location.hostname !== "account.sk-hub.jp" && hdFromSite) swapToSiteHeader();
 const root = document.querySelector("[data-acct]");
 const $ = (sel) => root.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
+// /login/（PWA のアカウントのページ。<html data-account-home="/login/">）では、ページの中の /account/?… のリンクも、このページに向ける
+//   （/account/ は Cloudflare が account.sk-hub.jp に移す。iPhone の PWA では、そこは Safari のシートで開き、ログインが PWA に戻らない）
+(function retargetAccountLinks() {
+  const home = document.documentElement.getAttribute("data-account-home");
+  if (!home) return;
+  document.querySelectorAll('a[href^="/account/"]').forEach((a) => {
+    const href = a.getAttribute("href") || "";
+    if (href.indexOf("/account/invites") === 0) return; // 招待の状況のページは /login/ にない（account.sk-hub.jp のまま）
+    a.setAttribute("href", home + href.slice("/account/".length));
+  });
+})();
 let next = safeNext(new URLSearchParams(location.search).get("next"));
 // サービスを最初に使うとき（?connect=yfilter）: アカウントが使えるようになったら、接続するか確かめる
 // SK Hub Office のデスクトップ版から外部ブラウザで来たとき（?desktop=ポート&state=確認用の文字列）:
@@ -173,6 +184,10 @@ const errText = (err) => {
   const code = err?.code || "";
   if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return t("ログインの画面が閉じられました。");
   if (code === "auth/popup-blocked") return t("ポップアップがブロックされました。ブラウザの設定でこのサイトのポップアップを許可してください。");
+  // ホーム画面から開いたアプリ（PWA）では、ポップアップが開けないので、ページを移るやり方にしている（それもできなかったとき）
+  if (code === "auth/operation-not-supported-in-this-environment") return t("このブラウザでは、このログインの方法が使えません。Safari など、ほかのブラウザで開いてお試しください。");
+  if (code === "auth/redirect-cancelled-by-user") return t("ログインの画面が閉じられました。");
+  if (code === "auth/web-storage-unsupported") return t("このブラウザでは、ログインの状態を保存できません。プライベートブラウズをやめて、もう一度お試しください。");
   if (code === "auth/network-request-failed" || code === "unavailable") return t("通信できませんでした。インターネットの接続を確認してください。");
   if (code === "permission-denied") return t("SK Hub Systems がこの操作を受け付けませんでした。時間をおいて再度お試しください。");
   if (code === "auth/operation-not-allowed") return t("このログインの方法は、まだ使えません。");
@@ -1633,3 +1648,13 @@ if (new URLSearchParams(location.search).has("signout")) {
 } else {
   watchAccount(render);
 }
+
+// ページを移ってログインした（iPhone の PWA など）ときの結果。失敗していれば、その理由を出す
+redirectResult.then((r) => { if (r && r.error) message(errText(r.error)); }).catch(() => {});
+// ログインの画面に移ったのに、戻ってきたときログインしていない（iPhone の PWA では、ログインの画面が別に開いて、ログインがこのアプリに戻らないことがある）
+try {
+  if (sessionStorage.getItem("sk_redirect_login") === "1") {
+    sessionStorage.removeItem("sk_redirect_login");
+    setTimeout(() => { if (current.status === "signed-out") message(t("ログインが、このアプリに戻りませんでした。Safari で sk-hub.jp を開いてログインするか、もう一度お試しください。")); }, 2500);
+  }
+} catch (e) { /* 読めなくてもよい */ }

@@ -45,6 +45,15 @@
   }
 
   const accountLink = document.querySelector("[data-account-link]");
+  // PWA（ホーム画面のアプリ）のときは、ヘッダーのアカウントを /login/ へ
+  //   （/account/ は Cloudflare が account.sk-hub.jp に移す。iPhone の PWA では、そこは Safari のシートで開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  const isPwa = (function () {
+    try {
+      if (navigator.standalone === true) return true;
+      return !!(window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches);
+    } catch (e) { return false; }
+  })();
+  if (accountLink && isPwa) accountLink.setAttribute("href", "/login/");
   function renderAccountLink() {
     if (!accountLink) return;
     accountLink.querySelectorAll(".hd-account-photo, .hd-account-badge").forEach((el) => el.remove());
@@ -225,10 +234,12 @@
     // 地域版（kr.sk-hub.jp など）で出さないもの。Worker が window.SK_BLOCKED（出さないページの正規表現の文字列）を入れる（_workers/kr/）
     const REGION_BLOCKED = (window.SK_BLOCKED || []).map(src => new RegExp(src));
     const inRegion = item => !REGION_BLOCKED.length || !REGION_BLOCKED.some(re => re.test(String(Array.isArray(item) ? item[1] : item.href || "")));
+    // アカウントのページの行き先は、assets/i18n.js の path を通す（PWA のときは /login/。管理コンソールのメニューなど、ページが持っているメニューも）
+    const link = href => (typeof href === "string" ? lp(href) : href);
     const toEntries = items => items.filter(inRegion).map(item => {
-      if (Array.isArray(item)) return item;
-      if (!item.action) return [item.label, item.href];
-      return [item.label, item.href || "#", e => { e.preventDefault(); closeMenu(); item.action(); }];
+      if (Array.isArray(item)) return [item[0], link(item[1]), item[2]];
+      if (!item.action) return [item.label, link(item.href)];
+      return [item.label, link(item.href) || "#", e => { e.preventDefault(); closeMenu(); item.action(); }];
     });
 
     function renderMenu(type) {
