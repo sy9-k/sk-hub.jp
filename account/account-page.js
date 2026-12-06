@@ -23,68 +23,387 @@ let hdFromSite = RP_GRANT_ORIGINS.includes(hdQuery.get("rp") || "");
 try { hdFromSite = hdFromSite || RP_GRANT_ORIGINS.includes(new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin); } catch (e) { /* 読めなければ SK のヘッダー */ }
 try { hdFromSite = hdFromSite || (!!document.referrer && RP_GRANT_ORIGINS.includes(new URL(document.referrer).origin)); } catch (e) { /* 読めなければ SK のヘッダー */ }
 function swapToSiteHeader() {
-  // Search3958 のヘッダー（見た目・リンク・メニューの展開）と同じものを、ここで作る。Search3958 のスクリプトは、アカウントのページに読み込まない
-  //   （headerv2.js は、ページ全体の header 要素の見た目を書きかえ、フッターも足すので、アカウントの画面が崩れて、読み込みにも失敗した）
-  //   リンクとメニューの中身は headerv2.js の menuData と同じ。言語は日本語だけ
-  document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop").forEach((el) => el.remove());
+  // Search3958 のヘッダーを、本家 https://search3958.github.io/frameworks/headerv2.js と同じ見た目・動きで作る。
+  //   headerv2.js をそのまま読み込むと、ページ全体の header 要素と footer を書きかえて、アカウントの画面が崩れて読み込みにも失敗したので、
+  //   本家の CSS（値はそのまま。色だけは、このページの表示に合わせて Canvas / CanvasText）・HTML の構造・イベント
+  //   （PC: ホバーでの展開と切り替え・スクロール・Escape・リサイズ／モバイル: 2 本線のボタン・2 階層・戻る）を、.sentaro- を付けたクラスで写している。
+  //   フッターには触らない。言語は日本語だけ。メニューは 5 グループ（「アカウント」を含む。本家ではログイン中だけ出す）。
+  document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop, .sentaro-hd, .sentaro-panel, .sentaro-scrim, #sentaro-header-style").forEach((el) => el.remove());
   const S = "https://search3958.github.io";
   const here = location.pathname;
+  // メニューの中身（本家の menuData・各言語の menus と同じ。日本語）
   const MENUS = [
-    { title: "Sentaroについて", items: [["全てのプロダクトを見る", S + "/i/products/"], ["事業概要", S + "/i/sentaro/profile/"], ["Newsroom", S + "/i/sentaro/newsroom/"], ["価値観と功績", S + "/i/red/"], ["私について", S + "/i/sentaro/profile/sentaro.html"]] },
-    { title: "Cehtapo系列", items: [["Cehtapo系列の概要", S + "/i/cehtapo/"], ["SaeTab 7", S + "/i/saetab/"], ["Google Playで見る", "https://play.google.com/store/apps/dev?id=5714216887541621486"]] },
-    { title: "系列全体", items: [["Nidele系列", S + "/i/nidele/"], ["Zhibox系列", S + "/i/zhibox/"], ["0F8 Developer系列", S + "/0f8/"], ["アカウントの管理", here]] },
-    { title: "サポートと情報", items: [["サポート", S + "/support/"], ["利用規約および個人情報処理政策", S + "/policies/"], ["問い合わせる", "https://docs.google.com/forms/d/e/1FAIpQLSegCKF2UdLdEA7cQ6y3PS3vlZ8fT29KnEyo26RDl15ocIM1Ig/viewform"], ["相互強化に関する同意内容", S + "/i/red/ganghoa"], ["ブランドロゴ", S + "/project/logos"], ["Language", S + "/accounts/lang"]] },
-    { title: "アカウント", items: [["アカウント", here], ["お知らせ", here + "#notices"], ["プラン（SK+）", here + "#plan"], ["招待の状況", here.replace(/\/$/, "") + "/invites/"], ["データのダウンロード・削除", here + "#privacy"], ["SK Hub Systems アカウントとは", "https://support.sk-hub.jp/?a=account-about"]] }
+    { key: "products", title: "Sentaroについて", href: S + "/i/products/", items: [["全てのプロダクトを見る", S + "/i/products/"], ["事業概要", S + "/i/sentaro/profile/"], ["Newsroom", S + "/i/sentaro/newsroom/"], ["価値観と功績", S + "/i/red/"], ["私について", S + "/i/sentaro/profile/sentaro.html"]] },
+    { key: "saetab", title: "Cehtapo系列", href: S + "/i/cehtapo/", items: [["Cehtapo系列の概要", S + "/i/cehtapo/"], ["SaeTab 7", S + "/i/saetab/"], ["Google Playで見る", "https://play.google.com/store/apps/dev?id=5714216887541621486"]] },
+    { key: "red", title: "系列全体", items: [["Nidele系列", S + "/i/nidele/"], ["Zhibox系列", S + "/i/zhibox/"], ["0F8 Developer系列", S + "/0f8/"], ["アカウントの管理", here]] },
+    { key: "support", title: "サポートと情報", items: [["サポート", S + "/support/"], ["利用規約および個人情報処理政策", S + "/policies/"], ["問い合わせる", "https://docs.google.com/forms/d/e/1FAIpQLSegCKF2UdLdEA7cQ6y3PS3vlZ8fT29KnEyo26RDl15ocIM1Ig/viewform"], ["相互強化に関する同意内容", S + "/i/red/ganghoa"], ["ブランドロゴ", S + "/project/logos"], ["Language", S + "/accounts/lang"]] },
+    { key: "account", title: "アカウント", items: [["アカウント", here], ["お知らせ", here + "#notices"], ["プラン（SK+）", here + "#plan"], ["招待の状況", here.replace(/\/$/, "") + "/invites/"], ["データのダウンロード・削除", here + "#privacy"], ["SK Hub Systems アカウントとは", "https://support.sk-hub.jp/?a=account-about"]] }
   ];
+  const menuOf = (key) => MENUS.find((group) => group.key === key) || null;
+
+  // 見た目（本家 headerv2.js の CSS と同じ値。クラス名と、色の決め方だけが違う）
   const style = document.createElement("style");
-  style.textContent = ".sentaro-hd{position:fixed;top:-1px;left:0;width:100%;height:52px;z-index:1000;display:flex;justify-content:center;align-items:center;font-size:13px;background:#fffb;color:#000;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}" +
-    ".sentaro-hd a,.sentaro-hd button{color:inherit;text-decoration:none;padding:20px 12px;background:none;border:0;font:inherit;cursor:pointer}.sentaro-hd .sentaro-logo{display:inline-flex;align-items:center}.sentaro-hd .sentaro-logo svg{padding-top:4px}" +
-    ".sentaro-hd .sentaro-burger{display:none}" +
-    ".sentaro-panel{position:fixed;top:0;left:0;right:0;z-index:999;box-sizing:border-box;height:0;overflow:hidden;padding-top:52px;background:#fff;color:#111;opacity:0;visibility:hidden;transition:height .3s cubic-bezier(.5,.22,0,1),opacity .2s ease,visibility 0s linear .3s}" +
-    ".sentaro-panel.is-open{opacity:1;visibility:visible;transition:height .3s cubic-bezier(.5,.22,0,1),opacity .2s ease,visibility 0s}" +
-    ".sentaro-panel-inner{width:min(1180px,calc(100% - 48px));margin:0 auto;padding:30px 0 34px;box-sizing:border-box}" +
-    ".sentaro-panel h2{margin:0 0 15px;font-size:13px;font-weight:600;color:rgba(0,0,0,.48)}.sentaro-panel ul{margin:0;padding:0;list-style:none}.sentaro-panel li a{display:block;padding:8px 0;color:inherit;text-decoration:none;font-size:20px;line-height:1.5}" +
-    ".sentaro-panel-group+.sentaro-panel-group{margin-top:24px}.sentaro-scrim{position:fixed;inset:0;z-index:998;background:rgba(232,232,232,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;visibility:hidden;transition:opacity .3s}.sentaro-scrim.is-open{opacity:1;visibility:visible}" +
-    "@media (prefers-color-scheme:dark){.sentaro-hd{background:#000b;color:#fff}.sentaro-hd .sentaro-logo svg{filter:brightness(0) invert(1)}.sentaro-panel{background:#111;color:#f2f2f2}.sentaro-panel h2{color:rgba(255,255,255,.55)}.sentaro-scrim{background:rgba(0,0,0,.4)}}" +
-    "@media (max-width:680px){.sentaro-hd{justify-content:space-between;padding:0 12px;box-sizing:border-box}.sentaro-hd .sentaro-nav{display:none}.sentaro-hd .sentaro-logo{padding:0}.sentaro-hd .sentaro-burger{display:inline-block;padding:0 12px;height:52px}.sentaro-panel li a{font-size:18px}}";
+  style.id = "sentaro-header-style";
+  style.textContent = `
+.sentaro-hd{position:fixed;top:-1px;left:0;width:100vw;z-index:999999;display:flex;justify-content:center;align-items:center;height:52px;padding:0;font-size:13px;background:Canvas;color:CanvasText;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.sentaro-hd > a,.sentaro-hd > button{padding:20px 12px;border:0;background:none;color:CanvasText;font:inherit;line-height:normal;text-decoration:none;cursor:pointer}
+.sentaro-hd > .sentaro-logo{display:inline-flex;align-items:center;justify-content:center}
+.sentaro-logo-image{display:inline-flex;align-items:center;justify-content:center}
+.sentaro-logo-image > svg{padding-top:4px}
+.sentaro-logo-back{align-items:center;justify-content:center}
+.sentaro-hd > .sentaro-menu-button,.sentaro-logo-back{display:none}
+.sentaro-panel{position:fixed;top:0;left:0;right:0;z-index:999998;overflow:hidden;box-sizing:border-box;height:0;padding-top:52px;background:Canvas;color:CanvasText;opacity:0;visibility:hidden;pointer-events:none;transition:height 380ms cubic-bezier(.22,1,.36,1),opacity 220ms ease,visibility 0s linear 380ms}
+.sentaro-panel.is-open{opacity:1;visibility:visible;pointer-events:auto;transition:height 300ms cubic-bezier(.5,.22,0,1),opacity 220ms ease,visibility 0s linear 0s}
+.sentaro-panel-inner{width:min(1180px,calc(100% - 48px));margin:0 auto;padding:30px 0 34px;box-sizing:border-box}
+.sentaro-panel-content{opacity:1;transition:opacity 180ms cubic-bezier(.22,1,.36,1)}
+.sentaro-panel-content.is-fading{opacity:0}
+.sentaro-panel-title{margin:0 0 15px;font-size:13px;line-height:1.4;font-weight:600;letter-spacing:.01em;color:GrayText}
+.sentaro-panel-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.sentaro-panel-list li{margin:0;padding:0;opacity:0;transform:translateY(-8px)}
+.sentaro-panel.is-open .sentaro-panel-list li{animation:sentaro-menu-item-in .4s cubic-bezier(.1,.8,.36,1) forwards;animation-delay:calc(var(--sentaro-item-index,0) * 40ms)}
+@keyframes sentaro-menu-item-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.sentaro-panel-link{display:block;padding:8px 0;color:CanvasText;text-decoration:none;font-size:20px;line-height:1.5;font-weight:450}
+.sentaro-panel-content.sentaro-mobile-root li{display:flex;align-items:center;gap:8px}
+.sentaro-panel-content.sentaro-mobile-root .sentaro-panel-link{flex:1;min-width:0}
+.sentaro-mobile-submenu{border:0;background:transparent;color:CanvasText;padding:8px 12px;font:inherit;font-size:22px;cursor:pointer}
+.sentaro-scrim{position:fixed;top:var(--sentaro-header-bottom,0px);left:0;right:0;bottom:0;z-index:999997;background:color-mix(in srgb,CanvasText 12%,transparent);-webkit-backdrop-filter:blur(14px) saturate(.9);backdrop-filter:blur(14px) saturate(.9);opacity:0;visibility:hidden;pointer-events:none;transition:opacity 320ms cubic-bezier(.22,1,.36,1),visibility 0s linear 320ms}
+.sentaro-scrim.is-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity 320ms cubic-bezier(.22,1,.36,1),visibility 0s linear 0s}
+/* バナーが一番上に来るので、キーボードで最初に出る「本文へ移動」がバナーに隠れないよう、その 1 つだけ上に置く */
+body > .skip{z-index:1000000}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sentaro-logo-image > svg{filter:brightness(0) invert(1)}}
+:root[data-theme="dark"] .sentaro-logo-image > svg{filter:brightness(0) invert(1)}
+@media (max-width:680px){
+.sentaro-hd{justify-content:space-between;box-sizing:border-box;padding:0 12px}
+.sentaro-hd > a:not(.sentaro-logo),.sentaro-hd > button:not(.sentaro-menu-button){display:none}
+.sentaro-hd > .sentaro-logo{width:44px;height:52px;padding:0;box-sizing:border-box;flex:0 0 44px}
+.sentaro-logo-image > svg{padding-top:0}
+.sentaro-logo.is-back .sentaro-logo-image{display:none}
+.sentaro-logo.is-back .sentaro-logo-back{display:inline-flex}
+.sentaro-hd > .sentaro-menu-button{position:relative;display:inline-flex;width:44px;height:44px;padding:0;margin:0;border:0;background:transparent;color:CanvasText;appearance:none;-webkit-appearance:none;align-items:center;justify-content:center;flex:0 0 44px;cursor:pointer}
+.sentaro-menu-button-line{position:absolute;left:12px;width:20px;height:1.5px;background:currentColor;border-radius:999px;transform-origin:center;transition:transform 180ms cubic-bezier(.22,1,.36,1),opacity 120ms ease}
+.sentaro-menu-button-line:first-child{transform:translateY(-3px)}
+.sentaro-menu-button-line:last-child{transform:translateY(3px)}
+.sentaro-menu-button.is-open .sentaro-menu-button-line:first-child{transform:rotate(45deg)}
+.sentaro-menu-button.is-open .sentaro-menu-button-line:last-child{transform:rotate(-45deg)}
+.sentaro-panel-inner{width:calc(100% - 40px);padding:25px 0 30px}
+.sentaro-panel-link{font-size:18px;padding:8px 0}
+}
+@media (prefers-reduced-motion:reduce){
+.sentaro-panel,.sentaro-panel-content,.sentaro-panel-list li,.sentaro-scrim,.sentaro-menu-button-line{transition-duration:1ms!important}
+.sentaro-panel-list li{animation:none!important;opacity:1!important;transform:none!important}
+}`;
   document.head.appendChild(style);
 
-  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // ヘッダーの帯（本家 headerHTML と同じ並び: ロゴ・5 つのメニュー・2 本線のボタン）
+  const LOGO = '<span class="sentaro-logo-image" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 0H12V12L0 7V0Z" fill="url(#skp0)"/><path d="M24 24H12V12L24 17V24Z" fill="url(#skp1)"/><path d="M12 0L24 5V12L12 7V0Z" fill="url(#skp2)"/><path d="M12 8L21.5 12H12V8Z" fill="url(#skp3)"/><path d="M12 24L0 19V12L12 17V24Z" fill="url(#skp4)"/><path d="M12 16L2.5 12H12V16Z" fill="url(#skp5)"/><defs><linearGradient id="skp0" x1="12" y1="6" x2="0" y2="6" gradientUnits="userSpaceOnUse"><stop stop-opacity="0.44"/><stop offset="1"/></linearGradient><linearGradient id="skp1" x1="12" y1="18" x2="24" y2="18" gradientUnits="userSpaceOnUse"><stop stop-opacity="0.44"/><stop offset="1"/></linearGradient><linearGradient id="skp2" x1="24" y1="6" x2="12" y2="6" gradientUnits="userSpaceOnUse"><stop stop-opacity="0.44"/><stop offset="1"/></linearGradient><linearGradient id="skp3" x1="21.5" y1="10" x2="12" y2="10" gradientUnits="userSpaceOnUse"><stop stop-opacity="0.44"/><stop offset="1"/></linearGradient><linearGradient id="skp4" x1="0" y1="18" x2="12" y2="18" gradientUnits="userSpaceOnUse"><stop stop-opacity="0.44"/><stop offset="1"/></linearGradient><linearGradient id="skp5" x1="2.5" y1="14" x2="12" y2="14" gradientUnits="userSpaceOnUse"><stop stop-opacity="0.44"/><stop offset="1"/></linearGradient></defs></svg></span>' +
+    '<span class="sentaro-logo-back" aria-hidden="true"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   const bar = document.createElement("div");
   bar.setAttribute("role", "banner");
   bar.className = "sentaro-hd";
-  bar.innerHTML = '<a class="sentaro-logo" href="' + S + '/" aria-label="Sentaro">' + "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0H12V12L0 7V0Z\" fill=\"url(#skp0)\"/><path d=\"M24 24H12V12L24 17V24Z\" fill=\"url(#skp1)\"/><path d=\"M12 0L24 5V12L12 7V0Z\" fill=\"url(#skp2)\"/><path d=\"M12 8L21.5 12H12V8Z\" fill=\"url(#skp3)\"/><path d=\"M12 24L0 19V12L12 17V24Z\" fill=\"url(#skp4)\"/><path d=\"M12 16L2.5 12H12V16Z\" fill=\"url(#skp5)\"/><defs><linearGradient id=\"skp0\" x1=\"12\" y1=\"6\" x2=\"0\" y2=\"6\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp1\" x1=\"12\" y1=\"18\" x2=\"24\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp2\" x1=\"24\" y1=\"6\" x2=\"12\" y2=\"6\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp3\" x1=\"21.5\" y1=\"10\" x2=\"12\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp4\" x1=\"0\" y1=\"18\" x2=\"12\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp5\" x1=\"2.5\" y1=\"14\" x2=\"12\" y2=\"14\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient></defs></svg>" + "</a>" +
-    MENUS.map((g, k) => '<button type="button" class="sentaro-nav" data-sentaro-menu="' + k + '" aria-expanded="false">' + esc(g.title) + "</button>").join("") +
-    '<button type="button" class="sentaro-burger" data-sentaro-menu="all" aria-expanded="false" aria-label="メニュー">☰</button>';
+  bar.innerHTML = '<a class="sentaro-logo" href="' + S + '/" aria-label="ホーム">' + LOGO + "</a>" +
+    MENUS.map((group) => '<button type="button" class="sentaro-nav" data-sentaro-menu="' + group.key + '" aria-expanded="false">' + group.title + "</button>").join("") +
+    '<button type="button" class="sentaro-menu-button" aria-expanded="false" aria-label="メニュー"><span class="sentaro-menu-button-line"></span><span class="sentaro-menu-button-line"></span></button>';
   const scrim = document.createElement("div");
   scrim.className = "sentaro-scrim";
   const panel = document.createElement("div");
   panel.className = "sentaro-panel";
-  panel.innerHTML = '<div class="sentaro-panel-inner"></div>';
+  panel.innerHTML = '<div class="sentaro-panel-inner"><div class="sentaro-panel-content"></div></div>';
   const inner = panel.firstChild;
+  const content = inner.firstChild;
   document.body.insertBefore(panel, document.body.firstChild);
   document.body.insertBefore(scrim, document.body.firstChild);
   document.body.insertBefore(bar, document.body.firstChild);
 
-  const group = (g) => '<div class="sentaro-panel-group"><h2>' + esc(g.title) + "</h2><ul>" + g.items.map(([label, href]) => '<li><a href="' + esc(href) + '">' + esc(label) + "</a></li>").join("") + "</ul></div>";
-  let openKey = "";
-  function setOpen(key) {
-    openKey = key;
-    bar.querySelectorAll("[data-sentaro-menu]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.sentaroMenu === key)));
-    if (!key) { panel.classList.remove("is-open"); scrim.classList.remove("is-open"); panel.style.height = "0"; return; }
-    inner.innerHTML = key === "all" ? MENUS.map(group).join("") : group(MENUS[Number(key)]);
+  // 動き（本家 setupNavigation と同じ。PC は 680px より広いときだけ）
+  const MOBILE_MAX = 680;
+  const logo = bar.querySelector(".sentaro-logo");
+  const menuButton = bar.querySelector(".sentaro-menu-button");
+  const headerItems = [...bar.children];
+  const triggers = headerItems.filter((el) => el.hasAttribute("data-sentaro-menu"));
+  let activeType = null;
+  let activeTrigger = null;
+  let hoveredHeaderItem = null;
+  let scrollCollapsed = false;
+  let scrollCollapsedItem = null;
+  let closeTimer = null;
+  let switchTimer = null;
+  let isClosing = false;
+  let mobileMenuLevel = "root";
+  function isMobileViewport() { return window.innerWidth <= MOBILE_MAX; }
+  let lastIsMobile = isMobileViewport();
+  function clearCloseTimer() { if (closeTimer !== null) { clearTimeout(closeTimer); closeTimer = null; } }
+  function clearSwitchTimer() { if (switchTimer !== null) { clearTimeout(switchTimer); switchTimer = null; } }
+  function setTriggerExpanded(trigger, expanded) { if (trigger) trigger.setAttribute("aria-expanded", String(expanded)); }
+  function resetTriggerStates() { triggers.forEach((trigger) => setTriggerExpanded(trigger, false)); activeTrigger = null; }
+  function getHoveredHeaderItem() { for (const item of headerItems) { if (item.matches(":hover")) return item; } return null; }
+  function getMenuHeight() { return inner.scrollHeight; }
+  function setMenuHeight(height) { panel.style.height = "calc(" + height + "px + 64px)"; }
+  // バックドロップの上端を、ヘッダーの下端に合わせる（本家の --headerv2-header-bottom）
+  function updateHeaderPosition() { document.documentElement.style.setProperty("--sentaro-header-bottom", Math.round(bar.getBoundingClientRect().bottom) + "px"); }
+  // モバイルのボタン（2 本線 → ×）とロゴ（ホーム → 戻る）
+  function setMobileHeaderState(menuOpen, submenuOpen) {
+    menuButton.classList.toggle("is-open", !!menuOpen);
+    menuButton.setAttribute("aria-expanded", String(!!menuOpen));
+    menuButton.setAttribute("aria-label", menuOpen ? "閉じる" : "メニュー");
+    logo.classList.toggle("is-back", !!submenuOpen);
+    logo.setAttribute("aria-label", submenuOpen ? "戻る" : "ホーム");
+  }
+  // メニューの中身（見出しとリンク。項目は 40ms ずつ遅れて出る）
+  function renderMenu(key) {
+    const group = menuOf(key);
+    if (!group) return false;
+    content.classList.remove("sentaro-mobile-root");
+    content.replaceChildren();
+    const title = document.createElement("div");
+    title.className = "sentaro-panel-title";
+    title.textContent = group.title;
+    const list = document.createElement("ul");
+    list.className = "sentaro-panel-list";
+    group.items.forEach(([label, href], index) => {
+      const li = document.createElement("li");
+      li.style.setProperty("--sentaro-item-index", String(index));
+      const a = document.createElement("a");
+      a.className = "sentaro-panel-link";
+      a.setAttribute("href", href);
+      a.textContent = label;
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    content.append(title, list);
+    return true;
+  }
+  // モバイルのルート（カテゴリの一覧。› でその中のメニューへ）
+  function renderMobileRootMenu() {
+    content.classList.add("sentaro-mobile-root");
+    content.replaceChildren();
+    const list = document.createElement("ul");
+    list.className = "sentaro-panel-list";
+    MENUS.forEach((group, index) => {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.className = "sentaro-panel-link";
+      if (group.href) a.setAttribute("href", group.href);
+      a.textContent = group.title;
+      const expand = document.createElement("button");
+      expand.type = "button";
+      expand.className = "sentaro-mobile-submenu";
+      expand.setAttribute("aria-label", group.title + " のメニューを開く");
+      expand.textContent = "›";
+      expand.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openMobileSubmenu(group.key);
+      });
+      li.append(a, expand);
+      li.style.setProperty("--sentaro-item-index", String(index));
+      list.appendChild(li);
+    });
+    content.appendChild(list);
+  }
+  function openMenu(key, trigger = null) {
+    if (isMobileViewport() || !menuOf(key)) return;
+    clearCloseTimer();
+    isClosing = false;
+    setMobileHeaderState(false, false);
+    updateHeaderPosition();
+    if (activeType === null) {
+      if (!renderMenu(key)) return;
+      activeType = key;
+      activeTrigger = trigger;
+      panel.classList.add("is-open");
+      scrim.classList.add("is-open");
+      setMenuHeight(getMenuHeight());
+      resetTriggerStates();
+      if (trigger) { setTriggerExpanded(trigger, true); activeTrigger = trigger; }
+      return;
+    }
+    if (activeType === key) {
+      if (trigger) { resetTriggerStates(); setTriggerExpanded(trigger, true); activeTrigger = trigger; }
+      return;
+    }
+    // 別のメニューへ: いまの中身をフェードさせ（.is-fading）、180ms 後に入れ替えて出す
+    clearSwitchTimer();
+    content.classList.add("is-fading");
+    setMenuHeight(getMenuHeight());
+    switchTimer = setTimeout(() => {
+      switchTimer = null;
+      if (!renderMenu(key)) { content.classList.remove("is-fading"); return; }
+      activeType = key;
+      resetTriggerStates();
+      if (trigger) { setTriggerExpanded(trigger, true); activeTrigger = trigger; }
+      setMenuHeight(getMenuHeight());
+      requestAnimationFrame(() => content.classList.remove("is-fading"));
+    }, 180);
+  }
+  function openMobileMenu() {
+    if (!isMobileViewport()) return;
+    clearCloseTimer();
+    clearSwitchTimer();
+    isClosing = false;
+    updateHeaderPosition();
+    renderMobileRootMenu();
+    activeType = null;
+    activeTrigger = null;
+    mobileMenuLevel = "root";
+    resetTriggerStates();
     panel.classList.add("is-open");
     scrim.classList.add("is-open");
-    panel.style.height = Math.min(inner.offsetHeight + 52, window.innerHeight) + "px";
+    setMenuHeight(getMenuHeight());
+    setMobileHeaderState(true, false);
   }
-  bar.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-sentaro-menu]");
-    if (!b) return;
-    setOpen(openKey === b.dataset.sentaroMenu ? "" : b.dataset.sentaroMenu);
+  function openMobileSubmenu(key) {
+    if (!isMobileViewport() || !menuOf(key)) return;
+    clearCloseTimer();
+    isClosing = false;
+    if (!panel.classList.contains("is-open")) openMobileMenu();
+    if (activeType === key && mobileMenuLevel === "submenu") return;
+    clearSwitchTimer();
+    content.classList.add("is-fading");
+    setMenuHeight(getMenuHeight());
+    switchTimer = setTimeout(() => {
+      switchTimer = null;
+      if (!renderMenu(key)) { content.classList.remove("is-fading"); return; }
+      activeType = key;
+      activeTrigger = null;
+      mobileMenuLevel = "submenu";
+      resetTriggerStates();
+      setMenuHeight(getMenuHeight());
+      setMobileHeaderState(true, true);
+      requestAnimationFrame(() => content.classList.remove("is-fading"));
+    }, 180);
+  }
+  function backToMobileRoot() {
+    if (!isMobileViewport()) return;
+    if (!panel.classList.contains("is-open") || mobileMenuLevel !== "submenu") return;
+    clearCloseTimer();
+    clearSwitchTimer();
+    content.classList.add("is-fading");
+    setMenuHeight(getMenuHeight());
+    switchTimer = setTimeout(() => {
+      switchTimer = null;
+      renderMobileRootMenu();
+      activeType = null;
+      activeTrigger = null;
+      mobileMenuLevel = "root";
+      resetTriggerStates();
+      setMenuHeight(getMenuHeight());
+      setMobileHeaderState(true, false);
+      requestAnimationFrame(() => content.classList.remove("is-fading"));
+    }, 180);
+  }
+  function closeMenu() {
+    clearCloseTimer();
+    clearSwitchTimer();
+    if (activeType === null && !panel.classList.contains("is-open")) {
+      resetTriggerStates();
+      mobileMenuLevel = "root";
+      setMobileHeaderState(false, false);
+      return;
+    }
+    isClosing = true;
+    activeType = null;
+    activeTrigger = null;
+    mobileMenuLevel = "root";
+    resetTriggerStates();
+    scrim.classList.remove("is-open");
+    panel.classList.remove("is-open");
+    setMenuHeight(0);
+    content.classList.remove("is-fading");
+    setMobileHeaderState(false, false);
+    // 閉じきったら、高さを 0 に戻す（開いていないときの高さ。本家と同じ）
+    setTimeout(() => { if (isClosing && !panel.classList.contains("is-open")) panel.style.height = "0px"; }, 420);
+  }
+  function scheduleClose() {
+    if (isMobileViewport()) return;
+    clearCloseTimer();
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      if (!getHoveredHeaderItem() && !panel.matches(":hover")) closeMenu();
+    }, 80);
+  }
+  function handleHeaderItemEnter(item) {
+    if (isMobileViewport() || !item) return;
+    clearCloseTimer();
+    const previous = hoveredHeaderItem;
+    hoveredHeaderItem = item;
+    if (scrollCollapsed) { scrollCollapsed = false; scrollCollapsedItem = null; }
+    const key = item.getAttribute("data-sentaro-menu");
+    if (!key) { closeMenu(); return; }
+    if (!menuOf(key)) { closeMenu(); return; }
+    if (previous === item && activeType === key) return;
+    openMenu(key, item);
+  }
+  function handleHeaderItemLeave(item) {
+    if (isMobileViewport() || !item) return;
+    if (hoveredHeaderItem === item) hoveredHeaderItem = null;
+    scheduleClose();
+  }
+  triggers.forEach((trigger) => {
+    setTriggerExpanded(trigger, false);
+    trigger.addEventListener("click", (event) => {
+      if (isMobileViewport()) return;
+      const key = trigger.getAttribute("data-sentaro-menu");
+      if (event.detail === 0) {
+        // キーボード（Enter / Space）で押したとき。マウスでは、ホバーで開いているので何もしない（本家と同じ）
+        if (activeType === key && panel.classList.contains("is-open")) closeMenu();
+        else openMenu(key, trigger);
+        return;
+      }
+      if (activeType !== key || !panel.classList.contains("is-open")) openMenu(key, trigger);
+    });
   });
-  scrim.addEventListener("click", () => setOpen(""));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openKey) setOpen(""); });
-  panel.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(""); });
+  headerItems.forEach((item) => {
+    item.addEventListener("pointerenter", () => handleHeaderItemEnter(item), { passive: true });
+    item.addEventListener("pointerleave", () => handleHeaderItemLeave(item), { passive: true });
+  });
+  menuButton.addEventListener("click", (event) => {
+    if (!isMobileViewport()) return;
+    event.preventDefault();
+    if (panel.classList.contains("is-open")) closeMenu();
+    else openMobileMenu();
+  });
+  logo.addEventListener("click", (event) => {
+    if (!isMobileViewport() || mobileMenuLevel !== "submenu" || !panel.classList.contains("is-open")) return;
+    event.preventDefault();
+    backToMobileRoot();
+  });
+  bar.addEventListener("pointerleave", () => {
+    if (isMobileViewport()) return;
+    hoveredHeaderItem = null;
+    if (scrollCollapsed) scrollCollapsed = false;
+  }, { passive: true });
+  bar.addEventListener("pointermove", (event) => {
+    if (isMobileViewport()) return;
+    if (event.target === bar) { hoveredHeaderItem = null; closeMenu(); }
+  }, { passive: true });
+  panel.addEventListener("pointerenter", () => { if (!isMobileViewport()) clearCloseTimer(); }, { passive: true });
+  panel.addEventListener("pointerleave", () => { if (!isMobileViewport()) scheduleClose(); }, { passive: true });
+  scrim.addEventListener("pointerenter", () => { if (!isMobileViewport()) scheduleClose(); }, { passive: true });
+  scrim.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel.classList.contains("is-open")) closeMenu();
+  });
+  window.addEventListener("resize", () => {
+    updateHeaderPosition();
+    const mobileNow = isMobileViewport();
+    if (mobileNow !== lastIsMobile) { lastIsMobile = mobileNow; closeMenu(); }
+    if (panel.classList.contains("is-open")) setMenuHeight(getMenuHeight());
+  }, { passive: true });
+  window.addEventListener("scroll", () => {
+    updateHeaderPosition();
+    if (isMobileViewport()) {
+      if (panel.classList.contains("is-open")) closeMenu();
+      return;
+    }
+    // PC では、スクロールしたら閉じる（本家と同じ）
+    scrollCollapsedItem = getHoveredHeaderItem();
+    scrollCollapsed = true;
+    closeMenu();
+  }, { passive: true });
+  // メニューの中のリンクを押したら閉じる（このページ自身へのリンク（#…）でも、開いたままにしない）
+  content.addEventListener("click", (event) => { if (event.target.closest("a[href]")) closeMenu(); });
+  updateHeaderPosition();
+  setMobileHeaderState(false, false);
 }
 if (location.hostname === "account.sk-hub.jp") {
   document.documentElement.classList.add("acct-host");
