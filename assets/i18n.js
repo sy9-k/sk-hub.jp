@@ -196,7 +196,7 @@
       var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
       if (!a || a.href.indexOf("https://account.sk-hub.jp/?signout=1") !== 0) return;
       if (a.href.indexOf("&next=") < 0) a.href += "&next=" + encodeURIComponent(location.href);
-      try { localStorage.removeItem("skhub_account"); document.dispatchEvent(new CustomEvent("skhub:account")); } catch (err) { /* 消せなくても進む */ }
+      try { localStorage.removeItem("skhub_account"); localStorage.setItem("skhub_signout", "1"); document.dispatchEvent(new CustomEvent("skhub:account")); } catch (err) { /* 消せなくても進む */ }
     }, true);
   }
 
