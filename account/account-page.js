@@ -15,20 +15,27 @@ import {
 // account.sk-hub.jp は、SK のサイトの一部ではなく、アカウントだけのページ（Search3958 など、ほかのサイトからも開く）。
 //   上のメニュー（私について・プロダクト・SK+・サポート・アカウント）と、フッターのプロダクトの列・SK の紹介文は出さない。
 //   このスクリプトは assets/site.js（ヘッダーのメニューを作る）より先に動くので、先に外しておけば、スマホのメニューにも出ない
+// 上のヘッダーを、来たサイトのものにする。Search3958 から来たとき（次のどれか）は、Search3958 のヘッダー
+//   ・ポップアップ（?rp=）　・ふつうに移ってきた（?next=https://search3958.github.io/…）
+//   ・Search3958 のページのメニュー（アカウント・お知らせなど）のリンクから来た（リンク元。document.referrer の origin）
+// Search3958 のヘッダーは https://search3958.github.io/frameworks/headerv2.js（CSP の script-src に許可済み）
+const hdQuery = new URLSearchParams(location.search);
+let hdFromSite = RP_GRANT_ORIGINS.includes(hdQuery.get("rp") || "");
+try { hdFromSite = hdFromSite || RP_GRANT_ORIGINS.includes(new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin); } catch (e) { /* 読めなければ SK のヘッダー */ }
+try { hdFromSite = hdFromSite || (!!document.referrer && RP_GRANT_ORIGINS.includes(new URL(document.referrer).origin)); } catch (e) { /* 読めなければ SK のヘッダー */ }
+function swapToSiteHeader() {
+  document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop").forEach((el) => el.remove());
+  const hd = document.createElement("script");
+  hd.src = "https://search3958.github.io/frameworks/headerv2.js";
+  document.body.appendChild(hd);
+}
 if (location.hostname === "account.sk-hub.jp") {
   document.documentElement.classList.add("acct-host");
   // 上のヘッダーは、どのサイトから来たかで変える:
   //   Search3958 から（?rp=）… Search3958 のヘッダー（https://search3958.github.io/frameworks/headerv2.js。CSP の script-src に許可済み）
   //   SK Hub Systems（sk-hub.jp）から … SK Hub Systems のヘッダー。リンクは、このホストにはないページなので、sk-hub.jp の絶対 URL にする
-  // ポップアップ（?rp=）のほかに、Search3958 のページから、ふつうにここへ移ってきたとき（?next=https://search3958.github.io/…）も、Search3958 のヘッダー
-  const hdQuery = new URLSearchParams(location.search);
-  let hdFromSite = RP_GRANT_ORIGINS.includes(hdQuery.get("rp") || "");
-  try { hdFromSite = hdFromSite || RP_GRANT_ORIGINS.includes(new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin); } catch (e) { /* 読めなければ SK のヘッダー */ }
   if (hdFromSite) {
-    document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop").forEach((el) => el.remove());
-    const hd = document.createElement("script");
-    hd.src = "https://search3958.github.io/frameworks/headerv2.js";
-    document.body.appendChild(hd);
+    swapToSiteHeader();
   } else {
     document.querySelectorAll(".site-header a[href^='/']").forEach((el) => {
       if (!el.hasAttribute("data-account-link")) el.setAttribute("href", "https://sk-hub.jp" + el.getAttribute("href"));
@@ -43,6 +50,8 @@ if (location.hostname === "account.sk-hub.jp") {
     if (["/updates/", "/brand/", "/credits/", "/about/"].includes(href) || href.startsWith("https://github.com/")) (a.closest("li") || a).remove();
   });
 }
+
+if (location.hostname !== "account.sk-hub.jp" && hdFromSite) swapToSiteHeader();
 
 const root = document.querySelector("[data-acct]");
 const $ = (sel) => root.querySelector(sel);
