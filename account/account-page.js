@@ -34,8 +34,30 @@ function swapToSiteHeader() {
     { title: "Cehtapo系列", items: [["Cehtapo系列の概要", S + "/i/cehtapo/"], ["SaeTab 7", S + "/i/saetab/"], ["Google Playで見る", "https://play.google.com/store/apps/dev?id=5714216887541621486"]] },
     { title: "系列全体", items: [["Nidele系列", S + "/i/nidele/"], ["Zhibox系列", S + "/i/zhibox/"], ["0F8 Developer系列", S + "/0f8/"], ["アカウントの管理", here]] },
     { title: "サポートと情報", items: [["サポート", S + "/support/"], ["利用規約および個人情報処理政策", S + "/policies/"], ["問い合わせる", "https://docs.google.com/forms/d/e/1FAIpQLSegCKF2UdLdEA7cQ6y3PS3vlZ8fT29KnEyo26RDl15ocIM1Ig/viewform"], ["相互強化に関する同意内容", S + "/i/red/ganghoa"], ["ブランドロゴ", S + "/project/logos"], ["Language", S + "/accounts/lang"]] },
-    { title: "アカウント", items: [["アカウント", here], ["お知らせ", here + "#notices"], ["プラン（SK+）", here + "#plan"], ["招待の状況", here.replace(/\/$/, "") + "/invites/"], ["データのダウンロード・削除", here + "#privacy"], ["SK Hub Systems アカウントとは", "https://support.sk-hub.jp/?a=account-about"]] }
+    { title: "アカウント", account: true, items: [] } // 中身は accountGroup()
   ];
+  // SK Hub のサイトの「アカウント」のメニュー（assets/site.js の accountMenu）と同じ項目。Search3958 のヘッダーの「アカウント」も、これと同じ（frameworks/sk-banner.js）
+  const tr = (text, vars) => (window.SKI18N ? window.SKI18N.t(text, vars) : text);
+  const readHint = () => { try { return JSON.parse(localStorage.getItem("skhub_account") || "null"); } catch (e) { return null; } };
+  const accountGroup = () => {
+    const hint = readHint();
+    const title = tr("SK Hub Systems アカウント");
+    if (!hint) {
+      return { title, items: [[tr("ログイン・アカウントを作成"), here], [tr("SK Hub Systems アカウントとは"), "https://support.sk-hub.jp/?a=account-about"], [tr("SK+ について"), "https://sk-hub.jp/plus/"]] };
+    }
+    const unread = Math.max(0, Number(hint.unread) || 0);
+    return {
+      title, profile: hint,
+      items: [
+        [tr("アカウント"), here],
+        [unread ? tr("お知らせ（{n}）", { n: unread }) : tr("お知らせ"), here + "#notices"],
+        [tr("プラン（SK+）"), here + "#plan"],
+        [tr("招待の状況"), here.replace(/\/$/, "") + "/invites/"],
+        [tr("データのダウンロード・削除"), here + "#privacy"],
+        [tr("ログアウト"), here + "?signout=1"]
+      ]
+    };
+  };
   const style = document.createElement("style");
   style.textContent = ".sentaro-hd{position:fixed;top:-1px;left:0;width:100%;height:52px;z-index:1000;display:flex;justify-content:center;align-items:center;font-size:13px;background:#fffb;color:#000;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}" +
     ".sentaro-hd a,.sentaro-hd button{color:inherit;text-decoration:none;padding:20px 12px;background:none;border:0;font:inherit;cursor:pointer}.sentaro-hd .sentaro-logo{display:inline-flex;align-items:center}.sentaro-hd .sentaro-logo svg{padding-top:4px}" +
@@ -44,11 +66,13 @@ function swapToSiteHeader() {
     ".sentaro-panel.is-open{opacity:1;visibility:visible;transition:height .3s cubic-bezier(.5,.22,0,1),opacity .2s ease,visibility 0s}" +
     ".sentaro-panel-inner{width:min(1180px,calc(100% - 48px));margin:0 auto;padding:30px 0 34px;box-sizing:border-box}" +
     ".sentaro-panel h2{margin:0 0 15px;font-size:13px;font-weight:600;color:rgba(0,0,0,.48)}.sentaro-panel ul{margin:0;padding:0;list-style:none}.sentaro-panel li a{display:block;padding:8px 0;color:inherit;text-decoration:none;font-size:20px;line-height:1.5}" +
+    ".sentaro-me{display:flex;align-items:center;gap:12px;margin:0 0 12px}.sentaro-me-av,.sentaro-av{border-radius:50%;object-fit:cover;background:#3e82ff;color:#fff;display:inline-grid;place-items:center;font-weight:700;overflow:hidden;flex:none}.sentaro-me-av{width:40px;height:40px;font-size:17px}.sentaro-av{width:22px;height:22px;font-size:11.5px;margin:-4px 7px -4px 0;vertical-align:middle}.sentaro-me-text{display:flex;flex-direction:column;gap:2px;min-width:0}.sentaro-me-text b{font-size:15px}.sentaro-me-text span{font-size:12px;opacity:.65;word-break:break-all}" +
     ".sentaro-panel-group+.sentaro-panel-group{margin-top:24px}.sentaro-scrim{position:fixed;inset:0;z-index:998;background:rgba(232,232,232,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;visibility:hidden;transition:opacity .3s}.sentaro-scrim.is-open{opacity:1;visibility:visible}" +
     "@media (prefers-color-scheme:dark){.sentaro-hd{background:#000b;color:#fff}.sentaro-hd .sentaro-logo svg{filter:brightness(0) invert(1)}.sentaro-panel{background:#111;color:#f2f2f2}.sentaro-panel h2{color:rgba(255,255,255,.55)}.sentaro-scrim{background:rgba(0,0,0,.4)}}" +
     "@media (max-width:680px){.sentaro-hd{justify-content:space-between;padding:0 12px;box-sizing:border-box}.sentaro-hd .sentaro-nav{display:none}.sentaro-hd .sentaro-logo{padding:0}.sentaro-hd .sentaro-burger{display:inline-block;padding:0 12px;height:52px}.sentaro-panel li a{font-size:18px}}";
   document.head.appendChild(style);
 
+  let openKey = "";
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const bar = document.createElement("div");
   bar.setAttribute("role", "banner");
@@ -56,6 +80,15 @@ function swapToSiteHeader() {
   bar.innerHTML = '<a class="sentaro-logo" href="' + S + '/" aria-label="Sentaro">' + "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0H12V12L0 7V0Z\" fill=\"url(#skp0)\"/><path d=\"M24 24H12V12L24 17V24Z\" fill=\"url(#skp1)\"/><path d=\"M12 0L24 5V12L12 7V0Z\" fill=\"url(#skp2)\"/><path d=\"M12 8L21.5 12H12V8Z\" fill=\"url(#skp3)\"/><path d=\"M12 24L0 19V12L12 17V24Z\" fill=\"url(#skp4)\"/><path d=\"M12 16L2.5 12H12V16Z\" fill=\"url(#skp5)\"/><defs><linearGradient id=\"skp0\" x1=\"12\" y1=\"6\" x2=\"0\" y2=\"6\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp1\" x1=\"12\" y1=\"18\" x2=\"24\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp2\" x1=\"24\" y1=\"6\" x2=\"12\" y2=\"6\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp3\" x1=\"21.5\" y1=\"10\" x2=\"12\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp4\" x1=\"0\" y1=\"18\" x2=\"12\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp5\" x1=\"2.5\" y1=\"14\" x2=\"12\" y2=\"14\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient></defs></svg>" + "</a>" +
     MENUS.map((g, k) => '<button type="button" class="sentaro-nav" data-sentaro-menu="' + k + '" aria-expanded="false">' + esc(g.title) + "</button>").join("") +
     '<button type="button" class="sentaro-burger" data-sentaro-menu="all" aria-expanded="false" aria-label="メニュー">☰</button>';
+  const paintAvatar = () => {
+    const btn = bar.querySelector('[data-sentaro-menu="' + (MENUS.length - 1) + '"]');
+    if (!btn) return;
+    btn.querySelector(".sentaro-av")?.remove();
+    const hint = readHint();
+    if (hint) btn.insertAdjacentHTML("afterbegin", avatarHTML(hint, "sentaro-av"));
+    if (openKey && (openKey === "all" || Number(openKey) === MENUS.length - 1)) setOpen(openKey);
+  };
+  document.addEventListener("skhub:account", () => paintAvatar());
   const scrim = document.createElement("div");
   scrim.className = "sentaro-scrim";
   const panel = document.createElement("div");
@@ -66,8 +99,11 @@ function swapToSiteHeader() {
   document.body.insertBefore(scrim, document.body.firstChild);
   document.body.insertBefore(bar, document.body.firstChild);
 
-  const group = (g) => '<div class="sentaro-panel-group"><h2>' + esc(g.title) + "</h2><ul>" + g.items.map(([label, href]) => '<li><a href="' + esc(href) + '">' + esc(label) + "</a></li>").join("") + "</ul></div>";
-  let openKey = "";
+  const avatarHTML = (hint, cls) => /^https:\/\//.test(hint.photo || "")
+    ? '<img class="' + cls + '" src="' + esc(hint.photo) + '" alt="" referrerpolicy="no-referrer">'
+    : '<span class="' + cls + '">' + esc(hint.letter || [...(hint.name || "?")][0] || "?") + "</span>";
+  const group = (g0) => { const g = g0.account ? accountGroup() : g0; return '<div class="sentaro-panel-group"><h2>' + esc(g.title) + "</h2>" +
+    (g.profile ? '<div class="sentaro-me">' + avatarHTML(g.profile, "sentaro-me-av") + '<div class="sentaro-me-text"><b>' + esc(g.profile.name || tr("ログイン中")) + "</b>" + (g.profile.email ? "<span>" + esc(g.profile.email) + "</span>" : "") + "</div></div>" : "") + "<ul>" + g.items.map(([label, href]) => '<li><a href="' + esc(href) + '">' + esc(label) + "</a></li>").join("") + "</ul></div>"; };
   function setOpen(key) {
     openKey = key;
     bar.querySelectorAll("[data-sentaro-menu]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.sentaroMenu === key)));
@@ -77,6 +113,7 @@ function swapToSiteHeader() {
     scrim.classList.add("is-open");
     panel.style.height = Math.min(inner.offsetHeight + 52, window.innerHeight) + "px";
   }
+  paintAvatar();
   bar.addEventListener("click", (e) => {
     const b = e.target.closest("[data-sentaro-menu]");
     if (!b) return;
