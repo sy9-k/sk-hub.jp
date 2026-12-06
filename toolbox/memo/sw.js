@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-memo-v28';
+const CACHE_NAME = 'sk-memo-v29';
 const ASSETS = [
   '/toolbox/memo/',
   '/toolbox/memo/index.html',
