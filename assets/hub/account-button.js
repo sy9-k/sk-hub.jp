@@ -7,6 +7,7 @@
 //   ・見た目はアプリの CSS に左右されないように、Shadow DOM の中に閉じこめる。文字の書体はアプリのものを引きつぐ
 //   ・明るさはアプリに合わせる（<html data-theme="dark|light">。なければ端末の設定）
 //   ・ボタンの大きさは CSS の --ska-size（既定 36px）で変えられる
+//   ・migrate 属性（base のときだけ）: 「0F8 のデータを移行」の項目を出す（移したあとは出ない）。押すと、イベント "sk-account-migrate"。移行は sk-migrate-0f8.js
 //   ・別のサイト（search3958.github.io など）に置くとき: <sk-account-button app="girog" base="https://sk-hub.jp"></sk-account-button>
 //     base があると、リンクとアイコンを base つきにし、アカウントの情報は el.account = { name, email, photo, letter, color, services } で渡す（なければ未ログイン）。
 //     「ログイン」「ログアウト」は、リンクではなく、イベント "sk-account-login" "sk-account-logout" で知らせる（そのサイトの sk-login.js で処理する）
@@ -48,6 +49,7 @@
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>',
+    move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
   };
 
@@ -237,8 +239,12 @@
       var apps = APPS.map(appTile).join("");
       var apps3958 = APPS3958.map(appTile).join("");
 
+      var migrated = false;
+      try { migrated = localStorage.getItem("sk_migrated_0f8_" + current) === "1"; } catch (e) { /* 保存できなければ、出す */ }
+      var migrateRow = hint && this.base && this.hasAttribute("migrate") && !migrated ?
+        '<a class="row" href="#" data-act="migrate">' + ICON.move + "<span>" + esc(t("0F8 のデータを移行")) + '</span><span class="chev">' + ICON.chev + "</span></a>" : "";
       var rows = hint ?
-        '<div class="list">' +
+        '<div class="list">' + migrateRow +
           '<a class="row" href="' + this.url("/account/#notices") + '">' + ICON.bell + "<span>" + esc(t("お知らせ")) + "</span>" + (unread ? '<span class="count">' + unread + "</span>" : "") + '<span class="chev">' + ICON.chev + "</span></a>" +
           '<a class="row" href="' + this.url("/account/#privacy") + '">' + ICON.shield + "<span>" + esc(t("データのダウンロード・削除")) + '</span><span class="chev">' + ICON.chev + "</span></a>" +
           '<a class="row" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + '"') + ">" + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
