@@ -17,9 +17,19 @@ import {
 //   このスクリプトは assets/site.js（ヘッダーのメニューを作る）より先に動くので、先に外しておけば、スマホのメニューにも出ない
 if (location.hostname === "account.sk-hub.jp") {
   document.documentElement.classList.add("acct-host");
-  document.querySelectorAll(".site-header .hd-item:not(.hd-lang)").forEach((el) => el.remove());
-  const menuButton = document.querySelector(".site-header .hd-menu-btn");
-  if (menuButton) menuButton.style.display = "none";
+  // 上のヘッダーは、どのサイトから来たかで変える:
+  //   Search3958 から（?rp=）… Search3958 のヘッダー（https://search3958.github.io/frameworks/headerv2.js。CSP の script-src に許可済み）
+  //   SK Hub Systems（sk-hub.jp）から … SK Hub Systems のヘッダー。リンクは、このホストにはないページなので、sk-hub.jp の絶対 URL にする
+  if (RP_GRANT_ORIGINS.includes(new URLSearchParams(location.search).get("rp") || "")) {
+    document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop").forEach((el) => el.remove());
+    const hd = document.createElement("script");
+    hd.src = "https://search3958.github.io/frameworks/headerv2.js";
+    document.body.appendChild(hd);
+  } else {
+    document.querySelectorAll(".site-header a[href^='/']").forEach((el) => {
+      if (!el.hasAttribute("data-account-link")) el.setAttribute("href", "https://sk-hub.jp" + el.getAttribute("href"));
+    });
+  }
   const columns = document.querySelectorAll(".site-footer .cols > div");
   if (columns[1]) columns[1].remove(); // プロダクト
   document.querySelectorAll(".site-footer .about, .site-footer .wordmark").forEach((el) => el.remove());
