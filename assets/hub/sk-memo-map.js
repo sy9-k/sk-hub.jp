@@ -49,6 +49,12 @@ export function fromToolbox(n) {
 // 記録メモ → Toolbox のメモ。prev … 前回同期した Toolbox 側のメモ（フォルダ・ピン留めを引きつぐ。装飾のあるメモは、そのまま返す）
 export function toToolbox(g, prev) {
   if (prev && (prev.locked || !isPlainHtml(prev.html))) return prev;
+  // 前回と中身が同じなら、前回のまま返す（作り直して html がちがうだけで、同期のたびに「変わった」とならないように）
+  if (prev) {
+    const v = fromToolbox(prev);
+    if (v && v.title === String(g.title || "") && v.content === String(g.content || "") && v.isDeleted === !!g.isDeleted
+      && v.createdAt === (Number(g.createdAt) || 0) && v.updatedAt === (Number(g.updatedAt) || Number(g.createdAt) || 0)) return prev;
+  }
   const lines = (String(g.title || "") + (g.content ? "\n" + g.content : "")).split("\n");
   const note = {
     id: String(g.uid),
