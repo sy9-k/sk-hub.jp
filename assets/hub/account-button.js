@@ -30,11 +30,11 @@
     { key: "yfilter", name: "Y-FILTER. 管理コンソール", short: "管理コンソール", url: "/y-filter/", icon: "/y-filter/shared/icon.svg", dark: true }
   ];
 
-  // Search3958 のアプリ（assets/hub/account.js の SERVICES のうち rp: true のもの）。アプリごとに連携する
+  // Search3958 のアプリ（assets/hub/account.js の SERVICES のうち rp: true のもの）。アプリごとに連携する。via … 別のサービスと連携してログインするもの（記録メモは Toolbox と連携して、Toolbox の Memo と同期する）
   var S3958 = "https://search3958.github.io";
   var APPS3958 = [
     { key: "saetab", name: "SaeTab 7", url: S3958 + "/newtab/", icon: "/assets/search3958/saetab.svg" },
-    { key: "girog", name: "記録メモ", url: S3958 + "/tools/girog/", icon: S3958 + "/project/logos/girog_main.svg" },
+    { key: "girog", via: "toolbox", name: "記録メモ", url: S3958 + "/tools/girog/", icon: S3958 + "/project/logos/girog_main.svg" },
     { key: "zhisight", name: "ZhiSight 統計", url: S3958 + "/namu/zhibox/sight/", icon: S3958 + "/namu/zhibox/sight/favicon.svg" },
     { key: "zhiboxsummary", name: "Zhibox 要約", url: S3958 + "/namu/zhibox/summary/", icon: S3958 + "/namu/zhibox/summary/favicon.svg" }
   ];
@@ -231,7 +231,7 @@
 
       var appTile = function (a) {
         var isHere = a.key === current;
-        var note = hint && connected.indexOf(a.key) >= 0 ? "<small>" + esc(t("接続中")) + "</small>" : "";
+        var note = hint && connected.indexOf(a.via || a.key) >= 0 ? "<small>" + esc(t("接続中")) + "</small>" : "";
         return '<a class="app' + (isHere ? " is-here" : "") + '" href="' + a.url + '"' + (isHere ? ' aria-current="page" data-here="' + esc(t("いまここ")) + '"' : "") + ">" +
           '<img src="' + esc(self.abs(a.icon)) + '" alt=""' + (a.dark ? ' class="dark"' : "") + ">" +
           "<span>" + esc(t(a.short || a.name)) + note + "</span></a>";

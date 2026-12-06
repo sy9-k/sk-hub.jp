@@ -121,19 +121,19 @@ export const SERVICES = {
   nagi: { name: "Nagi", url: "/nagi/", icon: "/nagi/ico/icon-192.png", terms: "/policies/#sk-terms" },
   // SK's Toolbox のオンライン同期（任意）: accounts/{UID}/toolbox/{key|settings|todo|memo|countdown|calc}（toolbox/shared/sync-core.js）
   //   中身は端末で暗号化したものだけ（同期用のパスフレーズは本人だけが知っている）。接続しても、Toolbox の設定で同期を始めるまでは何も保存しない
-  toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms" },
+  //   rp: true … Search3958 の記録メモ（search3958.github.io/tools/girog/）も、Toolbox と連携してログインし、Toolbox の Memo と同期する（assets/hub/sk-memo-sync.js）
+  toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms", rp: true },
   // SK Study のデータ: 参加しているクラスの一覧 accounts/{UID}/studyClasses/{cid}。クラス・課題・提出は studyClasses/{cid}/…（study/cloud.js）
   study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
   // Search3958 のアプリ。別のサイト（search3958.github.io）のアプリが、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）。アプリごとに接続する（rp: true）
   saetab: { name: "SaeTab 7", url: "https://search3958.github.io/newtab/", icon: "/assets/search3958/saetab.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  girog: { name: "記録メモ", url: "https://search3958.github.io/tools/girog/", icon: "https://search3958.github.io/project/logos/girog_main.svg", terms: "https://search3958.github.io/policies/", rp: true },
   zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/namu/zhibox/sight/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
   zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/namu/zhibox/summary/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true }
 };
 
 // アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
 export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
-// 上のうち、外部のサイトのアプリ（?rp=…&connect=<key> のポップアップで接続を確かめる）
+// 上のうち、外部のサイトが使うもの（?rp=…&connect=<key> のポップアップで接続を確かめる。_workers/sso の RP_SERVICES と同じ）
 export const RP_SERVICE_KEYS = Object.keys(SERVICES).filter((key) => SERVICES[key].rp);
 
 export function isConnected(account, key) {

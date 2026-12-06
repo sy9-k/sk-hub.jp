@@ -91,8 +91,8 @@ assert.equal(r.headers.get("access-control-allow-origin"), "https://account.sk-h
 const grantSvc = (service) => call({ method: "POST", headers: { Origin: "https://account.sk-hub.jp", Authorization: "Bearer good", "Content-Type": "application/json" }, body: JSON.stringify({ rp: "https://search3958.github.io", service }) }, "/grant");
 r = await grantSvc("saetab"); assert.equal(r.status, 200);
 assert.deepEqual(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).claims, { sso: true, rp: "https://search3958.github.io", service: "saetab" });
-r = await grantSvc("girog"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "not-connected");
-r = await grantSvc("toolbox"); assert.equal(r.status, 400);
+r = await grantSvc("toolbox"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "not-connected"); // 記録メモは Toolbox と連携してログインする
+r = await grantSvc("girog"); assert.equal(r.status, 400); // 記録メモ専用の連携は、もうない
 // rp: 一覧にないもの・部分一致・なし・壊れた中身は断る（完全一致だけ）
 for (const rp of ["https://evil.example", "https://search3958.github.io.evil.example", "http://search3958.github.io", "https://search3958.github.io/", "https://sk-hub.jp", "", undefined]) {
   r = await grant("good", rp); assert.equal(r.status, 400, String(rp));
