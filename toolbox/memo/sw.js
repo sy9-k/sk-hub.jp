@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-memo-v27';
+const CACHE_NAME = 'sk-memo-v28';
 const ASSETS = [
   '/toolbox/memo/',
   '/toolbox/memo/index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   '/toolbox/shared/line.js',
   '/toolbox/shared/sync.js',
   '/toolbox/shared/sync-merge.js',
+  '/toolbox/shared/sync-crypto.js',
   '/toolbox/shared/sync-core.js',
   '/toolbox/shared/titlebar.js',
   '/toolbox/shared/tbcenter.js',

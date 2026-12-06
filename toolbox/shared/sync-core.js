@@ -14,57 +14,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { APP_KEYS, Conflict, SYNC_APPS, baseOf, isEmpty, merge, readLocal, sameSnap, writeLocal } from "/toolbox/shared/sync-merge.js";
 
+import { ITERATIONS, derive, exportKey, fail, hex, importKey, makeCheck, open as openBox, random, seal, verifyCheck } from "/toolbox/shared/sync-crypto.js";
+
 export { APP_KEYS };
-const ITERATIONS = 310000;
-const CHECK = "sk-toolbox-sync-v1";
 // 暗号文の大きさの上限（バイト。Firestore のセキュリティルールと同じ）
 export const LIMITS = { settings: 20000, todo: 400000, memo: 1000000, countdown: 100000, calc: 50000, timetable: 100000, roulette: 50000 };
 
-const te = new TextEncoder();
-const td = new TextDecoder();
 const toolboxRef = (uid, id) => doc(db, "accounts", uid, "toolbox", id);
 
-function fail(code) { const e = new Error(code); e.code = code; return e; }
-function random(n) { return crypto.getRandomValues(new Uint8Array(n)); }
-function hex(bytes) { return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""); }
-function b64(bytes) { let s = ""; bytes.forEach((b) => { s += String.fromCharCode(b); }); return btoa(s); }
-function unb64(s) { return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); }
-
-// ---------- 鍵 ----------
-async function derive(passphrase, salt, iterations) {
-  const base = await crypto.subtle.importKey("raw", te.encode(passphrase.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-}
-async function exportKey(key) { return b64(new Uint8Array(await crypto.subtle.exportKey("raw", key))); }
-function importKey(raw) { return crypto.subtle.importKey("raw", unb64(raw), "AES-GCM", false, ["encrypt", "decrypt"]); }
-
-// ---------- 圧縮 ----------
-async function pipe(bytes, stream) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-}
-const canZip = typeof CompressionStream === "function" && typeof DecompressionStream === "function";
-
-async function seal(key, uid, app, snap) {
-  let bytes = te.encode(JSON.stringify(snap));
-  const z = canZip;
-  if (z) bytes = await pipe(bytes, new CompressionStream("gzip"));
-  const iv = random(12);
-  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(uid + "/" + app) }, key, bytes));
-  return { z, iv, data };
-}
-async function open(key, uid, app, d) {
-  let bytes;
-  try {
-    bytes = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.iv.toUint8Array(), additionalData: te.encode(uid + "/" + app) }, key, d.data.toUint8Array()));
-  } catch (e) { throw fail("decrypt"); }
-  if (d.z) {
-    if (!canZip) throw fail("unsupported");
-    bytes = await pipe(bytes, new DecompressionStream("gzip"));
-  }
-  const snap = JSON.parse(td.decode(bytes));
-  if (!snap || typeof snap !== "object" || typeof snap.l !== "object" || typeof snap.f !== "object") throw fail("decrypt");
-  return snap;
-}
+// Firestore の Bytes → sync-crypto の形
+const open = (key, uid, app, d) => openBox(key, uid, app, { z: d.z, iv: d.iv.toUint8Array(), data: d.data.toUint8Array() });
 
 // ---------- アカウント ----------
 // status: signed-out … ログインしていない / unregistered … アカウントがまだない・規約に同意し直す必要がある
@@ -86,9 +45,9 @@ export async function accountState() {
 export async function createKey(passphrase) {
   const user = await currentUser();
   if (!user) throw fail("signed-out");
-  const salt = random(16), iv = random(12), id = hex(random(8));
+  const salt = random(16), id = hex(random(8));
   const key = await derive(passphrase, salt, ITERATIONS);
-  const check = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode("key") }, key, te.encode(CHECK)));
+  const { iv, check } = await makeCheck(key);
   // すでにあれば書けない（ルールで作るだけ・変えられない）。ほかの端末で先に決めていたときは exists
   const ref = toolboxRef(user.uid, "key");
   if ((await getDoc(ref)).exists()) throw fail("exists");
@@ -107,10 +66,7 @@ export async function unlock(passphrase) {
   if (!snap.exists()) throw fail("no-key");
   const d = snap.data();
   const key = await derive(passphrase, d.salt.toUint8Array(), d.iter);
-  try {
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.iv.toUint8Array(), additionalData: te.encode("key") }, key, d.check.toUint8Array());
-    if (td.decode(plain) !== CHECK) throw new Error();
-  } catch (e) { throw fail("wrong"); }
+  if (!(await verifyCheck(key, d.iv.toUint8Array(), d.check.toUint8Array()))) throw fail("wrong");
   return { uid: user.uid, key: await exportKey(key), keyId: d.id };
 }
 
