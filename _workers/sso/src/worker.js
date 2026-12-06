@@ -84,7 +84,7 @@ async function accessToken(env) {
   return accessCache.token;
 }
 
-// ID トークンを Firebase に確かめてもらう。ユーザー（localId・disabled）か、null（使えないトークン）
+// ID トークンを Firebase に確かめてもらう。ユーザー（localId・disabled・メールアドレス・Google かどうか）か、null（使えないトークン）
 async function lookup(env, idToken) {
   const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`, {
     method: "POST",
@@ -95,7 +95,15 @@ async function lookup(env, idToken) {
   if (!res.ok) throw new Error("lookup-" + res.status);
   const data = await res.json();
   const user = data.users && data.users[0];
-  return user && user.localId ? { uid: user.localId, disabled: !!user.disabled } : null;
+  if (!user || !user.localId) return null;
+  const providers = (user.providerUserInfo || []).map((p) => p && p.providerId).filter(Boolean);
+  return {
+    uid: user.localId,
+    disabled: !!user.disabled,
+    email: String(user.email || ""),
+    emailVerified: !!user.emailVerified,
+    google: providers.includes("google.com")
+  };
 }
 
 // accounts/{UID}（アカウントの登録）を読む。なければ null、あれば { services: 連携しているアプリのキーの一覧 }
@@ -115,6 +123,16 @@ async function customToken(env, uid, extraClaims) {
     iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: TOKEN_AUDIENCE, iat: now, exp: now + TOKEN_LIFETIME,
     uid, claims: { sso: true, ...(extraClaims || {}) }
   });
+}
+
+// ログイン引き継ぎ（/exchange）のトークンに載せる、本物のログイン（account.sk-hub.jp）の情報
+//   招待制のプロダクト（SK Study・Y-FILTER.・SK Office）の Firestore のルール（y-filter リポジトリの systems/firestore.rules の invitedTo）は、
+//   Google でログインしたトークンだけを許す。引き継ぎのトークンは sign_in_provider が custom になるため、
+//   本物のログインが Google でメールアドレスが確認済みのときだけ、そのことを claims に載せ、ルールが同じに扱えるようにする
+//   （載せないときは、ルールは Google 以外と同じに扱う）
+function googleClaims(user) {
+  if (!user.google || !user.email || !user.emailVerified) return {};
+  return { google: true, email: user.email.trim().toLowerCase(), email_verified: true };
 }
 
 function cors(origin) {
@@ -179,7 +197,7 @@ export default {
         }
         return json(200, { token: await customToken(env, user.uid, service ? { rp, service } : { rp }) }, allowed);
       }
-      return json(200, { token: await customToken(env, user.uid) }, allowed);
+      return json(200, { token: await customToken(env, user.uid, googleClaims(user)) }, allowed);
     } catch (e) {
       // トークン・鍵はログに出さない（エラーの種類だけ）
       console.error("sso-exchange-failed", String((e && e.message) || e).slice(0, 80));
