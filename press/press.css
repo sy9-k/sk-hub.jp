@@ -42,7 +42,6 @@ body.press-page { background: #fff; color: #1a1a1a; }
 .release .pair p { margin: 0; text-indent: 0; }
 .release .pair b { display: block; }
 .release .body p.end { text-indent: 0; margin: 24px 0 0; text-align: right; }
-.release .foot { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12px; line-height: 1.8; }
 .release a { color: #0b5cb0; }
 .release .release-back { margin: 0 0 22px; font-size: 13px; }
 .release .release-back a { text-decoration: none; }
