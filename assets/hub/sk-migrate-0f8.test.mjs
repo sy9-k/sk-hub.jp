@@ -11,12 +11,19 @@ const of8 = (items, loggedIn = true) => { const o = { loggedIn, isLoggedIn: asyn
 
 mem.set("b", "既にある");
 const big = "x".repeat(900001);
-let r = await mod.migrateFrom0F8("girog", { store, of8: of8({ a: "1", b: "2", c: big, d: 5 }) });
+let r = await mod.migrateFrom0F8("girog", { filter: () => true, store, of8: of8({ a: "1", b: "2", c: big, d: 5 }) });
 assert.deepEqual(r, { total: 4, copied: 1, existed: 1, skipped: 2 });
 assert.equal(mem.get("a"), "1"); assert.equal(mem.get("b"), "既にある");
 assert.equal(mod.isMigrated("girog"), true); assert.equal(mod.isMigrated("saetab"), false);
+// filter: そのアプリのキーだけ。なければ断る
+{
+  const m2 = new Map(); const st = { isLoggedIn: async () => true, getItem: async (k) => m2.get(k) ?? null, setItem: async (k, v) => { m2.set(k, v); } };
+  const r2 = await mod.migrateFrom0F8("girog", { filter: (k) => k.startsWith("record-memo/"), store: st, of8: of8({ "record-memo/a": "1", "newtab/x": "2", zs1_apps: "[]" }) });
+  assert.deepEqual(r2, { total: 1, copied: 1, existed: 0, skipped: 0 }); assert.deepEqual([...m2.keys()], ["record-memo/a"]);
+  await assert.rejects(() => mod.migrateFrom0F8("girog", { store: st, of8: of8({}) }), (e) => e.code === "sk/migrate-filter");
+}
 // SK にログインしていない
-await assert.rejects(() => mod.migrateFrom0F8("girog", { store: { ...store, isLoggedIn: async () => false }, of8: of8({}) }), (e) => e.code === "sk/migrate-login");
+await assert.rejects(() => mod.migrateFrom0F8("girog", { filter: () => true, store: { ...store, isLoggedIn: async () => false }, of8: of8({}) }), (e) => e.code === "sk/migrate-login");
 // 0F8 にログインしていなければ、ログインを呼ぶ
-const o = of8({ z: "1" }, false); await mod.migrateFrom0F8("zhisight", { store, of8: o }); assert.equal(o.loggedIn, true);
+const o = of8({ z: "1" }, false); await mod.migrateFrom0F8("zhisight", { filter: () => true, store, of8: o }); assert.equal(o.loggedIn, true);
 console.log("sk-migrate-0f8: all tests passed");
