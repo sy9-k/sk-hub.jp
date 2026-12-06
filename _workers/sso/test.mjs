@@ -46,7 +46,7 @@ const claims = JSON.parse(Buffer.from(b, "base64url"));
 assert.equal(claims.uid, "uid-1");
 assert.equal(claims.iss, env.SA_EMAIL);
 assert.equal(claims.sub, env.SA_EMAIL);
-assert.equal(claims.aud, "https://identitytoolkit.googleapis.com/google.identity.toolkit.v1.IdentityToolkit");
+assert.equal(claims.aud, "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit");
 assert.deepEqual(claims.claims, { sso: true });
 assert.ok(claims.exp - claims.iat <= 3600);
 assert.equal(JSON.parse(Buffer.from(h, "base64url")).alg, "RS256");

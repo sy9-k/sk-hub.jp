@@ -24,7 +24,7 @@ const ALLOWED_ORIGINS = ["https://sk-hub.jp"]; // account.js の SSO_RP_ORIGINS 
 const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
 const RP_SERVICES = ["saetab", "girog", "zhisight", "zhiboxsummary"]; // service を付けて /grant するときの、連携の確認ができるアプリ。account.js の RP_SERVICE_KEYS と同じにする
 const RP_ORIGINS = ["https://search3958.github.io"]; // /grant で渡してよいサイト。account.js の RP_GRANT_ORIGINS と同じにする
-const TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.toolkit.v1.IdentityToolkit";
+const TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
 const TOKEN_LIFETIME = 3600; // カスタムトークンの寿命（秒。Firebase の上限）
 
 const enc = new TextEncoder();
