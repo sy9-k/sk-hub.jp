@@ -329,7 +329,7 @@ function renderAccount() {
 
     const since = state.account.services.malu.connectedAt;
     const date = since && since.toDate ? (window.SKI18N ? window.SKI18N.date(since.toDate()) : since.toDate().toLocaleDateString()) : "";
-    nodes.push(item(t("接続"), date ? t("{date} に接続しました。解除は、アカウントのページの「サービス」からできます。", { date }) : "", linkButton(t("接続を管理"), "/account/#services")));
+    nodes.push(item(t("接続"), date ? t("{date} に接続しました。解除は、アカウントのページの「サービス」からできます。", { date }) : "", linkButton(t("接続を管理"), (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + "#services")));
   }
   accountBox.replaceChildren(...nodes);
 }
