@@ -436,7 +436,7 @@
             <!-- プラン: SK+・For Teachersの状態（assets/hub/plan.js が hub_entitlements を読む。いまは管理者が手動で付けたものだけ） -->
             <section class="acct-section" data-acct-section="plan" aria-labelledby="acct-h-plan" hidden>
               <h2 class="acct-section-title" id="acct-h-plan">プラン</h2>
-              <p class="acct-section-lead">このアカウントのプランです。SK+ は準備中で、お申し込みはまだできません。</p>
+              <p class="acct-section-lead">このアカウントのプランです。SK+・For Teachers の状態を、ここで確かめられます。</p>
               <div class="acct-plan" data-acct-plan-card data-state="none">
                 <div class="acct-plan-top">
                   <span class="acct-plan-mark">SK<b>+</b></span>
@@ -444,6 +444,15 @@
                 </div>
                 <p class="acct-plan-name">SK+ メンバーシップ</p>
                 <p class="acct-plan-note" data-acct-plan-plus-note></p>
+                <!-- 申し込み（Stripe Checkout）と支払いの管理（Customer Portal）。billing.sk-hub.jp の Worker が担当。
+                     公開前（config/billing.publicOpen が false）は、開発者だけにテストモードとして出す（account-page.js の renderPlanActions） -->
+                <div class="acct-plan-buy" data-acct-plan-buy hidden>
+                  <p class="acct-plan-test" data-acct-plan-test hidden>テストモード（開発者のみ表示中）</p>
+                  <div class="acct-plan-offers" data-acct-plan-offers></div>
+                  <button class="acct-plan-btn" type="button" data-acct-plan-portal hidden>支払いの管理・解約</button>
+                  <p class="acct-plan-hint" data-acct-plan-hint></p>
+                </div>
+                <p class="acct-plan-closed" data-acct-plan-closed hidden>準備中（まもなく公開）</p>
                 <a class="acct-plan-link" href="/plus/">SK+ について見る<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
               </div>
               <div class="acct-tiles">

@@ -1171,9 +1171,114 @@ function noticeItem(user, n) {
 // ---------- 概要 ----------
 
 // プラン（SK+・For Teachers）。hub_entitlements を assets/hub/plan.js で読む。読めなかったときは Free として出さず、確認できなかったと出す
+// 申し込み・支払いの管理は billing.sk-hub.jp の Worker（_workers/billing/）。公開スイッチ（config/billing.publicOpen）が false のあいだは、
+// 開発者（Worker が config/developers で見分ける）だけに、テストモードとして購入ボタンを出す
+const BILLING_API = "https://billing.sk-hub.jp";
 const PLAN_STATE = {
   none: "ご利用中ではありません", active: "ご利用中です", ending: "ご利用中です（解約の予約済み）", grace: "ご利用中です（お支払いの確認待ち）", expired: "期限が切れました"
 };
+
+// billing.sk-hub.jp を呼ぶ。返事の JSON と、HTTP の状態（エラーのときは中身の error を code に入れる）
+async function billingCall(path, { method = "GET", body, user } = {}) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
+  const res = await fetch(BILLING_API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new Error(data.error || `billing-${res.status}`);
+    e.code = data.error || `billing-${res.status}`;
+    throw e;
+  }
+  return data;
+}
+
+// 期間の選択肢と金額は、Worker が返す価格の一覧（Stripe の Price と合わせてある）から作る
+function planOffers(catalog) {
+  const names = { plus: "SK+", teacher: "For Teachers" };
+  const out = [];
+  ["plus", "teacher"].forEach((plan) => {
+    const prices = (catalog || []).filter((p) => p.plan === plan && p.available);
+    if (!prices.length) return;
+    out.push({ plan, name: names[plan], prices });
+  });
+  return out;
+}
+const yen = (n) => `¥${Number(n).toLocaleString("ja-JP")}`;
+// 地域で通貨が変わる（kr の人はウォン。_workers/billing/ の /billing/status が決める）
+const money = (amount, currency) => (currency === "krw" ? `₩${Number(amount).toLocaleString("ko-KR")}` : yen(amount));
+
+async function renderPlanActions(user, plan) {
+  const buy = $("[data-acct-plan-buy]");
+  const closed = $("[data-acct-plan-closed]");
+  const testTag = $("[data-acct-plan-test]");
+  const offersBox = $("[data-acct-plan-offers]");
+  const portalBtn = $("[data-acct-plan-portal]");
+  const hint = $("[data-acct-plan-hint]");
+  if (!buy) return;
+  // 契約中（購読）なら、公開前でも支払いの管理だけは出す（解約できないと困る）
+  const managing = plan.plans.plus.source === "subscription" || plan.plans.teacher.source === "subscription";
+  let st = null;
+  try {
+    st = await billingCall("/billing/status", { user });
+  } catch (err) {
+    // 公開前・通信できないときは、購入ボタンを出さない（押せないボタンより、準備中の案内）
+    closed.hidden = managing;
+    buy.hidden = !managing;
+    if (managing) { hint.textContent = t("お申し込みの状態を確認できませんでした。時間をおいて開き直してください。"); portalBtn.hidden = false; }
+    return;
+  }
+  if (current.user?.uid !== user.uid) return;
+  const offers = planOffers(st.catalog);
+  const canBuy = st.canPurchase && offers.length > 0;
+  const buyDone = new URLSearchParams(location.search).get("billing") === "done";
+  if (!canBuy && !managing) {
+    // 公開前・一般の人: 準備中だけ（購入ボタンは出さない）
+    buy.hidden = true;
+    closed.hidden = false;
+    return;
+  }
+  buy.hidden = false;
+  closed.hidden = true;
+  testTag.hidden = !st.testMode;
+  offersBox.replaceChildren(...(canBuy ? offers.map((o) => planOfferRow(user, o)) : []));
+  portalBtn.hidden = !managing;
+  hint.textContent = st.testMode
+    ? t("テストモードです。Stripe のテスト用のカード（4242 4242 4242 4242）で、申し込み・解約を試せます。本物のお金は動きません。")
+    : buysLine(st.trialDays, buyDone);
+}
+
+// お試しと、申し込みのあとの案内
+function buysLine(trialDays, buyDone) {
+  if (buyDone) return t("お申し込みありがとうございます。反映まで少し時間がかかることがあります。表示が変わらないときは、少し待ってから開き直してください。");
+  if (trialDays > 0) return t("はじめてのお申し込みは {days} 日間無料です（カードは先に登録します）。いつでも解約でき、期間の終わりまでは使えます。", { days: trialDays });
+  return t("いつでも解約でき、期間の終わりまでは使えます。");
+}
+
+function planOfferRow(user, offer) {
+  const row = el("div", "acct-plan-offer");
+  row.append(el("span", "acct-plan-offer-name", offer.name));
+  const sel = el("select", "acct-plan-interval");
+  sel.setAttribute("aria-label", t("{name} の支払いの期間", { name: offer.name }));
+  offer.prices.forEach((p) => sel.append(new Option(`${p.label} ${money(p.amount, p.currency)}`, p.interval)));
+  row.append(sel);
+  const go = el("button", "acct-plan-btn", t("申し込む"));
+  go.type = "button";
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    try {
+      const r = await billingCall("/billing/checkout", { method: "POST", user, body: { plan: offer.plan, interval: sel.value } });
+      if (r.url) location.href = r.url;
+    } catch (err) {
+      go.disabled = false;
+      const map = { "not-open": t("お申し込みはまだ始まっていません。"), disabled: t("このアカウントでは、お申し込みを続けられません。") };
+      message(map[err.code] || t("お申し込みの画面を開けませんでした（{code}）", { code: err.code || "-" }));
+    }
+  });
+  row.append(go);
+  return row;
+}
+
 async function renderPlan(user) {
   const set = (key, text, note) => {
     $(`[data-acct-plan-${key}]`).textContent = text;
@@ -1190,6 +1295,7 @@ async function renderPlan(user) {
       set(key, t(PLAN_STATE[p.status]), until);
     });
     $("[data-acct-ov-plan]").textContent = plan.plus ? t("SK+ をご利用中です") : plan.teacher ? t("For Teachersをご利用中です") : t("無料プラン（Free）");
+    await renderPlanActions(user, plan);
   } catch (err) {
     ["plus", "teacher"].forEach((key) => set(key, t("確認できませんでした")));
     $("[data-acct-ov-plan]").textContent = t("確認できませんでした");
