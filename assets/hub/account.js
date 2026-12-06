@@ -768,6 +768,7 @@ import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive, ssoAsk, ssoPause } 
 // 切り替え（SSO_ENABLED）・許可するサイトの一覧・account.sk-hub.jp への問い合わせは、Firebase を読み込まない assets/hub/sso-client.js にある
 export { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive };
 const SSO_API = "https://sso.sk-hub.jp";
+const SSO_SIGNOUT = "skhub_signout"; // "1" … 「ログアウト」を押して account に移った（戻ってきたら、手元のセッションも外す）
 const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは、引き継ぎで入ったもの
 let ssoLastCheck = 0;
 
@@ -796,8 +797,11 @@ async function ssoSyncRun() {
   const session = await ssoSession();
   if (session === undefined) return;
   const current = auth.currentUser;
+  // 「ログアウト」を押して account に行った印（assets/i18n.js）。印が付く前から sk-hub.jp にあったセッション（SSO_FLAG なし）も、account のログアウトに従って外す
+  let signedOutHere = false;
+  try { signedOutHere = localStorage.getItem(SSO_SIGNOUT) === "1"; localStorage.removeItem(SSO_SIGNOUT); } catch (e) { /* 読めなければ今までどおり */ }
   if (session === null) {
-    if (current && localStorage.getItem(SSO_FLAG) === "1") {
+    if (current && (signedOutHere || localStorage.getItem(SSO_FLAG) === "1")) {
       clearHint();
       try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
       await signOut(auth);
