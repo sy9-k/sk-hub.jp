@@ -1245,6 +1245,7 @@ async function renderPlanActions(user, plan) {
   portalBtn.hidden = !managing;
   hint.textContent = st.testMode
     ? t("テストモードです。Stripe のテスト用のカード（4242 4242 4242 4242）で、申し込み・解約を試せます。本物のお金は動きません。")
+    : !canBuy ? t("いまのご契約は、下のボタンから管理できます（解約・お支払い方法の変更）。")
     : buysLine(st.trialDays, buyDone);
 }
 
