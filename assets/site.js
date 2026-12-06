@@ -151,12 +151,19 @@
           items: [
             [t("アップデート"), lp("/updates/")],
             [t("利用規約とプライバシーポリシー"), lp("/policies/")],
-            ["SK's Brand", lp("/brand/")],
-            ["Link & Credit", lp("/credits/")],
-            [t("私について"), lp("/about/")],
-            [t("私のGitHub"), "https://github.com/sy9-k"]
+            ["Newsroom", lp("/newsroom/")]
           ]
         }
+      ]
+    },
+    sk: {
+      title: "SK",
+      items: [
+        [t("私について"), lp("/about/")],
+        ["Newsroom", lp("/newsroom/")],
+        ["SK's Brand", lp("/brand/")],
+        ["Link & Credit", lp("/credits/")],
+        [t("私のGitHub"), "https://github.com/sy9-k"]
       ]
     },
     account: accountMenu()
