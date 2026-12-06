@@ -5378,5 +5378,8 @@
   "このアカウントでログインして、要約を使えます。": "Sign in with this account to use summaries.",
   "このアカウントを {name} に接続すると、{name} に SK Hub Systems アカウントでログインできるようになります。": "Connect this account to {name} to sign in to {name} with your SK Hub Systems account.",
   "{name} が使う情報": "Information {name} uses",
-  "解除すると、{name} は、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。": "If you disconnect, {name} will no longer be able to sign in with this account. Data saved to the account stays as it is."
+  "解除すると、{name} は、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。": "If you disconnect, {name} will no longer be able to sign in with this account. Data saved to the account stays as it is.",
+  "このブラウザでは、このログインの方法が使えません。Safari など、ほかのブラウザで開いてお試しください。": "This browser can't use this sign-in method. Please open the page in another browser, such as Safari.",
+  "このブラウザでは、ログインの状態を保存できません。プライベートブラウズをやめて、もう一度お試しください。": "This browser can't save your sign-in state. Please leave private browsing and try again.",
+  "ログインが、このアプリに戻りませんでした。Safari で sk-hub.jp を開いてログインするか、もう一度お試しください。": "The sign-in didn't come back to this app. Open sk-hub.jp in Safari and sign in there, or try again."
 }

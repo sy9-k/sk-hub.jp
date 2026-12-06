@@ -9,7 +9,8 @@
 const NAGI = window.NAGI || null;
 const t = NAGI ? NAGI.t : (s) => s;
 const FIRESTORE = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const CONNECT_URL = `/account/?connect=nagi&next=${encodeURIComponent("/nagi/")}`;
+// ログイン・接続のページ（assets/i18n.js の path を通す。PWA のときは /login/ になる）
+const connectUrl = () => (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + `?connect=nagi&next=${encodeURIComponent("/nagi/")}`;
 const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
@@ -69,20 +70,20 @@ function render() {
     box.append(
       el("strong", null, t("記録をほかの端末と同期できます")),
       el("p", "support", t("SK Hub Systems アカウントでログインすると、スマホとパソコンの集中の記録と目標をまとめられます。")),
-      linkButton(t("ログインして同期する"), CONNECT_URL, true)
+      linkButton(t("ログインして同期する"), connectUrl(), true)
     );
   } else if (state.status === "offline") {
     box.appendChild(el("p", "support", t("アカウントを確認できませんでした。インターネットの接続を確認してください。")));
   } else if (state.status === "unregistered") {
     box.append(
       el("p", "support", t("SK Hub Systems アカウントの作成（規約への同意）がまだです。")),
-      linkButton(t("アカウントのページを開く"), CONNECT_URL, true)
+      linkButton(t("アカウントのページを開く"), connectUrl(), true)
     );
   } else if (state.status === "not-connected") {
     box.append(
       userChip(),
       el("p", "support", t("このアカウントを Nagi に接続すると、集中の記録と目標をほかの端末と同期できます。")),
-      linkButton(t("Nagi に接続する"), CONNECT_URL, true)
+      linkButton(t("Nagi に接続する"), connectUrl(), true)
     );
   } else {
     const when = state.lastSyncAt ? t("最後に同期: {time}", { time: new Date(state.lastSyncAt).toLocaleTimeString() }) : t("同期しています…");

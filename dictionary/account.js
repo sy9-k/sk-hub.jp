@@ -11,7 +11,8 @@
 const MALU = window.MALU || null;
 const t = MALU ? MALU.t : (s) => s;
 const FIRESTORE = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const CONNECT_URL = `/account/?connect=malu&next=${encodeURIComponent("/dictionary/")}`;
+// ログイン・接続のページ（assets/i18n.js の path を通す。PWA のときは /login/ になる）
+const connectUrl = () => (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + `?connect=malu&next=${encodeURIComponent("/dictionary/")}`;
 const HISTORY_MAX = 60;
 const CLEARED_KEY = "malu_history_cleared_at";
 
@@ -304,12 +305,12 @@ function renderAccount() {
   if (s === "loading") {
     nodes.push(item(t("SK Hub Systems アカウント"), t("読み込み中…")));
   } else if (s === "signed-out") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("ログインして MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("ログイン"), CONNECT_URL)));
+    nodes.push(item(t("SK Hub Systems アカウント"), t("ログインして MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("ログイン"), connectUrl())));
   } else if (s === "offline") {
     nodes.push(item(t("SK Hub Systems アカウント"), t("オフラインのため、アカウントを確認できません。")));
   } else if (s === "unregistered" || s === "not-connected") {
     nodes.push(profileRow());
-    nodes.push(item(t("MALU に接続"), t("このアカウントを MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("接続する"), CONNECT_URL)));
+    nodes.push(item(t("MALU に接続"), t("このアカウントを MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("接続する"), connectUrl())));
   } else {
     nodes.push(profileRow());
     const open = el("button", "settings-action", t("開く"));
@@ -350,7 +351,7 @@ function renderWordbook() {
     box.appendChild(el("p", "wordbook-prompt__text", s === "signed-out"
       ? t("SK Hub Systems アカウントでログインして、MALU に接続してください。保存した言葉は、あなただけが見られます。")
       : t("この SK Hub Systems アカウントを MALU に接続してください。保存した言葉は、あなただけが見られます。")));
-    box.appendChild(linkButton(s === "signed-out" ? t("ログインして接続") : t("MALU に接続"), CONNECT_URL));
+    box.appendChild(linkButton(s === "signed-out" ? t("ログインして接続") : t("MALU に接続"), connectUrl()));
     wordbookContent.replaceChildren(box);
     return;
   }

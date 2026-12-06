@@ -11,8 +11,8 @@
 //   watchAccount(({ status, user }) => { if (status !== "ready") location.href = accountPageUrl(); ... });
 import { getApp, getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  GithubAuthProvider, GoogleAuthProvider, OAuthProvider, deleteUser, getAuth, linkWithCredential, linkWithPopup, onAuthStateChanged, reauthenticateWithPopup,
-  signInWithCustomToken, signInWithPopup, signOut, unlink, updateProfile
+  GithubAuthProvider, GoogleAuthProvider, OAuthProvider, deleteUser, getAuth, getRedirectResult, linkWithCredential, linkWithPopup, onAuthStateChanged, reauthenticateWithPopup,
+  signInWithCustomToken, signInWithPopup, signInWithRedirect, signOut, unlink, updateProfile
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, deleteField, doc, getCountFromServer, getDoc, getFirestore, query, serverTimestamp, setDoc, updateDoc, where
@@ -508,6 +508,9 @@ export async function signIn(key = "google") {
   if (key === "of8") return signInWithOf8();
   if (key === "passkey") return signInWithCustomToken(auth, await passkeyToken());
   if (isExternal(key)) return goExternal(key, "signin");
+  // iPhone・iPad の PWA（ホーム画面のアプリ）では、window.open が開かないので、ポップアップでのログインができない
+  //   ページごとログインの画面に移る（リダイレクト）やり方にする。戻ってきたら redirectResult（下）が結果を受け取る
+  if (isIosStandalone()) return redirectSignIn(key);
   try {
     return await signInWithPopup(auth, provider(key));
   } catch (err) {
@@ -521,9 +524,21 @@ export async function signIn(key = "google") {
       e.email = err.customData?.email || "";
       throw e;
     }
+    // ポップアップが開けないところ（アプリの中のブラウザなど）では、ページを移るやり方に切り替える
+    if (POPUP_UNAVAILABLE.includes(err?.code)) return redirectSignIn(key);
     throw err;
   }
 }
+// ポップアップが開けないときのコード（このどれかなら、リダイレクトに切り替える）
+const POPUP_UNAVAILABLE = ["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/web-storage-unsupported"];
+// ページごとログインの画面に移る（戻ってきたら、下の redirectResult が受け取る）
+//   移った印を残しておき、戻ってきたのにログインしていないときは、ログインのページが案内を出す（iPhone の PWA では、ログインの画面が別に開いて戻らないことがある）
+function redirectSignIn(key) {
+  try { sessionStorage.setItem("sk_redirect_login", "1"); } catch (e) { /* 残せなくても進む */ }
+  return signInWithRedirect(auth, provider(key)).then(() => new Promise(() => {}), (err) => { throw err; });
+}
+// リダイレクトでログインしたときの結果（ページを開いたときに 1 回だけ読む）。{"user":…} か、失敗したときは {"error":…}、リダイレクトでなければ null
+export const redirectResult = getRedirectResult(auth).then((res) => res || null, (error) => ({ error }));
 // 上の続き: 前からある方法でログインしたあと、今回の方法をつなぐ（ボタンを押してから呼ぶ。ポップアップが止められないように）
 export async function signInAndLinkPending(existingKey) {
   const res = await signInWithPopup(auth, provider(existingKey));
@@ -750,7 +765,9 @@ export function watchAccount(callback) {
   // ログイン引き継ぎ（account.sk-hub.jp）がある場合は、それも確かめてから。いまログイン中らしい（ヒントがある）ときは待たずに始める
   const sso = ssoActive() ? ssoSync().catch(() => {}) : Promise.resolve();
   const wait = readHint() ? Promise.resolve() : sso;
-  Promise.all([externalResult.catch(() => {}), wait]).then(() => { if (!stopped) stop = watchAuth(callback); });
+  // ポップアップが開けないところ（iPhone の PWA）では、ページを移ってログインする。その結果（redirectResult）も、確かめてから知らせる
+  //   （結果を受け取る前に「ログインしていない」と出すと、ログインしたのに未ログインの画面が一瞬見えてしまう）
+  Promise.all([externalResult.catch(() => {}), wait, redirectResult.catch(() => {})]).then(() => { if (!stopped) stop = watchAuth(callback); });
   if (ssoActive()) {
     // 別のタブでログイン・ログアウトしたあと、このタブに戻ってきたときにそろえる
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ssoLastCheck > 5000) ssoSync().catch(() => {}); });
@@ -764,9 +781,9 @@ export function watchAccount(callback) {
 // 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
 //   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
 //   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
-import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive, ssoAsk, ssoPause } from "/assets/hub/sso-client.js";
-// 切り替え（SSO_ENABLED）・許可するサイトの一覧・account.sk-hub.jp への問い合わせは、Firebase を読み込まない assets/hub/sso-client.js にある
-export { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, ssoActive };
+import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, isIosStandalone, isStandalonePwa, ssoActive, ssoAsk, ssoPause } from "/assets/hub/sso-client.js";
+// 切り替え（SSO_ENABLED）・許可するサイトの一覧・account.sk-hub.jp への問い合わせ・PWA かの判定は、Firebase を読み込まない assets/hub/sso-client.js にある
+export { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, isIosStandalone, isStandalonePwa, ssoActive };
 const SSO_API = "https://sso.sk-hub.jp";
 const SSO_SIGNOUT = "skhub_signout"; // "1" … 「ログアウト」を押して account に移った（戻ってきたら、手元のセッションも外す）
 const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは、引き継ぎで入ったもの
@@ -923,8 +940,11 @@ export async function agreeLatestTerms(user) {
 // サービスのページから、ログイン・アカウントの作成・サービスの接続を頼むときの URL（終わったら戻ってくる）
 //   connect … サービスの key（SERVICES）。アカウントが使えるようになったあと、そのサービスに接続するか確かめる
 export function accountPageUrl(next = location.pathname + location.search + location.hash, connect = "") {
+  // PWA（ホーム画面のアプリ）のときは、別のホストの account.sk-hub.jp ではなく、同じ sk-hub.jp の /login/ を使う
+  //   （iPhone の PWA では、別のホストに移ると Safari のシートが開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  const pwa = !ssoActive() && isStandalonePwa();
   // いまの言語のアカウントのページ（assets/i18n.js があれば）
-  const base = ssoActive() ? `${SSO_ORIGIN}/` : window.SKI18N ? window.SKI18N.path("/account/") : "/account/";
+  const base = ssoActive() ? `${SSO_ORIGIN}/` : pwa ? "/login/" : window.SKI18N ? window.SKI18N.path("/account/") : "/account/";
   // account.sk-hub.jp から戻ってくるので、戻り先は絶対 URL にする
   const back = ssoActive() && next.startsWith("/") ? location.origin + next : next;
   return `${base}?${connect ? `connect=${encodeURIComponent(connect)}&` : ""}next=${encodeURIComponent(back)}`;

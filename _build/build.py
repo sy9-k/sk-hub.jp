@@ -49,6 +49,10 @@ pages = [
     ("plans-yfilter.html", "plans/y-filter/index.html", "Y-FILTER. のプラン | SK", "Y-FILTER. の有料プランの予告ページ（準備中）。Free・For Professional・For Max で、使えるものの案。", False, True),
     ("hub-account.html", "sk-hub-systems/account/index.html", "SK Hub Systems アカウント | SK", "SK のサービスを、いつもの Google アカウントひとつで。使えるサービス、端末のあいだの同期、保存する情報、データのダウンロードと削除について。", False, True),
     ("account.html", "account/index.html", "SK Hub Systems アカウント | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, True),
+    # ホーム画面から開いたアプリ（PWA）用のアカウントのページ（/login/）。中身は account.html と同じ
+    #   iPhone の PWA では account.sk-hub.jp に移ると Safari のシートが開き、ログインが PWA に戻らないので、同じ sk-hub.jp の中で完結させる
+    #   検索には載せない（indexable=False。account/index.html と中身が同じなので、canonical も付けない）
+    ("login.html", "login/index.html", "ログイン | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, False),
     ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Systems アカウント）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
     ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Systems アカウント・Y-FILTER. の利用規約。", True, True),
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
@@ -66,9 +70,12 @@ ACCOUNT_CSP = r'''  <!-- このページで動いてよいスクリプト・通�
        0F8 のログインの画面は search3958.github.io（SDK）から読み、ポップアップで開く。api.sk-hub.jp・Firebase・Google の通信先を含む -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://search3958.github.io; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://sentaro-0f8-accounts.takesen2278.workers.dev https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
 '''
+# 中身を使い回すページ（/login/ は、アカウントのページ（account.html）と同じ中身を使う）
+PAGE_BODY = {"login.html": "account.html"}
 # ページごとに追加する <head> の中身と <body> のクラス
 EXTRA = {
     "account.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
+    "login.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
     # 言語の画面。どこから開いたか（戻り先の next・LINE の中・アプリとして開いているか）を、画面が出る前に <html> に付ける
     #   data-lang-from="toolbox|malu|nagi|lab" … 戻り先のアプリ（?from= で指定もできる）
     #     Toolbox のときは、Toolbox の言語の画面（/toolbox/lang/。マテリアルデザイン）に移る
@@ -313,6 +320,9 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
         h = re.sub(r'  <link rel="canonical" href="[^"]*">\n', "", h)
         h = re.sub(r'  <meta property="og:url" content="[^"]*">\n', "", h)
         h = h.replace('  <meta name="theme-color"', '  <meta name="robots" content="noindex">\n  <meta name="theme-color"', 1)
+    if dst.startswith("login/"):
+        # このページ自身がアカウントのページ（assets/i18n.js の path が、/account/ をこのページに向ける）
+        h = h.replace('<html lang="ja">', '<html lang="ja" data-account-home="/login/">', 1)
     if src in EXTRA:
         extra_head, body_class = EXTRA[src]
         h = h.replace("</head>\n", extra_head + "</head>\n", 1)
@@ -340,7 +350,7 @@ sitemap = [page_url("index.html")]
 checked = [index]
 
 for src, dst, title, desc, no_redirect, indexable in pages:
-    body = privacy_body() if src == "privacy.html" else (PAGES / src).read_text(encoding="utf-8")
+    body = privacy_body() if src == "privacy.html" else (PAGES / PAGE_BODY.get(src, src)).read_text(encoding="utf-8")
     text = assemble(body, dst, title, desc, no_redirect, indexable, src)
     out = REPO / dst
     out.parent.mkdir(parents=True, exist_ok=True)

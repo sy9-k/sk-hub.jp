@@ -14,12 +14,52 @@ const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは
 
 let frame = null;
 
+// ホーム画面から開いたアプリ（PWA）か。standalone・window-controls-overlay・fullscreen・minimal-ui のどれかで開いていれば PWA
+//   iPhone・iPad の PWA では、別のホスト（account.sk-hub.jp）に移ると PWA の中ではなく Safari のシートが開き、
+//   保存場所（localStorage・IndexedDB）も PWA と Safari で分かれる。そのため、Safari のシートでログインしても PWA には戻らず、
+//   見えない iframe（ssoAsk）でも account のログインを読めない（引き継げない）
+//   このときは引き継ぎを使わず、sk-hub.jp の中のログインのページ（/login/）で、このサイトのセッションとしてログインを完結させる
+export function isStandalonePwa() {
+  try {
+    if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+    if (navigator.standalone === true) return true; // iPhone・iPad のホーム画面のアプリ（iOS の印）
+    return typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches;
+  } catch (e) {
+    return false;
+  }
+}
+
+// iPhone・iPad の PWA か。PWA の中では window.open が開かない（null が返る）ので、ポップアップでのログインができない。
+//   ログインは、ページごと移る（リダイレクト）やり方にする（assets/hub/account.js の signIn）
+export function isIosStandalone() {
+  try {
+    if (typeof navigator === "undefined") return false;
+    if (navigator.standalone === true) return true;
+    const ua = navigator.userAgent || "";
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    return ios && isStandalonePwa();
+  } catch (e) {
+    return false;
+  }
+}
+
+// ログインのページ自身（/login/。<html data-account-home="/login/">）か。このページでは、同じ sk-hub.jp の中でログイン・ログアウトを完結させる
+export function isLoginPage() {
+  try {
+    return typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.getAttribute("data-account-home");
+  } catch (e) {
+    return false;
+  }
+}
+
 // 引き継ぎを受ける側（sk-hub.jp）か。account.sk-hub.jp 自身と、手元（localhost）は受けない
+// PWA（ホーム画面のアプリ）でも受けない（別ホストに移れず、ログインが PWA に戻らないため。上の isStandalonePwa）
+// ログインのページ（/login/）でも受けない（そのページの中でログイン・ログアウトを完結させる）
 // ログアウトを始めたあとは止める（account のログアウトが終わる前に、引き継ぎで入り直さないように）
 let paused = false;
 export function ssoPause() { paused = true; }
 export function ssoActive() {
-  return SSO_ENABLED && !paused && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
+  return SSO_ENABLED && !paused && !isStandalonePwa() && !isLoginPage() && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
 }
 
 // account.sk-hub.jp の sso.html に聞く。答え（null・オブジェクトなど）か、確かめられなかったとき（iframe が開けない・時間切れ）は undefined
