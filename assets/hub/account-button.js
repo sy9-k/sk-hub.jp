@@ -247,7 +247,7 @@
         '<div class="list">' + migrateRow +
           '<a class="row" href="' + this.url("/account/#notices") + '">' + ICON.bell + "<span>" + esc(t("お知らせ")) + "</span>" + (unread ? '<span class="count">' + unread + "</span>" : "") + '<span class="chev">' + ICON.chev + "</span></a>" +
           '<a class="row" href="' + this.url("/account/#privacy") + '">' + ICON.shield + "<span>" + esc(t("データのダウンロード・削除")) + '</span><span class="chev">' + ICON.chev + "</span></a>" +
-          '<a class="row" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + '"') + ">" + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
+          '<a class="row" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + "&next=" + encodeURIComponent(here()) + '"') + ">" + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
         "</div>" : "";
 
       return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub Systems アカウント")) + '" tabindex="-1">' +
@@ -278,6 +278,15 @@
       });
       this.scrim.addEventListener("click", () => this.close());
       this.panel.querySelector(".x").addEventListener("click", () => this.close());
+      // ログアウト（/account/?signout=1）: このページの「ログイン中らしい」表示（ヒント）を先に消し、「ログアウトした」印を付ける。
+      //   ログアウトしたあと、このページに戻ってこられるように next も付ける（戻ったページが、account のログアウトに合わせて手元のセッションを外す。assets/hub/account.js の ssoSync）
+      //   Shadow DOM の中なので、assets/i18n.js のクリックの処理は当てにしない
+      this.panel.querySelectorAll('a[href*="signout=1"]').forEach(function (el) {
+        el.addEventListener("click", function () {
+          if (el.href.indexOf("&next=") < 0) el.href += "&next=" + encodeURIComponent(location.href);
+          try { localStorage.removeItem(HINT_KEY); localStorage.setItem("skhub_signout", "1"); } catch (e) { /* 消せなくても進む */ }
+        });
+      });
       this.panel.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", (e) => {
         e.preventDefault();
         var act = el.getAttribute("data-act");

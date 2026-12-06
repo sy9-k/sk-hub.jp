@@ -191,12 +191,28 @@
   // 「ログアウト」のリンク（account.sk-hub.jp/?signout=1）を押したとき: この場所の「ログイン中らしい」表示（ヒント）を先に消し、
   //   ログアウトしたあと、いまのページに戻ってこられるように next を付ける。Firebase のセッションは、戻ってきたページが account のログアウトに合わせて外す
   //   （assets/hub/account.js の ssoSync）。アカウントのページ自身では何もしない
+  // 押した場所から、いちばん近い a[href] を探す。アカウントのボタン（assets/hub/account-button.js）のように Shadow DOM の中の
+  //   リンクは、e.target では外側の要素（ホスト）に置き換わってしまうので、e.composedPath() から探す
+  function linkFromEvent(e) {
+    var path = typeof e.composedPath === "function" ? e.composedPath() : null;
+    if (path) {
+      for (var i = 0; i < path.length; i++) {
+        var n = path[i];
+        if (n === document) break; // document より外は、このページの要素ではない
+        if (n && n.nodeType === 1 && n.matches && n.matches("a[href]")) return n;
+      }
+    }
+    return e.target && e.target.closest ? e.target.closest("a[href]") : null;
+  }
+
   if (ACCOUNT_SUBDOMAIN && typeof document !== "undefined" && location.hostname !== "account.sk-hub.jp") {
     document.addEventListener("click", function (e) {
-      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      var a = linkFromEvent(e);
       if (!a || a.href.indexOf("https://account.sk-hub.jp/?signout=1") !== 0) return;
       if (a.href.indexOf("&next=") < 0) a.href += "&next=" + encodeURIComponent(location.href);
-      try { localStorage.removeItem("skhub_account"); localStorage.setItem("skhub_signout", "1"); document.dispatchEvent(new CustomEvent("skhub:account")); } catch (err) { /* 消せなくても進む */ }
+      try { localStorage.removeItem("skhub_account"); localStorage.setItem("skhub_signout", "1"); } catch (err) { /* 消せなくても進む */ }
+      // ヘッダーなどをすぐ書き替えると、押したリンク（アカウントのボタンの画面の中のリンク）が消えて、移動できなくなることがある。次の番で知らせる
+      setTimeout(function () { try { document.dispatchEvent(new CustomEvent("skhub:account")); } catch (err) { /* 伝えられなくても動く */ } }, 0);
     }, true);
   }
 

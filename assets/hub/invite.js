@@ -8,6 +8,7 @@
 //   ・SK Hub Office（office.sk-hub.jp）は、office リポジトリの shared/invite-gate.js が bridge（op: "invite"）で聞く
 import { doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db } from "/assets/hub/account.js";
+import { ssoActive, ssoAsk } from "/assets/hub/sso-client.js";
 
 export const INVITE_PRODUCTS = { study: "SK Study", office: "SK Office", yfilter: "Y-FILTER." };
 export const WAITING_URL = (product) => `/waiting/?product=${encodeURIComponent(product)}`;
@@ -16,13 +17,57 @@ export const emailKey = (email) => String(email || "").trim().toLowerCase();
 const EMAIL_RE = /^[^\s@/]{1,64}@[^\s@/]{1,190}\.[^\s@/]{2,}$/;
 export const validEmail = (email) => EMAIL_RE.test(emailKey(email)) && emailKey(email).length <= 254;
 
+// ログイン引き継ぎ（account.sk-hub.jp）で入ったセッションの、本物のログインの情報（メールアドレス・ログインの方法・メールアドレスを確かめたか）
+//   signInWithCustomToken で入ると sign_in_provider は "custom" になり、providerData も空になるため、
+//   account.sk-hub.jp の見えない iframe（assets/hub/sso.js）の { op: "session" } に聞く（assets/hub/sso-client.js の ssoAsk）
+//   答えが返らないとき（iframe が開けない・時間切れ）は null。10 秒だけ覚えて、すぐには聞き直さない
+const SSO_INFO_TTL = 10000;
+const ssoInfoCache = new Map(); // uid → { at, info }
+async function ssoAccountInfo(user) {
+  const cached = ssoInfoCache.get(user.uid);
+  if (cached && (cached.info || Date.now() - cached.at < SSO_INFO_TTL)) return cached.info;
+  let info = null;
+  try {
+    if (ssoActive()) {
+      const s = await ssoAsk("session");
+      if (s && s.uid === user.uid && Array.isArray(s.providers)) {
+        info = { email: String(s.email || ""), emailVerified: !!s.emailVerified, providers: s.providers.map(String) };
+      }
+    }
+  } catch (e) { info = null; }
+  ssoInfoCache.set(user.uid, { at: Date.now(), info });
+  return info;
+}
+
 // 招待されているか。{ ok, reason }  reason: not-google（Google 以外でログイン）/ not-invited（招待されていない）
 // 確かめられなかったとき（ネットワークなど）は例外を投げる
 export async function inviteStatus(user, product) {
   const tok = await user.getIdTokenResult();
-  if (tok.signInProvider !== "google.com") return { ok: false, reason: "not-google" };
-  if (!user.email || !user.emailVerified) return { ok: false, reason: "not-invited" };
-  const snap = await getDoc(doc(db, "hub_invites", emailKey(user.email)));
+  const claims = (tok && tok.claims) || {};
+  let email = user.email || "";
+  let verified = !!user.emailVerified;
+  let google = tok.signInProvider === "google.com";
+  if (!google && claims.sso === true) {
+    // ログイン引き継ぎで入った人（account.sk-hub.jp でログインしている人）。本物のログインを iframe に聞いて判断する
+    const info = await ssoAccountInfo(user);
+    if (info) {
+      google = info.providers.includes("google.com");
+      email = info.email || email;
+      verified = info.emailVerified;
+    } else if (claims.google === true && claims.email) {
+      // Worker（_workers/sso）が本物のログインの情報をクレームに載せているときの控え（iframe に聞けないとき）。
+      //   いまの Worker は載せていないので、これは使われない（載せる場合は worker.js の customToken に足す。デプロイが要る）
+      google = true;
+      email = String(claims.email);
+      verified = true;
+    } else {
+      // どちらでも確かめられない（呼び出し側は「接続できない」として扱い、否定はしない）
+      throw new Error("sso-unverified");
+    }
+  }
+  if (!google) return { ok: false, reason: "not-google" };
+  if (!email || !verified) return { ok: false, reason: "not-invited" };
+  const snap = await getDoc(doc(db, "hub_invites", emailKey(email)));
   const data = snap.exists() ? snap.data() : null;
   const ok = !!data && Array.isArray(data.products) && (data.products.includes(product) || data.products.includes("*"));
   return ok ? { ok: true } : { ok: false, reason: "not-invited" };
