@@ -907,6 +907,9 @@ function renderLogins(user) {
       sec.href = info.security;
       sec.target = "_blank";
       sec.rel = "noopener";
+      // SK Hub ID のページは、送り元（リファラ）が *.sk-hub.jp のときだけ中身を出す。
+      // ブラウザ任せにせず、origin を送ると明示しておく（地域のサブドメインから開いても案内ページにならないように）
+      sec.referrerPolicy = "origin";
       sec.textContent = t("セキュリティ");
       row.appendChild(sec);
     }
