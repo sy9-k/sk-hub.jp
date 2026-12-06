@@ -7,6 +7,9 @@
 //   ・見た目はアプリの CSS に左右されないように、Shadow DOM の中に閉じこめる。文字の書体はアプリのものを引きつぐ
 //   ・明るさはアプリに合わせる（<html data-theme="dark|light">。なければ端末の設定）
 //   ・ボタンの大きさは CSS の --ska-size（既定 36px）で変えられる
+//   ・別のサイト（search3958.github.io など）に置くとき: <sk-account-button app="girog" base="https://sk-hub.jp"></sk-account-button>
+//     base があると、リンクとアイコンを base つきにし、アカウントの情報は el.account = { name, email, photo, letter, color, services } で渡す（なければ未ログイン）。
+//     「ログイン」「ログアウト」は、リンクではなく、イベント "sk-account-login" "sk-account-logout" で知らせる（そのサイトの sk-login.js で処理する）
 (function () {
   "use strict";
   if (window.customElements && customElements.get("sk-account-button")) return;
@@ -26,6 +29,15 @@
     { key: "yfilter", name: "Y-FILTER. 管理コンソール", short: "管理コンソール", url: "/y-filter/", icon: "/y-filter/shared/icon.svg", dark: true }
   ];
 
+  // Search3958 のアプリ（assets/hub/account.js の SERVICES のうち rp: true のもの）。アプリごとに連携する
+  var S3958 = "https://search3958.github.io";
+  var APPS3958 = [
+    { key: "saetab", name: "SaeTab 7", url: S3958 + "/newtab/", icon: "/assets/search3958/saetab.svg" },
+    { key: "girog", name: "記録メモ", url: S3958 + "/tools/girog/", icon: S3958 + "/project/logos/girog_main.svg" },
+    { key: "zhisight", name: "ZhiSight 統計", url: S3958 + "/namu/zhibox/sight/", icon: S3958 + "/namu/zhibox/sight/favicon.svg" },
+    { key: "zhiboxsummary", name: "Zhibox 要約", url: S3958 + "/namu/zhibox/summary/", icon: S3958 + "/namu/zhibox/summary/favicon.svg" }
+  ];
+
   function readHint() {
     try { return JSON.parse(localStorage.getItem(HINT_KEY) || "null"); } catch (e) { return null; }
   }
@@ -40,6 +52,7 @@
   };
 
   var CSS = [
+    ":host([hidden]) { display: none; }",
     ":host { --ska-size: 36px; --ska-accent: #2563eb; position: relative; display: inline-flex; flex: none; font: inherit; }",
     "*, *::before, *::after { box-sizing: border-box; }",
     // ボタン
@@ -58,6 +71,10 @@
     ".scrim { position: fixed; inset: 0; z-index: 2147482000; background: transparent; }",
     ".panel { position: fixed; z-index: 2147482001; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 30px; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .22); transform-origin: top right; animation: in .28s cubic-bezier(.22, 1, .36, 1); scrollbar-width: thin; }",
     ".panel.out { animation: out .16s ease forwards; }",
+    // popover（最前面の層）に出す。変形（transform）やはみ出しの隠し（overflow）のある入れ物の中に置かれても、切れない
+    ".scrim[popover], .panel[popover] { margin: 0; border: 0; }",
+    ".scrim[popover] { inset: 0; width: auto; height: auto; padding: 0; }",
+    ".panel[popover] { inset: auto; overflow: auto; }",
     "@keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.94); } }",
     "@keyframes out { to { opacity: 0; transform: translateY(-4px) scale(.97); } }",
     "@media (max-width: 480px) {",
@@ -162,6 +179,14 @@
       this.close(true);
     }
 
+    // 別のサイトに置いたとき、アカウントの情報はここで渡す
+    get account() { return this._account || null; }
+    set account(v) { this._account = v || null; if (this.isConnected) this.refresh(); }
+    get base() { return (this.getAttribute("base") || "").replace(/\/+$/, ""); }
+    hint() { return this.base ? this.account : readHint(); }
+    url(path) { return this.base ? this.base + path : lp(path); }
+    abs(u) { return this.base && u.charAt(0) === "/" ? this.base + u : u; }
+
     refresh() {
       var wasOpen = this.open;
       this.render();
@@ -169,7 +194,7 @@
     }
 
     render() {
-      var hint = readHint();
+      var hint = this.hint();
       var unread = hint && hint.unread ? Number(hint.unread) : 0;
       var label = hint ? t("SK Hub Systems アカウント: {name}", { name: hint.name || "" }) : t("SK Hub Systems アカウント（ログインしていません）");
       this.root.innerHTML =
@@ -183,7 +208,8 @@
     }
 
     panelHTML() {
-      var hint = readHint();
+      var self = this;
+      var hint = this.hint();
       var current = this.getAttribute("app") || "";
       var unread = hint && hint.unread ? Number(hint.unread) : 0;
       var connected = (hint && hint.services) || [];
@@ -192,40 +218,44 @@
         me = '<div class="me">' + avatar(hint) +
           '<div class="name">' + esc(hint.name || hint.email || t("SK Hub Systems アカウント")) + "</div>" +
           (hint.email ? '<div class="sub">' + esc(hint.email) + "</div>" : "") +
-          '<a class="pill" href="' + lp("/account/") + '">' + esc(t("アカウントを管理")) + "</a></div>";
+          '<a class="pill" href="' + this.url("/account/") + '">' + esc(t("アカウントを管理")) + "</a></div>";
       } else {
         me = '<div class="me">' + avatar(null) +
           '<div class="name">' + esc(t("SK Hub Systems アカウント")) + "</div>" +
           '<p class="lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + "</p>" +
-          '<div class="pills"><a class="pill" href="' + lp("/account/") + "?next=" + encodeURIComponent(here()) + '">' + esc(t("ログイン")) + "</a>" +
-          '<a class="pill ghost" href="' + lp("/sk-hub-systems/account/") + '">' + esc(t("詳しく")) + "</a></div></div>";
+          '<div class="pills"><a class="pill" ' + (this.base ? 'href="#" data-act="login"' : 'href="' + this.url("/account/") + "?next=" + encodeURIComponent(here()) + '"') + '>' + esc(t("ログイン")) + "</a>" +
+          '<a class="pill ghost" href="' + this.url("/sk-hub-systems/account/") + '">' + esc(t("詳しく")) + "</a></div></div>";
       }
 
-      var apps = APPS.map(function (a) {
+      var appTile = function (a) {
         var isHere = a.key === current;
         var note = hint && connected.indexOf(a.key) >= 0 ? "<small>" + esc(t("接続中")) + "</small>" : "";
         return '<a class="app' + (isHere ? " is-here" : "") + '" href="' + a.url + '"' + (isHere ? ' aria-current="page" data-here="' + esc(t("いまここ")) + '"' : "") + ">" +
-          '<img src="' + a.icon + '" alt=""' + (a.dark ? ' class="dark"' : "") + ">" +
+          '<img src="' + esc(self.abs(a.icon)) + '" alt=""' + (a.dark ? ' class="dark"' : "") + ">" +
           "<span>" + esc(t(a.short || a.name)) + note + "</span></a>";
-      }).join("");
+      };
+      var apps = APPS.map(appTile).join("");
+      var apps3958 = APPS3958.map(appTile).join("");
 
       var rows = hint ?
         '<div class="list">' +
-          '<a class="row" href="' + lp("/account/#notices") + '">' + ICON.bell + "<span>" + esc(t("お知らせ")) + "</span>" + (unread ? '<span class="count">' + unread + "</span>" : "") + '<span class="chev">' + ICON.chev + "</span></a>" +
-          '<a class="row" href="' + lp("/account/#privacy") + '">' + ICON.shield + "<span>" + esc(t("データのダウンロード・削除")) + '</span><span class="chev">' + ICON.chev + "</span></a>" +
-          '<a class="row" href="' + lp("/account/?signout=1") + '">' + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
+          '<a class="row" href="' + this.url("/account/#notices") + '">' + ICON.bell + "<span>" + esc(t("お知らせ")) + "</span>" + (unread ? '<span class="count">' + unread + "</span>" : "") + '<span class="chev">' + ICON.chev + "</span></a>" +
+          '<a class="row" href="' + this.url("/account/#privacy") + '">' + ICON.shield + "<span>" + esc(t("データのダウンロード・削除")) + '</span><span class="chev">' + ICON.chev + "</span></a>" +
+          '<a class="row" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + '"') + ">" + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
         "</div>" : "";
 
       return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub Systems アカウント")) + '" tabindex="-1">' +
-        '<div class="head"><span class="brand"><img src="/assets/logo.svg" alt="">' + esc(t("SK Hub Systems アカウント")) + "</span>" +
+        '<div class="head"><span class="brand"><img src="' + esc(this.abs("/assets/logo.svg")) + '" alt="">' + esc(t("SK Hub Systems アカウント")) + "</span>" +
         '<button class="x" type="button" aria-label="' + esc(t("閉じる")) + '">' + ICON.close + "</button></div>" +
         me +
         '<div class="label">' + esc(t("SK のアプリ")) + "</div>" +
         '<div class="apps">' + apps + "</div>" +
+        '<div class="label">' + esc(t("Search3958 のアプリ")) + "</div>" +
+        '<div class="apps">' + apps3958 + "</div>" +
         rows +
-        '<div class="foot"><a href="' + lp("/policies/privacy/") + '">' + esc(t("プライバシーポリシー")) + "</a>" +
-        '<a href="' + lp("/policies/#sk-hub-account") + '">' + esc(t("アカウント規約")) + "</a>" +
-        '<a href="' + lp("/sk-hub-systems/account/") + '">' + esc(t("SK Hub Systems アカウントについて")) + "</a></div>" +
+        '<div class="foot"><a href="' + this.url("/policies/privacy/") + '">' + esc(t("プライバシーポリシー")) + "</a>" +
+        '<a href="' + this.url("/policies/#sk-hub-account") + '">' + esc(t("アカウント規約")) + "</a>" +
+        '<a href="' + this.url("/sk-hub-systems/account/") + '">' + esc(t("SK Hub Systems アカウントについて")) + "</a></div>" +
         "</div>";
     }
 
@@ -237,8 +267,19 @@
       this.scrim = wrap.firstChild;
       this.panel = wrap.lastChild;
       this.root.append(this.scrim, this.panel);
+      [this.scrim, this.panel].forEach(function (el) {
+        try { el.setAttribute("popover", "manual"); el.showPopover(); } catch (e) { el.removeAttribute("popover"); }
+      });
       this.scrim.addEventListener("click", () => this.close());
       this.panel.querySelector(".x").addEventListener("click", () => this.close());
+      this.panel.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", (e) => {
+        e.preventDefault();
+        var act = el.getAttribute("data-act");
+        this.close(true);
+        this.dispatchEvent(new CustomEvent("sk-account-" + act, { bubbles: true, composed: true }));
+      }));
+      // 別のサイトのリンクは新しいタブで開く（アプリを開いたまま、アカウントの画面を見られるように）
+      if (this.base) this.panel.querySelectorAll("a[href^='http']").forEach((el) => { el.target = "_blank"; el.rel = "noopener"; });
       this.button.setAttribute("aria-expanded", "true");
       this.place();
       window.addEventListener("resize", this.place);
@@ -249,11 +290,28 @@
     // ボタンの右下にそろえて開く（スマホでは下から出る。CSS）
     place() {
       if (!this.panel) return;
+      if (window.matchMedia && window.matchMedia("(max-width: 480px)").matches) return; // スマホでは下から出る（CSS）
       var r = this.button.getBoundingClientRect();
-      var right = Math.max(8, window.innerWidth - r.right);
-      this.panel.style.right = right + "px";
-      this.panel.style.left = "auto";
-      this.panel.style.top = Math.min(r.bottom + 8, window.innerHeight - 80) + "px";
+      var w = this.panel.offsetWidth;
+      // 右にそろえる。ボタンが左にあって、はみ出すときは、画面の左にそろえる
+      var left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+      // 下に収まらず、上のほうが広いときは、上に開く（画面の下にあるボタン用）
+      var h = this.panel.offsetHeight;
+      var below = window.innerHeight - r.bottom - 8, above = r.top - 8;
+      var up = h > below && above > below;
+      var top = up ? Math.max(8, r.top - 8 - h) : Math.max(8, Math.min(r.bottom + 8, window.innerHeight - h - 8));
+      this.panel.style.transformOrigin = (up ? "bottom" : "top") + " right";
+      this.panel.style.right = "auto";
+      this.panel.style.left = left + "px";
+      this.panel.style.top = top + "px";
+      // 変形（transform）のある入れ物の中に置かれたとき、fixed の基準がずれるので、見えている位置に合わせて直す
+      this.panel.style.animation = "none"; // 開くときの拡大の途中で測らない
+      var at = this.panel.getBoundingClientRect();
+      this.panel.style.animation = "";
+      if (Math.abs(at.left - left) > 1 || Math.abs(at.top - top) > 1) {
+        this.panel.style.left = left + (left - at.left) + "px";
+        this.panel.style.top = top + (top - at.top) + "px";
+      }
     }
 
     close(instant) {
