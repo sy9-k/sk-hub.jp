@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
   <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
-       0F8 のログインの画面は search3958.github.io（SDK）から読み、ポップアップで開く。api.sk-hub.jp・Firebase・Google の通信先を含む -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://search3958.github.io; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://sentaro-0f8-accounts.takesen2278.workers.dev https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
+       0F8 のログインの画面は search3958.github.io（SDK）から読み、ポップアップで開く。api.sk-hub.jp・Firebase・Google の通信先を含む。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://search3958.github.io; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://sentaro-0f8-accounts.takesen2278.workers.dev https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
   <script type="module" src="/account/account-page.js"></script>
 </head>
 <body>
@@ -487,25 +487,36 @@
               </div>
             </section>
 
-            <!-- プラン: SK+・For Teachersの状態（assets/hub/plan.js が hub_entitlements を読む。いまは管理者が手動で付けたものだけ） -->
+            <!-- プラン: 1 プラン 1 カード（SK+ は黒、For Teachers は白）。状態は assets/hub/plan.js が hub_entitlements から読む。
+                 申し込み（Stripe Checkout）と支払いの管理（Customer Portal）は billing.sk-hub.jp の Worker が担当し、
+                 操作列は account-page.js の renderPlanActions がプランごとに作る。公開前（config/billing.publicOpen が false）は、開発者だけにテストモードとして出す -->
             <section class="acct-section" data-acct-section="plan" aria-labelledby="acct-h-plan" hidden>
-              <h2 class="acct-section-title" id="acct-h-plan">プラン</h2>
-              <p class="acct-section-lead">このアカウントのプランです。SK+ は準備中で、お申し込みはまだできません。</p>
-              <div class="acct-plan" data-acct-plan-card data-state="none">
+              <div class="acct-plan-head">
+                <h2 class="acct-section-title" id="acct-h-plan">プラン</h2>
+                <span class="acct-plan-devtag" data-acct-plan-test hidden>開発者テスト（一般非公開）</span>
+              </div>
+              <p class="acct-section-lead">このアカウントのプランです。SK+・For Teachers の状態を、ここで確かめられます。</p>
+
+              <!-- SK+（黒のカード） -->
+              <div class="acct-plan acct-plan--plus" data-acct-plan-card data-state="none">
                 <div class="acct-plan-top">
                   <span class="acct-plan-mark">SK<b>+</b></span>
                   <span class="acct-plan-badge" data-acct-plan-plus>確認中…</span>
                 </div>
                 <p class="acct-plan-name">SK+ メンバーシップ</p>
                 <p class="acct-plan-note" data-acct-plan-plus-note></p>
+                <div class="acct-plan-actions" data-acct-plan-plus-actions></div>
                 <a class="acct-plan-link" href="/plus/">SK+ について見る<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
               </div>
-              <div class="acct-tiles">
-                <div class="acct-tile is-static">
-                  <span class="acct-tile-title">For Teachers</span>
-                  <span class="acct-tile-value" data-acct-plan-teacher>確認中…</span>
-                  <span class="acct-tile-note" data-acct-plan-teacher-note></span>
+
+              <!-- For Teachers（白のカード） -->
+              <div class="acct-plan acct-plan--teacher" data-acct-plan-teacher-card data-state="none">
+                <div class="acct-plan-top">
+                  <p class="acct-plan-name acct-plan-name--lead">For Teachers</p>
+                  <span class="acct-plan-badge" data-acct-plan-teacher>確認中…</span>
                 </div>
+                <p class="acct-plan-note" data-acct-plan-teacher-note></p>
+                <div class="acct-plan-actions" data-acct-plan-teacher-actions></div>
               </div>
             </section>
 

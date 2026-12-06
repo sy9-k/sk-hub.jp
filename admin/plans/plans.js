@@ -1,6 +1,7 @@
-// プランの付与（/plans/）。SK+・For Teachersを、アカウントに手動で付けたり外したりする（決済はまだつながっていない）
+// プランの付与（/plans/）。SK+・For Teachersを、アカウントに手動で付けたり外したりする
 //   hub_entitlements/{UID} = { plans: { plus?, teacher? }, flags: [...], updatedAt }（形と判定は assets/hub/plan-core.js）
 //   権限は y-filter リポジトリの systems/firestore.rules（本人は読むだけ。書けるのは開発者だけ）
+//   config/billing = { publicOpen, updatedAt, updatedBy } … Stripe 決済の一般公開のスイッチ（決済は _workers/billing/）
 //   ?uid=… で開くと、そのアカウントをすぐに出す
 import {
   Timestamp, arrayRemove, arrayUnion, collection, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc
@@ -8,7 +9,7 @@ import {
 import { REGIONS } from "/assets/hub/account.js";
 import { FLAGS, PLANS, SOURCES, summarize } from "/assets/hub/plan-core.js";
 import {
-  $, DAY_MS, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDate, listItem, logAction, me, note, startAdmin, toast
+  $, DAY_MS, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDate, fmtDateTime, listItem, logAction, me, note, startAdmin, toast
 } from "/shared/admin.js";
 
 const root = $("[data-page]");
@@ -28,6 +29,71 @@ const go = button("開く", { iconName: "search", type: "submit" });
 form.append(field, go);
 const result = el("div", "ad-stack");
 const listBox = el("div");
+
+// ---------- 一般公開（Stripe 決済の開通） ----------
+// config/billing = { publicOpen, updatedAt, updatedBy }。ドキュメントがなければ「公開していない」
+//   公開前は、一般の人のアカウント画面に購入ボタンが出ず（「準備中」）、開発者だけがテスト決済できる
+const publishBox = el("div", "ad-stack");
+let billingState = { loaded: false, publicOpen: false, updatedAt: null, updatedBy: "" };
+
+function renderBilling() {
+  const box = el("div", "ad-stack");
+  const row = el("div", "ad-row");
+  row.append(el("strong", null, "Stripe 決済"), billingState.publicOpen ? badge("一般公開中", "ok") : badge("停止中（公開前）", "warn"));
+  if (billingState.updatedAt) {
+    row.append(el("span", "ad-hint", `最後に変えた日時 ${fmtDateTime(billingState.updatedAt)}${billingState.updatedBy && me() && billingState.updatedBy === me().uid ? "（自分）" : ""}`));
+  }
+  row.append(el("span", "ad-grow"), button(billingState.publicOpen ? "一般公開を止める" : "一般公開にする", {
+    iconName: billingState.publicOpen ? "toggle_off" : "toggle_on",
+    kind: billingState.publicOpen ? "m3-btn m3-btn--tonal" : "m3-btn",
+    onClick: () => toggleBilling(!billingState.publicOpen)
+  }));
+  box.append(row);
+  box.append(note(billingState.publicOpen
+    ? "だれでも SK+・For Teachers を申し込めます（アカウント画面に購入ボタンが出ます）。止めると、すぐに購入ボタンは出なくなります。"
+    : "購入ボタンは一般の人には出ません（アカウント画面は「まもなく公開予定です。」）。開発者だけは、テストモードのカードで申し込み・解約を試せます。", billingState.publicOpen ? "info" : "warn", billingState.publicOpen ? "lock_open" : "lock"));
+  if (!billingState.loaded) box.prepend(el("p", "ad-hint", "読み込んでいます…"));
+  publishBox.replaceChildren(box);
+}
+
+async function loadBilling() {
+  try {
+    const snap = await getDoc(doc(db, "config", "billing"));
+    const d = snap.exists() ? snap.data() : null;
+    billingState = {
+      loaded: true,
+      publicOpen: !!(d && d.publicOpen === true),
+      updatedAt: d ? d.updatedAt : null,
+      updatedBy: d ? d.updatedBy || "" : ""
+    };
+  } catch (err) {
+    billingState = { loaded: true, publicOpen: false, updatedAt: null, updatedBy: "" };
+    if (err && err.code === "permission-denied") {
+      publishBox.replaceChildren(errorNote(err));
+      return;
+    }
+  }
+  renderBilling();
+}
+
+async function toggleBilling(open) {
+  const ok = await confirmDialog({
+    title: open ? "Stripe 決済を一般公開しますか？" : "Stripe 決済の一般公開を止めますか？",
+    text: open
+      ? "アカウント画面に、SK+（月額 480円 / 年額 4,800円）と For Teachers の購入ボタンが出ます。Stripe が本番モードで、商品・価格・Webhook ができていることを確かめてから開いてください。"
+      : "すぐに、一般の人のアカウント画面から購入ボタンが消えます（「まもなく公開予定です。」）。すでに契約している人の権利と支払いの管理は、そのまま使えます。",
+    ok: open ? "一般公開にする" : "止める",
+    danger: !open,
+    icon: open ? "lock_open" : "lock"
+  });
+  if (!ok) return;
+  try {
+    await setDoc(doc(db, "config", "billing"), { publicOpen: open, updatedAt: serverTimestamp(), updatedBy: me().uid });
+    logAction("billing.public", open ? "open" : "close", open ? "Stripe 決済を一般公開した" : "Stripe 決済の一般公開を止めた");
+    toast(open ? "一般公開にしました。すぐに購入ボタンが出ます" : "止めました。すぐに購入ボタンが消えます");
+    loadBilling();
+  } catch (err) { toast(explain(err)); }
+}
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -201,11 +267,13 @@ async function loadList() {
 }
 const query500 = () => query(collection(db, "hub_entitlements"), limit(500));
 
-root.append(note("プランの付与は操作の記録に残ります。決済（Stripe）はまだつながっていないので、ここで付けたものだけが有効です。", "info", "info"), form, result, card("list", "プランのあるアカウント", listBox));
+root.append(note("プランの付与は操作の記録に残ります。ここで手動で付けたものは、決済とは別に残ります。", "info", "info"),
+  card("toggle_on", "一般公開（Stripe 決済の開通）", publishBox), form, result, card("list", "プランのあるアカウント", listBox));
 
 startAdmin({
   page: "plans",
   onReady: () => {
+    loadBilling();
     loadList();
     const uid = new URLSearchParams(location.search).get("uid");
     if (uid) { input.value = uid; form.requestSubmit(); }

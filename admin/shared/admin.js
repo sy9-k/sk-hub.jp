@@ -240,7 +240,8 @@ export const LOG_LABEL = {
   "waitlist.remove": "早期アクセスから消した",
   "plan.grant": "プランを付けた",
   "plan.revoke": "プランを外した",
-  "plan.flag": "招待の旗を変えた"
+  "plan.flag": "招待の旗を変えた",
+  "billing.public": "Stripe 決済の一般公開を変えた"
 };
 let currentUser = null;
 let logWarned = false;
