@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-clock-v28';
+const CACHE_NAME = 'sk-clock-v29';
 const ASSETS = [
   '/toolbox/clock/',
   '/toolbox/clock/index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   '/toolbox/shared/line.js',
   '/toolbox/shared/sync.js',
   '/toolbox/shared/sync-merge.js',
+  '/toolbox/shared/sync-crypto.js',
   '/toolbox/shared/sync-core.js',
   '/toolbox/shared/titlebar.js',
   '/toolbox/shared/tbcenter.js',

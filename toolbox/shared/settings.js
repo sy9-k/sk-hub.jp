@@ -316,6 +316,9 @@
   }
   // アカウントの状態が変わったとき（ほかのタブでログインした・assets/hub/account.js が知らせた）
   document.addEventListener("skhub:account", function () { refreshUi(); });
+  // ログインの本体は account.sk-hub.jp にある。/account/ でログインして戻ってきたとき、ここ（sk-hub.jp）には印（skhub_account）がまだないので、
+  //   account のログインに表示をそろえる（assets/site.js を読まないツールのページでも。そろったら skhub:account が飛んで、上の表示が更新される）
+  import("/assets/hub/sso-client.js").then(function (m) { m.ssoHeaderWatch(); }).catch(function () { /* 読めなければ今までどおり */ });
   window.addEventListener("storage", function (e) {
     if (e.key === HINT_KEY) { refreshUi(); return; }
     if (e.key !== STORE && e.key !== null) return;

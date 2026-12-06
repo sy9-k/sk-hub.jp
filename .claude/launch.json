@@ -4,50 +4,98 @@
     {
       "name": "office",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8790", "-d", "../office"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8790",
+        "-d",
+        "../office"
+      ],
       "port": 8790,
       "autoPort": false
     },
     {
       "name": "site",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765"
+      ],
       "port": 8765,
       "autoPort": false
     },
     {
       "name": "site-8766",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8766"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766"
+      ],
       "port": 8766,
       "autoPort": false
     },
     {
       "name": "site-8767",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8767"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767"
+      ],
       "port": 8767,
       "autoPort": false
     },
     {
       "name": "site-8768",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8768"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8768"
+      ],
       "port": 8768,
       "autoPort": false
     },
     {
       "name": "site-8799",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8799"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8799"
+      ],
       "port": 8799,
       "autoPort": false
     },
     {
       "name": "site-mac",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765"
+      ],
       "port": 8765,
+      "autoPort": false
+    },
+    {
+      "name": "search3958-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/sakue/AppData/Local/Temp/sk3958srv/server.mjs"
+      ],
+      "port": 8791,
+      "autoPort": false
+    },
+    {
+      "name": "search3958-mock",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/sakue/AppData/Local/Temp/sk3958srv2/server.mjs"
+      ],
+      "port": 8792,
       "autoPort": false
     }
   ]
