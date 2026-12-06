@@ -62,6 +62,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.startsWith("https://firestore.googleapis.com/")) {
     const p = docPath(u);
     if (method === "PATCH") {
+      // 本物と同じ: updateMask 付きの PATCH は、ドキュメントがないと 404（update と同じ）
+      if (u.includes("updateMask") && !store.has(p)) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
       store.set(p, fieldsOf(JSON.parse(init.body).fields));
       return new Response(JSON.stringify({ name: p, fields: store.get(p) }));
     }
@@ -397,6 +399,26 @@ await t("webhook: 更新（updated）は期間末の解約予約を権利に反�
   const plus = store.get("hub_entitlements/uid-1").plans.mapValue.fields.plus.mapValue.fields;
   assert.equal(plus.canceled.booleanValue, true);
   assert.equal(Date.parse(plus.until.timestampValue), end * 1000);
+});
+await t("webhook: 権利に、ほかのプランや旗があっても消さない", async () => {
+  const keepUntil = new Date((nowSec() + 10 * 86400) * 1000).toISOString();
+  store.set("hub_entitlements/uid-1", {
+    plans: { mapValue: { fields: { teacher: { mapValue: { fields: { until: { timestampValue: keepUntil }, source: { stringValue: "manual" }, canceled: { booleanValue: false } } } } } } },
+    flags: { arrayValue: { values: [{ stringValue: "mcp" }] } },
+    updatedAt: { timestampValue: new Date().toISOString() }
+  });
+  const end = nowSec() + 20 * 86400;
+  const event = {
+    id: "evt_keep", type: "customer.subscription.updated",
+    data: { object: { id: "sub_new", status: "active", current_period_end: end, cancel_at_period_end: false, customer: "cus_1", metadata: { uid: "uid-1", plan: "plus", interval: "month" } } }
+  };
+  assert.equal((await hook(event)).status, 200);
+  const ent = store.get("hub_entitlements/uid-1");
+  assert.equal(ent.plans.mapValue.fields.teacher.mapValue.fields.source.stringValue, "manual");
+  assert.equal(ent.plans.mapValue.fields.teacher.mapValue.fields.until.timestampValue, keepUntil);
+  assert.deepEqual(ent.flags.arrayValue.values.map((v) => v.stringValue), ["mcp"]);
+  assert.equal(ent.plans.mapValue.fields.plus.mapValue.fields.source.stringValue, "subscription");
+  assert.equal(Date.parse(ent.plans.mapValue.fields.plus.mapValue.fields.until.timestampValue), end * 1000);
 });
 await t("webhook: 支払いの失敗は past_due だけ（権利は消さない）", async () => {
   const before = store.get("hub_entitlements/uid-1");

@@ -213,6 +213,7 @@ async function writeDoc(env, path, fields) {
 }
 
 // 決まったフィールドだけを書く（ほかのプラン・旗を消さない）。mask は "plans.plus.until" のような形
+//   注意: updateMask 付きの PATCH は、ドキュメントがないと 404 になる（update と同じ）。既存があると分かっているときだけ使う
 async function patchDoc(env, path, fields, mask) {
   const q = mask.map((m) => `updateMask.fieldPaths=${encodeURIComponent(m)}`).join("&");
   const res = await fetch(`${docsBase(env)}/${path}?${q}`, {
@@ -221,6 +222,22 @@ async function patchDoc(env, path, fields, mask) {
     body: JSON.stringify({ fields })
   });
   if (!res.ok) throw new Error("firestore-write-" + res.status);
+}
+
+// JS の値 → Firestore REST の値（null も書けるようにしておく）
+function toValue(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "string") return { stringValue: v };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  if (typeof v === "object") {
+    if (typeof v.timestampValue === "string") return { timestampValue: v.timestampValue };
+    const fields = {};
+    Object.entries(v).forEach(([k, x]) => { if (x !== undefined) fields[k] = toValue(x); });
+    return { mapValue: { fields } };
+  }
+  return { nullValue: null };
 }
 
 // ownerId が uid の hub_subscriptions を探す（いちばん新しい 1 件）
@@ -372,25 +389,22 @@ function subscriptionFields({ uid, plan, interval, currency, sub, customerId, fa
 // hub_entitlements/{uid} の plans.{plan} だけを書く（ほかのプラン・旗は消さない）
 async function writeEntitlement(env, uid, plan, grant) {
   const key = plan === "teacher" ? "teacher" : "plus";
-  const fields = {
-    plans: {
-      mapValue: {
-        fields: {
-          [key]: {
-            mapValue: {
-              fields: {
-                until: tsValue(grant.until),
-                source: { stringValue: "subscription" },
-                canceled: { booleanValue: !!grant.canceled }
-              }
-            }
-          }
-        }
-      }
-    },
-    updatedAt: tsValue(Date.now())
+  const path = `hub_entitlements/${encodeURIComponent(uid)}`;
+  // ドキュメントがない人のときもあるので、いまの内容を読んでから、まとめて置きかえる
+  //   （updateMask 付きの PATCH は、ないドキュメントに使うと 404 になる）
+  const doc = await readDoc(env, path).catch(() => ({ exists: false, data: null }));
+  const cur = doc.exists && doc.data ? doc.data : {};
+  const plans = { ...(cur.plans || {}) };
+  plans[key] = {
+    ...(plans[key] || {}),
+    // until は Timestamp で書く（設計メモ 4 章。判定の toMillis は数値でも読めるが、形をそろえておく）
+    until: typeof grant.until === "number" ? { timestampValue: new Date(grant.until).toISOString() } : grant.until,
+    source: "subscription",
+    canceled: !!grant.canceled
   };
-  await patchDoc(env, `hub_entitlements/${encodeURIComponent(uid)}`, fields, [`plans.${key}.until`, `plans.${key}.source`, `plans.${key}.canceled`, "updatedAt"]);
+  const fields = { plans: toValue(plans), updatedAt: tsValue(Date.now()) };
+  if (Array.isArray(cur.flags) && cur.flags.length) fields.flags = toValue(cur.flags);
+  await writeDoc(env, path, fields);
 }
 
 async function handleCheckoutCompleted(env, session) {
