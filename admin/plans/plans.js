@@ -51,7 +51,7 @@ function renderBilling() {
   box.append(row);
   box.append(note(billingState.publicOpen
     ? "だれでも SK+・For Teachers を申し込めます（アカウント画面に購入ボタンが出ます）。止めると、すぐに購入ボタンは出なくなります。"
-    : "購入ボタンは一般の人には出ません（アカウント画面は「準備中（まもなく公開）」）。開発者だけは、テストモードのカードで申し込み・解約を試せます。", billingState.publicOpen ? "info" : "warn", billingState.publicOpen ? "lock_open" : "lock"));
+    : "購入ボタンは一般の人には出ません（アカウント画面は「まもなく公開予定です。」）。開発者だけは、テストモードのカードで申し込み・解約を試せます。", billingState.publicOpen ? "info" : "warn", billingState.publicOpen ? "lock_open" : "lock"));
   if (!billingState.loaded) box.prepend(el("p", "ad-hint", "読み込んでいます…"));
   publishBox.replaceChildren(box);
 }
@@ -81,7 +81,7 @@ async function toggleBilling(open) {
     title: open ? "Stripe 決済を一般公開しますか？" : "Stripe 決済の一般公開を止めますか？",
     text: open
       ? "アカウント画面に、SK+（月額 480円 / 年額 4,800円）と For Teachers の購入ボタンが出ます。Stripe が本番モードで、商品・価格・Webhook ができていることを確かめてから開いてください。"
-      : "すぐに、一般の人のアカウント画面から購入ボタンが消えます（「準備中（まもなく公開）」）。すでに契約している人の権利と支払いの管理は、そのまま使えます。",
+      : "すぐに、一般の人のアカウント画面から購入ボタンが消えます（「まもなく公開予定です。」）。すでに契約している人の権利と支払いの管理は、そのまま使えます。",
     ok: open ? "一般公開にする" : "止める",
     danger: !open,
     icon: open ? "lock_open" : "lock"

@@ -34,7 +34,7 @@ config/billing = { publicOpen: false, updatedAt, updatedBy（開発者の UID）
 
 - ドキュメントがないときは `publicOpen: false`（＝公開していない）として扱います。
 - 変えるのは管理画面 `https://admin.sk-hub.jp/plans/` の「一般公開（Stripe 決済の開通）」カード（ワンボタン・確認つき・操作の記録に残る）。
-- `publicOpen === false` のときも、**開発者（`config/developers` の `uids` に入っている人）はテスト決済できます**（テストモードのカードで、本物のお金は動きません）。アカウント画面には「テストモード（開発者のみ表示中）」と出ます。
+- `publicOpen === false` のときも、**開発者（`config/developers` の `uids` に入っている人）はテスト決済できます**（テストモードのカードで、本物のお金は動きません）。アカウント画面には、見出しの横に「開発者テスト（一般非公開）」と出ます。
 
 ### 応答（主なもの）
 
@@ -145,7 +145,7 @@ node _workers/billing/test.mjs
 ## 確かめ方（本番）
 
 - `https://billing.sk-hub.jp/health` → `{"ok":true}`。
-- アカウント画面 `https://sk-hub.jp/account/#plan` を開発者で開く → 公開前なら「テストモード（開発者のみ表示中）」と購入ボタン。
+- アカウント画面 `https://sk-hub.jp/account/#plan` を開発者で開く → 公開前なら「開発者テスト（一般非公開）」の札と購入ボタン。
 - 開発者でテストカード（`4242 4242 4242 4242`・未来の日付・CVC は任意の 3 桁）で申し込む → `hub_subscriptions` と `hub_entitlements` ができ、アカウント画面が「ご利用中です」になる。
 - 「支払いの管理・解約」 → Stripe の Customer Portal が開く。
 - Stripe の Webhook の画面で、送信に失敗したイベントがないこと。
