@@ -18,16 +18,28 @@ import {
 // 上のヘッダーを、来たサイトのものにする。Search3958 から来たとき（次のどれか）は、Search3958 のヘッダー
 //   ・ポップアップ（?rp=）　・ふつうに移ってきた（?next=https://search3958.github.io/…）
 //   ・Search3958 のページのメニュー（アカウント・お知らせなど）のリンクから来た（リンク元。document.referrer の origin）
-// Search3958 のヘッダーは https://search3958.github.io/frameworks/headerv2.js（CSP の script-src に許可済み）
 const hdQuery = new URLSearchParams(location.search);
 let hdFromSite = RP_GRANT_ORIGINS.includes(hdQuery.get("rp") || "");
 try { hdFromSite = hdFromSite || RP_GRANT_ORIGINS.includes(new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin); } catch (e) { /* 読めなければ SK のヘッダー */ }
 try { hdFromSite = hdFromSite || (!!document.referrer && RP_GRANT_ORIGINS.includes(new URL(document.referrer).origin)); } catch (e) { /* 読めなければ SK のヘッダー */ }
 function swapToSiteHeader() {
+  // Search3958 のヘッダーと同じ見た目・リンクを、ここで作る（Search3958 のスクリプトは、アカウントのページに読み込まない。
+  //   headerv2.js は、ページ全体の header 要素の見た目を書きかえ、フッターも足すので、アカウントの画面が崩れて、読み込みにも失敗した）
   document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop").forEach((el) => el.remove());
-  const hd = document.createElement("script");
-  hd.src = "https://search3958.github.io/frameworks/headerv2.js";
-  document.body.appendChild(hd);
+  const S = "https://search3958.github.io";
+  const style = document.createElement("style");
+  style.textContent = ".sentaro-hd{position:fixed;top:-1px;left:0;width:100%;height:52px;z-index:1000;display:flex;justify-content:center;align-items:center;font-size:13px;background:#fffb;color:#000;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}" +
+    ".sentaro-hd a{color:inherit;text-decoration:none;padding:20px 12px}.sentaro-hd .sentaro-logo{display:inline-flex;align-items:center}.sentaro-hd .sentaro-logo svg{padding-top:4px}" +
+    "@media (prefers-color-scheme:dark){.sentaro-hd{background:#000b;color:#fff}.sentaro-hd .sentaro-logo svg{filter:brightness(0) invert(1)}}" +
+    "@media (max-width:680px){.sentaro-hd{justify-content:flex-start;padding:0 12px;box-sizing:border-box}.sentaro-hd a:not(.sentaro-logo){display:none}.sentaro-hd .sentaro-logo{padding:0 12px 0 0}}";
+  document.head.appendChild(style);
+  const bar = document.createElement("div");
+  bar.setAttribute("role", "banner");
+  bar.className = "sentaro-hd";
+  bar.innerHTML = '<a class="sentaro-logo" href="' + S + '/" aria-label="Sentaro">' + "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0H12V12L0 7V0Z\" fill=\"url(#skp0)\"/><path d=\"M24 24H12V12L24 17V24Z\" fill=\"url(#skp1)\"/><path d=\"M12 0L24 5V12L12 7V0Z\" fill=\"url(#skp2)\"/><path d=\"M12 8L21.5 12H12V8Z\" fill=\"url(#skp3)\"/><path d=\"M12 24L0 19V12L12 17V24Z\" fill=\"url(#skp4)\"/><path d=\"M12 16L2.5 12H12V16Z\" fill=\"url(#skp5)\"/><defs><linearGradient id=\"skp0\" x1=\"12\" y1=\"6\" x2=\"0\" y2=\"6\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp1\" x1=\"12\" y1=\"18\" x2=\"24\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp2\" x1=\"24\" y1=\"6\" x2=\"12\" y2=\"6\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp3\" x1=\"21.5\" y1=\"10\" x2=\"12\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp4\" x1=\"0\" y1=\"18\" x2=\"12\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient><linearGradient id=\"skp5\" x1=\"2.5\" y1=\"14\" x2=\"12\" y2=\"14\" gradientUnits=\"userSpaceOnUse\"><stop stop-opacity=\"0.44\"/><stop offset=\"1\"/></linearGradient></defs></svg>" + "</a>" +
+    '<a href="' + S + '/i/products/">Sentaroについて</a><a href="' + S + '/i/cehtapo/">Cehtapo系列</a><a href="' + S + '/">系列全体</a>' +
+    '<a href="' + S + '/support/">サポートと情報</a><a href="' + location.pathname + '" aria-current="page">アカウント</a>';
+  document.body.insertBefore(bar, document.body.firstChild);
 }
 if (location.hostname === "account.sk-hub.jp") {
   document.documentElement.classList.add("acct-host");
