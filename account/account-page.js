@@ -20,7 +20,11 @@ if (location.hostname === "account.sk-hub.jp") {
   // 上のヘッダーは、どのサイトから来たかで変える:
   //   Search3958 から（?rp=）… Search3958 のヘッダー（https://search3958.github.io/frameworks/headerv2.js。CSP の script-src に許可済み）
   //   SK Hub Systems（sk-hub.jp）から … SK Hub Systems のヘッダー。リンクは、このホストにはないページなので、sk-hub.jp の絶対 URL にする
-  if (RP_GRANT_ORIGINS.includes(new URLSearchParams(location.search).get("rp") || "")) {
+  // ポップアップ（?rp=）のほかに、Search3958 のページから、ふつうにここへ移ってきたとき（?next=https://search3958.github.io/…）も、Search3958 のヘッダー
+  const hdQuery = new URLSearchParams(location.search);
+  let hdFromSite = RP_GRANT_ORIGINS.includes(hdQuery.get("rp") || "");
+  try { hdFromSite = hdFromSite || RP_GRANT_ORIGINS.includes(new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin); } catch (e) { /* 読めなければ SK のヘッダー */ }
+  if (hdFromSite) {
     document.querySelectorAll(".site-header, .hd-menu, .hd-backdrop").forEach((el) => el.remove());
     const hd = document.createElement("script");
     hd.src = "https://search3958.github.io/frameworks/headerv2.js";
