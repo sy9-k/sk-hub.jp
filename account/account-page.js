@@ -320,11 +320,36 @@ function message(text) {
   });
 }
 
+const busyButtons = new Set(); // いま「処理中」にしたボタン（LINE・Kakao の画面から戻ってきたときに、元に戻す）
 function setBusy(on, button) {
   busy = on;
-  if (button) button.disabled = on;
+  if (button) {
+    button.disabled = on;
+    if (on) busyButtons.add(button);
+    else busyButtons.delete(button);
+  }
   root.classList.toggle("is-busy", on);
 }
+
+// 処理中の表示を、その場で解除する（もう一度押せるようにする）
+function resetBusy() {
+  busy = false;
+  busyButtons.forEach((b) => { b.disabled = false; });
+  busyButtons.clear();
+  root.classList.remove("is-busy");
+}
+
+// LINE・Kakao の画面に移ってから、ブラウザの「戻る」でこのページに戻ったとき（ページがそのまま復元されたとき）は、
+//   押したログインのボタンが「処理中」のまま（busy・disabled）で残り、どれを押しても何も起きなくなる。戻ってきたら解除する。
+//   タブを切り替えただけのときに、本当に処理中のものを解除しないよう、しばらく隠れていたとき（１秒以上）だけにする
+let hiddenAt = 0;
+window.addEventListener("pageshow", (event) => { if (event.persisted) resetBusy(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (busy && away > 1000) resetBusy();
+});
 
 function userChip(user) {
   const wrap = document.createElement("div");

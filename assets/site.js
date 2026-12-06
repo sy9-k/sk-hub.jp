@@ -205,7 +205,10 @@
         a.className = "hd-menu-link";
         a.href = href;
         a.textContent = label;
-        if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = "noopener"; }
+        // ログアウト（account.sk-hub.jp の ?signout=1）は、新しいタブではなく、このタブで移動する
+        //   （新しいタブで開くと、開いたままのこのページのログインが外れず、ログアウトしたように見えない）
+        const sameTab = /(?:^|[?&])signout=1(?:&|$)/.test(href);
+        if (/^https?:/.test(href) && !sameTab) { a.target = "_blank"; a.rel = "noopener"; }
         if (onClick) a.addEventListener("click", onClick);
         li.appendChild(a);
         list.appendChild(li);

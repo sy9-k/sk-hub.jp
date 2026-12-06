@@ -1,6 +1,6 @@
 // ログイン引き継ぎの相手（/assets/hub/sso.html の中身。account.sk-hub.jp で開いたときだけ答える）
 // account.sk-hub.jp が本物のログインを持つ。sk-hub.jp のページが見えない iframe でこのページを開き、postMessage で聞く。
-//   { sk: "sso", id, op: "session" }  → ログイン中なら { uid, token（Firebase の ID トークン）}、ログインしていなければ null
+//   { sk: "sso", id, op: "session" }  → ログイン中なら { uid, token（Firebase の ID トークン）, email, emailVerified, providers（つないでいるログインの方法）}、ログインしていなければ null
 //   { sk: "sso", id, op: "hint" }     → ヘッダー用の表示（名前・アイコン・メールアドレスなど。トークンは含まない）、ログインしていなければ null。Firebase は読み込まない
 // 答えるのは ALLOWED_ORIGINS（account.js の SSO_RP_ORIGINS）のページだけ。ほかのサイトに埋め込まれても何も渡さない。
 // sk-hub.jp では、このページを開いても何も答えない（sk-hub.jp の Firebase のセッションは「写し」で、本物ではないため）。
@@ -18,7 +18,17 @@ async function answer(msg) {
   if (!hint) return null; // ログインしていなければ Firebase を読み込まない（ログインしていない人のページを重くしない）
   const { currentUser } = await import("/assets/hub/account.js");
   const user = await currentUser();
-  return user ? { uid: user.uid, token: await user.getIdToken() } : null;
+  if (!user) return null;
+  // 本物のログインの情報（メールアドレス・ログインの方法・メールアドレスを確かめたか）も返す。
+  //   sk-hub.jp は signInWithCustomToken で入るため、メールアドレスもログインの方法も分からない（sign_in_provider は "custom"、providerData は空）。
+  //   招待制のプロダクトを開けるかの判定（assets/hub/invite.js）が、ここで受け取った情報を使う
+  return {
+    uid: user.uid,
+    token: await user.getIdToken(),
+    email: user.email || "",
+    emailVerified: !!user.emailVerified,
+    providers: (user.providerData || []).map((p) => p.providerId)
+  };
 }
 
 if (location.hostname === ACCOUNT_HOST && window.parent !== window) {
