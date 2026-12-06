@@ -11,7 +11,15 @@ const env = {
   SA_PRIVATE_KEY: pem.split("\n").join("\\n")
 };
 
-let users = { good: { localId: "uid-1" }, off: { localId: "uid-2", disabled: true }, noacct: { localId: "uid-3" } };
+let users = {
+  good: { localId: "uid-1" }, off: { localId: "uid-2", disabled: true }, noacct: { localId: "uid-3" },
+  // 本物のログインが Google の人（招待制のプロダクトを開ける）。メールアドレスは大文字小文字を混ぜて、小文字にして載せることを見る
+  google: { localId: "uid-1", email: "Sakuei@Example.com", emailVerified: true, providerUserInfo: [{ providerId: "password" }, { providerId: "google.com" }] },
+  // Google 以外（LINE など）の人（招待制のプロダクトは開けない）
+  line: { localId: "uid-1", email: "sakuei@example.com", emailVerified: true, providerUserInfo: [{ providerId: "line.com" }] },
+  // Google だがメールアドレスを確かめていない人
+  unverified: { localId: "uid-1", email: "sakuei@example.com", emailVerified: false, providerUserInfo: [{ providerId: "google.com" }] }
+};
 let accounts = new Set(["uid-1", "uid-2"]);
 const calls = [];
 globalThis.fetch = async (url, init) => {
@@ -50,6 +58,13 @@ assert.equal(claims.aud, "https://identitytoolkit.googleapis.com/google.identity
 assert.deepEqual(claims.claims, { sso: true });
 assert.ok(claims.exp - claims.iat <= 3600);
 assert.equal(JSON.parse(Buffer.from(h, "base64url")).alg, "RS256");
+
+// 本物のログインが Google でメールアドレスが確認済みのとき: 招待制のプロダクト用に、google・email（小文字）・email_verified も載せる
+const claimsOf = async (which) => JSON.parse(Buffer.from((await (await post(which)).json()).token.split(".")[1], "base64url")).claims;
+assert.deepEqual(await claimsOf("google"), { sso: true, google: true, email: "sakuei@example.com", email_verified: true });
+// Google 以外のログイン・メールアドレスを確かめていないときは載せない（招待制のプロダクトは開けない）
+assert.deepEqual(await claimsOf("line"), { sso: true });
+assert.deepEqual(await claimsOf("unverified"), { sso: true });
 
 // 使えないトークン・無効化・アカウント未登録
 r = await post("bad"); assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-token");

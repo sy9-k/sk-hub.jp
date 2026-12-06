@@ -247,7 +247,7 @@
         '<div class="list">' + migrateRow +
           '<a class="row" href="' + this.url("/account/#notices") + '">' + ICON.bell + "<span>" + esc(t("お知らせ")) + "</span>" + (unread ? '<span class="count">' + unread + "</span>" : "") + '<span class="chev">' + ICON.chev + "</span></a>" +
           '<a class="row" href="' + this.url("/account/#privacy") + '">' + ICON.shield + "<span>" + esc(t("データのダウンロード・削除")) + '</span><span class="chev">' + ICON.chev + "</span></a>" +
-          '<a class="row" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + "&next=" + encodeURIComponent(here()) + '"') + ">" + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
+          '<a class="row" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + "&next=" + encodeURIComponent(location.href) + '"') + ">" + ICON.out + "<span>" + esc(t("ログアウト")) + "</span></a>" +
         "</div>" : "";
 
       return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub Systems アカウント")) + '" tabindex="-1">' +
