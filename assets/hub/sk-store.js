@@ -47,7 +47,7 @@ export function of8Compat(appId) {
   const store = skStore(appId);
   const info = async () => {
     const i = await store.accountInfo();
-    return { account: i ? { id: i.id, name: i.name || i.email, photoURL: i.photoURL } : null };
+    return { account: i ? { id: i.id, name: i.name || i.email, email: i.email || "", photoURL: i.photoURL } : null };
   };
   return Object.assign(Object.create(store), {
     login: async () => { await store.login(); return info(); },

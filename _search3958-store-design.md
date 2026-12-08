@@ -13,17 +13,21 @@
 - 文書 ID は `encodeURIComponent(キー)`（"/" や "." だけのキーを避けるための変換）。元のキーは `key` に入っている
 - 1 件 900,000 文字まで・キーは 200 文字まで・アプリ名は英数字と `-` `_` の 40 文字まで
 
-## Firestore のルール（Firebase コンソールで足す。リポジトリにはない）
+## Firestore のルール
+`y-filter` リポジトリの `systems/firestore.rules` にある（`accounts/{uid}` の中の `match /search3958/{app}/items/{itemId}`）。
 ```
-match /accounts/{uid}/search3958/{app}/items/{key} {
-  allow read, delete: if request.auth != null && request.auth.uid == uid;
-  allow create, update: if request.auth != null && request.auth.uid == uid
+match /search3958/{app}/items/{itemId} {
+  allow get, list, delete: if isOwner();
+  allow create, update: if isOwner()
     && request.resource.data.keys().hasOnly(['key', 'value', 'updatedAt'])
-    && request.resource.data.key is string && request.resource.data.key.size() <= 200
-    && request.resource.data.value is string && request.resource.data.value.size() <= 900000;
+    && request.resource.data.key is string && request.resource.data.key.size() > 0 && request.resource.data.key.size() <= 200
+    && request.resource.data.value is string && request.resource.data.value.size() <= 900000
+    && request.resource.data.updatedAt == request.time;
 }
 ```
-アカウントの `services.search3958` への書き込み（連携）も、いまのルールで通るか確かめる。
+`isOwner()` は本人の UID だけ（ログイン引き継ぎの `/grant` が渡す `rp`・`service` のクレームを持つトークンも、`sso` のクレームで `isAdmin()` になるので通る）。
+
+連携（`services.saetab`・`services.zhisight`・`services.zhiboxsummary`）をアカウントに書き込めるかは、**ルールの `validServices()` がそのキーを許しているか**で決まる。ここが足りていないと、ログインのポップアップで「連携しますか？」に「続ける」を押したところで `permission-denied` になり、ログインが完了しない。
 
 ## 0F8 からの移行
 サーバー側では移せない（0F8 のデータは、パスワードから作った鍵で暗号化されている）。アプリ側に一度だけの「移行」を付ける:
