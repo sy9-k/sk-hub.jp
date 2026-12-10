@@ -5404,5 +5404,8 @@
   "このアカウントでは、お申し込みを続けられません。": "This account can't continue with the subscription.",
   "お支払いの管理を開けませんでした（{code}）": "Couldn't open payment management ({code})",
   "お支払いの管理を開けませんでした。お申し込みの記録が見つかりません。": "Couldn't open payment management. We couldn't find a subscription record.",
-  "お支払いの管理・解約": "Manage or cancel payment"
+  "お支払いの管理・解約": "Manage or cancel payment",
+  "SK Hub Systems アカウントにはログインできていますが、この端末の SK Study 用のログインが古い形のため、クラスや配布物を読めません。もう一度ログインすると直ります。": "You're signed in to your SK Hub Systems account, but this device's SK Study sign-in is in an old form, so classes and assignments can't be read. Signing in once more will fix it.",
+  "ログインし直す": "Sign in again",
+  "クラスの名簿・配布を読み込めませんでした。ログインし直すか、時間をおいてもう一度お試しください。": "Couldn't load the class roster or assignments. Sign in again, or try again a little later."
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-clock-v30';
+const CACHE_NAME = 'sk-clock-v31';
 const ASSETS = [
   '/toolbox/clock/',
   '/toolbox/clock/index.html',

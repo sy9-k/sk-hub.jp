@@ -29,6 +29,18 @@ export function isStandalonePwa() {
   }
 }
 
+// iPhone・iPad か（Safari のタブも、ホーム画面のアプリも）。iPadOS 13 以降は Macintosh と名乗るので、指で触れるかで見分ける
+export function isIos() {
+  try {
+    if (typeof navigator === "undefined") return false;
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/.test(ua)) return true;
+    return /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  } catch (e) {
+    return false;
+  }
+}
+
 // iPhone・iPad の PWA か。PWA の中では window.open が開かない（null が返る）ので、ポップアップでのログインができない。
 //   ログインは、ページごと移る（リダイレクト）やり方にする（assets/hub/account.js の signIn）
 export function isIosStandalone() {
@@ -54,12 +66,15 @@ export function isLoginPage() {
 
 // 引き継ぎを受ける側（sk-hub.jp）か。account.sk-hub.jp 自身と、手元（localhost）は受けない
 // PWA（ホーム画面のアプリ）でも受けない（別ホストに移れず、ログインが PWA に戻らないため。上の isStandalonePwa）
+// iPhone・iPad でも受けない（Safari のタブでも、別ホストの見えない iframe の中の保存場所＝account のログインを読めない。
+//   iOS の第三者ストレージの制限。読めないと、account でログインしても sk-hub.jp は「ログインしていない」ままになり、
+//   ログインの案内 → account のページ → 戻ってきても、の繰り返しになる。このときは PWA と同じく /login/ で完結させる。上の isIos）
 // ログインのページ（/login/）でも受けない（そのページの中でログイン・ログアウトを完結させる）
 // ログアウトを始めたあとは止める（account のログアウトが終わる前に、引き継ぎで入り直さないように）
 let paused = false;
 export function ssoPause() { paused = true; }
 export function ssoActive() {
-  return SSO_ENABLED && !paused && !isStandalonePwa() && !isLoginPage() && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
+  return SSO_ENABLED && !paused && !isStandalonePwa() && !isIos() && !isLoginPage() && typeof location !== "undefined" && SSO_RP_ORIGINS.includes(location.origin);
 }
 
 // account.sk-hub.jp の sso.html に聞く。答え（null・オブジェクトなど）か、確かめられなかったとき（iframe が開けない・時間切れ）は undefined

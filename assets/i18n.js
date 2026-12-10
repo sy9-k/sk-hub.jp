@@ -184,11 +184,20 @@
   //   （account.sk-hub.jp は sk-hub.jp とログイン状態が別なので、先に向けると、ログイン中の人がログアウト状態の画面を見ることになる）
   // ホーム画面から開いたアプリ（PWA）のときは、account.sk-hub.jp ではなく、同じ sk-hub.jp の /login/ に向ける
   //   （iPhone の PWA では、別のホストに移ると PWA の中ではなく Safari のシートが開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  // iPhone・iPad の Safari のタブも同じ（別ホストの見えない iframe の中のログインを読めず、引き継ぎができない。assets/hub/sso-client.js の isIos）
   //   /login/ のページは <html data-account-home="/login/"> を持ち、そこではこのページ自身を使う
   var ACCOUNT_SUBDOMAIN = true;
   var PWA_LOGIN = "/login/";
+  function iosDevice() {
+    try {
+      var ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod/.test(ua)) return true;
+      return /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1; // iPadOS 13 以降
+    } catch (e) { return false; }
+  }
   function pwaStandalone() {
     try {
+      if (iosDevice()) return true; // iPhone・iPad は、PWA でも Safari のタブでも /login/（上の isIos と同じ）
       if (navigator.standalone === true) return true;
       return !!(window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches);
     } catch (e) { return false; }

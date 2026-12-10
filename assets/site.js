@@ -47,8 +47,11 @@
   const accountLink = document.querySelector("[data-account-link]");
   // PWA（ホーム画面のアプリ）のときは、ヘッダーのアカウントを /login/ へ
   //   （/account/ は Cloudflare が account.sk-hub.jp に移す。iPhone の PWA では、そこは Safari のシートで開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  // iPhone・iPad の Safari のタブも同じ（別ホストの引き継ぎができない。assets/hub/sso-client.js の isIos）
   const isPwa = (function () {
     try {
+      const ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1)) return true;
       if (navigator.standalone === true) return true;
       return !!(window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches);
     } catch (e) { return false; }

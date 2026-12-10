@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-todo-v27';
+const CACHE_NAME = 'sk-todo-v28';
 const ASSETS = [
   '/toolbox/todo/',
   '/toolbox/todo/index.html',
