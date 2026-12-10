@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-calc-v29';
+const CACHE_NAME = 'sk-calc-v30';
 const ASSETS = [
   '/toolbox/calc/',
   '/toolbox/calc/index.html',
