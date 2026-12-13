@@ -66,7 +66,6 @@ final class ClassService: ObservableObject {
         guard snap.exists, let d = snap.data() else { throw ServiceError.badCode }
         if let sid = d["schoolId"] as? String, let pid = d["personId"] as? String {
             let role = d["role"] as? String ?? "student"
-            if role == "teacher" { throw ServiceError.teacherCode }
             return .org(code: code, schoolId: sid, personId: pid, role: role,
                         personName: d["personName"] as? String ?? "", schoolName: d["schoolName"] as? String ?? "")
         }
@@ -177,7 +176,7 @@ final class ClassService: ObservableObject {
             .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
     }
 
-    private static func assignment(cid: String, id: String, data d: [String: Any]) -> Assignment? {
+    static func assignment(cid: String, id: String, data d: [String: Any]) -> Assignment? {
         guard let kind = AssignmentKind(rawValue: d["kind"] as? String ?? "") else { return nil }
         var set: WordSet?
         if let s = d["set"] as? [String: Any] {

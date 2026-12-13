@@ -91,6 +91,7 @@ struct ClassesView: View {
 /// 専用コードで、学校・クラスに参加する
 struct JoinView: View {
     @EnvironmentObject var classes: ClassService
+    @EnvironmentObject var teacher: TeacherService
     @Environment(\.dismiss) private var dismiss
     let onJoined: () -> Void
 
@@ -129,7 +130,7 @@ struct JoinView: View {
                             .submitLabel(.search)
                             .onSubmit { Task { await lookup() } }
                     } footer: {
-                        Text("先生または学校の管理者から、あなた専用のコードをもらってください。")
+                        Text("先生または学校の管理者から、あなた専用のコードをもらってください。先生のコードなら、「先生」タブが増えます。")
                     }
                     Section {
                         Button {
@@ -169,6 +170,7 @@ struct JoinView: View {
         defer { busy = false }
         do {
             try await classes.join(info)
+            await teacher.refresh()
             onJoined()
             dismiss()
         } catch {
