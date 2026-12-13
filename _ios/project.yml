@@ -50,7 +50,7 @@ targets:
       properties:
         CFBundleURLTypes:
           - CFBundleURLSchemes:
-              - com.googleusercontent.apps.REPLACE_WITH_REVERSED_CLIENT_ID
+              - com.googleusercontent.apps.70230546608-bpbookepmm82ccpf5jtu12g5gpmi2fjh
     scheme:
       testTargets:
         - SKStudyTests
