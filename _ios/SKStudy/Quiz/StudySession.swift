@@ -61,6 +61,12 @@ final class StudySession: ObservableObject {
         advance()
     }
 
+    /// 最後の問題か（つぎのボタンの文言に使う）
+    var isLastQuestion: Bool { queue.isEmpty }
+    var isClassTest: Bool { classTest != nil }
+    /// いま何問目か（1 から。まちがいの出しなおしは数えない）
+    var position: Int { min(firstPassDone + (feedback == nil ? 1 : 0), max(total, 1)) }
+
     var progressValue: Double {
         total == 0 ? 0 : Double(firstPassDone) / Double(total)
     }
@@ -108,8 +114,8 @@ final class StudySession: ObservableObject {
         let result = Grade.grade(text, target: q.answer, lang: lang, reading: reading)
         if result.ok {
             finalize(ok: true, given: text)
-        } else if result.close {
-            feedback = Feedback(kind: .close, given: text) // おしい。本人が「正解にする」を選べる
+        } else if result.close && classTest == nil {
+            feedback = Feedback(kind: .close, given: text) // おしい（クラスの小テストでは出さない）。本人が「正解にする」を選べる
         } else {
             finalize(ok: false, given: text)
         }

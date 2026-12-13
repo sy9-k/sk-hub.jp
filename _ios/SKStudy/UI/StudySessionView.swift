@@ -25,10 +25,22 @@ struct StudySessionView: View {
                     }
                 } else {
                     VStack(spacing: 0) {
-                        ProgressView(value: session.progressValue)
-                            .tint(.skBlue)
-                            .padding(.horizontal)
-                            .padding(.top, 4)
+                        VStack(spacing: 4) {
+                            ProgressView(value: session.progressValue).tint(.skBlue)
+                            HStack {
+                                Text("\(session.position) / \(session.total)")
+                                    .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                                Spacer()
+                                if session.isClassTest {
+                                    Label("テスト中", systemImage: "pencil.and.list.clipboard")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                        .padding(.top, 4)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(session.total) 問中 \(session.position) 問目")
                         if session.mode == .card, let item = session.currentItem {
                             FlashcardView(item: item, session: session)
                                 .id(item.id)
@@ -65,23 +77,31 @@ private struct QuestionView: View {
 
     var body: some View {
         let fb = session.feedback
-        ScrollView {
-            VStack(spacing: 20) {
-                promptCard
-                if question.type == .choice {
-                    VStack(spacing: 10) {
-                        ForEach(question.options, id: \.self) { option in
-                            choiceButton(option, feedback: fb)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 20) {
+                    promptCard
+                    if question.type == .choice {
+                        VStack(spacing: 12) {
+                            ForEach(question.options, id: \.self) { option in
+                                choiceButton(option, feedback: fb)
+                            }
                         }
+                    } else {
+                        writeArea(feedback: fb)
                     }
-                } else {
-                    writeArea(feedback: fb)
+                    if let fb, !session.isClassTest {
+                        feedbackPanel(fb).id("feedback")
+                    }
                 }
-                if let fb { feedbackPanel(fb) }
+                .padding()
             }
-            .padding()
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: session.feedback?.kind) { _, kind in
+                if kind != nil { withAnimation { proxy.scrollTo("feedback", anchor: .bottom) } }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) { bottomBar(fb) }
         .onAppear {
             if question.promptIsForeign { speak(question.item.word.w) }
             if question.type == .write { focused = true }
@@ -121,12 +141,15 @@ private struct QuestionView: View {
 
     private func choiceButton(_ option: String, feedback fb: StudySession.Feedback?) -> some View {
         let answered = fb != nil
+        let reveal = answered && !session.isClassTest      // クラスの小テストでは、正誤を見せない
         let isAnswer = option == question.answer
         let isGiven = fb?.given == option
         var fill: Color = Color(.secondarySystemGroupedBackground)
-        if answered {
+        if reveal {
             if isAnswer { fill = Color.green.opacity(0.28) }
             else if isGiven { fill = Color.red.opacity(0.28) }
+        } else if answered && isGiven {
+            fill = Color.accentColor.opacity(0.22)
         }
         return Button {
             session.submitChoice(option)
@@ -134,16 +157,19 @@ private struct QuestionView: View {
             HStack {
                 Text(option).font(.body).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                if answered && isAnswer { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                else if answered && isGiven { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
+                if reveal && isAnswer { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                else if reveal && isGiven { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
+                else if answered && isGiven { Image(systemName: "circle.inset.filled").foregroundStyle(Color.accentColor) }
             }
             .foregroundStyle(.primary)
             .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .background(fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(answered)
+        .accessibilityLabel(option)
+        .accessibilityValue(reveal ? (isAnswer ? "正解" : (isGiven ? "まちがい" : "")) : (answered && isGiven ? "選択ずみ" : ""))
     }
 
     @ViewBuilder
@@ -161,17 +187,49 @@ private struct QuestionView: View {
             if showHint, fb == nil {
                 Text(Grade.hint(question.answer)).font(.title3.monospaced()).foregroundStyle(.secondary)
             }
-            if fb == nil {
+        }
+    }
+
+    /// 画面の下に固定するボタン。答えを書く画面でも、答えたあとでも、いつも親指の届くところにある
+    @ViewBuilder
+    private func bottomBar(_ fb: StudySession.Feedback?) -> some View {
+        if fb == nil && question.type == .choice {
+            EmptyView()
+        } else {
+            actionBar(fb)
+        }
+    }
+
+    private func actionBar(_ fb: StudySession.Feedback?) -> some View {
+        VStack(spacing: 10) {
+            if let fb {
+                if fb.kind == .close {
+                    HStack(spacing: 10) {
+                        Button("まちがいにする") { session.resolveClose(asCorrect: false) }.skSecondaryButton()
+                        Button("正解にする") { session.resolveClose(asCorrect: true) }.skProminentButton()
+                    }
+                } else {
+                    Button { session.advance() } label: {
+                        Text(session.isLastQuestion ? (session.isClassTest ? "見なおして提出へ" : "結果を見る") : "つぎへ")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .skProminentButton()
+                }
+            } else if question.type == .write {
                 HStack(spacing: 10) {
-                    Button("ヒント") { showHint = true }.skSecondaryButton()
+                    Button("ヒント") { showHint = true }.skSecondaryButton().disabled(showHint)
                     Button("わからない") { session.giveUp() }.skSecondaryButton()
                     Button("答える") { session.submitText(text) }
                         .skProminentButton()
                         .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .controlSize(.large)
             }
         }
+        .controlSize(.large)
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     @ViewBuilder
@@ -197,19 +255,6 @@ private struct QuestionView: View {
                     Text(ex).font(.subheadline)
                     if let exm = w.exm, !exm.isEmpty { Text(exm).font(.footnote).foregroundStyle(.secondary) }
                 }
-            }
-            if fb.kind == .close {
-                HStack(spacing: 10) {
-                    Button("正解にする") { session.resolveClose(asCorrect: true) }.skProminentButton()
-                    Button("まちがいにする") { session.resolveClose(asCorrect: false) }.skSecondaryButton()
-                }
-                .controlSize(.large)
-            } else {
-                Button { session.advance() } label: {
-                    Text("つぎへ").frame(maxWidth: .infinity)
-                }
-                .skProminentButton()
-                .controlSize(.large)
             }
         }
         .padding(18)
