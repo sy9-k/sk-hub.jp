@@ -35,6 +35,8 @@ final class StudyStore: ObservableObject {
     @Published private(set) var skSets: [WordSet] = []
     @Published private(set) var data: StudyData
     @Published private(set) var loadError: String?
+    /// クラスの課題の単語帳（保存しない）
+    @Published private(set) var classSets: [WordSet] = []
     /// いま開いている学習（fullScreenCover で出す）
     @Published var activeSession: SessionConfig?
 
@@ -94,7 +96,16 @@ final class StudyStore: ObservableObject {
 
     var mySets: [WordSet] { data.mySets }
     var allSets: [WordSet] { skSets + data.mySets }
-    func set(_ id: String) -> WordSet? { allSets.first { $0.id == id } }
+    func set(_ id: String) -> WordSet? { allSets.first { $0.id == id } ?? classSets.first { $0.id == id } }
+
+    /// クラスの課題の単語帳。端末には保存せず、学習の記録（覚えぐあい）だけ、ほかの単語帳と同じように残る
+    func cacheClassSet(_ set: WordSet) {
+        if let i = classSets.firstIndex(where: { $0.id == set.id }) {
+            classSets[i] = set
+        } else {
+            classSets.append(set)
+        }
+    }
 
     static func newID() -> String {
         "my-" + (0..<8).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()

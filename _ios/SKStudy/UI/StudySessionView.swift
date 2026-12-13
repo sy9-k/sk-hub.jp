@@ -18,7 +18,11 @@ struct StudySessionView: View {
                 if session.total == 0 {
                     ContentUnavailableView("出す問題がありません", systemImage: "tray", description: Text("単語を追加してから、もう一度ためしてください。"))
                 } else if session.finished {
-                    ResultView(session: session) { dismiss() }
+                    if let options = session.classTest {
+                        ClassTestSubmitView(session: session, options: options) { dismiss() }
+                    } else {
+                        ResultView(session: session) { dismiss() }
+                    }
                 } else {
                     VStack(spacing: 0) {
                         ProgressView(value: session.progressValue)

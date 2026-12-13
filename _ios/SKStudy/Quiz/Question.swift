@@ -11,6 +11,8 @@ struct SessionConfig: Identifiable {
     /// nil = 今日の復習
     let setID: String?
     let mode: SessionMode
+    /// クラスの小テストのとき（結果を先生に提出する。覚えぐあいの記録には混ぜない）
+    var classTest: ClassTestOptions? = nil
 }
 
 enum QuestionType {

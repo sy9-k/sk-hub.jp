@@ -84,7 +84,7 @@ struct AccountView: View {
                     Label("SK Study に接続しています", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 } footer: {
-                    Text("クラスへの参加と課題は、これから追加します。")
+                    Text("「クラス」タブで、専用コードを入れてクラスに参加できます。")
                 }
                 signOutSection
 

@@ -10,6 +10,8 @@ struct RootView: View {
                 .tabItem { Label("ホーム", systemImage: "house.fill") }
             SetsView()
                 .tabItem { Label("単語帳", systemImage: "books.vertical.fill") }
+            ClassesView()
+                .tabItem { Label("クラス", systemImage: "person.3.fill") }
             MineView()
                 .tabItem { Label("マイ単語帳", systemImage: "square.and.pencil") }
             SettingsView()

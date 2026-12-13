@@ -40,7 +40,11 @@ SKStudy/
 
 ホーム（今日の目標・続けた日数・今日の復習）／ SK の単語帳の一覧と検索 ／ 学習（4 択・書き取り・単語カード・小テスト）／ 読み上げ ／ マイ単語帳の作成・編集・まとめて追加・コピー ／ 設定
 
-## Firebase 連携（これから）
+**生徒として（クラスタブ・Firebase）**: Google ログイン（招待・アカウント・SK Study 接続の確認）／ 専用コードで学校・クラスに参加（学校の名簿・従来のクラスのプロファイルの両方）／ お知らせ ／ 課題（単語帳は学習の進み具合を送る・単語の小テストは提出と結果の確認）。プリント・試験は Web 版で開く。
+
+動かすには `GoogleService-Info.plist`（y-filter-systems の iOS アプリ）と、`project.yml` の URL スキームが要ります（どちらも入っています）。
+
+## Firebase 連携
 
 Web 版は Firestore の `accounts/{uid}/studyRecords/{プロファイルID}` に学習の記録を預けています（`study/cloud.js`・`study/records.js`）。アプリも同じ場所を読み書きして、Web 版・ほかの端末と記録を合わせます。
 

@@ -19,6 +19,9 @@ final class StudySession: ObservableObject {
     @Published private(set) var finished = false
     @Published private(set) var correctCount = 0
     @Published private(set) var firstPassDone = 0
+    /// クラスの小テストの、1 問ごとの結果
+    @Published private(set) var testResults: [TestResultItem] = []
+    let classTest: ClassTestOptions?
 
     private let store: StudyStore
     private let setID: String?
@@ -31,14 +34,20 @@ final class StudySession: ObservableObject {
         self.mode = config.mode
         self.setID = config.setID
         let prefs = store.prefs
-        self.format = prefs.format
+        self.classTest = config.classTest
+        self.format = config.classTest?.format ?? prefs.format
 
         var items: [StudyItem] = []
         var title = "今日の復習"
         if let sid = config.setID, let set = store.set(sid) {
             title = set.title
             if config.mode == .test {
-                let n = prefs.count > 0 ? min(prefs.count, set.words.count) : set.words.count
+                let n: Int
+                if let ct = config.classTest {
+                    n = min(ct.count, set.words.count)
+                } else {
+                    n = prefs.count > 0 ? min(prefs.count, set.words.count) : set.words.count
+                }
                 items = set.words.shuffled().prefix(n).map { StudyItem(set: set, word: $0) }
             } else {
                 items = store.pickItems(set, count: prefs.count)
@@ -80,7 +89,7 @@ final class StudySession: ObservableObject {
         finished = true
         currentItem = nil
         question = nil
-        if mode == .test, let sid = setID, total > 0 {
+        if mode == .test, classTest == nil, let sid = setID, total > 0 {
             store.recordTest(setID: sid, ok: correctCount, total: total)
         }
     }
@@ -125,6 +134,21 @@ final class StudySession: ObservableObject {
 
     private func finalize(ok: Bool, given: String) {
         guard let item = currentItem else { return }
+        if classTest != nil {
+            // クラスの小テスト: 覚えぐあいの記録に混ぜない（結果が見えてしまうため）。まちがえても出しなおさない
+            if let q = question {
+                testResults.append(TestResultItem(
+                    w: item.word.w, m: item.word.m, prompt: q.prompt,
+                    type: q.type == .write ? "write" : "choice",
+                    dir: q.reverse ? "bw" : "fw",
+                    given: given, correct: q.answer, ok: ok
+                ))
+            }
+            firstPassDone += 1
+            if ok { correctCount += 1 }
+            feedback = Feedback(kind: ok ? .correct : .wrong, given: given)
+            return
+        }
         store.recordAnswer(setID: item.set.id, word: item.word.w, ok: ok)
         if !currentRetry {
             firstPassDone += 1
