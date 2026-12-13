@@ -16,6 +16,7 @@ struct TeachClassView: View {
     @State private var deletingNotice: ClassNotice?
     @State private var deletingAssignment: TeachAssignment?
     @State private var picking = false
+    @State private var creatingAssignment = false
     @State private var removing: RosterEntry?
     @State private var renaming = false
     @State private var newName = ""
@@ -43,6 +44,9 @@ struct TeachClassView: View {
         }
         .sheet(item: $editingNotice) { n in
             NoticeEditor(cid: cls.id, existing: n) { Task { await load() } }
+        }
+        .sheet(isPresented: $creatingAssignment) {
+            NewAssignmentView(cid: cls.id, className: cls.name) { Task { await load() } }
         }
         .sheet(isPresented: $picking) {
             RosterPicker(cls: cls, current: roster) { Task { await load() } }
@@ -116,6 +120,9 @@ struct TeachClassView: View {
             }
             ForEach(assignments) { item in
                 let a = item.assignment
+                NavigationLink {
+                    TeachResultsView(cls: cls, assignment: a, roster: roster)
+                } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
                         Image(systemName: a.kindIcon).foregroundStyle(Color.skBlue).frame(width: 26)
@@ -136,6 +143,7 @@ struct TeachClassView: View {
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
+                }
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) { deletingAssignment = item } label: { Label("削除", systemImage: "trash") }
                 }
@@ -151,9 +159,14 @@ struct TeachClassView: View {
                 }
             }
         } header: {
-            Text("配信（\(assignments.count)）")
+            HStack {
+                Text("配信（\(assignments.count)）")
+                Spacer()
+                Button { creatingAssignment = true } label: { Label("配信する", systemImage: "plus") }
+                    .font(.footnote)
+            }
         } footer: {
-            Text("長押しで、公開・非公開と結果の返却を切りかえられます。課題をつくる・採点する画面は、これから追加します（いまは Web 版を使ってください）。")
+            Text("タップで、提出の確認と採点ができます。長押しで、公開・非公開と結果の返却を切りかえられます。プリント・試験をつくるのは、Web 版で行ってください。")
         }
     }
 

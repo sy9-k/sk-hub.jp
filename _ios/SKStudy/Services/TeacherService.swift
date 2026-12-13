@@ -29,6 +29,8 @@ struct RosterEntry: Identifiable, Hashable {
     var claimed: Bool
     /// 従来のクラスで、まだ使われていない専用コード
     var code: String
+    /// 提出・採点の ID（組織モデルでふつうはユーザーの ID。従来はプロファイルの ID）
+    var slotId: String
 }
 
 /// 学校の名簿の 1 件（クラスに入れる候補）
@@ -57,8 +59,8 @@ final class TeacherService: ObservableObject {
 
     var isTeacher: Bool { !orgs.isEmpty || isLegacyTeacher }
 
-    private var db: Firestore { Firestore.firestore() }
-    private var uid: String? { Auth.auth().currentUser?.uid }
+    var db: Firestore { Firestore.firestore() }
+    var uid: String? { Auth.auth().currentUser?.uid }
     /// 1 回の書きこみで確かめに使えるアクセスの上限があるので、まとめて書くときは何人かずつに分ける（Web 版 org.js の BATCH）
     private static let batchSize = 6
 
@@ -237,14 +239,16 @@ final class TeacherService: ObservableObject {
             var claimed: [String: Bool] = [:]
             for p in people?.documents ?? [] { claimed[p.documentID] = (p.data()["claimedBy"] as? String) != nil }
             return en.documents.map {
-                RosterEntry(id: $0.documentID, name: $0.data()["name"] as? String ?? "", claimed: claimed[$0.documentID] ?? false, code: "")
+                let d = $0.data()
+                let slot = (d["slotId"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? $0.documentID
+                return RosterEntry(id: $0.documentID, name: d["name"] as? String ?? "", claimed: claimed[$0.documentID] ?? false, code: "", slotId: slot)
             }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         let snap = try await col.collection("profiles").getDocuments()
         return snap.documents.map {
             let d = $0.data()
             let by = d["claimedBy"] as? String
-            return RosterEntry(id: $0.documentID, name: d["name"] as? String ?? "", claimed: by != nil, code: by == nil ? (d["code"] as? String ?? "") : "")
+            return RosterEntry(id: $0.documentID, name: d["name"] as? String ?? "", claimed: by != nil, code: by == nil ? (d["code"] as? String ?? "") : "", slotId: $0.documentID)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
