@@ -56,7 +56,7 @@ final class StudyStore: ObservableObject {
         }
     }
 
-    static func defaultFileURL() -> URL? {
+    nonisolated static func defaultFileURL() -> URL? {
         guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("study.json")

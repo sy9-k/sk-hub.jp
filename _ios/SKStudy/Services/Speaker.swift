@@ -17,7 +17,7 @@ final class Speaker: ObservableObject {
         synth.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: t)
         u.voice = AVSpeechSynthesisVoice(language: lang)
-        u.rate = Float(min(max(rate, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate))
+        u.rate = Float(min(max(Float(rate), AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate))
         synth.speak(u)
     }
 

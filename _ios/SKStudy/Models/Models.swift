@@ -108,7 +108,7 @@ enum WordStatus {
 struct StudyItem: Identifiable {
     let set: WordSet
     let word: Word
-    var id: String { set.id + "|" + word.w }
+    var id: String { self.set.id + "|" + word.w }
 }
 
 struct SetStats {

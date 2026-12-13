@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var store: StudyStore
     @EnvironmentObject var speaker: Speaker
+    @EnvironmentObject var account: AccountService
     @State private var confirmReset = false
 
     var body: some View {
@@ -43,9 +44,13 @@ struct SettingsView: View {
                 }
 
                 Section("アカウント") {
-                    LabeledContent("SK Hub Systems") { Text(store.sync.isSignedIn ? "ログイン中" : "未接続").foregroundStyle(.secondary) }
-                    Text("アカウントでログインして、Web 版・ほかの端末と学習の記録を同期する機能は、今後追加します。")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    NavigationLink {
+                        AccountView()
+                    } label: {
+                        LabeledContent("SK Hub Systems") {
+                            Text(account.accountSummary).foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 Section("データ") {
