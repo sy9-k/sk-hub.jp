@@ -259,15 +259,20 @@ struct TeachResultsView: View {
 
     private var csv: String {
         func q(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
-        var lines = [["名前", "状態", "提出", "生徒の点", "先生の採点"].map(q).joined(separator: ",")]
+        let head: [String] = ["名前", "状態", "提出", "生徒の点", "先生の採点"]
+        var lines: [String] = [head.map(q).joined(separator: ",")]
         for r in rows {
             let s = r.sub
-            let cols = [
-                r.name, s == nil ? "未提出" : "提出",
-                s?.submittedAt.map { $0.formatted(.iso8601) } ?? "",
-                s.map { "\($0.score.ok)/\($0.score.total)" } ?? "",
-                s?.grade.map { "\($0.ok)/\($0.total)" } ?? ""
-            ]
+            var submittedAt = ""
+            var own = ""
+            var graded = ""
+            if let s {
+                submittedAt = s.submittedAt?.formatted(.iso8601) ?? ""
+                own = "\(s.score.ok)/\(s.score.total)"
+            }
+            if let g = s?.grade { graded = "\(g.ok)/\(g.total)" }
+            let status: String = (s == nil) ? "未提出" : "提出"
+            let cols: [String] = [r.name, status, submittedAt, own, graded]
             lines.append(cols.map(q).joined(separator: ","))
         }
         return lines.joined(separator: "\r\n")
