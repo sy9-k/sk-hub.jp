@@ -40,6 +40,7 @@ struct MineView: View {
                 }
             }
             .navigationTitle("マイ単語帳")
+            .profileSwitcher()
             .navigationDestination(for: String.self) { SetDetailView(setID: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {

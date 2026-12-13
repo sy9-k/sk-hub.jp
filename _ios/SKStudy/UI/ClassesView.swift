@@ -59,6 +59,7 @@ struct ClassesView: View {
                 }
             }
             .navigationTitle("クラス")
+            .profileSwitcher()
             .navigationDestination(for: ClassRef.self) { ClassDetailView(ref: $0) }
             .toolbar {
                 if account.isReady {

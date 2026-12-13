@@ -36,6 +36,7 @@ struct SetsView: View {
                 }
             }
             .navigationTitle("単語帳")
+            .profileSwitcher()
             .searchable(text: $query, prompt: "単語帳・単語を探す")
             .navigationDestination(for: String.self) { SetDetailView(setID: $0) }
         }

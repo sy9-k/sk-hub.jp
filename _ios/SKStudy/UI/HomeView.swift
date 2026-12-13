@@ -28,6 +28,7 @@ struct HomeView: View {
             }
             .background(SKBackground())
             .navigationTitle("SK Study")
+            .profileSwitcher()
             .navigationDestination(for: String.self) { SetDetailView(setID: $0) }
         }
     }

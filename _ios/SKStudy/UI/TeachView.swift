@@ -46,15 +46,16 @@ struct TeachView: View {
                 }
             }
             .navigationTitle("先生")
+            .profileSwitcher()
             .navigationDestination(for: TeachClass.self) { TeachClassView(cls: $0) }
             .toolbar {
-                if !teacher.orgs.isEmpty {
+                if !teacher.scopedOrgs.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
-                        if teacher.orgs.count == 1, let org = teacher.orgs.first {
+                        if teacher.scopedOrgs.count == 1, let org = teacher.scopedOrgs.first {
                             Button { creatingIn = org } label: { Label("クラスを作る", systemImage: "plus") }
                         } else {
                             Menu {
-                                ForEach(teacher.orgs) { org in
+                                ForEach(teacher.scopedOrgs) { org in
                                     Button(org.schoolName.isEmpty ? "学校" : org.schoolName) { creatingIn = org }
                                 }
                             } label: { Label("クラスを作る", systemImage: "plus") }
@@ -66,7 +67,7 @@ struct TeachView: View {
                 CreateClassSheet(org: org) { Task { await load() } }
             }
         }
-        .task(id: teacher.orgs) { await load() }
+        .task(id: "\(teacher.activeSchool ?? "")\(teacher.orgs.count)") { await load() }
     }
 
     private func load() async {

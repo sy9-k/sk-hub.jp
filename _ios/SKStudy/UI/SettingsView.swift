@@ -63,6 +63,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .profileSwitcher()
             .confirmationDialog("学習の記録をリセットしますか？", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("リセット", role: .destructive) { store.clearRecords() }
                 Button("キャンセル", role: .cancel) {}

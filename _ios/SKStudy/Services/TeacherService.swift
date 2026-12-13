@@ -56,6 +56,9 @@ final class TeacherService: ObservableObject {
     @Published private(set) var orgs: [TeacherOrg] = []
     @Published private(set) var isLegacyTeacher = false
     @Published private(set) var checked = false
+    /// 先生のプロファイルで選んでいる学校（nil なら、すべて）
+    @Published var activeSchool: String?
+    var scopedOrgs: [TeacherOrg] { activeSchool == nil ? orgs : orgs.filter { $0.id == activeSchool } }
 
     var isTeacher: Bool { !orgs.isEmpty || isLegacyTeacher }
 
@@ -99,7 +102,7 @@ final class TeacherService: ObservableObject {
         guard let uid else { throw ClassService.ServiceError.notSignedIn }
         var out: [TeachClass] = []
         var seen = Set<String>()
-        for org in orgs {
+        for org in scopedOrgs {
             let list = try? await db.collection("studySchools").document(org.id).collection("people").document(org.personId)
                 .collection("classes").getDocuments()
             for c in list?.documents ?? [] {
@@ -109,7 +112,7 @@ final class TeacherService: ObservableObject {
                 out.append(Self.teachClass(c.documentID, d, canEdit: true))
             }
         }
-        if isLegacyTeacher {
+        if isLegacyTeacher && activeSchool == nil {
             let snap = try await db.collection("studyClasses").whereField("ownerUid", isEqualTo: uid).getDocuments()
             for doc in snap.documents where seen.insert(doc.documentID).inserted {
                 out.append(Self.teachClass(doc.documentID, doc.data(), canEdit: true))
