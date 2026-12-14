@@ -27,6 +27,7 @@ pages = [
     # Newsroom（プレスリリースの一覧）と、リリースの本文。公開するまでは検索に載せない（indexable=False）。訳さない（NOT_TRANSLATED）
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
+    ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
     # SK Hub Develop（開くのは https://develop.sk-hub.jp/。_workers/develop/ の Worker が中継する）。訳さない（NOT_TRANSLATED）
@@ -66,7 +67,7 @@ pages = [
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
 NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
-NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
 
 # ログイン画面（account.html）の CSP。インラインのスクリプトを変えたら、sha256 も変える
 ACCOUNT_CSP = r'''  <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
@@ -80,6 +81,11 @@ EXTRA = {
     # Newsroom とプレスリリース。リリースの文字（Sentaro のロゴは Google Sans）は fonts.js で読み込む（EU などでは読み込まない）
     "newsroom.html": ('  <link rel="stylesheet" href="/press/press.css">\n  <link rel="stylesheet" href="/newsroom/newsroom.css">\n', "newsroom-page"),
     "press-0f8-sk-hub-id.html": (
+        '  <link rel="stylesheet" href="/press/press.css">\n'
+        '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap"></script>\n',
+        "press-page",
+    ),
+    "press-artichoke-development-group.html": (
         '  <link rel="stylesheet" href="/press/press.css">\n'
         '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap"></script>\n',
         "press-page",
