@@ -488,6 +488,17 @@ body.solo-page { padding-top: 0; }
 .doc-lang-note { padding: 12px 16px; border-radius: 14px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13.5px; margin-bottom: 18px; }
 .site-footer .legal { margin-top: 20px; color: rgba(255, 255, 255, .5); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 @media (max-width: 680px) { .site-footer .cols { grid-template-columns: 1fr 1fr; } .site-footer .cols > :first-child { grid-column: 1 / -1; } }
+/* --- A member of Artichoke Development Group（フッターのメンバーロックアップ）--- */
+/* 案3: © の行の下に、区切り線をはさんだ帯として中央に置く（高さ 36〜40px。スマホは 32px） */
+.site-footer .member-band { margin-top: 32px; padding-top: 32px; border-top: 1px solid rgba(255, 255, 255, .14); text-align: center; }
+.site-footer .member-band a { display: inline-block; opacity: .9; transition: opacity .2s ease; }
+.site-footer .member-band a:hover, .site-footer .member-band a:focus-visible { opacity: 1; text-decoration: none; }
+.site-footer .member-band img { display: block; height: 38px; width: auto; }
+@media (max-width: 680px) {
+  .site-footer .member-band { margin-top: 24px; padding-top: 24px; }
+  .site-footer .member-band img { height: 32px; }
+}
+/* --- /A member of Artichoke Development Group --- */
 
 /* ---------- Y-FILTER. のアイコン（盾）を入れるタイル ---------- */
 /* 盾の形のアイコンは白い四角にそのまま入れると角が余って見えるので、暗いタイルに余白をとって入れる */
