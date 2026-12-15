@@ -493,10 +493,10 @@ body.solo-page { padding-top: 0; }
 .site-footer .member-band { margin-top: 32px; padding-top: 32px; border-top: 1px solid rgba(255, 255, 255, .14); text-align: center; }
 .site-footer .member-band a { display: inline-block; opacity: .9; transition: opacity .2s ease; }
 .site-footer .member-band a:hover, .site-footer .member-band a:focus-visible { opacity: 1; text-decoration: none; }
-.site-footer .member-band img { display: block; height: 38px; width: auto; }
+.site-footer .member-band img { display: block; height: 46px; width: auto; }
 @media (max-width: 680px) {
   .site-footer .member-band { margin-top: 24px; padding-top: 24px; }
-  .site-footer .member-band img { height: 32px; }
+  .site-footer .member-band img { height: 38px; }
 }
 /* --- /A member of Artichoke Development Group --- */
 
