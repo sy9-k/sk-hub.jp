@@ -481,13 +481,13 @@ body.solo-page { padding-top: 0; }
 .site-footer a:hover { opacity: 1; text-decoration: underline; }
 .site-footer .logo { color: #fff; font-size: 18px; opacity: 1; }
 /* ロゴの「SK」は Google Sans Flex の字形をパスにした SVG（assets/sk/）。書体の読み込みに左右されない。
-   大きさは、18px の文字だったときと同じインクの高さ（文字サイズの 0.752 倍） */
-.site-footer .logo svg { display: block; width: auto; height: .752em; }
+   大きさは、18px の文字だったときと同じインクの高さ（Medium 500 の文字サイズに対するインクの高さ 0.749） */
+.site-footer .logo svg { display: block; width: auto; height: .749em; }
 .site-footer .about { color: rgba(255, 255, 255, .6); max-width: 320px; margin-top: 14px; }
 .site-footer .wordmark { font-size: clamp(80px, 16vw, 200px); font-weight: 800; letter-spacing: -.06em; line-height: .8; height: .8em; margin-top: 48px; padding-top: .036em; color: rgba(255, 255, 255, .18); user-select: none; }
 /* 大きな「SK」も同じ SVG（線だけ）。文字だったときと同じ位置に来るように、上をすこし空ける
    （子の margin-top は親と重なって消えるので、padding で空けている） */
-.site-footer .wordmark svg { display: block; width: auto; height: .752em; stroke-width: 1px; }
+.site-footer .wordmark svg { display: block; width: auto; height: .749em; stroke-width: 1px; }
 /* 押すとひみつのターミナルが開く（assets/site.js）。目立たせず、マウスを乗せたときだけ少し明るくする */
 .site-footer .wordmark[role="button"] { display: inline-block; cursor: pointer; transition: color .2s ease; }
 .site-footer .wordmark[role="button"]:hover, .site-footer .wordmark[role="button"]:focus-visible { color: rgba(255, 255, 255, .45); outline: none; }
