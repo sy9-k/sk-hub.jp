@@ -12,7 +12,8 @@ body.press-page { background: #fff; color: #1a1a1a; }
 .release .brand--search img { height: 36px; width: 36px; }
 .release .brand--search span { font-family: "Google Sans", "Noto Sans JP", sans-serif; font-size: 28px; font-weight: 500; letter-spacing: -.01em; color: #0d3b2e; }
 .release .brand--sk img { height: 38px; width: 38px; }
-.release .brand--sk span { font-family: "Noto Sans JP", sans-serif; font-size: 23px; font-weight: 700; letter-spacing: .01em; color: var(--navy); }
+/* 「SK Hub」の文字は Google Sans Flex の字形をパスにした SVG（大きさは文字サイズの 0.751 倍） */
+.release .brand--sk svg { display: block; width: auto; height: .751em; font-size: 23px; color: var(--navy); }
 /* 種別の枠 */
 .release .kind { display: flex; justify-content: center; margin: 44px 0 0; }
 .release .kind span { min-width: 128px; padding: 5px 24px; border: 1px solid var(--ink); text-align: center; font-size: 14px; line-height: 1.6; }
@@ -48,7 +49,7 @@ body.press-page { background: #fff; color: #1a1a1a; }
 @media (max-width: 640px) {
   .release { width: calc(100% - 32px); padding: 28px 0 40px; }
   .release .brands { gap: 20px; }
-  .release .brand--sk span { font-size: 18px; }
+  .release .brand--sk svg { font-size: 18px; }
   .release .brand--search span { font-size: 22px; }
   .release .brand--search img { height: 30px; width: 30px; }
   .release .brand--sk img { height: 32px; width: 32px; }
