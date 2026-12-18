@@ -401,7 +401,7 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
             h = h.replace("<body>", f'<body class="{body_class}">', 1)
     shell = src in BRAND_SHELL
     if shell:
-        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n' + "</head>\n", 1)
+        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n  <script src="/account/account-brand.js" defer></script>\n' + "</head>\n", 1)
         h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
         h = h.replace("<body", '<body class="brand-shell"' if "<body>" in h else "<body", 1) if "<body>" in h else h.replace("<body class=\"", '<body class="brand-shell ', 1)
     t = tail
