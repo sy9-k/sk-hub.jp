@@ -1,0 +1,9 @@
+/* SK's Brand（/brand/）の新しい見た目。中身と動き（brand.js）は変えず、色と形だけ上書きする。
+   グラデーション・影・方眼の飾りは外す */
+.brand-shell .bx-hero::before, .brand-shell .bx-hero-grid { display: none; }
+.brand-shell .bx-hero { background: #e1eff9; }
+.brand-shell.brand-page main :is(h1, h2, h3) { font-weight: 300; }
+.brand-shell .bx-h3 { letter-spacing: 0; font-weight: 500; font-size: 14px; }
+.brand-shell .bx-panel, .brand-shell .bx-anatomy, .brand-shell .bx-tester, .brand-shell .bx-live, .brand-shell .bx-corner { box-shadow: none; }
+/* 文字のグラデーションは使わない */
+body.brand-shell .bx-title-accent, body.brand-shell .bx-statement-text span:last-child.is-lit { background: none; -webkit-text-fill-color: currentColor; color: #1d6fb8; }

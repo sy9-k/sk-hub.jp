@@ -84,7 +84,8 @@ BRAND_PAGES = {
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
-BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css"}
+BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
+               "invites.html": "/account/invites/invites-brand.css", "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
@@ -427,7 +428,7 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
             h = h.replace("<body>", f'<body class="{body_class}">', 1)
     shell = src in BRAND_SHELL
     if shell:
-        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n  <script src="/account/account-brand.js" defer></script>\n' + "</head>\n", 1)
+        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n' + ('  <script src="/account/account-brand.js" defer></script>\n' if src in ("account.html", "login.html") else "") + "</head>\n", 1)
         h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
         h = h.replace("<body", '<body class="brand-shell"' if "<body>" in h else "<body", 1) if "<body>" in h else h.replace("<body class=\"", '<body class="brand-shell ', 1)
     t = tail

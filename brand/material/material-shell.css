@@ -1,0 +1,4 @@
+/* SK Material（/brand/material/）の新しい見た目。中身と動き（material.js）は変えず、飾りだけ外す。
+   部品の見本（Material の色・形）は、見本なのでそのまま */
+.brand-shell .mt-hero::before, .brand-shell .mt-hero::after { background: none; }
+body.brand-shell .mt-title-accent { background: none !important; -webkit-text-fill-color: currentColor; color: #1d6fb8; }

@@ -1,0 +1,11 @@
+/* 招待の状況の新しい見た目（SK's Brand）。中身と仕組み（invites.js）は変えず、色と形だけ上書きする */
+.brand-shell .iv-item, .brand-shell .iv-who { border-radius: 24px; }
+.brand-shell .iv-text strong { font-weight: 500; }
+.brand-shell .iv-state { background: #f3f7fb; color: #52618f; font-weight: 400; }
+.brand-shell .iv-state[data-tone="ok"] { background: #e1eff9; color: #051766; }
+.brand-shell .iv-state[data-tone="warn"] { background: #fbe9e9; color: #051766; }
+.brand-shell .iv-note { background: #e1eff9; border-radius: 24px; }
+.brand-shell .iv-note h2 { font-weight: 500; }
+.brand-shell .iv-note ul { color: #051766; }
+.brand-shell .iv-note a { color: #1d6fb8; }
+.brand-shell .iv-spin { border-color: #d5deee; border-top-color: #051766; }
