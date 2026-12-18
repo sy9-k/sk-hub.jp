@@ -99,6 +99,7 @@ BRAND_HEAD = (
     '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>\n'
     '  <link rel="stylesheet" href="/assets/brand/brand.css">\n'
     '  <script src="/assets/brand/acct-menu.js" defer></script>\n'
+    '  <script src="/assets/brand/lang-dialog.js" defer></script>\n'
 )
 BRAND_TAIL_SCRIPT = '  <script src="/assets/brand/pages.js" defer></script>\n'
 BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
