@@ -1,0 +1,18 @@
+/* 単独のページ（アクセス制限・規約に未同意）の新しい見た目（SK's Brand）。site.css のあとに読み、色・形だけを上書きする。ライトだけ */
+body.brand-solo {
+  --ink: #051766; --bg: #fff; --surface: #fff; --line: #d5deee; --muted: #52618f; --link: #1d6fb8; --accent: #051766; --accent-ink: #fff; --shadow: none;
+  font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; font-weight: 300; color: #051766;
+  background: #e1eff9 url(/assets/brand/img/bg-sky.webp) center / cover no-repeat fixed;
+}
+.brand-solo .solo .card { background: #fff; border: 1px solid #d5deee; border-radius: 28px; box-shadow: none; padding: clamp(28px, 5vw, 48px); text-align: left; }
+.brand-solo .solo .logo { justify-content: flex-start; }
+.brand-solo .solo .logo img { width: 56px; height: 56px; }
+.brand-solo .solo h1 { font-size: clamp(26px, 3.4vw, 34px); font-weight: 300; line-height: 1.4; margin-top: 24px; }
+.brand-solo .solo p { color: #051766; font-size: 15px; line-height: 1.95; margin-top: 14px; }
+.brand-solo .solo .btn-row { justify-content: flex-start; margin-top: 28px; gap: 10px; }
+.brand-solo .btn { border-radius: 999px; box-shadow: none; font-weight: 400; padding: 12px 26px; }
+.brand-solo .btn-primary { background: #051766; color: #fff; }
+.brand-solo .btn-tonal { background: #fff; color: #051766; border: 1px solid #051766; }
+.brand-solo .id-box { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-top: 18px; padding: 14px 18px; border: 1px solid #d5deee; border-radius: 20px; background: #e1eff9; }
+.brand-solo .id-box code { background: none; color: #051766; font-size: 15px; letter-spacing: .04em; overflow-wrap: anywhere; }
+.brand-solo .id-box .btn { padding: 8px 18px; font-size: 13px; }
