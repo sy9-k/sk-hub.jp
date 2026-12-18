@@ -21,7 +21,19 @@
 
         <!-- ログイン前。「ログイン」と「新規登録」に分ける（data-acct-mode。?signup で新規登録から開く）。
              どちらから入っても、そのあとは同じ（はじめての人はアカウントの作成＝規約への同意、前からある人はそのまま使える） -->
+        <div class="acct-login-band" aria-hidden="true"><span class="b-login">ログイン</span><span class="b-signup">アカウントを作成</span></div>
         <div class="acct-center" data-acct-view="signed-out" data-acct-mode="login" hidden>
+          <!-- 左の案内（新しいデザインの 2 列のとき）。見た目だけで、仕組みには関わらない -->
+          <div class="acct-login-aside">
+            <h2>はじめての方は、<br>アカウントを作成。</h2>
+            <p>SK のサービスを、ひとつのアカウントで。いつもの Google や GitHub のアカウントで入れて、パスワードを新しく作る必要はありません。</p>
+            <ul>
+              <li><b>ひとつのアカウントで</b><span>管理コンソールも、これからのサービスも同じアカウントで使えます。</span></li>
+              <li><b>保存するのは最小限</b><span>ログインに必要な情報と、規約に同意した日だけ。閲覧履歴は集めません。</span></li>
+              <li><b>いつでも削除できる</b><span>アカウントとサービスのデータを、まとめて削除できます。</span></li>
+            </ul>
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-mode-tab="signup">アカウントを作成</button>
+          </div>
           <img class="acct-center-logo" src="/y-filter/shared/sk-icon.svg" alt="" width="72" height="72">
           <p class="acct-center-eyebrow">SK Hub Systems アカウント</p>
           <h1 class="acct-center-title"><span data-acct-for="login">ログイン</span><span data-acct-for="signup">アカウントを作成</span></h1>
