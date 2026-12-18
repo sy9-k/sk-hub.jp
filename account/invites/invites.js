@@ -11,7 +11,7 @@ const list = document.getElementById("iv-list");
 
 function link(text, href, kind) {
   const a = document.createElement("a");
-  a.className = `btn ${kind}`;
+  a.className = kind === "btn-primary" ? "bp-pill fill" : "bp-pill";
   a.href = href;
   a.textContent = text;
   return a;
@@ -24,7 +24,7 @@ function say(html, buttons) {
   who.append(p);
   if (buttons && buttons.length) {
     const row = document.createElement("div");
-    row.className = "btn-row";
+    row.className = "bp-actions";
     row.append(...buttons);
     who.append(row);
   }
