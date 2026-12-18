@@ -43,6 +43,7 @@ pages = [
     ("korea.html", "korea/index.html", "SK Hub Korea | 日本と韓国をつなぐ", "日本語と韓国語を、もっと身近に。MALU（辞書）・SK Study（単語帳）・歌詞のふりがななど、日本と韓国のどちらの人にも使える SK のアプリ。", False, True),
     ("about.html", "about/index.html", "私について | SK", "Y-FILTER. と MALU を開発している SK の自己紹介と、これまでにつくったもの。", False, True),
     ("y-filter.html", "products/y-filter/index.html", "Y-FILTER. | SK", "有害なサイトのブロックや利用時間の管理ができるブラウザ拡張機能「Y-FILTER.」（開発中）。", False, True),
+    ("product-toolbox.html", "products/toolbox/index.html", "SK's Toolbox | SK", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計・電卓・メモ・Todo・カウントダウン・時間割・ルーレット。データはこの端末の中だけに保存され、ホーム画面に追加すればオフラインでも使えます。", False, True),
     ("malu.html", "products/malu/index.html", "MALU | SK", "国語・英語・韓国語・中国語などの辞書をひとつの検索ボックスから引ける辞書検索アプリ「MALU」。", False, True),
     ("products.html", "products/index.html", "プロダクト | SK", "SK がつくっているアプリ・ブラウザ拡張機能・サーバー基盤・小さな道具・実験中のツール（MALU・Nagi・Y-FILTER.・SK Hub Systems・SK's Toolbox・SK's Lab）の一覧。", False, True),
     ("brand.html", "brand/index.html", "SK's Brand | SK", "SK のプロダクトに共通するデザインとことばのきまり。大切にしていること・ロゴ・色・文字・形と動き・使う人との約束。", False, True),
@@ -78,7 +79,7 @@ NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom
 #   ・元のページが読んでいた CSS・JS は読まない（BRAND_EXTRA に書いたものだけ読む）
 BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
-    "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
+    "plus.html", "products.html", "product-toolbox.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
     "404.html", "invites.html",
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
@@ -262,7 +263,6 @@ RUNTIME_SOURCES = [
 STANDALONE_PAGES = [
     "usercheck/blocked.html", "usercheck/terms_not_accepted.html",
     "dictionary/index.html", "dictionary/offline.html", "dictionary/result/index.html",
-    "products/toolbox/index.html",
     "nagi/index.html",
     "toolbox/clock/index.html", "toolbox/calc/index.html", "toolbox/memo/index.html", "toolbox/todo/index.html", "toolbox/countdown/index.html", "toolbox/settings/index.html",
     "toolbox/timetable/index.html", "toolbox/roulette/index.html", "toolbox/install/index.html", "toolbox/lang/index.html", "toolbox/naming/index.html",
