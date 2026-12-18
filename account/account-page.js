@@ -37,7 +37,7 @@ function swapToSiteHeader() {
     { key: "saetab", title: "Cehtapo系列", href: S + "/i/cehtapo/", items: [["Cehtapo系列の概要", S + "/i/cehtapo/"], ["SaeTab 7", S + "/i/saetab/"], ["Google Playで見る", "https://play.google.com/store/apps/dev?id=5714216887541621486"]] },
     { key: "red", title: "系列全体", items: [["Nidele系列", S + "/i/nidele/"], ["Zhibox系列", S + "/i/zhibox/"], ["0F8 Developer系列", S + "/0f8/"], ["アカウントの管理", here]] },
     { key: "support", title: "サポートと情報", items: [["サポート", S + "/support/"], ["利用規約および個人情報処理政策", S + "/policies/"], ["問い合わせる", "https://docs.google.com/forms/d/e/1FAIpQLSegCKF2UdLdEA7cQ6y3PS3vlZ8fT29KnEyo26RDl15ocIM1Ig/viewform"], ["相互強化に関する同意内容", S + "/i/red/ganghoa"], ["ブランドロゴ", S + "/project/logos"], ["Language", S + "/accounts/lang"]] },
-    { key: "account", title: "アカウント", items: [["アカウント", here], ["お知らせ", here + "#notices"], ["プラン（SK+）", here + "#plan"], ["招待の状況", here.replace(/\/$/, "") + "/invites/"], ["データのダウンロード・削除", here + "#privacy"], ["SK Hub Systems アカウントとは", "https://support.sk-hub.jp/?a=account-about"]] }
+    { key: "account", title: "アカウント", items: [["アカウント", here], ["お知らせ", here + "#notices"], ["プラン（SK+）", here + "#plan"], ["招待の状況", here.replace(/\/$/, "") + "/invites/"], ["データのダウンロード・削除", here + "#privacy"], ["SK Hub アカウントとは", "https://support.sk-hub.jp/?a=account-about"]] }
   ];
   const menuOf = (key) => MENUS.find((group) => group.key === key) || null;
 
@@ -510,7 +510,7 @@ const errText = (err) => {
   if (code === "auth/network-request-failed" || code === "unavailable") return t("通信できませんでした。インターネットの接続を確認してください。");
   if (code === "permission-denied") return t("SK Hub Systems がこの操作を受け付けませんでした。時間をおいて再度お試しください。");
   if (code === "auth/operation-not-allowed") return t("このログインの方法は、まだ使えません。");
-  if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") return t("そのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
+  if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") return t("そのアカウントは、ほかの SK Hub アカウントにつながっています。");
   if (code === "auth/provider-already-linked") return t("その方法は、もうつながっています。");
   if (code === "auth/requires-recent-login") return t("安全のため、もう一度ログインしてからお試しください。");
   if (code === "sk/last-login") return t("ログインの方法は、少なくとも 1 つ残す必要があります。");
@@ -521,7 +521,7 @@ const errText = (err) => {
   if (code === "sk/rp-invalid") return t("このサイトからのログインは、受け付けていません。");
   if (code === "sk/cancelled") return t("ログインをやめました。");
   if (code === "sk/passkey-exists") return t("この端末のパスキーは、もう登録されています。");
-  if (code === "sk/unknown-passkey") return t("このパスキーは、SK Hub Systems アカウントに登録されていません。ほかの方法でログインしてから、パスキーを登録してください。");
+  if (code === "sk/unknown-passkey") return t("このパスキーは、SK Hub アカウントに登録されていません。ほかの方法でログインしてから、パスキーを登録してください。");
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
@@ -530,7 +530,7 @@ const errText = (err) => {
   if (code === "sk/of8-invalid") return t("SK Hub IDのログインを確かめられませんでした。もう一度ログインしてください。");
   if (code === "sk/of8-upstream") return t("SK Hub IDのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
   if (code === "sk/of8-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
-  if (code === "sk/of8-in-use") return t("その SK Hub IDのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
+  if (code === "sk/of8-in-use") return t("その SK Hub IDのアカウントは、ほかの SK Hub アカウントにつながっています。");
   if (code === "sk/of8-already-linked") return t("このアカウントには、別の SK Hub IDのアカウントがつながっています。先に SK Hub IDを外してください。");
   if (code === "sk/of8-mismatch") return t("このアカウントにつながっている SK Hub IDのアカウントで、もう一度ログインしてください。");
   if (code === "sk/of8-unknown-account") return t("SK Hub IDのアカウントを確かめられませんでした。");
@@ -713,7 +713,7 @@ const RETURN_ERRORS = {
   cancelled: "ログインをやめました。",
   expired: "時間がたちすぎました。もう一度お試しください。",
   failed: "{name} で本人を確かめられませんでした。時間をおいて、もう一度お試しください。",
-  "in-use": "その {name} アカウントは、ほかの SK Hub Systems アカウントにつながっています。",
+  "in-use": "その {name} アカウントは、ほかの SK Hub アカウントにつながっています。",
   "already-linked": "このアカウントには、すでに別の {name} アカウントがつながっています。外してから、もう一度つないでください。",
   mismatch: "このアカウントにつながっている {name} アカウントで確認してください。"
 };
@@ -778,7 +778,7 @@ function renderView(state) {
     showView("unavailable");
     $("[data-acct-user-unavailable]").replaceChildren(userChip(user));
     const r = regionOf(account);
-    $("[data-acct-unavailable-lead]").textContent = t("「{region}」では、いまは SK Hub Systems アカウントを使えません。提供する地域は、これから広げていく予定です。", { region: t(REGIONS[r].name) });
+    $("[data-acct-unavailable-lead]").textContent = t("「{region}」では、いまは SK Hub アカウントを使えません。提供する地域は、これから広げていく予定です。", { region: t(REGIONS[r].name) });
     return;
   }
   if (status === "unregistered" || status === "outdated") {
@@ -790,8 +790,8 @@ function renderView(state) {
       ? t("SK Hub Systems アカウント規約が新しくなりました。引き続き使うには、内容を確認して同意してください。")
       : signinMode === "login"
         // 「ログイン」から入ったが、まだアカウントがない人
-        ? t("このアカウントでは、まだ SK Hub Systems アカウントが作られていません。作成するには、内容を確認して同意してください。")
-        : t("このアカウントで SK Hub Systems アカウントを作成します。内容を確認して、同意してください。");
+        ? t("このアカウントでは、まだ SK Hub アカウントが作られていません。作成するには、内容を確認して同意してください。")
+        : t("このアカウントで SK Hub アカウントを作成します。内容を確認して、同意してください。");
     $("[data-acct-register]").textContent = outdated ? t("同意して続ける") : t("アカウントを作成");
     $("[data-acct-agree]").checked = false;
     // 地域の選択は、アカウントを作るときだけ（はじめは、タイムゾーンから推し量った地域）
@@ -1460,7 +1460,7 @@ function updateRegionNote() {
   const code = $("[data-acct-region]").value;
   const note = $("[data-acct-region-note]");
   if (code && REGIONS[code] && !REGIONS[code].provided) {
-    note.textContent = t("この地域では、いまは SK Hub Systems アカウントを作れません。提供する地域は、これから広げていく予定です。");
+    note.textContent = t("この地域では、いまは SK Hub アカウントを作れません。提供する地域は、これから広げていく予定です。");
     note.classList.add("is-error");
   } else {
     note.textContent = t("地域によって、使えるサービスがちがいます。");
@@ -1599,7 +1599,7 @@ for (const key of RP_SERVICE_KEYS) {
   if (SERVICE_TEXT[key]) continue; // Toolbox は、Toolbox の文面（記録メモも、Toolbox と連携してログインする）
   const name = SERVICE_NAMES[key];
   SERVICE_TEXT[key] = {
-    lead: t("このアカウントを {name} に接続すると、{name} に SK Hub Systems アカウントでログインできるようになります。", { name }),
+    lead: t("このアカウントを {name} に接続すると、{name} に SK Hub アカウントでログインできるようになります。", { name }),
     usesTitle: t("{name} が使う情報", { name }),
     uses: [t("アカウントの ID と表示名（アプリの中でのあなたの名前として使います）"), t("アプリで保存する設定やデータを、このアカウントに結びつけます")],
     note: t("Search3958 のアプリは、SK Hub Systems とは別の運営（Search3958）のサービスです。接続は、アカウントのページの「サービス」からいつでも解除できます。"),
@@ -1616,7 +1616,7 @@ function fillConnect(key) {
   const icon = $("[data-acct-connect-icon]");
   icon.src = s.icon;
   icon.classList.toggle("yf-tile", key === "yfilter");
-  $("[data-acct-connect-title]").textContent = t("{name} で SK Hub Systems アカウントを使いますか？", { name: SERVICE_NAMES[key] });
+  $("[data-acct-connect-title]").textContent = t("{name} で SK Hub アカウントを使いますか？", { name: SERVICE_NAMES[key] });
   $("[data-acct-connect-lead]").textContent = text.lead;
   $("[data-acct-connect-uses-title]").textContent = text.usesTitle;
   $("[data-acct-connect-uses]").replaceChildren(...text.uses.map((u) => el("li", null, u)));
@@ -1815,7 +1815,7 @@ function setSigninMode(mode, updateUrl) {
   signedOutView.querySelectorAll(".acct-mode-tab").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.acctModeTab === signinMode)));
   const signup = signinMode === "signup";
   $("[data-acct-signin-lead]").textContent = signup
-    ? t("いつもの {names} のアカウントで、SK Hub Systems アカウントを作れます。パスワードを新しく作る必要はありません。", { names: accountList })
+    ? t("いつもの {names} のアカウントで、SK Hub アカウントを作れます。パスワードを新しく作る必要はありません。", { names: accountList })
     : t("SK のサービスを、ひとつのアカウントで。前に使った方法でログインしてください。");
   // 地域のサイトでは、パスキーは使えないので、説明にも入れない
   $("[data-acct-signin-note]").textContent = signup
@@ -1864,7 +1864,7 @@ root.querySelectorAll("[data-acct-signin]").forEach((btn) => btn.addEventListene
 // 同じメールアドレスで、別の方法の SK Hub Systems アカウントがあるとき: 前に使った方法でログインしてもらい、今回の方法をつなぐ
 function showLinkNeeded(key, others) {
   const box = $("[data-acct-link]");
-  $("[data-acct-link-text]").textContent = t("このメールアドレスの SK Hub Systems アカウントは、前に別の方法で作られています。前に使った方法でログインすると、{name} もつないで、次からどちらでもログインできるようにします。", { name: LOGIN_PROVIDERS[key].name });
+  $("[data-acct-link-text]").textContent = t("このメールアドレスの SK Hub アカウントは、前に別の方法で作られています。前に使った方法でログインすると、{name} もつないで、次からどちらでもログインできるようにします。", { name: LOGIN_PROVIDERS[key].name });
   const wrap = $("[data-acct-link-buttons]");
   wrap.replaceChildren(...others.map((k) => {
     const b = document.createElement("button");
@@ -1943,7 +1943,7 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
     }));
     const data = {
       exportedAt: new Date().toISOString(),
-      service: "SK Hub Systems アカウント",
+      service: "SK Hub アカウント",
       login: {
         uid: user.uid,
         name: user.displayName,

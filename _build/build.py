@@ -54,8 +54,8 @@ pages = [
     ("plus.html", "plus/index.html", "SK+ | SK", "SK のプロダクトをもっと便利に使えるようにする有料のプラン「SK+」の予告ページ（準備中）。考えていること・無料のまま使えるもの・よくある質問。", False, True),
     ("plans-study.html", "plans/study/index.html", "SK Study のプラン | SK", "SK Study の有料プランの予告ページ（準備中）。Free・SK+・For Teachersで、使えるものの案。", False, True),
     ("plans-yfilter.html", "plans/y-filter/index.html", "Y-FILTER. のプラン | SK", "Y-FILTER. の有料プランの予告ページ（準備中）。Free・For Professional・For Max で、使えるものの案。", False, True),
-    ("hub-account.html", "sk-hub-systems/account/index.html", "SK Hub Systems アカウント | SK", "SK のサービスを、いつもの Google アカウントひとつで。使えるサービス、端末のあいだの同期、保存する情報、データのダウンロードと削除について。", False, True),
-    ("account.html", "account/index.html", "SK Hub Systems アカウント | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, True),
+    ("hub-account.html", "sk-hub-systems/account/index.html", "SK Hub アカウント | SK", "SK のサービスを、いつもの Google アカウントひとつで。使えるサービス、端末のあいだの同期、保存する情報、データのダウンロードと削除について。", False, True),
+    ("account.html", "account/index.html", "SK Hub アカウント | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, True),
     # ホーム画面から開いたアプリ（PWA）用のアカウントのページ（/login/）。中身は account.html と同じ
     #   iPhone の PWA では account.sk-hub.jp に移ると Safari のシートが開き、ログインが PWA に戻らないので、同じ sk-hub.jp の中で完結させる
     #   検索には載せない（indexable=False。account/index.html と中身が同じなので、canonical も付けない）
