@@ -79,7 +79,7 @@ NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom
 BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
-    "hub-account.html", "updates.html", "waiting.html", "develop.html", "develop-docs.html",
+    "hub-account.html", "updates.html", "waiting.html", "policies.html", "develop.html", "develop-docs.html",
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
