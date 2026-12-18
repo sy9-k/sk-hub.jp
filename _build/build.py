@@ -80,6 +80,8 @@ BRAND_PAGES = {
     "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html",
 }
+# ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
+BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
@@ -392,7 +394,14 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
         h = h.replace("</head>\n", extra_head + "</head>\n", 1)
         if body_class:
             h = h.replace("<body>", f'<body class="{body_class}">', 1)
+    shell = src in BRAND_SHELL
+    if shell:
+        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n' + "</head>\n", 1)
+        h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
+        h = h.replace("<body", '<body class="brand-shell"' if "<body>" in h else "<body", 1) if "<body>" in h else h.replace("<body class=\"", '<body class="brand-shell ', 1)
     t = tail
+    if shell:
+        t = re.sub(r'  <footer class="site-footer">[\s\S]*?</footer>\n', lambda m_: BRAND_FOOTER, t, count=1)
     if brand:
         t = re.sub(r'  <footer class="site-footer">[\s\S]*?</footer>\n', lambda m_: BRAND_FOOTER, t, count=1)
         t = t.replace('  <script src="/assets/site.js" defer></script>\n', '  <script src="/assets/site.js" defer></script>\n' + BRAND_TAIL_SCRIPT + BRAND_TAIL_EXTRA.get(src, ""), 1)

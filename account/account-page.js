@@ -827,6 +827,7 @@ function renderView(state) {
   renderProfile(user, account);
   // LINE・Kakao だけの人はメールアドレスがない
   $("[data-acct-email]").textContent = user.email || "";
+  { const c = $("[data-acct-card-email]"); if (c) c.textContent = user.email || "-"; }
   $("[data-acct-email-tile]").textContent = user.email || t("なし（{name} でログイン）", { name: loginsOf(user).map((k) => LOGIN_PROVIDERS[k].name).join("・") || "-" });
   $("[data-acct-uid]").textContent = user.uid;
   $("[data-acct-created]").textContent = formatDate(toDate(account.createdAt) || toDate(user.metadata?.creationTime));
@@ -984,6 +985,7 @@ function renderProfile(user, account) {
   const p = profileOf(user, account);
   paintAvatar($("[data-acct-photo]"), $("[data-acct-letter]"), p);
   $("[data-acct-name]").textContent = p.name || t("（名前なし）");
+  { const c = $("[data-acct-card-name]"); if (c) c.textContent = p.name || "-"; }
   $("[data-acct-profile-summary]").textContent = `${p.name || t("（名前なし）")} · ${p.photo ? t("ログインに使っているアカウントの写真") : t("名前の頭文字")}`;
 }
 
