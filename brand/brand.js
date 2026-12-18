@@ -53,22 +53,10 @@
   var tokensBtn = document.querySelector("[data-bx-copy-tokens]");
   if (tokensBtn) {
     tokensBtn.addEventListener("click", function () {
-      var lines = [":root {", "  /* SK — theme colors (-dark: dark mode) */"];
-      document.querySelectorAll("[data-brand-accents] [data-accent]").forEach(function (btn) {
-        var s = btn.style;
-        lines.push("  --sk-" + btn.dataset.accent + ": " + s.getPropertyValue("--sw").trim() + ";");
-        lines.push("  --sk-" + btn.dataset.accent + "-dark: " + s.getPropertyValue("--sw-d").trim() + ";");
-      });
-      lines.push("", "  /* base */");
-      document.querySelectorAll(".bx-neutral").forEach(function (el) {
-        var name = el.querySelector("strong").textContent.trim().toLowerCase();
-        lines.push("  --sk-" + name + ": " + el.style.getPropertyValue("--l").trim() + ";");
-        lines.push("  --sk-" + name + "-dark: " + el.style.getPropertyValue("--d").trim() + ";");
-      });
-      lines.push("", "  /* products */");
-      document.querySelectorAll(".bx-product").forEach(function (el) {
+      var lines = [":root {", "  /* SK's Brand */"];
+      document.querySelectorAll(".bn-tile[data-copy]").forEach(function (el) {
         var name = el.querySelector("strong").textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-        lines.push("  --sk-" + name + ": " + el.style.getPropertyValue("--pc").trim() + ";");
+        lines.push("  --sk-" + name + ": " + el.dataset.copy + ";");
       });
       lines.push("}");
       writeClipboard(lines.join("\n") + "\n", function () { toast(t("色のコードをコピーしました")); });

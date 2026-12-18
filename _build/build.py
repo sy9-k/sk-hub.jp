@@ -80,14 +80,18 @@ BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
+    "404.html", "invites.html",
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
-BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css"}
+BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
+               "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
     "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
+    "invites.html": '  <script type="module" src="/account/invites/invites.js"></script>\n',  # 招待の状況を調べる
+    "404.html": '  <script src="/assets/nf-secret.js" defer></script>\n',  # 404 のひみつ（5 回タップ・キー・ターミナル）
 }
 BRAND_HEAD = (
     '  <script src="/assets/brand/lock.js"></script>\n'
@@ -425,7 +429,7 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
             h = h.replace("<body>", f'<body class="{body_class}">', 1)
     shell = src in BRAND_SHELL
     if shell:
-        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n  <script src="/account/account-brand.js" defer></script>\n' + "</head>\n", 1)
+        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n' + ('  <script src="/account/account-brand.js" defer></script>\n' if src in ("account.html", "login.html") else "") + "</head>\n", 1)
         h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
         h = h.replace("<body", '<body class="brand-shell"' if "<body>" in h else "<body", 1) if "<body>" in h else h.replace("<body class=\"", '<body class="brand-shell ', 1)
     t = tail
