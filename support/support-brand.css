@@ -167,3 +167,7 @@ body.sp-brand {
 .sp .ic img { width: 100%; height: 100%; object-fit: contain; object-position: center; box-sizing: border-box; }
 .sp .ic img.yf { object-view-box: none; padding: 20%; }
 .sp .ic img[src$="logo.svg"] { padding: 16%; }
+/* Google アイコン（アカウント・Lab・情報と規約）: 四角の真ん中に置く（左メニューの display: block に負けないように） */
+.sp .sp-side .it .ic.mi, .sp .ca .ic.mi { display: grid; place-items: center; }
+.sp .sp-side .it .ic.mi svg { width: 15px; height: 15px; display: block; }
+.sp .ca .ic.mi svg { width: 28px; height: 28px; display: block; }
