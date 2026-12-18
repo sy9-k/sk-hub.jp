@@ -28,6 +28,7 @@ pages = [
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
+    ("press-brand-renewal.html", "press/brand-renewal/index.html", "SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub", "SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub アカウント」に改めます。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
     # SK Hub Develop（開くのは https://develop.sk-hub.jp/。_workers/develop/ の Worker が中継する）。訳さない（NOT_TRANSLATED）
@@ -67,7 +68,7 @@ pages = [
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
 NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
-NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
 
 # ---- SK's Brand（作り直し）----------------------------------------------------------------
 # このページたちは、新しい見た目（assets/brand/）で出す。ヘッダーはそのまま、フッターは作り直したものに入れ替える。
@@ -128,6 +129,10 @@ EXTRA = {
     "press-artichoke-development-group.html": (
         '  <link rel="stylesheet" href="/press/press.css">\n'
         '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap"></script>\n',
+        "press-page",
+    ),
+    "press-brand-renewal.html": (
+        '  <link rel="stylesheet" href="/press/press.css">\n',
         "press-page",
     ),
     "account.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
