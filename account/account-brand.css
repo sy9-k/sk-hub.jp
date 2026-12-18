@@ -73,7 +73,7 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-layout { display: block; max-width: none; margin: 0; padding: 0 0 96px; }
 .brand-shell .acct-next { max-width: 1180px; margin: 16px auto; padding: 0 clamp(20px, 3vw, 56px); }
 .brand-shell .acct-hero { display: block; padding: 56px 0 128px; margin: 0; border-radius: 0; text-align: left; background: #e1eff9 url(/assets/brand/img/bg-pale.webp) center / cover no-repeat; }
-.brand-shell .acct-hero-in { max-width: 1180px; margin: 0 auto; padding: 0 clamp(20px, 3vw, 56px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
+.brand-shell .acct-hero-in { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 3vw, 40px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
 .brand-shell .acct-hero-text { text-align: left; }
 .brand-shell .acct-hero-avatar, .brand-shell .acct-hero .acct-me-name { display: none !important; }
 .brand-shell .acct-hero .acct-section-title { display: block; margin: 0; font-weight: 300; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.3; letter-spacing: 0; text-align: left; }
@@ -88,7 +88,7 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-idcard .idf small { display: block; font-size: 10px; color: #52618f; }
 .brand-shell .acct-idcard .idf em { font-style: normal; overflow-wrap: anywhere; }
 
-.brand-shell .acct-sidebar { position: relative; top: auto; max-width: 1180px; margin: -64px auto 0; padding: 0 clamp(20px, 3vw, 56px); background: none; box-shadow: none; border-radius: 0; }
+.brand-shell .acct-sidebar { position: relative; top: auto; max-width: 1240px; margin: -64px auto 0; padding: 0 clamp(20px, 3vw, 40px); background: none; box-shadow: none; border-radius: 0; }
 .brand-shell .acct-sidebar .acct-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; padding: 10px; background: #fff; border-radius: 24px; box-shadow: 0 30px 70px -40px rgba(5,23,102,.4); }
 .brand-shell .acct-sidebar .acct-nav a { display: grid; justify-items: center; align-content: start; gap: 8px; height: auto; min-height: 0; padding: 16px 6px 14px; margin: 0; border-radius: 16px; text-align: center; font-size: 13px; line-height: 1.4; white-space: normal; color: #52618f; background: none; }
 .brand-shell .acct-sidebar .acct-nav a:hover { background: #f3f7fb; color: #051766; }
@@ -102,72 +102,16 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-section-lead { color: #52618f; }
 .brand-shell .acct-section { max-width: none; }
 
-/* カード・行・タイル: 影なし・細い線・角丸 */
-.brand-shell .acct-tile, .brand-shell .acct-card, .brand-shell .acct-safety, .brand-shell .acct-box { box-shadow: none !important; border: 0 !important; }
-.brand-shell .acct-tile { background: #fff; box-shadow: none; border: 1px solid #d5deee !important; border-radius: 22px; }
-.brand-shell a.acct-tile:hover { background: #f3f7fb; transform: none; }
-.brand-shell .acct-tile-ico { background: #f3f7fb; color: #051766; }
-.brand-shell .acct-tile-title { font-weight: 400; }
-.brand-shell .acct-safety { background: #e1eff9; border-radius: 22px; }
-.brand-shell .acct-safety-ring { --acct-blue: #3a9fe0; }
-.brand-shell .acct-safety-bar i { background: #3a9fe0; }
 .brand-shell .acct-msg { font-weight: 400; }
 @media (max-width: 960px) { .brand-shell .acct-hero-in { grid-template-columns: 1fr; } .brand-shell .acct-idcard { display: none; } }
 .brand-shell .acct-sidebar .acct-nav a[hidden] { display: none; }
 .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
-.brand-shell .acct-hero .acct-section-title { word-break: auto-phrase; text-wrap: balance; font-size: clamp(32px, 4vw, 56px); }
+.brand-shell .acct-hero .acct-section-title { word-break: auto-phrase; text-wrap: balance; }
 @media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, 1fr); } }
-.brand-shell .acct-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 960px) { .brand-shell .acct-tiles { grid-template-columns: 1fr; } }
-
-/* ---- 各項目の中身（個人情報・セキュリティ・サービス・プラン・設定・プライバシー）---- */
-.brand-shell .acct-section-lead { margin: 12px 0 32px; font-size: 14px; line-height: 1.9; max-width: 640px; }
-.brand-shell .acct-subtitle { margin: 40px 0 16px; font-size: 18px; font-weight: 400; letter-spacing: 0; }
-.brand-shell .acct-tiles { gap: 16px; margin-bottom: 8px; }
-.brand-shell .acct-tile { padding: 24px 26px; gap: 6px; color: #051766; }
-.brand-shell .acct-tile-title { font-size: 13px; color: #52618f; font-weight: 400; }
-.brand-shell .acct-tile-value { font-size: 17px; font-weight: 400; color: #051766; line-height: 1.6; }
-.brand-shell .acct-tile-note { font-size: 12px; color: #52618f; }
-.brand-shell .acct-tile-mark { color: #3a9fe0; }
-.brand-shell .acct-tile.is-static { background: #f3f7fb; border-color: #f3f7fb !important; }
-.brand-shell .acct-tile--app { background: #fff; }
-.brand-shell .acct-tile--app .acct-tile-title { font-size: 17px; color: #051766; font-weight: 400; }
-.brand-shell .acct-tile--danger { background: #fff; border-color: #d5deee !important; }
-.brand-shell .acct-tile--danger .acct-tile-title, .brand-shell .acct-tile--danger .acct-tile-value { color: #b3261e; }
-.brand-shell .acct-tile code { font-size: 12px; background: #fff; border-radius: 8px; padding: 2px 8px; overflow-wrap: anywhere; }
-.brand-shell .acct-pill { border-radius: 999px; background: #fff; color: #051766; box-shadow: inset 0 0 0 1px #d5deee; border: 0; font-weight: 400; }
-.brand-shell .acct-pill:hover { box-shadow: inset 0 0 0 1px #051766; background: #fff; }
-.brand-shell .acct-pill--primary { background: #051766; color: #fff; box-shadow: none; }
-.brand-shell .acct-pill--primary:hover { background: #0c2a8f; box-shadow: none; }
-.brand-shell .acct-select, .brand-shell .acct-section select, .brand-shell .acct-section input[type="text"], .brand-shell .acct-dialog input[type="text"] { border-radius: 14px; border: 1px solid #d5deee; background: #fff; color: #051766; box-shadow: none; }
-.brand-shell .acct-section :focus-visible, .brand-shell .acct-dialog :focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
-
-/* ログインの方法 */
-.brand-shell .acct-logins { display: grid; gap: 0; border-top: 1px solid #d5deee; margin-bottom: 32px; }
-.brand-shell .acct-login-row { display: flex; align-items: center; gap: 16px; padding: 18px 4px; border-bottom: 1px solid #d5deee; background: none; box-shadow: none; border-radius: 0; }
-.brand-shell .acct-login-logo { width: 44px; height: 44px; margin: 0; border-radius: 12px; background-color: #f3f7fb; background-size: 24px 24px; background-position: center; background-repeat: no-repeat; }
-.brand-shell .acct-login-logo--of8 { background-size: 28px 28px; }
-.brand-shell .acct-login-text { color: #051766; }
-.brand-shell .acct-login-btn { border-radius: 999px; box-shadow: inset 0 0 0 1px #d5deee; background: #fff; color: #051766; border: 0; font-weight: 400; }
-
-/* プラン */
-.brand-shell .acct-plan { border-radius: 24px; box-shadow: none; }
-.brand-shell .acct-plan--plus { background: #051766; color: #fff; }
-.brand-shell .acct-plan--plus .acct-plan-name, .brand-shell .acct-plan--plus .acct-plan-note { color: #fff; }
-.brand-shell .acct-plan--plus .acct-plan-link { color: #c3e1f5; }
-.brand-shell .acct-plan--teacher { background: #fff; border: 1px solid #d5deee; color: #051766; }
-.brand-shell .acct-plan-badge { background: #e1eff9; color: #051766; border-radius: 999px; box-shadow: none; font-weight: 400; }
-.brand-shell .acct-plan--plus .acct-plan-badge { background: rgba(255,255,255,.14); color: #fff; }
-
-/* お知らせ・空の表示 */
-.brand-shell .acct-notice-list { gap: 0; border-top: 1px solid #d5deee; }
-.brand-shell .acct-notice-list > * { border-bottom: 1px solid #d5deee; border-radius: 0; background: none; box-shadow: none; }
-.brand-shell .acct-notice-empty, .brand-shell .acct-empty { background: #f3f7fb; border-radius: 20px; color: #52618f; padding: 28px; text-align: center; }
 
 /* ダイアログ（名前とアイコン・削除の確認など） */
 .brand-shell .acct-dialog, .brand-shell dialog.acct-dialog { border: 0; border-radius: 28px; box-shadow: none; background: #fff; color: #051766; }
 .brand-shell dialog.acct-dialog::backdrop { background: rgba(5,23,102,.45); }
-@media (max-width: 960px) { .brand-shell .acct-tile { padding: 20px; } }
 
 .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
 @media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -177,18 +121,199 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-lpane.is-embed .acct-of8-fallback { display: none; }
 .brand-shell .acct-lpane.is-embed [data-acct-of8-note] { display: none !important; }
 
-/* ログインの方法・ログアウト（サインインとセキュリティ）: 1 枚のカードの中に、細い線で区切った行を並べる */
-.brand-shell .acct-logins { border: 1px solid #d5deee; border-radius: 22px; margin-bottom: 20px; overflow: hidden; background: #fff; }
-.brand-shell .acct-login-row { padding: 16px 20px; border-bottom: 1px solid #d5deee; }
-.brand-shell .acct-login-row:last-child { border-bottom: 0; }
-.brand-shell .acct-login-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.brand-shell .acct-login-text strong { font-weight: 400; font-size: 15.5px; }
-.brand-shell .acct-login-text small { color: #52618f; font-size: 13px; }
-.brand-shell .acct-login-link { color: #1d6fb8; font-size: 13px; text-underline-offset: 4px; }
-.brand-shell .acct-login-btn.is-unlink { color: #051766; }
-.brand-shell .acct-login-btn:disabled { opacity: .4; }
-.brand-shell [data-acct-section]:not([data-acct-section="overview"]) .acct-tiles:not(:has(> .acct-tile--app)) { display: block; border: 1px solid #d5deee; border-radius: 22px; background: #fff; box-shadow: none; overflow: hidden; }
-.brand-shell [data-acct-section]:not([data-acct-section="overview"]) .acct-tiles:not(:has(> .acct-tile--app)) > .acct-tile { border: 0 !important; border-radius: 0; background: none; box-shadow: none; width: 100%; min-height: 0; }
-.brand-shell [data-acct-section]:not([data-acct-section="overview"]) .acct-tiles:not(:has(> .acct-tile--app)) > .acct-tile + .acct-tile { border-top: 1px solid #d5deee !important; }
-.brand-shell [data-acct-section]:not([data-acct-section="overview"]) .acct-tiles:not(:has(> .acct-tile--app)) > a.acct-tile:hover, .brand-shell [data-acct-section]:not([data-acct-section="overview"]) .acct-tiles:not(:has(> .acct-tile--app)) > button.acct-tile:hover { background: #f3f7fb; }
-.brand-shell .acct-msg { border-radius: 16px; }
+/* =====================================================================
+   ログイン後の各項目: モック（_mockups/brand-renewal/new/account/*）と同じ見た目
+   中身の部品（.ov .pf .pv .dl .sv-card .pl など）は、モックの _bx-account.css と同じ名前・同じ寸法
+   ===================================================================== */
+.brand-shell .acct { --wash: #e1eff9; --card: #f3f7fb; --sky: #c3e1f5; --mute: #52618f; }
+.brand-shell .acct-main [hidden] { display: none !important; }
+.brand-shell .acct-main { max-width: 1240px; padding: 64px clamp(20px, 3vw, 40px) 120px; }
+.brand-shell .acct-section { padding: 0; animation: none; }
+.brand-shell .acct-main .acct-section-title { display: block; margin: 0 0 12px; font-weight: 300; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.4; letter-spacing: 0; color: var(--ink); max-width: 760px; }
+.brand-shell .acct-main .acct-section-lead { margin: 0 0 26px; color: var(--mute); line-height: 1.9; font-size: 15px; max-width: 760px; word-break: auto-phrase; text-wrap: pretty; }
+.brand-shell .acct-main .acct-subtitle { margin: 34px 0 8px; font-weight: 400; font-size: 18px; letter-spacing: 0; color: var(--ink); }
+.brand-shell .acct-main .acct-subtitle.gap { margin-top: 56px; }
+.brand-shell .acct-plan-head { display: flex; align-items: center; gap: 12px; }
+.brand-shell .acct-plan-head .acct-section-title { margin: 0 0 12px; }
+.brand-shell .acct-hero .acct-me-email, .brand-shell .acct-hero .acct-me-name { display: none; }
+.brand-shell .acct-hero { padding: 48px 0 120px; }
+.brand-shell .acct-hero .acct-section-title { font-size: clamp(36px, 4.6vw, 64px); line-height: 1.3; }
+.brand-shell .acct-hero-sub { margin: 18px 0 0; color: var(--mute); }
+.brand-shell .acct-idcard { border-radius: 22px; }
+.brand-shell .acct-idcard .idf { display: flex; gap: 28px; font-size: 14px; }
+.brand-shell .acct-idcard .idf small { font-size: 10.5px; color: #27407f; margin-bottom: 2px; }
+
+/* ボタン・リンク */
+.brand-shell .acct-main .pill { display: inline-flex; justify-content: center; align-items: center; border: 1px solid var(--ink); color: var(--ink); background: #fff; border-radius: 999px; padding: 14px 44px; font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; box-shadow: none; }
+.brand-shell .acct-main .pill:hover:not(:disabled) { background: var(--ink); color: #fff; }
+.brand-shell .acct-main .pill.sm { padding: 8px 24px; font-size: 13px; }
+.brand-shell .acct-main .pill.solid { background: var(--ink); color: #fff; }
+.brand-shell .acct-main .pill.solid:hover:not(:disabled) { background: #0a2288; }
+.brand-shell .acct-main .pill:disabled { opacity: .4; cursor: default; }
+.brand-shell .acct-main .lnk { color: var(--link); font-size: 14px; text-underline-offset: 4px; text-decoration: underline; }
+.brand-shell .acct-main .lnk-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; cursor: pointer; }
+.brand-shell .acct-main .small { font-size: 12.5px; color: var(--mute); line-height: 1.8; margin: 18px 0 0; }
+.brand-shell .acct-main .ai { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--wash); color: var(--ink); }
+.brand-shell .acct-main .ai svg { width: 22px; height: 22px; }
+.brand-shell .acct-main .ai.big { width: 64px; height: 64px; border-radius: 50%; }
+.brand-shell .acct-main .ai.big svg { width: 30px; height: 30px; }
+.brand-shell .acct-main .chev { width: 22px; height: 22px; flex: none; }
+
+/* 概要 */
+.brand-shell .ov { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px; margin-top: 30px; }
+.brand-shell .ov-card { border: 1px solid var(--line); border-radius: 22px; padding: 26px 28px; display: grid; gap: 10px; align-content: start; background: #fff; }
+.brand-shell .ov-card small { color: var(--mute); font-size: 13px; }
+.brand-shell .ov-card .big { font-weight: 300; font-size: 56px; line-height: 1; color: var(--ink); }
+.brand-shell .ov-card .big span { font-size: 18px; margin-left: 4px; }
+.brand-shell .ov-card .big span:first-child { font-size: inherit; margin: 0; }
+.brand-shell .ov-safe { background: var(--wash); border-color: var(--wash); grid-template-columns: auto 1fr; gap: 28px; align-items: center; }
+.brand-shell .ov-safe p { margin: 8px 0 12px; font-size: 14px; line-height: 1.8; color: var(--ink); }
+.brand-shell .ringw { position: relative; width: 128px; height: 128px; }
+.brand-shell .ring { width: 100%; height: 100%; }
+.brand-shell .ringw b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 300; font-size: 30px; }
+.brand-shell .stack { display: flex; }
+.brand-shell .stack img { width: 44px; height: 44px; border-radius: 22.4%; background: #fff; box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px var(--line); margin-right: -10px; object-fit: cover; }
+.brand-shell .stack img.yf { object-fit: contain; object-view-box: inset(-22%); }
+.brand-shell .chips { display: flex; gap: 8px; }
+.brand-shell .chips i { font-style: normal; width: 44px; height: 44px; margin: 0; border-radius: 50%; background-color: #fff; background-repeat: no-repeat; background-position: center; background-size: 24px 24px; box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell .tl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); max-width: 760px; }
+.brand-shell .tl li { display: grid; grid-template-columns: 30px 1fr auto; gap: 16px; align-items: center; padding: 18px 4px; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 400; color: var(--mute); }
+.brand-shell .tl li i { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; color: #fff; box-sizing: border-box; }
+.brand-shell .tl li i svg { width: 16px; height: 16px; display: block; opacity: 0; }
+.brand-shell .tl li.ok { color: var(--ink); }
+.brand-shell .tl li.ok i { background: var(--ink); border-color: var(--ink); }
+.brand-shell .tl li.ok i svg { opacity: 1; }
+.brand-shell .tl .tl-tag { font-style: normal; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-left: 6px; color: var(--mute); }
+
+/* 一覧の行（個人情報・設定・プライバシー） */
+.brand-shell .dl { border-top: 1px solid var(--ink); }
+.brand-shell .dr { display: grid; grid-template-columns: 190px 1fr auto; gap: 20px; align-items: center; padding: 20px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); text-align: left; text-decoration: none; width: 100%; box-sizing: border-box; box-shadow: none; }
+.brand-shell .dr .k { color: var(--mute); font-size: 14px; }
+.brand-shell .dr .v { word-break: auto-phrase; overflow-wrap: anywhere; }
+.brand-shell .dr .v small { display: block; color: var(--mute); font-size: 12.5px; margin-top: 2px; line-height: 1.7; }
+.brand-shell .dr code { font-size: 12.5px; background: var(--card); border-radius: 8px; padding: 2px 8px; }
+.brand-shell button.dr, .brand-shell a.dr { cursor: pointer; }
+.brand-shell button.dr:hover, .brand-shell a.dr:hover { background: var(--card); }
+.brand-shell .dr .acct-select { margin: 0; min-width: 0; max-width: 260px; }
+.brand-shell .tg { width: 46px; height: 28px; border-radius: 999px; background: var(--line); position: relative; display: inline-block; }
+.brand-shell .tg i { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+.brand-shell .tg.on { background: var(--ink); }
+.brand-shell .tg.on i { left: 21px; }
+
+/* 個人情報 */
+.brand-shell .pf { display: grid; grid-template-columns: 280px 1fr; gap: clamp(28px, 4vw, 64px); align-items: start; }
+.brand-shell .pf-av { border: 1px solid var(--line); border-radius: 22px; padding: 32px 24px; display: grid; gap: 8px; justify-items: center; text-align: center; }
+.brand-shell .pf-av .av { width: 104px; height: 104px; border-radius: 22.4%; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; font-weight: 300; color: var(--ink); margin-bottom: 8px; overflow: hidden; }
+.brand-shell .pf-av .av-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand-shell .pf-av .av-letter { width: 100%; height: 100%; display: grid; place-items: center; font-size: 44px; color: #fff; }
+.brand-shell .pf-av b { font-weight: 400; font-size: 20px; }
+.brand-shell .pf-av small { color: var(--mute); margin-bottom: 10px; font-size: 13px; }
+
+/* サインインとセキュリティ */
+.brand-shell .notebox { display: flex; gap: 16px; align-items: center; background: var(--wash); border-radius: 20px; padding: 20px 24px; margin-bottom: 8px; max-width: 760px; }
+.brand-shell .notebox p { margin: 0; font-size: 14px; line-height: 1.9; }
+.brand-shell .pvs.acct-logins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; border: 0; background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; overflow: visible; }
+.brand-shell .pv { border: 1px solid var(--line); border-radius: 22px; padding: 26px 24px; display: grid; gap: 8px; justify-items: start; align-content: start; background: #fff; }
+.brand-shell .pv.on { background: var(--card); border-color: var(--card); }
+.brand-shell .pv-i { font-style: normal; width: 48px; height: 48px; margin: 0 0 6px; border-radius: 50%; background-color: #fff; background-repeat: no-repeat; background-position: center; background-size: 26px 26px; box-shadow: inset 0 0 0 1px var(--line); display: block; }
+.brand-shell .pv.on .pv-i { box-shadow: none; }
+.brand-shell .pv b { font-weight: 500; font-size: 17px; }
+.brand-shell .pv em { font-style: normal; font-size: 12.5px; color: var(--mute); margin-bottom: 10px; }
+.brand-shell .pv em.on { color: var(--ink); }
+.brand-shell .pv .lnk { font-size: 12.5px; }
+.brand-shell .pv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.brand-shell .pv-acts .pill:disabled { opacity: .4; }
+
+/* カード（ログアウト・ダウンロード・削除など） */
+.brand-shell .cards.two { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 16px 0 0; }
+.brand-shell .card { display: flex; align-items: center; flex-wrap: nowrap; gap: 16px; border: 1px solid var(--line); border-radius: 20px; padding: 26px 28px; color: var(--ink); text-decoration: none; background: #fff; transition: border-color .2s; font: inherit; text-align: left; width: 100%; box-sizing: border-box; cursor: pointer; box-shadow: none; }
+.brand-shell .card:hover { border-color: var(--ink); }
+.brand-shell .card > span:not(.ai) { flex: 1; }
+.brand-shell .card b { display: block; font-weight: 400; font-size: 17px; line-height: 1.55; margin: 0 0 6px; }
+.brand-shell .card small { display: block; font-size: 13px; color: var(--mute); line-height: 1.8; }
+.brand-shell .card.danger:hover { border-color: #b3261e; }
+
+/* お知らせ */
+.brand-shell .seg { display: inline-flex; flex-wrap: wrap; background: var(--card); border-radius: 999px; padding: 4px; gap: 2px; margin: 0 0 28px; }
+.brand-shell .seg button { border: 0; background: none; font: inherit; font-size: 14px; padding: 9px 22px; border-radius: 999px; color: var(--mute); cursor: pointer; box-shadow: none; }
+.brand-shell .seg button.on { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell h3 + .seg { margin-top: 8px; }
+.brand-shell .acct-notice-list { margin: 0; gap: 0; border-top: 1px solid var(--ink); }
+.brand-shell .acct-notice-list > li { padding: 20px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+.brand-shell .acct-notice-list:has(> .acct-notice-empty) { border-top: 0; }
+.brand-shell .acct-notice-list > li.acct-notice-empty { border: 1px dashed var(--line); border-radius: 24px; padding: 64px 24px; display: grid; gap: 10px; justify-items: center; text-align: center; background: none; color: var(--ink); }
+.brand-shell .acct-notice-empty b { font-weight: 400; font-size: 18px; }
+.brand-shell .acct-notice-empty small { color: var(--mute); margin-bottom: 12px; font-size: 13px; }
+.brand-shell .acct-more { color: var(--link); font-size: 14px; }
+.brand-shell .acct-empty { border: 1px dashed var(--line); border-radius: 18px; background: none; padding: 40px; text-align: center; color: var(--mute); font-size: 14px; margin-top: 16px; }
+
+/* サービス */
+.brand-shell .svg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+.brand-shell .sv-card { border: 1px solid var(--line); border-radius: 22px; padding: 24px; display: grid; gap: 6px; align-content: start; background: #fff; color: var(--ink); text-decoration: none; }
+.brand-shell a.sv-card:hover { border-color: var(--ink); }
+.brand-shell .sv-card .t { width: 56px; height: 56px; border-radius: 22.4%; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 10px; display: block; background: #fff; }
+.brand-shell .sv-card .t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand-shell .sv-card .t img.yf { object-fit: contain; object-view-box: inset(-22%); }
+.brand-shell .sv-card b { font-weight: 500; font-size: 16px; }
+.brand-shell .sv-card small { color: var(--mute); font-size: 13px; line-height: 1.7; min-height: 22px; }
+.brand-shell .sv-card .sv-at { min-height: 0; font-size: 12px; }
+.brand-shell .sv-card .sv-at:empty { display: none; }
+.brand-shell .sv-card .ft { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.brand-shell .sv-card .sv-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand-shell .sv-card em { font-style: normal; font-size: 12px; color: var(--mute); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+.brand-shell .sv-card em.on { color: var(--ink); border-color: var(--ink); }
+.brand-shell a.sv-card .pill.solid { pointer-events: none; }
+
+/* プラン */
+.brand-shell .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 880px; margin-top: 8px; }
+.brand-shell .acct-plan { position: relative; overflow: visible; margin: 0; padding: 32px; border: 1px solid var(--line); border-radius: 24px; background: #fff; color: var(--ink); box-shadow: none; display: grid; gap: 8px; align-content: start; }
+.brand-shell .acct-plan::after { display: none; }
+.brand-shell .acct-plan[data-state="active"], .brand-shell .acct-plan[data-state="ending"], .brand-shell .acct-plan[data-state="grace"] { background: var(--wash); border-color: var(--wash); box-shadow: none; }
+.brand-shell .acct-plan-top { display: block; }
+.brand-shell .acct-plan-mark { font-size: 44px; font-weight: 300; line-height: 1.2; letter-spacing: 0; }
+.brand-shell .acct-plan-mark b { margin-left: 1px; background: none; color: inherit; -webkit-text-fill-color: currentColor; }
+.brand-shell .acct-plan-badge, .brand-shell .acct-plan[data-state] .acct-plan-badge { position: absolute; right: 24px; top: 24px; font-size: 12px; font-weight: 400; border: 1px solid var(--ink); border-radius: 999px; padding: 3px 12px; background: none; color: var(--ink); box-shadow: none; }
+.brand-shell .acct-plan-name { margin: 0; font-size: 13px; font-weight: 400; color: var(--mute); letter-spacing: 0; }
+.brand-shell .acct-plan-name--lead { font-size: 36px; font-weight: 300; color: var(--ink); line-height: 1.3; }
+.brand-shell .acct-plan-note, .brand-shell .acct-plan--teacher .acct-plan-note { margin: 0 0 6px; font-size: 14px; line-height: 1.8; color: var(--mute); }
+.brand-shell .acct-plan[data-state="active"] .acct-plan-note { color: var(--ink); }
+.brand-shell .acct-plan-hint, .brand-shell .acct-plan-closed, .brand-shell .acct-plan--teacher .acct-plan-hint, .brand-shell .acct-plan--teacher .acct-plan-closed { color: var(--mute); font-size: 13px; }
+.brand-shell .acct-plan-link { color: var(--link); font-size: 14px; font-weight: 400; margin-top: 8px; text-underline-offset: 4px; }
+.brand-shell .acct-plan-actions { margin-top: 4px; }
+.brand-shell .acct-plan-btn { padding: 8px 24px; border: 0; border-radius: 999px; font-size: 13px; font-weight: 400; color: #fff; background: var(--ink); box-shadow: none; }
+.brand-shell .acct-plan-btn:hover { filter: none; background: #0a2288; }
+.brand-shell .acct-plan-btn--portal, .brand-shell .acct-plan--teacher .acct-plan-btn--portal { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--ink); }
+.brand-shell .acct-plan-btn--portal:hover, .brand-shell .acct-plan--teacher .acct-plan-btn--portal:hover { background: var(--ink); color: #fff; }
+.brand-shell .acct-plan-seg, .brand-shell .acct-plan--teacher .acct-plan-seg { background: var(--card); box-shadow: none; }
+.brand-shell .acct-plan-seg-btn, .brand-shell .acct-plan--teacher .acct-plan-seg-btn { color: var(--mute); font-weight: 400; }
+.brand-shell .acct-plan-seg-btn[aria-pressed="true"], .brand-shell .acct-plan--teacher .acct-plan-seg-btn[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell .acct-plan-devtag { background: var(--card); color: var(--mute); font-weight: 400; }
+
+/* プライバシー */
+.brand-shell .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.brand-shell .box { border-radius: 22px; padding: 28px 30px; }
+.brand-shell .box.yes { background: var(--wash); }
+.brand-shell .box.no { background: var(--card); }
+.brand-shell .box h3 { margin: 0 0 14px; font-weight: 400; font-size: 18px; }
+.brand-shell .box ul { margin: 0; padding-left: 1.2em; display: grid; gap: 10px; font-size: 14px; line-height: 1.8; }
+.brand-shell .box.no ul { list-style: "×　"; }
+
+@media (max-width: 1100px) { .brand-shell .pvs.acct-logins { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) {
+  .brand-shell .ov, .brand-shell .pf, .brand-shell .plans, .brand-shell .two, .brand-shell .cards.two, .brand-shell .svg3 { grid-template-columns: 1fr; }
+  .brand-shell .ov-safe { grid-template-columns: 1fr; }
+  .brand-shell .pvs.acct-logins { grid-template-columns: 1fr 1fr; }
+  .brand-shell .dr { grid-template-columns: 1fr auto; }
+  .brand-shell .dr .k { grid-column: 1 / -1; }
+  .brand-shell .acct-main { padding-top: 48px; }
+}
+@media (max-width: 560px) { .brand-shell .pvs.acct-logins { grid-template-columns: 1fr; } }
+
+/* 項目のカード: モックと同じ 8 等分（開発者の項目が出るときだけ 9 等分） */
+.brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.brand-shell .acct-sidebar .acct-nav:has(a[data-acct-dev]:not([hidden])) { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+@media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav, .brand-shell .acct-sidebar .acct-nav:has(a[data-acct-dev]:not([hidden])) { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.brand-shell [data-acct-connected]:has(.sv-card:not([hidden])) { display: grid; }
+.brand-shell .acct-plan-top { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 12px; }
+.brand-shell .acct-plan-badge, .brand-shell .acct-plan[data-state] .acct-plan-badge { position: static; }

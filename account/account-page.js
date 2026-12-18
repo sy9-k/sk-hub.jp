@@ -831,6 +831,7 @@ function renderView(state) {
   $("[data-acct-email-tile]").textContent = user.email || t("なし（{name} でログイン）", { name: loginsOf(user).map((k) => LOGIN_PROVIDERS[k].name).join("・") || "-" });
   $("[data-acct-uid]").textContent = user.uid;
   $("[data-acct-created]").textContent = formatDate(toDate(account.createdAt) || toDate(user.metadata?.creationTime));
+  { const c = $("[data-acct-card-created]"); if (c) c.textContent = formatDate(toDate(account.createdAt) || toDate(user.metadata?.creationTime)); }
   $("[data-acct-terms]").textContent = t("{version} 版に {date} に同意", { version: account.termsVersion, date: formatDate(toDate(account.termsAgreedAt)) });
   showSection(sectionFromHash());
   renderServices(user, account);
@@ -888,23 +889,23 @@ function renderLogins(user) {
   box.replaceChildren(...keys.map((key) => {
     const info = LOGIN_PROVIDERS[key], on = linked.includes(key);
     const row = document.createElement("div");
-    row.className = "acct-login-row";
-    const logo = document.createElement("span");
-    logo.className = "acct-login-logo acct-login-logo--" + key;
+    row.className = "pv" + (on ? " on" : "");
+    const logo = document.createElement("i");
+    logo.className = "pv-i acct-login-logo--" + key;
     logo.setAttribute("aria-hidden", "true");
-    const text = document.createElement("div");
-    text.className = "acct-login-text";
-    const name = document.createElement("strong");
+    const name = document.createElement("b");
     name.textContent = info.name;
-    const state = document.createElement("small");
+    const state = document.createElement("em");
+    state.className = on ? "on" : "";
     // パスキーは、いくつ登録しているか
     const passkeys = key === "passkey" ? (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0) : 0;
-    state.textContent = key === "passkey" && on ? t("{n} 個登録しています", { n: passkeys }) : on ? t("つながっています") : t("つないでいません");
-    text.append(name, state);
-    row.append(logo, text);
+    state.textContent = key === "passkey" && on ? t("{n} 個登録しています", { n: passkeys }) : on ? t("ログインに使っています") : t("未追加");
+    row.append(logo, name, state);
+    const acts = document.createElement("div");
+    acts.className = "pv-acts";
     if (on && info.security) {
       const sec = document.createElement("a");
-      sec.className = "acct-login-link";
+      sec.className = "lnk";
       sec.href = info.security;
       sec.target = "_blank";
       sec.rel = "noopener";
@@ -915,15 +916,15 @@ function renderLogins(user) {
       row.appendChild(sec);
     }
     // パスキーは、登録したあとも別の端末の分を足せる
-    if (key === "passkey" && on) row.appendChild(loginButton(t("追加"), "", async () => {
+    if (key === "passkey" && on) acts.appendChild(loginButton(t("追加"), "", async () => {
       await linkLogin(current.user, key);
       renderLogins(current.user);
       message(t("この端末のパスキーを登録しました。次からパスキーでもログインできます。"));
     }));
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "acct-login-btn" + (on ? " is-unlink" : "");
-    btn.textContent = on ? t("外す") : key === "passkey" ? t("登録") : t("つなぐ");
+    btn.className = "pill sm" + (on ? "" : " solid");
+    btn.textContent = on ? t("解除") : t("追加");
     btn.disabled = on && linked.length <= 1;
     if (btn.disabled) btn.title = t("ログインの方法は、少なくとも 1 つ残す必要があります。");
     btn.addEventListener("click", async () => {
@@ -946,7 +947,8 @@ function renderLogins(user) {
         setBusy(false, btn);
       }
     });
-    row.appendChild(btn);
+    acts.appendChild(btn);
+    row.appendChild(acts);
     return row;
   }));
 }
@@ -955,7 +957,7 @@ function renderLogins(user) {
 function loginButton(label, extraClass, action) {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = "acct-login-btn" + (extraClass ? " " + extraClass : "");
+  b.className = "pill sm" + (extraClass ? " " + extraClass : "");
   b.textContent = label;
   b.addEventListener("click", async () => {
     if (busy) return;
@@ -986,7 +988,11 @@ function renderProfile(user, account) {
   paintAvatar($("[data-acct-photo]"), $("[data-acct-letter]"), p);
   $("[data-acct-name]").textContent = p.name || t("（名前なし）");
   { const c = $("[data-acct-card-name]"); if (c) c.textContent = p.name || "-"; }
-  $("[data-acct-profile-summary]").textContent = `${p.name || t("（名前なし）")} · ${p.photo ? t("ログインに使っているアカウントの写真") : t("名前の頭文字")}`;
+  paintAvatar($("[data-acct-pf-photo]"), $("[data-acct-pf-letter]"), p);
+  $("[data-acct-pf-name]").textContent = p.name || t("（名前なし）");
+  $("[data-acct-pf-name2]").textContent = p.name || t("（名前なし）");
+  { const r = regionOf(account); const label = r && REGIONS[r] ? t(REGIONS[r].name) : "-"; $("[data-acct-region-view]").textContent = label; const c = $("[data-acct-card-region]"); if (c) c.textContent = label; }
+  $("[data-acct-profile-summary]").textContent = (p.photo ? t("ログインに使っているアカウントの写真") : t("名前の頭文字"));
 }
 
 const profileDialog = document.querySelector("[data-acct-profile-dialog]");
@@ -1025,7 +1031,7 @@ function previewProfile() {
   colorsEl.classList.toggle("is-off", profileForm.elements.avatar.value !== "letter");
 }
 
-$("[data-acct-edit-profile]").addEventListener("click", () => {
+const openProfileEditor = () => {
   const { user, account } = current;
   if (busy || !user) return;
   const saved = (account && account.profile) || {};
@@ -1039,7 +1045,8 @@ $("[data-acct-edit-profile]").addEventListener("click", () => {
   previewProfile();
   profileDialog.returnValue = "";
   profileDialog.showModal();
-});
+};
+root.querySelectorAll("[data-acct-edit-profile]").forEach((b) => b.addEventListener("click", openProfileEditor));
 profileForm.addEventListener("input", previewProfile);
 
 profileDialog.addEventListener("close", async () => {
@@ -1092,11 +1099,8 @@ async function renderNotices(user, account) {
   ]);
 
   const items = [...personal, ...news].sort((a, b) => b.at - a.at).slice(0, NOTICE_MAX);
-  if (!items.length) {
-    list.replaceChildren(el("li", "acct-notice-empty", t("お知らせはまだありません。")));
-  } else {
-    list.replaceChildren(...items.map((n) => noticeItem(user, n)));
-  }
+  noticeItems = items.map((n) => ({ source: n.source, node: noticeItem(user, n) }));
+  paintNotices();
   const unread = items.filter((n) => n.unread).length;
   const badge = $("[data-acct-unread]");
   badge.hidden = !unread;
@@ -1109,6 +1113,31 @@ async function renderNotices(user, account) {
   noticesToMark = unread || !seen ? user : null;
   if (section === "notices") noticesOpened();
 }
+
+// お知らせの一覧: 「すべて・お問い合わせ・サポート」の絞り込みと、空のときの表示
+let noticeItems = null;
+let noticeFilter = "all";
+function paintNotices() {
+  const list = $("[data-acct-notices]");
+  if (!noticeItems) return;
+  const shown = noticeItems.filter((n) => noticeFilter === "all" || n.source === noticeFilter);
+  if (!shown.length) {
+    const li = el("li", "acct-notice-empty");
+    const icon = el("span", "ai big");
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>';
+    const link = el("a", "pill sm", t("お問い合わせ"));
+    link.href = "https://support.sk-hub.jp/contact/";
+    li.append(icon, el("b", null, t("新しいお知らせはありません")), el("small", null, t("お問い合わせへの返事などが届くと、ここに表示されます。")), link);
+    list.replaceChildren(li);
+  } else {
+    list.replaceChildren(...shown.map((n) => n.node));
+  }
+  root.querySelectorAll("[data-acct-notice-filter]").forEach((b) => b.classList.toggle("on", b.dataset.acctNoticeFilter === noticeFilter));
+}
+root.querySelectorAll("[data-acct-notice-filter]").forEach((b) => b.addEventListener("click", () => {
+  noticeFilter = b.dataset.acctNoticeFilter;
+  paintNotices();
+}));
 
 let noticesToMark = null;
 function noticesOpened() {
@@ -1157,8 +1186,8 @@ function noticeItem(user, n) {
     del.disabled = true;
     try {
       await deleteDoc(doc(db, "accounts", user.uid, "notices", n.id));
-      li.remove();
-      if (!$("[data-acct-notices]").children.length) $("[data-acct-notices]").appendChild(el("li", "acct-notice-empty", t("お知らせはまだありません。")));
+      noticeItems = noticeItems.filter((x) => x.node !== li);
+      paintNotices();
     } catch (err) {
       del.disabled = false;
       message(errText(err));
@@ -1349,6 +1378,26 @@ function renderOverview(user, account) {
     : t("接続しているサービスはありません");
   renderOverviewSettings();
   renderSafety(user, account);
+  // 接続中のサービスのアイコンと数、ログイン方法のアイコンと数
+  const keys = Object.keys(SERVICES).filter((key) => isConnected(account, key));
+  const stack = $("[data-acct-ov-stack]");
+  stack.replaceChildren(...keys.slice(0, 5).map((key) => {
+    const src = root.querySelector(`[data-acct-service="${key}"] img`);
+    const img = document.createElement("img");
+    img.alt = "";
+    if (src) { img.src = src.getAttribute("src"); if (src.classList.contains("yf")) img.className = "yf"; }
+    return img;
+  }));
+  stack.hidden = !keys.length;
+  $("[data-acct-ov-services-n]").textContent = String(keys.length);
+  const logins = loginsOf(user);
+  $("[data-acct-ov-chips]").replaceChildren(...logins.map((key) => {
+    const chip = document.createElement("i");
+    chip.className = "acct-login-logo--" + key;
+    chip.title = LOGIN_PROVIDERS[key].name;
+    return chip;
+  }));
+  $("[data-acct-ov-logins-n]").textContent = String(logins.length);
 }
 
 // アカウントの安全度: やることの一覧（済んでいるものは ✓、まだのものは「#security」などへのリンク）
@@ -1367,27 +1416,32 @@ function renderSafety(user, account) {
   const box = $("[data-acct-safety]");
   box.dataset.state = left ? "todo" : "done";
   $("[data-acct-safety-ring]").style.setProperty("--p", String(Math.round((done / items.length) * 100)));
-  $("[data-acct-safety-count]").textContent = `${done}/${items.length}`;
+  $("[data-acct-safety-arc]").setAttribute("stroke-dasharray", `${Math.round((done / items.length) * 327)} 327`);
+  $("[data-acct-safety-count]").textContent = left ? `${done}/${items.length}` : t("良好");
   $("[data-acct-safety-bar]").style.width = `${Math.round((done / items.length) * 100)}%`;
   $("[data-acct-safety-sub]").textContent = left ? t("あと {n} つで完了です", { n: left }) : t("すべて設定済みです");
   const list = $("[data-acct-safety-list]");
   list.replaceChildren(...items.map((i) => {
     const li = document.createElement("li");
-    li.className = i.done ? "is-done" : "is-todo";
-    const mark = document.createElement("span");
-    mark.className = "acct-todo-mark";
+    li.className = i.done ? "ok" : "";
+    const mark = document.createElement("i");
     mark.setAttribute("aria-hidden", "true");
-    mark.textContent = i.done ? "✓" : "!";
-    const text = i.done ? document.createElement("span") : document.createElement("a");
-    if (!i.done) text.href = i.href;
-    text.className = "acct-todo-text";
+    mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 12.5 4.2 4.2L18.5 7.5"/></svg>';
+    const text = document.createElement("span");
     text.textContent = i.label;
     li.append(mark, text);
-    if (!i.done && i.tag) {
-      const tag = document.createElement("span");
-      tag.className = "acct-todo-tag";
-      tag.textContent = i.tag;
-      li.appendChild(tag);
+    if (!i.done) {
+      if (i.tag) {
+        const tag = document.createElement("em");
+        tag.className = "tl-tag";
+        tag.textContent = i.tag;
+        text.append(" ", tag);
+      }
+      const go = document.createElement("a");
+      go.className = "lnk";
+      go.href = i.href;
+      go.textContent = t("設定する");
+      li.appendChild(go);
     }
     return li;
   }));
@@ -1494,6 +1548,19 @@ function renderSettings() {
     I18N.LANGS.forEach((l) => select.appendChild(new Option(l.name, l.code)));
   }
   select.value = I18N.stored() || "ja";
+  const seg = $("[data-acct-lang-seg]");
+  seg.replaceChildren(...I18N.LANGS.map((l) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = l.name;
+    b.className = l.code === select.value ? "on" : "";
+    b.addEventListener("click", () => {
+      if (b.classList.contains("on")) return;
+      select.value = l.code;
+      select.dispatchEvent(new Event("change"));
+    });
+    return b;
+  }));
   const regionSelect = $("[data-acct-region-set]");
   fillRegionSelect(regionSelect, false, "");
   regionSelect.value = regionOf(current.account) || localRegion() || "";
@@ -1637,6 +1704,7 @@ function renderServices(user, account) {
     if (at) at.textContent = since ? t("{date} に接続", { date: formatDate(since) }) : "";
   });
   $("[data-acct-no-services]").hidden = count > 0;
+  $("[data-acct-connected-title]").hidden = count === 0;
   if (isConnected(account, "yfilter")) renderConsole(user);
   if (isConnected(account, "malu")) renderMalu(user, account);
   if (isConnected(account, "nagi")) renderNagi(user);
