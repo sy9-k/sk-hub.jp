@@ -80,7 +80,7 @@
   // ヘッダーのアカウントのメニュー。ログイン中かどうかで中身を変える（profile があると、名前とアイコンを一覧の上に出す）
   function accountMenu() {
     return accountHint ? {
-      title: t("SK Hub Systems アカウント"),
+      title: t("SK Hub アカウント"),
       profile: accountHint,
       appearance: true,
       items: [
@@ -94,11 +94,11 @@
         [t("ログアウト"), lp("/account/?signout=1")]
       ]
     } : {
-      title: t("SK Hub Systems アカウント"),
+      title: t("SK Hub アカウント"),
       appearance: true,
       items: [
         [t("ログイン・アカウントを作成"), lp("/account/")],
-        [t("SK Hub Systems アカウントとは"), lp("https://support.sk-hub.jp/?a=account-about")],
+        [t("SK Hub アカウントとは"), lp("https://support.sk-hub.jp/?a=account-about")],
         [t("SK+ について"), lp("/plus/")],
         [t("早期アクセス（招待制）"), lp("/waiting/")],
         [t("Y-FILTER. 管理コンソール"), "/y-filter/"]
