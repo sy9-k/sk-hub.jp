@@ -8,7 +8,7 @@
   <script src="/assets/i18n.js"></script>
   <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
   <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
-  <title>SK Hub Systems アカウント | SK</title>
+  <title>SK Hub アカウント | SK</title>
   <meta name="description" content="SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。">
   <meta name="theme-color" content="#ffffff" data-theme-color>
   <link rel="canonical" href="https://sk-hub.jp/account/">
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SK">
   <meta property="og:locale" content="ja_JP">
-  <meta property="og:title" content="SK Hub Systems アカウント | SK">
+  <meta property="og:title" content="SK Hub アカウント | SK">
   <meta property="og:description" content="SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。">
   <meta property="og:url" content="https://sk-hub.jp/account/">
   <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
@@ -64,7 +64,7 @@
       <!-- ログイン後だけ出す、ページの上の帯（タイトル・検索・ログアウト） -->
       <div class="acct-localnav" data-acct-localnav hidden>
         <div class="wrap">
-          <span class="acct-localnav-title">SK Hub Systems アカウント</span>
+          <span class="acct-localnav-title">SK Hub アカウント</span>
           <div class="acct-search" data-acct-search-box>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
             <input type="search" data-acct-search placeholder="アカウントの項目を検索" aria-label="アカウントの項目を検索" autocomplete="off">
@@ -142,7 +142,7 @@
         <div class="acct-center acct-center--wide" data-acct-view="register" hidden>
           <div class="acct-user" data-acct-user></div>
           <h1 class="acct-center-title" data-acct-register-title>アカウントを作成</h1>
-          <p class="acct-center-lead" data-acct-register-lead>このアカウントで SK Hub Systems アカウントを作成します。内容を確認して、同意してください。</p>
+          <p class="acct-center-lead" data-acct-register-lead>このアカウントで SK Hub アカウントを作成します。内容を確認して、同意してください。</p>
           <div class="acct-data">
             <div>
               <h3>保存する情報</h3>
@@ -191,7 +191,7 @@
         <div class="acct-center" data-acct-view="unavailable" hidden>
           <div class="acct-user" data-acct-user-unavailable></div>
           <h1 class="acct-center-title">この地域では、まだ使えません</h1>
-          <p class="acct-center-lead" data-acct-unavailable-lead>いまは、この地域で SK Hub Systems アカウントを使えません。提供する地域は、これから広げていく予定です。</p>
+          <p class="acct-center-lead" data-acct-unavailable-lead>いまは、この地域で SK Hub アカウントを使えません。提供する地域は、これから広げていく予定です。</p>
           <p class="acct-center-lead">地域を間違えて選んだときは、お問い合わせからお知らせください。</p>
           <div class="acct-center-actions">
             <button class="acct-pill acct-pill--primary" type="button" data-acct-signout>ログアウト</button>
@@ -243,7 +243,7 @@
               <div class="acct-idcard" aria-hidden="true">
                 <svg class="idhex" viewBox="0 0 200 200" fill="none" stroke="#3a9fe0" stroke-width="1"><path d="M100 10l78 45v90l-78 45-78-45V55z"/><path d="M100 40l52 30v60l-52 30-52-30V70z"/><path d="M100 70l26 15v30l-26 15-26-15V85z"/></svg>
                 <img src="/assets/logo.svg" alt="" width="30" height="30">
-                <b>SK Hub Systems</b><span class="idk">ACCOUNT</span>
+                <b>SK Hub</b><span class="idk">ACCOUNT</span>
                 <div class="idf"><div><small>名前</small><em data-acct-card-name>-</em></div><div><small>メール</small><em data-acct-card-email>-</em></div></div>
               </div>
             </div>
@@ -266,7 +266,7 @@
             <!-- 概要: ほかの項目の状態をまとめて見る（account-page.js が中身を入れる） -->
             <section class="acct-section" data-acct-section="overview" aria-labelledby="acct-h-overview">
               <h2 class="acct-section-title acct-ov-title">概要</h2>
-              <p class="acct-section-lead">SK Hub Systems アカウントの状態を、ここでまとめて確認できます。</p>
+              <p class="acct-section-lead">SK Hub アカウントの状態を、ここでまとめて確認できます。</p>
               <!-- アカウントの安全度（account-page.js の renderSafety が、やることの一覧を入れる） -->
               <div class="acct-safety" data-acct-safety data-state="done">
                 <div class="acct-safety-ring" data-acct-safety-ring style="--p:0"><span data-acct-safety-count>-</span></div>
@@ -632,7 +632,7 @@
           </div>
         </div>
 
-        <noscript><div class="acct-center">SK Hub Systems アカウントを使うには、JavaScript を有効にしてください。</div></noscript>
+        <noscript><div class="acct-center">SK Hub アカウントを使うには、JavaScript を有効にしてください。</div></noscript>
       </div>
     </section>
 
