@@ -79,7 +79,7 @@ NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom
 BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
-    "hub-account.html", "updates.html", "waiting.html", "develop.html", "develop-docs.html",
+    "hub-account.html", "updates.html", "waiting.html", "privacy.html", "develop.html", "develop-docs.html",
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
@@ -328,6 +328,28 @@ def privacy_body():
 """
 
 
+def privacy_body_brand():
+    """新しい見た目（モックと同じ作り）。本文は privacy_body と同じテキストから作る。"""
+    docs = REPO / "policies" / "docs"
+    def sec(text, lang, anchor, sid):
+        h = policy_html(text, lang, anchor)
+        h = re.sub(r'<h2 class="doc-title">', "<h2>", h)
+        h = re.sub(r'<p class="(?:meta|sub)">', "<p>", h)
+        return f'<section class="bp-sec" id="{sid}" lang="{lang}"><div class="bp-wrap"><div class="bp-prose">{h}</div></div></section>'
+    ja = sec((docs / "sk-privacy.txt").read_text(encoding="utf-8"), "ja", "google-user-data", "ja")
+    en = sec((docs / "sk-privacy.en.txt").read_text(encoding="utf-8"), "en", "google-user-data-en", "en")
+    return (
+        '<section class="bp-info-head"><div class="bp-wrap"><h1>SK プライバシーポリシー</h1><div class="bp-banner"><div class="pic sym"><img src="/assets/logo.svg" alt=""></div><div class="txt">'
+        '<p>SK のサービス（サイト・MALU・Nagi・SK\'s Toolbox・Y-FILTER.・SK Hub Systems アカウント）での情報の取り扱いです。Google アカウントでログインしたときの情報は、<a href="#google-user-data">第四条の三</a>にあります。</p>'
+        '<p lang="en">How SK handles information in its services. For data received when you sign in with a Google Account, see <a href="#google-user-data-en">Article 4-3</a>. <a href="#en">Read in English</a></p>'
+        '</div></div></div></section>'
+        '<div class="bp-wrap bp-info" style="grid-template-columns:1fr;max-width:860px"><div class="bp-main">'
+        + ja + en +
+        '<section class="bp-sec"><div class="bp-wrap"><div class="bp-prose"><p>ほかの言語（参考訳） / Other languages: <a href="/policies/docs/sk-privacy.zh-CN.txt">简体中文</a> · <a href="/policies/docs/sk-privacy.zh-TW.txt">繁體中文</a> · <a href="/policies/docs/sk-privacy.ko.txt">한국어</a> · <a href="/policies/">利用規約・プライバシーポリシーの一覧</a></p></div></div></section>'
+        '</div></div>\n'
+    )
+
+
 def write(path, text):
     # 改行は LF で書く（Path.write_text の newline= は Python 3.10 からなので、3.9 でも動くように open で）
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -434,7 +456,7 @@ sitemap = []
 checked = []
 
 for src, dst, title, desc, no_redirect, indexable in pages:
-    body = privacy_body() if src == "privacy.html" else (PAGES / PAGE_BODY.get(src, src)).read_text(encoding="utf-8")
+    body = (privacy_body_brand() if src in BRAND_PAGES else privacy_body()) if src == "privacy.html" else (PAGES / PAGE_BODY.get(src, src)).read_text(encoding="utf-8")
     text = assemble(body, dst, title, desc, no_redirect, indexable, src)
     out = REPO / dst
     out.parent.mkdir(parents=True, exist_ok=True)
