@@ -69,6 +69,46 @@ NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
 NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
 
+# ---- SK's Brand（作り直し）----------------------------------------------------------------
+# このページたちは、新しい見た目（assets/brand/）で出す。ヘッダーはそのまま、フッターは作り直したものに入れ替える。
+#   ・ページの中身（_build/pages/*.html）は、新しい見た目の main の中身。main のクラスは BRAND_MAIN_CLASS
+#   ・ライトだけ（ダーク・テーマカラーは使わない。assets/brand/lock.js）
+#   ・元のページが読んでいた CSS・JS は読まない（BRAND_EXTRA に書いたものだけ読む）
+BRAND_PAGES = {
+    "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
+    "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
+    "hub-account.html", "updates.html", "waiting.html",
+}
+BRAND_MAIN_CLASS = "bp"
+BRAND_EXTRA = {
+    "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
+}
+BRAND_HEAD = (
+    '  <script src="/assets/brand/lock.js"></script>\n'
+    '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>\n'
+    '  <link rel="stylesheet" href="/assets/brand/brand.css">\n'
+)
+BRAND_TAIL_SCRIPT = '  <script src="/assets/brand/pages.js" defer></script>\n'
+BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
+      </div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
+"""
+
 # ログイン画面（account.html）の CSP。インラインのスクリプトを変えたら、sha256 も変える
 ACCOUNT_CSP = r'''  <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
        0F8 のログインの画面は search3958.github.io（SDK）から読み、ポップアップで開く。api.sk-hub.jp・Firebase・Google の通信先を含む。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理 -->
@@ -339,12 +379,20 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
     if dst.startswith("login/"):
         # このページ自身がアカウントのページ（assets/i18n.js の path が、/account/ をこのページに向ける）
         h = h.replace('<html lang="ja">', '<html lang="ja" data-account-home="/login/">', 1)
-    if src in EXTRA:
+    brand = src in BRAND_PAGES
+    if brand:
+        # 元のページの CSS・JS・body のクラスは使わない。新しい見た目（assets/brand/）だけ
+        h = h.replace("</head>\n", BRAND_HEAD + BRAND_EXTRA.get(src, "") + "</head>\n", 1)
+        h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
+    elif src in EXTRA:
         extra_head, body_class = EXTRA[src]
         h = h.replace("</head>\n", extra_head + "</head>\n", 1)
         if body_class:
             h = h.replace("<body>", f'<body class="{body_class}">', 1)
     t = tail
+    if brand:
+        t = re.sub(r'  <footer class="site-footer">[\s\S]*?</footer>\n', lambda m_: BRAND_FOOTER, t, count=1)
+        t = t.replace('  <script src="/assets/site.js" defer></script>\n', '  <script src="/assets/site.js" defer></script>\n' + BRAND_TAIL_SCRIPT, 1)
     if no_redirect:
         # ブロック中・同意撤回中の人も読めるように、リダイレクトしないモードで読み込む
         t = t.replace('/frameworks/check.js"', '/frameworks/check.js?check=none"')
@@ -358,7 +406,8 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
         # ヘッダー・フッター・メニューは英語で出す（本文のドキュメントは日本語のまま。data-i18n-skip）
         h = h.replace('<html lang="ja">', '<html lang="ja" data-i18n-langs="en">', 1)
         h = re.sub(r'(<a class="hd-logo"[\s\S]*?</a>\n)[\s\S]*?(<button class="hd-menu-btn")', lambda m: m.group(1).replace('href="/"', 'href="/develop/"', 1).replace('aria-label="ホーム"', 'aria-label="SK Hub Develop ホーム"', 1) + DEV_NAV + m.group(2), h, count=1)
-    return h + '  <main id="main">\n' + body + "  </main>\n" + t
+    main_open = f'  <main id="main" class="{BRAND_MAIN_CLASS}">\n' if brand else '  <main id="main">\n'
+    return h + main_open + body + "  </main>\n" + t
 
 
 translators = {code: Translator(code, load_table(I18N / f"{code}.json")) for code, *_ in LANGS if code != "ja"}
