@@ -1,0 +1,65 @@
+/* SK Hub Support の新しい見た目（SK's Brand）。support.css のあとに読み、色・形だけを上書きする（中身の仕組みは変えない）
+   白地・SK Navy・Sky・細い文字・ピルのボタン・影とグラデーションなし。ライトだけ（/assets/brand/lock.js） */
+body.sp-brand {
+  --ink: #051766; --bg: #fff; --surface: #fff; --line: #d5deee; --line-strong: #051766; --muted: #52618f; --link: #1d6fb8;
+  --accent: #051766; --accent-ink: #fff; --accent-line: #051766; --green-soft: #e1eff9; --tint-blue: #e1eff9; --tint-amber: #fff6e0;
+  --shadow: none; --mark: #e1eff9;
+  --card: #f3f7fb; --wash: #e1eff9;
+  font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; font-weight: 300; color: var(--ink); background: #fff;
+}
+.sp-brand .btn { border-radius: 999px; box-shadow: none; font-weight: 400; }
+.sp-brand .btn:hover { transform: none; opacity: .85; }
+.sp-brand .btn-primary, .sp-brand .btn-ink { background: #051766; color: #fff; box-shadow: none; }
+.sp-brand .btn-tonal { background: #fff; color: #051766; box-shadow: inset 0 0 0 1px #051766; }
+
+/* ヒーロー */
+.sp-brand .sp-hero { background: #e1eff9 url(/assets/brand/img/bg-pale.webp) center / cover no-repeat; border-bottom: 0; text-align: left; padding: 88px 0 72px; }
+.sp-brand .sp-hero-kicker { display: none; }
+.sp-brand .sp-hero h1 { font-weight: 300; font-size: clamp(34px, 4.6vw, 60px); letter-spacing: 0; line-height: 1.3; margin-top: 0; }
+.sp-brand .sp-hero-lead { margin: 20px 0 0; max-width: 640px; color: #051766; font-size: clamp(16px, 1.5vw, 19px); }
+.sp-brand .sp-search { margin: 32px 0 0; max-width: 760px; height: 64px; box-shadow: inset 0 0 0 1px #d5deee; background: #fff; }
+.sp-brand .sp-search:focus-within { box-shadow: inset 0 0 0 2px #051766; }
+.sp-brand .sp-topics { margin: 28px 0 0; max-width: none; }
+.sp-brand .sp-topic { border-radius: 20px; background: #fff; box-shadow: none; padding: 16px 18px; transition: background .2s; }
+.sp-brand .sp-topic:hover { transform: none; box-shadow: none; background: #f3f7fb; }
+.sp-brand .sp-topic[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px #051766; }
+.sp-brand .sp-topic strong { font-weight: 400; }
+.sp-brand .sp-topic small { color: #52618f; font-weight: 300; }
+.sp-brand .sp-topic .sp-topic-dot { background: #3a9fe0 !important; width: 8px; height: 8px; }
+
+/* 一覧 */
+.sp-brand .help-tabs { overflow: visible; align-self: stretch; padding: 0; gap: 28px; background: none; box-shadow: none; border-bottom: 1px solid #d5deee; border-radius: 0; display: flex; }
+.sp-brand .help-tabs button { height: 48px; padding: 0 2px; border-radius: 0; font-weight: 400; color: #52618f; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; }
+.sp-brand .help-tabs button[aria-selected="true"] { background: none; color: #051766; border-bottom-color: #051766; }
+.sp-brand .help-cats button { font-weight: 400; background: #fff; box-shadow: inset 0 0 0 1px #d5deee; color: #051766; }
+.sp-brand .help-cats button:hover { background: #f3f7fb; }
+.sp-brand .help-cats button[aria-pressed="true"] { background: #051766; color: #fff; box-shadow: none; }
+.sp-brand .help-list { display: block; }
+.sp-brand .help-card, .sp-brand .help-card--news, .sp-brand .help-card--important {
+  display: block; padding: 28px 0; border: 0; border-bottom: 1px solid #d5deee; border-radius: 0; background: none; box-shadow: none; transform: none;
+}
+.sp-brand .help-card:hover { transform: none; box-shadow: none; border-color: #d5deee; }
+.sp-brand .help-card:hover h2 { color: #1d6fb8; }
+.sp-brand .help-card h2 { font-size: clamp(18px, 1.8vw, 22px); font-weight: 400; margin-top: 10px; }
+.sp-brand .help-card p { color: #52618f; font-weight: 300; }
+.sp-brand .help-type, .sp-brand .news-tag, .sp-brand .update-cat { border-radius: 999px; background: none !important; color: #051766 !important; box-shadow: inset 0 0 0 1px #051766; font-weight: 400; }
+.sp-brand .news-tag { background: #051766 !important; color: #fff !important; }
+
+/* 記事 */
+.sp-brand .help-article > h1 { font-weight: 300; letter-spacing: 0; }
+.sp-brand .help-body { font-weight: 300; }
+.sp-brand .help-body h3 { font-weight: 400; }
+.sp-brand .help-related li a { font-weight: 300; }
+
+/* 解決しないとき */
+.sp-brand .sp-section-title { font-weight: 300; letter-spacing: 0; }
+.sp-brand .sp-more-card, .sp-brand .sp-more-card--contact { background: #f3f7fb; box-shadow: none; border-radius: 20px; }
+.sp-brand a.sp-more-card:hover { transform: none; box-shadow: none; background: #e1eff9; }
+.sp-brand .sp-more-card strong { font-weight: 400; }
+.sp-brand .sp-more-ico, .sp-brand .sp-more-ico--green, .sp-brand .sp-more-ico--ink { background: #fff; color: #051766; }
+.sp-brand .id-box code { background: #fff; box-shadow: inset 0 0 0 1px #d5deee; }
+
+/* お問い合わせ */
+.sp-brand .contact-form, .sp-brand .contact-done, .sp-brand .contact-side > * { box-shadow: none; }
+.sp-brand .card, .sp-brand .contact-form, .sp-brand .contact-done { border-radius: 20px; }
+.sp-brand input[type="text"], .sp-brand input[type="email"], .sp-brand textarea, .sp-brand select { border-radius: 14px; }
