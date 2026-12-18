@@ -98,3 +98,51 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-center[data-acct-view="signed-out"] .acct-signins { width: 100%; max-width: none; }
 .brand-shell .acct-center[data-acct-view="signed-out"] .acct-google { width: 100%; max-width: none; }
 .brand-shell .acct:has(.acct-center[data-acct-view="signed-out"]:not([hidden])) .acct-login-band { box-sizing: border-box; }
+
+/* ---- 各項目の中身（個人情報・セキュリティ・サービス・プラン・設定・プライバシー）---- */
+.brand-shell .acct-section-lead { margin: 12px 0 32px; font-size: 14px; line-height: 1.9; max-width: 640px; }
+.brand-shell .acct-subtitle { margin: 40px 0 16px; font-size: 18px; font-weight: 400; letter-spacing: 0; }
+.brand-shell .acct-tiles { gap: 16px; margin-bottom: 8px; }
+.brand-shell .acct-tile { padding: 24px 26px; gap: 6px; color: #051766; }
+.brand-shell .acct-tile-title { font-size: 13px; color: #52618f; font-weight: 400; }
+.brand-shell .acct-tile-value { font-size: 17px; font-weight: 400; color: #051766; line-height: 1.6; }
+.brand-shell .acct-tile-note { font-size: 12px; color: #52618f; }
+.brand-shell .acct-tile-mark { color: #3a9fe0; }
+.brand-shell .acct-tile.is-static { background: #f3f7fb; border-color: #f3f7fb !important; }
+.brand-shell .acct-tile--app { background: #fff; }
+.brand-shell .acct-tile--app .acct-tile-title { font-size: 17px; color: #051766; font-weight: 400; }
+.brand-shell .acct-tile--danger { background: #fff; border-color: #d5deee !important; }
+.brand-shell .acct-tile--danger .acct-tile-title, .brand-shell .acct-tile--danger .acct-tile-value { color: #b3261e; }
+.brand-shell .acct-tile code { font-size: 12px; background: #fff; border-radius: 8px; padding: 2px 8px; overflow-wrap: anywhere; }
+.brand-shell .acct-pill { border-radius: 999px; background: #fff; color: #051766; box-shadow: inset 0 0 0 1px #d5deee; border: 0; font-weight: 400; }
+.brand-shell .acct-pill:hover { box-shadow: inset 0 0 0 1px #051766; background: #fff; }
+.brand-shell .acct-pill--primary { background: #051766; color: #fff; box-shadow: none; }
+.brand-shell .acct-pill--primary:hover { background: #0c2a8f; box-shadow: none; }
+.brand-shell .acct-select, .brand-shell .acct-section select, .brand-shell .acct-section input[type="text"], .brand-shell .acct-dialog input[type="text"] { border-radius: 14px; border: 1px solid #d5deee; background: #fff; color: #051766; box-shadow: none; }
+.brand-shell .acct-section :focus-visible, .brand-shell .acct-dialog :focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
+
+/* ログインの方法 */
+.brand-shell .acct-logins { display: grid; gap: 0; border-top: 1px solid #d5deee; margin-bottom: 32px; }
+.brand-shell .acct-login-row { display: flex; align-items: center; gap: 16px; padding: 18px 4px; border-bottom: 1px solid #d5deee; background: none; box-shadow: none; border-radius: 0; }
+.brand-shell .acct-login-logo { width: 40px; height: 40px; border-radius: 12px; background: #f3f7fb; display: grid; place-items: center; }
+.brand-shell .acct-login-text { color: #051766; }
+.brand-shell .acct-login-btn { border-radius: 999px; box-shadow: inset 0 0 0 1px #d5deee; background: #fff; color: #051766; border: 0; font-weight: 400; }
+
+/* プラン */
+.brand-shell .acct-plan { border-radius: 24px; box-shadow: none; }
+.brand-shell .acct-plan--plus { background: #051766; color: #fff; }
+.brand-shell .acct-plan--plus .acct-plan-name, .brand-shell .acct-plan--plus .acct-plan-note { color: #fff; }
+.brand-shell .acct-plan--plus .acct-plan-link { color: #c3e1f5; }
+.brand-shell .acct-plan--teacher { background: #fff; border: 1px solid #d5deee; color: #051766; }
+.brand-shell .acct-plan-badge { background: #e1eff9; color: #051766; border-radius: 999px; box-shadow: none; font-weight: 400; }
+.brand-shell .acct-plan--plus .acct-plan-badge { background: rgba(255,255,255,.14); color: #fff; }
+
+/* お知らせ・空の表示 */
+.brand-shell .acct-notice-list { gap: 0; border-top: 1px solid #d5deee; }
+.brand-shell .acct-notice-list > * { border-bottom: 1px solid #d5deee; border-radius: 0; background: none; box-shadow: none; }
+.brand-shell .acct-notice-empty, .brand-shell .acct-empty { background: #f3f7fb; border-radius: 20px; color: #52618f; padding: 28px; text-align: center; }
+
+/* ダイアログ（名前とアイコン・削除の確認など） */
+.brand-shell .acct-dialog, .brand-shell dialog.acct-dialog { border: 0; border-radius: 28px; box-shadow: none; background: #fff; color: #051766; }
+.brand-shell dialog.acct-dialog::backdrop { background: rgba(5,23,102,.45); }
+@media (max-width: 960px) { .brand-shell .acct-tile { padding: 20px; } }
