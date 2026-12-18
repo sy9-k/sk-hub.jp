@@ -153,3 +153,11 @@ body.sp-brand {
 .sp select,.sp textarea,.sp input[type=email]{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:16px;padding:16px 20px;background:#fff;color:var(--ink);box-sizing:border-box}
 .sp select:focus,.sp textarea:focus,.sp input:focus{outline:0;border-color:var(--ink)}
 .sp .acct-h{font-weight:400;font-size:17px}
+
+/* フッターを端まで広げる（body が縦並びの flex なので、幅を指定する） */
+.sp-brand .bx { width: 100%; align-self: stretch; }
+/* 左メニューの小さな記事の一覧: 縦線をアイコンの真ん中にそろえる */
+.sp .sp-side .sub { margin: 2px 0 8px 23px; }
+.sp .sp-side .sub a { padding: 8px 12px 8px 22px; }
+.sp .sp-side .it .ic { width: 22px; height: 22px; }
+.sp .ic.mi svg { width: 62%; height: 62%; }
