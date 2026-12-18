@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="utf-8">
   <script src="/assets/coming-soon.js"></script>
@@ -28,9 +28,11 @@
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="/sk-hub-systems/hub.js" defer></script>
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
 </head>
-<body class="hx-page">
+<body>
   <a class="skip" href="#main">本文へ移動</a>
   <header class="site-header">
     <a class="hd-logo" href="/" aria-label="ホーム">
@@ -48,268 +50,34 @@
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
-  <main id="main">
-    <!-- SK Hub Systems アカウントの紹介ページ（ログインや設定は /account/）。スタイルは SK Hub Systems のページと同じ hx-、このページだけのものは ha-。動きは /sk-hub-systems/hub.js -->
-    <nav class="hx-localnav" aria-label="SK Hub Systems アカウント">
-      <div class="wrap">
-        <a class="hx-localnav-title" href="#top">SK Hub Systems アカウント</a>
-        <div class="hx-localnav-links">
-          <a href="#services">サービス</a><a href="#sync">同期</a><a href="#privacy">プライバシー</a><a href="#control">データの管理</a>
-        </div>
-        <a class="hx-pill hx-pill--sm" href="/account/">ログイン</a>
-      </div>
-    </nav>
-
-    <!-- はじめ（明るい） -->
-    <section class="ha-hero" id="top">
-      <div class="wrap">
-        <div class="ha-hero-text">
-          <p class="hx-kicker">SK Hub Systems アカウント</p>
-          <h1 class="hx-display ha-display">ひとつのアカウントで、<br>ぜんぶつながる。</h1>
-          <p class="hx-sub">管理コンソールも、MALU も、Nagi も、SK's Toolbox も。いつもの Google・GitHub・LINE・Kakao のアカウントでログインするだけ。パスワードを新しく作る必要はありません。</p>
-          <div class="hx-cta">
-            <a class="hx-pill" href="/account/?signup=1">アカウントを作成</a>
-            <a class="hx-link" href="/account/">ログイン</a>
-          </div>
-        </div>
-
-        <div class="ha-scene" aria-hidden="true">
-          <div class="ha-card">
-            <span class="ha-avatar">S</span>
-            <strong>あなたの名前</strong>
-            <small>SK Hub Systems アカウント</small>
-            <ul class="ha-card-list">
-              <li><img src="/dictionary/ico/icon-192.png" alt=""><span>MALU</span><em>接続中</em></li>
-              <li><img src="/nagi/ico/icon-192.png" alt=""><span>Nagi</span><em>接続中</em></li>
-              <li><img class="yf-tile" src="/y-filter/shared/icon.svg" alt=""><span>Y-FILTER. 管理コンソール</span><em>接続中</em></li>
-            </ul>
-          </div>
-          <span class="ha-float ha-float--1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>同期しました</span>
-          <span class="ha-float ha-float--2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>パスワードなし</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- パスワード -->
-    <section class="hx-section hx-dark ha-key">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <div class="hx-lock ha-key-ico" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="22" cy="32" r="11"/><path d="M33 32h22M47 32v8M53 32v6"/></svg></div>
-          <p class="hx-eyebrow">ログイン</p>
-          <h2 class="hx-title hx-title--xl">パスワードは、<br>増やさない。</h2>
-          <p class="hx-lead">ログインは Google か GitHub のアカウントで。SK がパスワードを発行・保存することはありません。2 段階認証などの安全の設定も、それぞれのアカウントのものがそのまま守ってくれます。1 つのアカウントに両方をつないでおくこともできます。</p>
-        </header>
-      </div>
-    </section>
-
-    <!-- 使えるサービス -->
-    <section class="hx-section" id="services">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">サービス</p>
-          <h2 class="hx-title">使うサービスに、<br>そのまま入れる。</h2>
-          <p class="hx-lead">サービスは、最初に使うときに接続するかを確認します。接続は、いつでもアカウントのページから解除できます。</p>
-        </header>
-        <div class="ha-services">
-          <a class="ha-service" href="/y-filter/" data-reveal>
-            <img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="64" height="64">
-            <h3>Y-FILTER. 管理コンソール</h3>
-            <p>Y-FILTER. を入れた端末の設定を、まとめて管理できます。</p>
-            <span class="hx-link">開く</span>
-          </a>
-          <a class="ha-service" href="/products/malu/" data-reveal>
-            <img src="/dictionary/ico/icon-192.png" alt="" width="64" height="64">
-            <h3>MALU</h3>
-            <p>単語帳と、検索履歴の端末のあいだの同期が使えます。</p>
-            <span class="hx-link">詳しく見る</span>
-          </a>
-          <a class="ha-service" href="/products/nagi/" data-reveal>
-            <img src="/nagi/ico/icon-192.png" alt="" width="64" height="64">
-            <h3>Nagi</h3>
-            <p>集中の記録と 1 日の目標を、端末のあいだで同期できます。</p>
-            <span class="hx-link">詳しく見る</span>
-          </a>
-          <a class="ha-service" href="/sk-hub-systems/#toolbox" data-reveal>
-            <img src="/toolbox/icon-192.png" alt="" width="64" height="64">
-            <h3>SK's Toolbox</h3>
-            <p>Todo・Memo・Countdown などを、端末で暗号化してから同期できます（任意）。</p>
-            <span class="hx-link">詳しく見る</span>
-          </a>
-          <div class="ha-service ha-service--soon" data-reveal>
-            <span class="ha-service-plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
-            <h3>これからのサービス</h3>
-            <p>新しいサービスも、このアカウントで使えるようになります。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 同期 -->
-    <section class="hx-section hx-soft" id="sync">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">同期</p>
-          <h2 class="hx-title">どの端末でも、<br>いつもの自分。</h2>
-          <p class="hx-lead">表示言語とアプリの設定は、このアカウントでログインしている端末のあいだで、自動でそろいます。</p>
-        </header>
-        <div class="ha-sync" data-reveal>
-          <div class="ha-sync-devices" aria-hidden="true">
-            <div class="ha-screen ha-screen--laptop">
-              <div class="ha-setting"><span>表示言語</span><b>日本語</b></div>
-              <div class="ha-setting"><span>テーマ</span><i class="ha-toggle"></i></div>
-              <div class="ha-setting"><span>既定の辞書</span><b>国語</b></div>
-            </div>
-            <span class="ha-sync-beam"><i></i><i></i><i></i></span>
-            <div class="ha-screen ha-screen--phone">
-              <div class="ha-setting"><span>表示言語</span><b>日本語</b></div>
-              <div class="ha-setting"><span>テーマ</span><i class="ha-toggle"></i></div>
-              <div class="ha-setting"><span>既定の辞書</span><b>国語</b></div>
-            </div>
-          </div>
-          <ul class="ha-sync-list">
-            <li><strong>表示言語</strong><p>サイト・MALU・SK's Lab の言語。ひとつの端末で変えると、ほかの端末にも反映されます。</p></li>
-            <li><strong>アプリの設定</strong><p>MALU（既定の辞書・結果の開き方・テーマ）と QR Drop（テーマ・転送や履歴の設定）。</p></li>
-            <li><strong>サービスの記録</strong><p>MALU の単語帳と検索履歴、Nagi の集中の記録と目標は、サービスを接続したときだけ同期します。SK's Toolbox のデータは、Toolbox の設定で同期を始めたときだけ、端末で暗号化してから同期します。</p></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- プロフィールとお知らせ -->
-    <section class="hx-section">
-      <div class="wrap">
-        <div class="hx-bento ha-bento">
-          <article class="hx-tile ha-tile-profile" data-reveal>
-            <p class="hx-tile-kicker">プロフィール</p>
-            <h3>名前とアイコンは、<br>自分で決める。</h3>
-            <p>SK のサービスやサイトのヘッダーに出る名前とアイコンを選べます。Google や GitHub のアカウントの名前や写真は変わりません。</p>
-            <div class="ha-avatars" aria-hidden="true">
-              <span class="ha-avatar ha-avatar--sm" style="--c:#2563eb">A</span>
-              <span class="ha-avatar ha-avatar--sm is-on" style="--c:#db2777">ゆ</span>
-              <span class="ha-avatar ha-avatar--sm" style="--c:#16a34a">R</span>
-            </div>
-          </article>
-          <article class="hx-tile hx-tile--wide ha-tile-inbox" data-reveal>
-            <div class="hx-tile-text">
-              <p class="hx-tile-kicker">お知らせ</p>
-              <h3>SK からの返事は、<br>アカウントに届く。</h3>
-              <p>お問い合わせへの返事や、サポートのお知らせを、アカウントのページで読めます。メールアドレスを別に伝える必要はありません。</p>
-            </div>
-            <div class="ha-inbox" aria-hidden="true">
-              <div class="ha-inbox-item is-new"><span class="ha-avatar ha-avatar--xs" style="--c:#0d1014"><img src="/assets/logo.svg" alt=""></span><div><strong>お問い合わせへの返事</strong><small>ご連絡ありがとうございます。</small></div><i></i></div>
-              <div class="ha-inbox-item"><span class="ha-avatar ha-avatar--xs" style="--c:#0f766e">N</span><div><strong>Nagi を公開しました</strong><small>サポートのお知らせ</small></div></div>
-              <div class="ha-inbox-item"><span class="ha-avatar ha-avatar--xs" style="--c:#5a5fe0">M</span><div><strong>MALU の同期について</strong><small>サポートのお知らせ</small></div></div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- プライバシー -->
-    <section class="hx-section" id="privacy">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">プライバシー</p>
-          <h2 class="hx-title hx-title--xl">保存するのは、<br>最小限。</h2>
-          <p class="hx-lead">アカウントに保存するのは、ログインと、あなたが使うサービスに必要なものだけです。</p>
-        </header>
-        <div class="hx-privacy">
-          <ul class="hx-never" data-reveal>
-            <li>Google・GitHub・LINE・Kakao のアカウントのパスワード</li>
-            <li>閲覧履歴・検索語</li>
-            <li>Gmail・Google ドライブ・GitHub のリポジトリなどの中身</li>
-          </ul>
-          <div class="hx-uses" data-reveal>
-            <h3>保存する情報</h3>
-            <ul>
-              <li>ログインに使うアカウント（Google・GitHub）の識別子・名前・メールアドレス・アイコン、LINE・Kakao の識別子・名前・アイコン、登録したパスキーの公開鍵（ログインに使います。LINE・Kakao からメールアドレスは受け取りません。指紋・顔などの情報は端末から出ません）</li>
-              <li>アカウントの作成日と、規約に同意した日</li>
-              <li>プロフィール（決めた場合の表示名とアイコン）と、端末のあいだで同期する設定（表示言語・アプリの設定）</li>
-              <li>SK からのお知らせ（お問い合わせへの返事など）</li>
-              <li>使ったブラウザのタイムゾーン（おおまかな地域）とサポートID（お問い合わせ・不正な利用への対応に使います）</li>
-              <li>使ったサービスのデータ（例: 管理コンソールの管理グループ）</li>
-            </ul>
-            <p>保護者の同意が必要な年齢は、住んでいる地域によって異なります。正確な内容は <a href="/policies/#sk-hub-account">SK Hub Systems アカウント規約</a> と <a href="/policies/privacy/">SK プライバシーポリシー</a> をご覧ください。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- データの管理（いつも暗い帯） -->
-    <section class="hx-section hx-dark" id="control">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">データの管理</p>
-          <h2 class="hx-title">あなたのデータは、<br>あなたのもの。</h2>
-          <p class="hx-lead">保存されている情報は、いつでも確認できて、いつでも消せます。</p>
-        </header>
-        <div class="ha-controls">
-          <div class="hx-role ha-control" data-reveal>
-            <span class="ha-control-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>
-            <h3>ダウンロード</h3>
-            <p>このアカウントについて保存されている情報を、ファイル（JSON）で受け取れます。</p>
-          </div>
-          <div class="hx-role ha-control" data-reveal>
-            <span class="ha-control-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6M10 6l1-1a4.2 4.2 0 0 1 6 6l-1 1M14 18l-1 1a4.2 4.2 0 0 1-6-6l1-1"/></svg></span>
-            <h3>接続を解除</h3>
-            <p>使わなくなったサービスは、いつでも接続を解除できます。</p>
-          </div>
-          <div class="hx-role ha-control" data-reveal>
-            <span class="ha-control-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg></span>
-            <h3>まとめて削除</h3>
-            <p>アカウントと、サービスのデータをまとめて削除できます。2 年以上ログインがないアカウントは、開発者が削除する場合があります。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- おわり -->
-    <section class="hx-section hx-end">
-      <div class="wrap" data-reveal>
-        <span class="ha-avatar ha-avatar--lg">S</span>
-        <h2 class="hx-title">さあ、<br>はじめよう。</h2>
-        <p class="hx-lead">Google・GitHub・LINE・Kakao のどれかを選んで、規約に同意するだけでアカウントを作成できます。</p>
-        <div class="hx-cta">
-          <a class="hx-pill" href="/account/?signup=1">アカウントを作成</a>
-          <a class="hx-link" href="/account/">ログイン</a>
-          <a class="hx-link" href="/policies/#sk-hub-account">SK Hub Systems アカウント規約</a>
-        </div>
-      </div>
-    </section>
+  <main id="main" class="bp">
+<section class="bp-hero hubp"><div class="bp-wrap"><div class="bp-hero-copy"><div class="bp-badges"><span class="bp-badge">SK Hub Systems アカウント</span></div><h1>ひとつのアカウントで、<br>ぜんぶつながる。</h1><p class="lead">管理コンソールも、MALU も、Nagi も、SK's Toolbox も。いつもの Google・GitHub・LINE・Kakao・パスキーでログインするだけ。Search3958 のアプリも、順次つながっていきます。</p><div class="bp-actions"><a class="bp-pill fill" href="/account/?signup=1">アカウントを作成</a><a class="bp-pill" href="/sk-hub-systems/">SK Hub Systems について</a></div></div><div class="bp-vis pv"><div class="bp-ui "><div class="pm-card login"><div class="hd"><span class="lg"><img src="/assets/apple-touch-icon.png" alt=""></span><b>ログイン</b></div><span class=""><i>G</i>Google で続ける</span><span class=""><i>G</i>GitHub で続ける</span><span class=""><i>L</i>LINE で続ける</span><span class=""><i>K</i>Kakao で続ける</span><span class="pk"><i>パ</i>パスキー で続ける</span><small>パスワードは、新しく作りません</small></div></div></div></div></section><section class="bp-navy"><div class="bp-wrap"><h2>パスワードは、<br>増やさない。</h2><p>ログインは Google・GitHub・LINE・Kakao のアカウントか、パスキーで。新しくパスワードを作る必要はなく、SK がこれらのパスワードを発行・保存することもありません。2 段階認証などの安全の設定も、それぞれのアカウントのものがそのまま守ってくれます。複数の方法を、1 つのアカウントにつないでおくこともできます。</p><ul class="bp-chips on-navy"><li>Google</li><li>GitHub</li><li>LINE</li><li>Kakao</li><li>パスキー</li><li>SK Hub ID</li></ul></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui "><div class="pm-card conn"><div class="top"><b>つながっているサービス</b></div><div class="r"><span class="ic"><img class="yf" src="/y-filter/shared/icon.svg" alt=""></span><b>Y-FILTER. 管理コンソール</b><em>接続中</em><b class="pmt on"></b></div><div class="r"><span class="ic"><img class="" src="/dictionary/ico/icon-192.png" alt=""></span><b>MALU</b><em>接続中</em><b class="pmt on"></b></div><div class="r"><span class="ic"><img class="" src="/nagi/ico/icon-192.png" alt=""></span><b>Nagi</b><em>接続中</em><b class="pmt on"></b></div><div class="r"><span class="ic"><img class="" src="/toolbox/icon-192.png" alt=""></span><b>SK's Toolbox</b><em>未接続</em><b class="pmt"></b></div></div></div><div class="bp-chaptext"><h2>使うサービスに、<br>そのまま入れる。</h2><p>サービスは、最初に使うときに接続するかを確認します。接続は、いつでもアカウントのページから解除できます。</p><ul class="bp-chips"><li>Y-FILTER. 管理コンソール：端末の設定をまとめて管理</li><li>MALU：単語帳と検索履歴の端末のあいだの同期</li><li>Nagi：集中の記録と 1 日の目標の同期</li><li>SK's Toolbox：Todo・Memo・Countdown などを端末で暗号化して同期（任意）</li><li>これからのサービス：Search3958 のアプリも順次対応</li></ul></div></div></section><section class="bp-sec"><div class="bp-wrap"><div class="bp-state big"><p>0F8 アカウントは、<br>SK Hub ID になりました。</p></div><div class="bp-prose" style="text-align:center"><p style="margin:0 auto 40px">Search3958 が提供してきた 0F8 アカウントを、このアカウントに統合しました。ID とパスワードでログインする方法として、Google や LINE などと並べて選べます。</p></div><div class="pm-prosebox"><h3 class="plain">これまでお使いの方へ</h3><ul class="bp-chips col"><li>ID とパスワードは、そのままご利用いただけます。再登録や変更は必要ありません。</li><li>ログインの画面の「SK Hub ID でログイン」から入れます。</li><li>パスワードの変更と、データのダウンロード・削除は、アカウントのページの「サインインとセキュリティ」から行います。</li><li>0F8 に保存済みのデータは、各アプリの案内に従って、ご自身の操作で移せます。移しても、0F8 側のデータは削除されません。</li><li>パスワードを忘れると、再設定できません。</li></ul><p>くわしくは、共同リリース <a href="/press/0f8-sk-hub-id/">0F8 アカウントを「SK Hub ID」として統合</a> をご覧ください。</p></div></div></section><section class="bp-sec"><div class="bp-wrap"><div class="bp-state big"><p>どの端末でも、<br>いつもの自分。</p></div><div class="bp-prose" style="text-align:center"><p style="margin:0 auto 40px">表示言語とアプリの設定は、このアカウントでログインしている端末のあいだで、自動でそろいます。</p></div><div class="bp-trio3"><div><b>表示言語</b><p>サイト・MALU・SK's Lab の言語。ひとつの端末で変えると、ほかの端末にも反映されます。</p></div><div><b>アプリの設定</b><p>MALU（既定の辞書・結果の開き方・テーマ）と QR Drop（テーマ・転送や履歴の設定）。</p></div><div><b>サービスの記録</b><p>MALU の単語帳と検索履歴、Nagi の集中の記録と目標は、サービスを接続したときだけ同期します。SK's Toolbox のデータは、Toolbox の設定で同期を始めたときだけ、端末で暗号化してから同期します。</p></div></div></div></section><section class="bp-sec"><div class="bp-wrap"><h2>保存するのは、最小限。</h2><div class="bp-prose"><p>アカウントに保存するのは、ログインと、あなたが使うサービスに必要なものだけです。</p></div><ul class="bp-chips"><li>Google・GitHub・LINE・Kakao のアカウントのパスワード</li><li>閲覧履歴・検索語</li><li>Gmail・Google ドライブ・GitHub のリポジトリなどの中身</li></ul><h3 class="plain">保存する情報</h3><ul class="bp-chips"><li>ログインに使うアカウント（Google・GitHub）の識別子・名前・メールアドレス・アイコン、LINE・Kakao の識別子・名前・アイコン、SK Hub ID の識別子、登録したパスキーの公開鍵（ログインに使います。LINE・Kakao からメールアドレスは受け取りません。指紋・顔などの情報は端末から出ません）</li><li>アカウントの作成日と、規約に同意した日</li><li>プロフィール（決めた場合の表示名とアイコン）と、端末のあいだで同期する設定（表示言語・アプリの設定）</li><li>SK からのお知らせ（お問い合わせへの返事など）</li><li>使ったブラウザのタイムゾーン（おおまかな地域）とサポートID（お問い合わせ・不正な利用への対応に使います）</li><li>使ったサービスのデータ（例: 管理コンソールの管理グループ）</li></ul><p>保護者の同意が必要な年齢は、住んでいる地域によって異なります。正確な内容は <a href="/policies/#sk-hub-account">SK Hub Systems アカウント規約</a> と <a href="/policies/privacy/">SK プライバシーポリシー</a> をご覧ください。</p></div></section><section class="bp-navy"><div class="bp-wrap"><h2>あなたのデータは、<br>あなたのもの。</h2><p>このアカウントについて保存されている情報を、ファイル（JSON）で受け取れます。</p><div class="bp-cols4 c3"><div><b>ダウンロード</b><p>このアカウントについて保存されている情報を、ファイル（JSON）で受け取れます。</p></div><div><b>接続を解除</b><p>使わなくなったサービスは、いつでも接続を解除できます。</p></div><div><b>まとめて削除</b><p>アカウントと、サービスのデータをまとめて削除できます。2 年以上ログインがないアカウントは、開発者が削除する場合があります。</p></div></div></div></section><section class="bp-band"><div class="bp-wrap"><h2>さあ、はじめよう。</h2><p>Google・GitHub・LINE・Kakao・パスキー・SK Hub ID のどれかを選んで、規約に同意するだけでアカウントを作成できます。</p><div class="bp-actions"><a class="bp-pill fill" href="/account/?signup=1">アカウントを作成</a></div></div></section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="cols">
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
         <div>
-          <a class="logo" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36"><svg class="wm" viewBox="0 0 118.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1129.0 0.0)"/></g></svg></a>
-          <p class="about" data-region="jp">毎日のネットを、もう少し安心で便利に。Y-FILTER. と MALU を開発しています。</p>
-          <p class="about" data-region="kr" hidden>毎日のネットを、もう少し安心で便利に。アプリを開発しています。</p>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
-        <div>
-          <h2>プロダクト</h2>
-          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
-        </div>
-        <div>
-          <h2>困ったとき</h2>
-          <ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul>
-        </div>
-        <div>
-          <h2>情報</h2>
-          <ul><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="/about/">私について</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
       </div>
-      <div class="wordmark" aria-hidden="true"><svg class="wm-outline" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="none" stroke="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)" vector-effect="non-scaling-stroke"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)" vector-effect="non-scaling-stroke"/></g></svg></div>
       <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
-      <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
-      <div class="member-band"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div>
     </div>
   </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
 
   <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <script src="/support/articles.js" defer></script>
   <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
   <script src="/assets/region-hint.js" defer></script>
   <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
   <script src="/assets/maintenance.js" defer></script>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="utf-8">
   <script src="/assets/coming-soon.js"></script>
@@ -28,10 +28,11 @@
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+JP:wght@900&display=swap"></script>
-  <link rel="stylesheet" href="/products/y-filter/yf.css">
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
 </head>
-<body class="yf-page">
+<body>
   <a class="skip" href="#main">本文へ移動</a>
   <header class="site-header">
     <a class="hd-logo" href="/" aria-label="ホーム">
@@ -49,385 +50,34 @@
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
-  <main id="main">
-    <div class="yf">
-      <div class="wrap">
-        <section class="yf-hero">
-          <div>
-            <div class="yf-top">
-              <div class="yf-wordmark"><img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="34" height="34"><span>Y-FILTER<b>.</b></span></div>
-              <span class="yf-tag">開発中・招待制</span>
-            </div>
-            <div class="yf-eyebrow">Browser filter</div>
-            <h1><span class="nb">見せたいものだけ、</span><br><span class="nb"><em>ちゃんと届く</em></span><span class="nb">インターネットへ。</span></h1>
-            <p class="yf-lead">Y-FILTER. は、カテゴリブロック・キーワード監視・時間制限・広告ブロック・ファイル制限をひとつにまとめたブラウザフィルターです。保護者や学校の担当者が、子供が使うブラウザを安心できる状態に整えられます。</p>
-            <!-- このブラウザに Y-FILTER. が入っているとき（拡張機能が <html data-yfilter-version> を付ける。assets/site.js） -->
-            <div class="yf-installed" data-yf-when="installed">
-              <span class="yf-installed-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
-              <div>
-                <strong>このブラウザで使用中です</strong>
-                <small>バージョン <span data-yf-version>-</span><span data-yf-uptodate hidden>（最新）</span></small>
-              </div>
-            </div>
-            <div class="yf-update" data-yf-update hidden>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-              <p>新しいバージョン（<span data-yf-latest>-</span>）があります。<a href="/updates/">アップデートの内容</a></p>
-            </div>
-            <div class="yf-cta">
-              <a class="yf-btn yf-btn-accent" href="/waiting/?product=yfilter" data-yf-when="missing">早期アクセスに登録する</a>
-              <a class="yf-btn yf-btn-accent" href="https://options.yfilter-local.com/" data-yf-when="installed">Y-FILTER. の設定を開く</a>
-              <a class="yf-btn yf-btn-line" href="/plans/y-filter/">プランを見る</a>
-              <a class="yf-btn yf-btn-line" href="#features">機能を見る
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-              </a>
-            </div>
-            <!-- Y-FILTER. 利用規約 第七条3・SK Hub Systems 利用規約 第一条4 -->
-            <p class="yf-region-note">日本国内での利用を想定しています。欧州経済領域（EEA）・英国・スイスでの利用は、現在調整中です。</p>
-          </div>
-
-          <div class="yf-viz" aria-hidden="true">
-            <div class="yf-viz-head">
-              <div class="yf-viz-title"><span class="yf-live"></span>リアルタイムフィルター</div>
-              <div class="yf-viz-count">today</div>
-            </div>
-            <ul class="yf-viz-list">
-              <li><span class="yf-viz-url">wikipedia.org</span><span class="yf-badge ok">許可</span></li>
-              <li class="blocked"><span class="yf-viz-url">casino-bonus.example</span><span class="yf-badge ng">ギャンブル</span></li>
-              <li><span class="yf-viz-url">docs.google.com</span><span class="yf-badge ok">許可</span></li>
-              <li class="blocked"><span class="yf-viz-url">ads.tracker.example</span><span class="yf-badge ng">広告</span></li>
-              <li><span class="yf-viz-url">nhk.or.jp</span><span class="yf-badge ok">許可</span></li>
-              <li class="blocked"><span class="yf-viz-url">setup.exe</span><span class="yf-badge ng">DL制限</span></li>
-            </ul>
-            <div class="yf-viz-foot">
-              <div class="yf-viz-stat"><b>30+</b><span>カテゴリ</span></div>
-              <div class="yf-viz-stat"><b>21:00</b><span>時間制限</span></div>
-              <div class="yf-viz-stat"><b>ON</b><span>セーフサーチ</span></div>
-            </div>
-          </div>
-        </section>
-
-        <div class="yf-notice" role="note" data-yf-when="missing">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-          <div>
-            <strong>現在開発中です</strong>
-            <p>Y-FILTER. はいま招待制で、招待した方だけが使えます。このページの画面は開発中のものです。早期アクセスに登録しておくと、順番がきたときにメールでお知らせします（<a href="/waiting/?product=yfilter">早期アクセスに登録する</a>）。</p>
-          </div>
-        </div>
-        <div class="yf-notice" role="note" data-yf-when="installed">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
-          <div>
-            <strong>開発中の Y-FILTER. を使っていただき、ありがとうございます</strong>
-            <p>気づいたことや困ったことがあれば、<a href="https://support.sk-hub.jp/contact/?product=y-filter">お問い合わせ</a>からお知らせください。使い方は<a href="https://support.sk-hub.jp/#y-filter">サポート</a>にまとめています。</p>
-          </div>
-        </div>
-
-        <!-- 管理画面の全体 -->
-        <section class="yf-showcase" id="features">
-          <div class="yf-label">Overview</div>
-          <h2 class="yf-h2"><span class="nb">いまの状態が、</span><span class="nb"><em>ひと目で</em>わかる。</span></h2>
-          <p class="yf-sub">管理者設定を開くと、どの機能が動いているか、最近どんなサイトをブロックしたかがすぐにわかります。</p>
-          <div class="window yf-window">
-            <div class="window-bar"><i></i><i></i><i></i><span class="window-url">Y-FILTER. 管理者設定 — ステータス</span></div>
-            <img src="/assets/screenshots/y-filter/options-status.webp" alt="Y-FILTER. の管理者設定のステータス画面。システム・監視・広告ブロック・時間制限などが ON になっていて、ブロック履歴にギャンブルやゲームのサイトが並んでいる" width="2560" height="1640" loading="lazy">
-          </div>
-          <div class="yf-stats">
-            <div><b>30+</b><span>ブロックできるカテゴリ</span></div>
-            <div><b>6</b><span>ステップで初期設定</span></div>
-            <div><b>1<small>分</small></b><span>単位で利用時間を記録</span></div>
-            <div><b>50<small>件</small></b><span>までブロック履歴を保存</span></div>
-          </div>
-        </section>
-
-        <!-- 01 カテゴリ -->
-        <section class="yf-split">
-          <div class="yf-split-text">
-            <div class="yf-num">01</div>
-            <h2 class="yf-h2">見せたくないサイトを、<br><span class="nb"><em>カテゴリごと</em></span><span class="nb">まとめて。</span></h2>
-            <p class="yf-sub">アダルト、ギャンブル、暴力、自傷、匿名掲示板、ゲーム……。チェックを入れるだけで、そのカテゴリのサイトをまとめてブロックします。ブロックリストは開発者が更新し、約 30 分ごとに自動で最新になります。</p>
-            <ul class="yf-checks">
-              <li>30 以上のカテゴリから選ぶだけ</li>
-              <li>URL やページ内の危険なキーワードも検知</li>
-              <li>個別のサイトのブロックと、許可リスト</li>
-              <li>Google・Bing・Yahoo! などのセーフサーチと、YouTube の制限付きモードを強制</li>
-            </ul>
-          </div>
-          <div class="window yf-window">
-            <div class="window-bar"><i></i><i></i><i></i><span class="window-url">ブロック設定</span></div>
-            <img src="/assets/screenshots/y-filter/options-block.webp" alt="ブロック設定の画面。セーフサーチのスイッチと、アダルトコンテンツ・ギャンブル・ゲームなどにチェックが入ったカテゴリ一覧" width="2560" height="1640" loading="lazy">
-          </div>
-        </section>
-
-        <!-- 02 ブロック画面 -->
-        <section class="yf-split yf-split--reverse">
-          <div class="yf-split-text">
-            <div class="yf-num">02</div>
-            <h2 class="yf-h2">ブロックしたら、<br><span class="nb"><em>理由まで</em></span><span class="nb">きちんと伝える。</span></h2>
-            <p class="yf-sub">ページを開けなかったとき、どのサイトが・なぜ止められたのかを表示します。「なんで見られないの？」を減らして、話し合うきっかけにできます。</p>
-            <ul class="yf-checks">
-              <li>URL・カテゴリ・ブロックの理由を表示</li>
-              <li>時間制限のときは「アクセス時間外」と表示</li>
-              <li>子供向けのやさしいデザインも選べる</li>
-              <li>遠隔管理中なら、ブロック画面から管理者に「開けるようにしてほしい」と送れる</li>
-            </ul>
-          </div>
-          <div class="yf-stack">
-            <div class="window yf-window">
-              <div class="window-bar"><i></i><i></i><i></i><span class="window-url">casino-bonus.example</span></div>
-              <img src="/assets/screenshots/y-filter/block-category.webp" alt="ブロック画面。URL が casino-bonus.example、内容がギャンブル・タバコ、理由が制限カテゴリに該当するため、と表示されている" width="2000" height="1280" loading="lazy">
-            </div>
-            <div class="window yf-window yf-stack-back">
-              <div class="window-bar"><i></i><i></i><i></i><span class="window-url">games.example</span></div>
-              <img src="/assets/screenshots/y-filter/block-time.webp" alt="時間制限によるブロック画面。内容にアクセス時間外です、と表示されている" width="2000" height="1280" loading="lazy">
-            </div>
-          </div>
-        </section>
-
-        <!-- 03 時間 -->
-        <section class="yf-split">
-          <div class="yf-split-text">
-            <div class="yf-num">03</div>
-            <h2 class="yf-h2">使いすぎを、<br><span class="nb"><em>時間で</em></span><span class="nb">やさしく止める。</span></h2>
-            <p class="yf-sub">夜は使えないようにしたり、1 日に使える時間を決めたり。Web ページを見ていた時間を 1 分単位で数え、上限に達したらその日はおしまいです。</p>
-            <ul class="yf-checks">
-              <li>夜間など、決めた時間帯はアクセスを止める</li>
-              <li>1 日の利用時間の上限（平日・土日で別々に）</li>
-              <li>曜日ごとの時間帯ルールを最大 10 件</li>
-              <li>操作も音もない時間は数えない。直近 7 日の利用時間をグラフで確認</li>
-            </ul>
-          </div>
-          <div class="window yf-window">
-            <div class="window-bar"><i></i><i></i><i></i><span class="window-url">ブロック設定 — 時間</span></div>
-            <img src="/assets/screenshots/y-filter/options-time.webp" alt="時間制限の設定画面。21:00 から 06:00 まで制限、1 日の上限は平日 120 分・土日 180 分で、直近 7 日の利用時間の棒グラフが表示されている" width="2560" height="1640" loading="lazy">
-          </div>
-        </section>
-
-        <!-- 04 ファイル -->
-        <section class="yf-split yf-split--reverse">
-          <div class="yf-split-text">
-            <div class="yf-num">04</div>
-            <h2 class="yf-h2">あやしいファイルは、<br><span class="nb"><em>入れない・</em></span><span class="nb"><em>出さない</em>。</span></h2>
-            <p class="yf-sub">知らないうちにアプリを入れてしまったり、ファイルを外に送ってしまったりしないように、ダウンロードとアップロードを制限できます。</p>
-            <ul class="yf-checks">
-              <li>exe・msi・apk など、拡張子ごとにブロック</li>
-              <li>ダウンロード元のドメインでブロック</li>
-              <li>すべてのダウンロード・アップロードを止めることも</li>
-            </ul>
-          </div>
-          <div class="window yf-window">
-            <div class="window-bar"><i></i><i></i><i></i><span class="window-url">ファイル制限</span></div>
-            <img src="/assets/screenshots/y-filter/options-files.webp" alt="ファイル制限の画面。ダウンロードでブロックする拡張子として exe・msi・apk にチェックが入っている" width="2560" height="1640" loading="lazy">
-          </div>
-        </section>
-
-        <!-- 05 広告 -->
-        <section class="yf-split">
-          <div class="yf-split-text">
-            <div class="yf-num">05</div>
-            <h2 class="yf-h2">広告も、<br><em>すっきり</em>。</h2>
-            <p class="yf-sub">ページ上の広告を非表示にして、広告サーバーやトラッカーとの通信も止めます。強さは 3 段階から選べます。</p>
-            <ul class="yf-checks">
-              <li>弱・中・強の 3 段階</li>
-              <li>ツールバーのアイコンにブロック数を表示</li>
-              <li>設定画面で、ちゃんと働いているかを確認できる</li>
-            </ul>
-          </div>
-          <div class="window yf-window">
-            <div class="window-bar"><i></i><i></i><i></i><span class="window-url">広告ブロック</span></div>
-            <img src="/assets/screenshots/y-filter/options-ads.webp" alt="広告ブロックの設定画面。広告ブロックが有効で、ブロックレベルは中（推奨）" width="2560" height="1640" loading="lazy">
-          </div>
-        </section>
-
-        <!-- 06 ツールバー -->
-        <section class="yf-split yf-split--reverse yf-split--narrow">
-          <div class="yf-split-text">
-            <div class="yf-num">06</div>
-            <h2 class="yf-h2">ツールバーから、<br><span class="nb"><em>その場で</em></span><span class="nb">許可・ブロック。</span></h2>
-            <p class="yf-sub">いま開いているサイトを、ツールバーの Y-FILTER. ボタンからすぐに許可リストに入れたり、ブロックしたりできます。操作にはアクセスコードが必要です。</p>
-            <ul class="yf-checks">
-              <li>「保護中」かどうかがすぐわかる</li>
-              <li>このページで止めた広告・通信の数</li>
-              <li>ワンタップで許可リストに追加・このサイトをブロック</li>
-            </ul>
-          </div>
-          <div class="yf-popup">
-            <img src="/assets/screenshots/y-filter/popup.webp" alt="ツールバーのポップアップ。保護中の表示、現在のサイト、広告ブロックの件数、許可リストに追加・このサイトをブロックのボタン" width="640" height="1080" loading="lazy">
-          </div>
-        </section>
-
-        <!-- 07 アクセスコード -->
-        <section class="yf-split">
-          <div class="yf-split-text">
-            <div class="yf-num">07</div>
-            <h2 class="yf-h2">設定は、<br><span class="nb"><em>アクセスコード</em>で</span><span class="nb">守る。</span></h2>
-            <p class="yf-sub">子供が勝手に設定を変えられないように、設定画面はアクセスコードで守られています。コードそのものは保存せず、元に戻せない形（ハッシュ）だけを保存します。</p>
-            <ul class="yf-checks">
-              <li>5 回続けて間違えると 1 分間ロック</li>
-              <li>一度入力すると 15 分間は入力しなくてよい</li>
-              <li>設定画面を開けない「完全ブロック」、状態だけ見られる「利用者モード」</li>
-              <li>勉強で必要なときは「学習モード」で一時的に制限を解除</li>
-            </ul>
-          </div>
-          <div class="window yf-window">
-            <div class="window-bar"><i></i><i></i><i></i><span class="window-url">セキュリティ</span></div>
-            <img src="/assets/screenshots/y-filter/options-security.webp" alt="セキュリティの設定画面。アクセスコードは設定済みで、その下に SK Hub Systems（遠隔管理）の接続欄がある" width="2560" height="1640" loading="lazy">
-          </div>
-        </section>
-
-        <!-- 08 遠隔管理 -->
-        <section class="yf-systems">
-          <div>
-            <div class="yf-num">08</div>
-            <div class="yf-label">SK Hub Systems</div>
-            <h2><span class="nb">家族や学校の端末を、</span><br><span class="nb">まとめて遠隔管理。</span></h2>
-            <p>管理コンソール（Web）でペアリングコードを発行し、端末で入力するだけで接続できます。遠隔管理は、SK が運営するサーバー基盤「SK Hub Systems」（Google Firebase）で動いています。</p>
-            <ul class="yf-checks yf-checks--dark">
-              <li>複数の端末に、設定をまとめて配信</li>
-              <li>学習モードの開始、ほかの端末の設定のコピー</li>
-              <li>ブロック画面から届いた「開けたい」リクエストに返事</li>
-              <li>保護者どうし・先生どうしで、共同管理者として一緒に管理</li>
-              <li>閲覧履歴や検索語は送信・保存しない</li>
-            </ul>
-            <div class="yf-cta">
-              <a class="yf-btn yf-btn-accent" href="/y-filter/">管理コンソール（関係者向け）</a>
-              <a class="yf-btn yf-btn-line" href="/sk-hub-systems/">SK Hub Systems について</a>
-              <a class="yf-btn yf-btn-line" href="/policies/#sk-hub-systems">SK Hub Systems 利用規約</a>
-            </div>
-          </div>
-        </section>
-
-        <!-- プライバシー -->
-        <section class="yf-privacy">
-          <div class="yf-label">Privacy</div>
-          <h2 class="yf-h2"><span class="nb">見守るけれど、</span><span class="nb"><em>のぞかない</em>。</span></h2>
-          <div class="yf-privacy-grid">
-            <div class="yf-privacy-card">
-              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-              <h3>判定はブラウザの中で</h3>
-              <p>サイトやキーワードの判定は、すべてブラウザの中で行います。見ているページの URL や本文を外部に送ることはありません。</p>
-            </div>
-            <div class="yf-privacy-card">
-              <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9.5 12.5l2 2 3.5-4"/></svg>
-              <h3>閲覧履歴を集めない</h3>
-              <p>開発者は、閲覧履歴・検索語・入力内容・ブロックの記録を集めません。広告や行動分析にも使いません。</p>
-            </div>
-            <div class="yf-privacy-card">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
-              <h3>通信は必要なときだけ</h3>
-              <p>外部との通信は、ブロックリストの取得と、遠隔管理を使うときだけ。ブロックリストの取得では、端末を識別する情報を送りません。</p>
-            </div>
-          </div>
-        </section>
-
-        <div class="yf-label">All features</div>
-        <section class="yf-features">
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
-            <h3>カテゴリブロック</h3>
-            <p>アダルト・ギャンブル・SNS など、カテゴリ単位でまとめて制限。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <h3>キーワード監視</h3>
-            <p>URL やページ内の危険なキーワードを検知してブロック。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-            <h3>時間制限</h3>
-            <p>夜間など、指定した時間帯は自動的にアクセスを遮断。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/></svg>
-            <h3>1日の利用時間の上限</h3>
-            <p>平日・土日ごとに上限を設定。操作も音もない時間は数えません。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10z"/><path d="M16 9.5a4 4 0 0 1 0 5"/></svg>
-            <h3>広告ブロック</h3>
-            <p>3 段階の強度で、ページ上の広告を非表示に。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v5M9.5 14.5L12 17l2.5-2.5"/></svg>
-            <h3>ファイル制限</h3>
-            <p>exe や zip など、拡張子ごとにダウンロード/アップロードを制御。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-            <h3>セーフサーチ</h3>
-            <p>主要な検索エンジンに安全フィルタを強制し、YouTube は制限付きモードに。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            <h3>アクセスコード</h3>
-            <p>設定の変更や許可・ブロックの操作を、コードで守ります。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg>
-            <h3>学習モード</h3>
-            <p>調べものなどで必要なときだけ、時間を決めて制限を解除。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 12h6"/></svg>
-            <h3>ブロック画面からリクエスト</h3>
-            <p>必要なページがブロックされたら、管理者に「開けるようにしてほしい」と送れます。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-            <h3>遠隔管理</h3>
-            <p>管理コンソールから、複数の端末に設定の配信や学習モードの開始をまとめて。</p>
-          </div>
-          <div class="yf-feature">
-            <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
-            <h3>プリセット</h3>
-            <p>目的に合わせたカテゴリの組み合わせを、まとめて適用。</p>
-          </div>
-        </section>
-
-        <section class="yf-final">
-          <img class="yf-tile" src="/y-filter/shared/icon.svg" alt="" width="64" height="64">
-          <h2 data-yf-when="missing">公開まで、もう少しお待ちください。</h2>
-          <h2 data-yf-when="installed">使ってみた感想を、ぜひ聞かせてください。</h2>
-          <p>Y-FILTER. は現在開発中です。ご意見やご要望があれば、お気軽にお寄せください。</p>
-          <div class="yf-cta">
-            <a class="yf-btn yf-btn-accent" href="https://support.sk-hub.jp/contact/">お問い合わせ</a>
-            <a class="yf-btn yf-btn-line" href="https://support.sk-hub.jp/#y-filter">サポート</a>
-          </div>
-        </section>
-      </div>
-    </div>
+  <main id="main" class="bp">
+<section class="bp-hero yfp"><div class="bp-wrap"><div class="bp-hero-copy"><span class="bp-appicon"><img class="yf" src="/y-filter/shared/icon.svg" alt=""></span><div class="bp-badges"><span class="bp-badge">フィルタリング拡張機能</span><span class="bp-badge">開発中・招待制</span></div><h1>見せたいものだけ、<br>ちゃんと届く<br>インターネットへ。</h1><p class="lead">カテゴリブロック・キーワード監視・時間制限・広告ブロック・ファイル制限をひとつにまとめたブラウザフィルターです。保護者や学校の担当者が、子供が使うブラウザを安心できる状態に整えられます。</p><div class="bp-actions"><a class="bp-pill fill" href="/waiting/?product=yfilter">早期アクセスに登録する</a><a class="bp-pill" href="/plans/y-filter/">プランを見る</a><a class="bp-pill" href="#features">機能を見る</a></div><p class="sub">日本国内での利用を想定しています。欧州経済領域（EEA）・英国・スイスでの利用は、現在調整中です。</p></div><div class="bp-yfstage"><div class="bp-ui pop-stage"><div class="pop"><div class="hd"><span class="ic"><img class="yf" src="/y-filter/shared/icon.svg" alt=""></span><b>Y-FILTER.</b><em>保護中</em></div><div class="site"><small>現在のサイト</small><b>ja.wikipedia.org</b></div><div class="two"><div><b>12</b><small>止めた広告</small></div><div><b>3</b><small>止めた通信</small></div></div><div class="two btns"><span>許可リストに追加</span><span class="dark">このサイトをブロック</span></div></div></div><span class="fl a">wikipedia.org<b>許可</b></span><span class="fl b">casino-bonus.example<b class="x">ギャンブル</b></span><span class="fl c">ads.tracker.example<b class="x">広告</b></span><span class="fl d">setup.exe<b class="x">DL制限</b></span></div></div></section><section class="bp-band slim" id="features"><div class="bp-wrap"><h2>いまの状態が、ひと目でわかる。</h2><p>管理者設定を開くと、どの機能が動いているか、最近どんなサイトをブロックしたかがすぐにわかります。</p></div></section><section class="bp-shotwide"><div class="bp-wrap"><div class="bp-ui "><div class="win"><div class="bar"><span></span><span></span><span></span><em>Y-FILTER. 管理者設定</em></div><div class="cols"><div class="side"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><div class="main"><div class="tgs"><div class="tg"><span>システム</span><b class="on"></b></div><div class="tg"><span>監視</span><b class="on"></b></div><div class="tg"><span>広告ブロック</span><b class="on"></b></div><div class="tg"><span>ダウンロード</span><b class="on"></b></div><div class="tg"><span>アクセスコード</span><b class="on"></b></div><div class="tg"><span>学習モード</span><b class=""></b></div><div class="tg"><span>時間制限</span><b class="on"></b></div><div class="tg"><span>オンライン同期</span><b class=""></b></div><div class="tg"><span>広告検索</span><b class="on"></b></div></div><div class="logs"><div class="lg"><i></i><span style="width:86%"></span></div><div class="lg"><i></i><span style="width:70%"></span></div><div class="lg"><i></i><span style="width:78%"></span></div></div></div></div></div></div></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui "><div class="win"><div class="bar"><span></span><span></span><span></span><em>ブロック設定</em></div><div class="cols"><div class="side"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><div class="main"><div class="cats"><span class="cat on"><b></b>アダルト</span><span class="cat on"><b></b>ギャンブル</span><span class="cat on"><b></b>暴力</span><span class="cat on"><b></b>自傷</span><span class="cat"><b></b>匿名掲示板</span><span class="cat on"><b></b>ゲーム</span><span class="cat"><b></b>出会い系</span><span class="cat on"><b></b>違法</span></div><div class="more"><i></i><i></i><i></i></div></div></div></div></div><div class="bp-chaptext"><h2>見せたくないサイトを、<br>カテゴリごとまとめて。</h2><p>アダルト、ギャンブル、暴力、自傷、匿名掲示板、ゲーム……。チェックを入れるだけで、そのカテゴリのサイトをまとめてブロックします。ブロックリストは開発者が更新し、約 30 分ごとに自動で最新になります。</p><ul class="bp-chips"><li>30 以上のカテゴリから選ぶだけ</li><li>URL やページ内の危険なキーワードも検知</li><li>個別のサイトのブロックと、許可リスト</li><li>Google・Bing・Yahoo! などのセーフサーチと、YouTube の制限付きモードを強制</li></ul></div></div></section><section class="bp-chap rev"><div class="bp-wrap"><div class="bp-ui blk-stage"><div class="blk"><div class="hd"><span class="ic"><img class="yf" src="/y-filter/shared/icon.svg" alt=""></span><b>このページは Y-FILTER. によりブロックされました</b></div><div class="rw"><small>URL</small><span></span></div><div class="rw"><small>カテゴリ</small><span class="s"></span></div><div class="rw"><small>理由</small><span class="l"></span></div><div class="ask">管理者に「開けるようにしてほしい」と送る</div></div></div><div class="bp-chaptext"><h2>ブロックしたら、<br>理由まできちんと伝える。</h2><p>ページを開けなかったとき、どのサイトが・なぜ止められたのかを表示します。「なんで見られないの？」を減らして、話し合うきっかけにできます。</p><ul class="bp-chips"><li>URL・カテゴリ・ブロックの理由を表示</li><li>時間制限のときは「アクセス時間外」と表示</li><li>子供向けのやさしいデザインも選べる</li><li>遠隔管理中なら、ブロック画面から管理者に「開けるようにしてほしい」と送れる</li></ul></div></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui tm-stage"><div class="tm"><div class="top"><b>利用時間</b><em>上限 2 時間</em></div><div class="bars"><i style="height:46%"></i><i style="height:64%"></i><i style="height:38%"></i><i style="height:72%"></i><i style="height:55%"></i><i style="height:88%"></i><i style="height:70%"></i><hr></div><div class="days"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div><div class="nt"><span>21:00 – 6:00</span><b>アクセスを止める</b></div></div></div><div class="bp-chaptext"><h2>使いすぎを、<br>時間でやさしく止める。</h2><p>夜は使えないようにしたり、1 日に使える時間を決めたり。Web ページを見ていた時間を 1 分単位で数え、上限に達したらその日はおしまいです。</p><ul class="bp-chips"><li>夜間など、決めた時間帯はアクセスを止める</li><li>1 日の利用時間の上限（平日・土日で別々に）</li><li>曜日ごとの時間帯ルールを最大 10 件</li><li>操作も音もない時間は数えない。直近 7 日の利用時間をグラフで確認</li></ul></div></div></section><section class="bp-chap rev"><div class="bp-wrap"><div class="bp-ui fl-stage"><div class="fl"><div class="fr"><span class="x">.exe</span><i></i><div class="tg"><span>ブロック</span><b class="on"></b></div></div><div class="fr"><span class="x">.msi</span><i></i><div class="tg"><span>ブロック</span><b class="on"></b></div></div><div class="fr"><span class="x">.apk</span><i></i><div class="tg"><span>ブロック</span><b class="on"></b></div></div><div class="fr"><span class="x">.bat</span><i></i><div class="tg"><span>ブロック</span><b class="on"></b></div></div><div class="fr"><span class="x">.zip</span><i></i><div class="tg"><span>ブロック</span><b class=""></b></div></div><div class="fr"><span class="x">.dmg</span><i></i><div class="tg"><span>ブロック</span><b class=""></b></div></div></div></div><div class="bp-chaptext"><h2>あやしいファイルは、<br>入れない・出さない。</h2><p>知らないうちにアプリを入れてしまったり、ファイルを外に送ってしまったりしないように、ダウンロードとアップロードを制限できます。</p><ul class="bp-chips"><li>exe・msi・apk など、拡張子ごとにブロック</li><li>ダウンロード元のドメインでブロック</li><li>すべてのダウンロード・アップロードを止めることも</li></ul></div></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui ad-stage"><div class="ad"><div class="seg"><span>弱</span><span class="on">中</span><span>強</span></div><div class="cnt"><b>128</b><small>このページで止めた広告・通信</small></div><div class="page"><i class="x"></i><i></i><i class="x"></i><i></i></div></div></div><div class="bp-chaptext"><h2>広告も、すっきり。</h2><p>ページ上の広告を非表示にして、広告サーバーやトラッカーとの通信も止めます。強さは 3 段階から選べます。</p><ul class="bp-chips"><li>弱・中・強の 3 段階</li><li>ツールバーのアイコンにブロック数を表示</li><li>設定画面で、ちゃんと働いているかを確認できる</li></ul></div></div></section><section class="bp-chap rev"><div class="bp-wrap"><div class="bp-ui pop-stage"><div class="pop"><div class="hd"><span class="ic"><img class="yf" src="/y-filter/shared/icon.svg" alt=""></span><b>Y-FILTER.</b><em>保護中</em></div><div class="site"><small>現在のサイト</small><b>ja.wikipedia.org</b></div><div class="two"><div><b>12</b><small>止めた広告</small></div><div><b>3</b><small>止めた通信</small></div></div><div class="two btns"><span>許可リストに追加</span><span class="dark">このサイトをブロック</span></div></div></div><div class="bp-chaptext"><h2>ツールバーから、<br>その場で許可・ブロック。</h2><p>いま開いているサイトを、ツールバーの Y-FILTER. ボタンからすぐに許可リストに入れたり、ブロックしたりできます。操作にはアクセスコードが必要です。</p><ul class="bp-chips"><li>「保護中」かどうかがすぐわかる</li><li>このページで止めた広告・通信の数</li><li>ワンタップで許可リストに追加・このサイトをブロック</li></ul></div></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui sec-stage"><div class="sec"><div class="lock"></div><b>アクセスコード</b><div class="dots"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></div><div class="modes"><span>完全ブロック</span><span class="on">利用者モード</span><span>学習モード</span></div></div></div><div class="bp-chaptext"><h2>設定は、<br>アクセスコードで守る。</h2><p>子供が勝手に設定を変えられないように、設定画面はアクセスコードで守られています。コードそのものは保存せず、元に戻せない形（ハッシュ）だけを保存します。</p><ul class="bp-chips"><li>5 回続けて間違えると 1 分間ロック</li><li>一度入力すると 15 分間は入力しなくてよい</li><li>設定画面を開けない「完全ブロック」、状態だけ見られる「利用者モード」</li><li>勉強で必要なときは「学習モード」で一時的に制限を解除</li></ul></div></div></section><section class="bp-band sys"><div class="bp-wrap"><h2>家族や学校の端末を、<br>まとめて遠隔管理。</h2><p>管理コンソール（Web）でペアリングコードを発行し、端末で入力するだけで接続できます。遠隔管理は、SK が運営するサーバー基盤「SK Hub Systems」（Google Firebase）で動いています。</p><div class="bp-flow"><span class="n"><img class="yf" src="/y-filter/shared/icon.svg" alt="">管理コンソール</span><i></i><span class="n hub"><img src="/assets/apple-touch-icon.png" alt="">SK Hub Systems</span><i></i><span class="n"><img class="yf" src="/y-filter/shared/icon.svg" alt="">子供の端末</span></div><ul class="bp-chips"><li>複数の端末に、設定をまとめて配信</li><li>学習モードの開始、ほかの端末の設定のコピー</li><li>ブロック画面から届いた「開けたい」リクエストに返事</li><li>保護者どうし・先生どうしで、共同管理者として一緒に管理</li><li>閲覧履歴や検索語は送信・保存しない</li></ul><div class="bp-actions"><a class="bp-pill" href="/y-filter/">管理コンソール（関係者向け）</a><a class="bp-pill" href="/sk-hub-systems/">SK Hub Systems について</a><a class="bp-pill" href="/policies/#sk-hub-systems">SK Hub Systems 利用規約</a></div></div></section><section class="bp-sec"><div class="bp-wrap"><div class="bp-state big"><p>見守るけれど、のぞかない。</p></div><div class="bp-trio3"><div><b>判定はブラウザの中で</b><p>サイトやキーワードの判定は、すべてブラウザの中で行います。見ているページの URL や本文を外部に送ることはありません。</p></div><div><b>閲覧履歴を集めない</b><p>開発者は、閲覧履歴・検索語・入力内容・ブロックの記録を集めません。広告や行動分析にも使いません。</p></div><div><b>通信は必要なときだけ</b><p>外部との通信は、ブロックリストの取得と、遠隔管理を使うときだけ。ブロックリストの取得では、端末を識別する情報を送りません。</p></div></div></div></section><section class="bp-band"><div class="bp-wrap"><h2>公開まで、もう少しお待ちください。</h2><p>Y-FILTER. は現在開発中です。使ってみた感想を、ぜひ聞かせてください。ご意見やご要望があれば、お気軽にお寄せください。</p><div class="bp-actions"><a class="bp-pill fill" href="https://support.sk-hub.jp/contact/" target="_blank" rel="noopener">お問い合わせ</a><a class="bp-pill" href="https://support.sk-hub.jp/#y-filter" target="_blank" rel="noopener">サポート</a></div></div></section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="cols">
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
         <div>
-          <a class="logo" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36"><svg class="wm" viewBox="0 0 118.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1129.0 0.0)"/></g></svg></a>
-          <p class="about" data-region="jp">毎日のネットを、もう少し安心で便利に。Y-FILTER. と MALU を開発しています。</p>
-          <p class="about" data-region="kr" hidden>毎日のネットを、もう少し安心で便利に。アプリを開発しています。</p>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
-        <div>
-          <h2>プロダクト</h2>
-          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
-        </div>
-        <div>
-          <h2>困ったとき</h2>
-          <ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul>
-        </div>
-        <div>
-          <h2>情報</h2>
-          <ul><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="/about/">私について</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
       </div>
-      <div class="wordmark" aria-hidden="true"><svg class="wm-outline" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="none" stroke="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)" vector-effect="non-scaling-stroke"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)" vector-effect="non-scaling-stroke"/></g></svg></div>
       <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
-      <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
-      <div class="member-band"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div>
     </div>
   </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
 
   <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <script src="/support/articles.js" defer></script>
   <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
   <script src="/assets/region-hint.js" defer></script>
   <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
   <script src="/assets/maintenance.js" defer></script>

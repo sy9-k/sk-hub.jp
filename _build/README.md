@@ -8,9 +8,9 @@
 python _build/build.py
 ```
 
-- 型は **トップページの `index.html`** です。`<main id="main">` の外側（`<head>`・ヘッダー・フッター）が全ページ共通になります。
+- 型は **`_build/template.html`**（もとはトップの `index.html`）です。`<main id="main">` の外側（`<head>`・ヘッダー・フッター）が全ページ共通になります。
 - 各ページの中身は `_build/pages/*.html` です。ページを直すときは、ここを編集してから build します（書き出された `about/index.html` などを直接直しても、次の build で上書きされます）。
-- トップページだけは `index.html` を直接編集します（編集したら build して、ほかのページのヘッダー・フッターにも反映します）。
+- トップページの中身は `_build/pages/home.html` です（`index.html` は build の出力。直接は直さない）。ヘッダー・フッターを直すときは `_build/template.html`（新しい見た目のページは `build.py` の `BRAND_FOOTER`）を直して build します。
 - ページの一覧・タイトル・説明・追加で読み込むファイルは `build.py` の `pages` と `EXTRA` にあります。
 - `sitemap.xml` も build で作り直されます。
 
@@ -108,7 +108,7 @@ URL は変えずに、`/lang/` で選んだ言語でページを訳して表示�
 - 閉じているあいだに自分で確かめるときは、URL の最後に `?maintenance=skip` を付けて開きます（そのタブだけ、閉じずに帯になります）。
 - 文字は M PLUS 1（`/assets/fonts.js` と同じく、EU・英国・スイスなどのタイムゾーンでは Google Fonts を読み込みません）。
 
-- build のページはトップ（`index.html`）の型から入ります。build で作らないアプリ（SK's Toolbox・Nagi・MALU・SK's Lab・SK Share）は `/assets/domain-snack.js` の隣、Y-FILTER. の管理コンソール（`/y-filter/`・`/y-filter/link/`）は `site.js` の隣で読み込みます。
+- build のページは `_build/template.html` の型から入ります。build で作らないアプリ（SK's Toolbox・Nagi・MALU・SK's Lab・SK Share）は `/assets/domain-snack.js` の隣、Y-FILTER. の管理コンソール（`/y-filter/`・`/y-filter/link/`）は `site.js` の隣で読み込みます。
 - 結果は 5 分だけ覚えておくので、管理画面で変えてから出る・消えるまで最大 5 分かかります。
 - 管理画面の「メンテナンスの告知」のプレビューも、このファイルを使います（`data-manual`）。`sy9-k/sy9-k.github.io` にも古い版があります（旧ドメインのページ用）。
 

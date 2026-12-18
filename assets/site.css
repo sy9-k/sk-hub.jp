@@ -1742,6 +1742,12 @@ a.hx-tile:hover { transform: translateY(-4px); box-shadow: inset 0 0 0 1px var(-
 @keyframes hx-breathe { 50% { opacity: .45; } }
 .hx-sync-arrows { align-self: center; width: 40px; height: 40px; color: var(--nagi); animation: hx-rot 5s linear infinite; }
 @keyframes hx-rot { to { transform: rotate(360deg); } }
+/* Search3958 との連携 */
+.hx-tile--search3958 { background: linear-gradient(160deg, color-mix(in srgb, var(--malu) 12%, var(--surface)), var(--surface) 60%); }
+.hx-pair { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.hx-pair-icon { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 28px; padding: 18px; box-sizing: border-box; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.hx-pair-icon img { width: 100%; height: 100%; object-fit: contain; }
+.hx-pair-link { width: 36px; height: 36px; color: var(--accent); animation: hx-breathe 3s ease-in-out infinite; }
 /* アカウント */
 .hx-tile--account { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 60%); }
 .hx-apps { position: relative; height: 240px; }

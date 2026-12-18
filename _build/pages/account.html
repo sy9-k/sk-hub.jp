@@ -21,7 +21,19 @@
 
         <!-- ログイン前。「ログイン」と「新規登録」に分ける（data-acct-mode。?signup で新規登録から開く）。
              どちらから入っても、そのあとは同じ（はじめての人はアカウントの作成＝規約への同意、前からある人はそのまま使える） -->
+        <div class="acct-login-band" aria-hidden="true"><span class="b-login">ログイン</span><span class="b-signup">アカウントを作成</span></div>
         <div class="acct-center" data-acct-view="signed-out" data-acct-mode="login" hidden>
+          <!-- 左の案内（新しいデザインの 2 列のとき）。見た目だけで、仕組みには関わらない -->
+          <div class="acct-login-aside">
+            <h2>はじめての方は、<br>アカウントを作成。</h2>
+            <p>SK のサービスを、ひとつのアカウントで。いつもの Google や GitHub のアカウントで入れて、パスワードを新しく作る必要はありません。</p>
+            <ul>
+              <li><b>ひとつのアカウントで</b><span>管理コンソールも、これからのサービスも同じアカウントで使えます。</span></li>
+              <li><b>保存するのは最小限</b><span>ログインに必要な情報と、規約に同意した日だけ。閲覧履歴は集めません。</span></li>
+              <li><b>いつでも削除できる</b><span>アカウントとサービスのデータを、まとめて削除できます。</span></li>
+            </ul>
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-mode-tab="signup">アカウントを作成</button>
+          </div>
           <img class="acct-center-logo" src="/y-filter/shared/sk-icon.svg" alt="" width="72" height="72">
           <p class="acct-center-eyebrow">SK Hub Systems アカウント</p>
           <h1 class="acct-center-title"><span data-acct-for="login">ログイン</span><span data-acct-for="signup">アカウントを作成</span></h1>
@@ -170,6 +182,27 @@
         <div class="acct-layout" data-acct-view="ready" hidden>
           <div class="acct-next" data-acct-next hidden>ログインしました。元のページに戻ります…</div>
 
+          <header class="acct-hero" data-acct-hero>
+            <div class="acct-hero-in">
+              <div class="acct-hero-text">
+                <div class="acct-hero-avatar">
+                  <img class="acct-avatar" data-acct-photo alt="" width="96" height="96" referrerpolicy="no-referrer" hidden>
+                  <span class="acct-avatar acct-avatar--letter" data-acct-letter aria-hidden="true"></span>
+                </div>
+                <h1 class="acct-section-title" id="acct-h-overview" data-acct-greeting>概要</h1>
+                <p class="acct-hero-sub">SK Hub アカウント</p>
+                <p class="acct-me-name" data-acct-name hidden></p>
+                <p class="acct-me-email" data-acct-email></p>
+              </div>
+              <!-- アカウントのカード（見た目だけ。名前とメールは account-page.js が入れる） -->
+              <div class="acct-idcard" aria-hidden="true">
+                <svg class="idhex" viewBox="0 0 200 200" fill="none" stroke="#3a9fe0" stroke-width="1"><path d="M100 10l78 45v90l-78 45-78-45V55z"/><path d="M100 40l52 30v60l-52 30-52-30V70z"/><path d="M100 70l26 15v30l-26 15-26-15V85z"/></svg>
+                <img src="/assets/logo.svg" alt="" width="30" height="30">
+                <b>SK Hub Systems</b><span class="idk">ACCOUNT</span>
+                <div class="idf"><div><small>名前</small><em data-acct-card-name>-</em></div><div><small>メール</small><em data-acct-card-email>-</em></div></div>
+              </div>
+            </div>
+          </header>
           <aside class="acct-sidebar">
             <nav class="acct-nav" aria-label="アカウントの項目">
               <a href="#overview" data-acct-nav="overview"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="acct-nav-label">概要</span></a>
@@ -187,16 +220,8 @@
           <div class="acct-main">
             <!-- 概要: ほかの項目の状態をまとめて見る（account-page.js が中身を入れる） -->
             <section class="acct-section" data-acct-section="overview" aria-labelledby="acct-h-overview">
-              <header class="acct-hero">
-                <div class="acct-hero-avatar">
-                  <img class="acct-avatar" data-acct-photo alt="" width="96" height="96" referrerpolicy="no-referrer" hidden>
-                  <span class="acct-avatar acct-avatar--letter" data-acct-letter aria-hidden="true"></span>
-                </div>
-                <h2 class="acct-section-title" id="acct-h-overview" data-acct-greeting>概要</h2>
-                <p class="acct-me-name" data-acct-name hidden></p>
-                <p class="acct-me-email" data-acct-email></p>
-                <p class="acct-section-lead">SK Hub Systems アカウントの状態を、ここでまとめて確認できます。</p>
-              </header>
+              <h2 class="acct-section-title acct-ov-title">概要</h2>
+              <p class="acct-section-lead">SK Hub Systems アカウントの状態を、ここでまとめて確認できます。</p>
               <!-- アカウントの安全度（account-page.js の renderSafety が、やることの一覧を入れる） -->
               <div class="acct-safety" data-acct-safety data-state="done">
                 <div class="acct-safety-ring" data-acct-safety-ring style="--p:0"><span data-acct-safety-count>-</span></div>

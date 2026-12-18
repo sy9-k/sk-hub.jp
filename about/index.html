@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="utf-8">
   <script src="/assets/coming-soon.js"></script>
@@ -28,8 +28,9 @@
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
-  <link rel="stylesheet" href="/about/about.css">
-  <script src="/about/about.js" defer></script>
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
 </head>
 <body>
   <a class="skip" href="#main">本文へ移動</a>
@@ -49,170 +50,42 @@
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
-  <main id="main">
-    <section class="ab-hero">
-      <div class="ab-orb ab-orb-a" aria-hidden="true"></div>
-      <div class="ab-orb ab-orb-b" aria-hidden="true"></div>
-      <div class="ab-grid-bg" aria-hidden="true"></div>
-      <div class="wrap ab-hero-inner">
-        <span class="ab-pill ab-reveal"><span class="ab-pulse" aria-hidden="true"></span>いま、アプリをつくっています</span>
-        <h1 class="ab-title ab-reveal" style="--d:.08s"><span class="ab-grad">SK</span></h1>
-        <p class="ab-lead ab-reveal" style="--d:.16s">高校生で、アプリをつくっています。<br>毎日のネットを、もう少し安心で便利に。</p>
-        <div class="btn-row ab-actions ab-reveal" style="--d:.24s">
-          <a class="btn btn-primary" href="/products/">つくっているものを見る<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a class="btn btn-tonal" href="https://support.sk-hub.jp/contact/">お問い合わせ</a>
-        </div>
-        <div class="ab-scroll ab-reveal" style="--d:.4s" aria-hidden="true"><span></span></div>
-      </div>
-    </section>
-
-    <section class="section ab-profile-sec">
-      <div class="wrap">
-        <div class="ab-profile ab-reveal">
-          <div class="ab-profile-id">
-            <img class="ab-avatar" src="/assets/logo.svg" alt="" width="96" height="96">
-            <div>
-              <span class="eyebrow">Profile</span>
-              <h2>SK</h2>
-              <a class="ab-handle" href="https://github.com/sy9-k" target="_blank" rel="noopener">GitHub @sy9-k</a>
-            </div>
-          </div>
-          <dl class="ab-stats">
-            <div><dt>年代</dt><dd>高校生</dd></div>
-            <div><dt>趣味</dt><dd>アプリ開発</dd></div>
-            <div><dt>つくったもの</dt><dd><span class="ab-count" data-count="6">6</span> 件</dd></div>
-          </dl>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head ab-reveal">
-          <span class="eyebrow">Works</span>
-          <h2>つくっているもの</h2>
-          <p>毎日のネットや、ちょっとした作業を少し楽にするためのものを、いくつかつくっています。</p>
-        </div>
-        <div class="ab-bento">
-          <a class="ab-tile ab-tile-big ab-reveal ab-t-malu" href="/products/malu/">
-            <div class="ab-tile-top"><span class="badge badge-live"><span class="dot"></span>公開中</span><span class="ab-arrow" aria-hidden="true">↗</span></div>
-            <h3>MALU</h3>
-            <div class="kind">辞書検索アプリ（Web）</div>
-            <p>国語・英語・韓国語・中国語などの辞書を、ひとつの検索ボックスから引けるアプリ。</p>
-          </a>
-          <a class="ab-tile ab-reveal ab-t-yf" href="/products/y-filter/">
-            <div class="ab-tile-top"><span class="badge badge-dev"><span class="dot"></span>開発中</span><span class="ab-arrow" aria-hidden="true">↗</span></div>
-            <h3>Y-FILTER.</h3>
-            <div class="kind">ブラウザ拡張機能</div>
-            <p>有害なサイトのブロックや利用時間の管理ができる、フィルタリング拡張機能。</p>
-          </a>
-          <a class="ab-tile ab-reveal ab-t-nagi" href="/products/nagi/">
-            <div class="ab-tile-top"><span class="ab-arrow" aria-hidden="true">↗</span></div>
-            <h3>Nagi</h3>
-            <div class="kind">集中タイマー</div>
-            <p>集中と休憩をくり返して、勉強や作業の時間を記録。端末のあいだで同期できます。</p>
-          </a>
-          <a class="ab-tile ab-reveal ab-t-office" href="/products/office/">
-            <div class="ab-tile-top"><span class="badge badge-dev"><span class="dot"></span>開発中</span><span class="ab-arrow" aria-hidden="true">↗</span></div>
-            <h3>SK Hub Office</h3>
-            <div class="kind">文書・表計算・スライド</div>
-            <p>ブラウザだけで使える Doc・Sheet・Slide。Office の形式で書き出せます。</p>
-          </a>
-          <a class="ab-tile ab-reveal ab-t-tb" href="/toolbox/">
-            <div class="ab-tile-top"><span class="ab-arrow" aria-hidden="true">↗</span></div>
-            <h3>SK's Toolbox</h3>
-            <div class="kind">小さなアプリの道具箱</div>
-            <p>時計、電卓、メモ、Todo、カウントダウンなど、毎日ちょっと使うものを集めました。</p>
-          </a>
-          <a class="ab-tile ab-tile-wide ab-reveal ab-t-hub" href="/sk-hub-systems/">
-            <div class="ab-tile-top"><span class="ab-arrow" aria-hidden="true">↗</span></div>
-            <h3>SK Hub Systems</h3>
-            <div class="kind">サーバー基盤</div>
-            <p>Y-FILTER. などを支える、SK が運営するサーバー基盤。アカウントは、いつもの Google アカウントひとつで使えます。</p>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head ab-reveal">
-          <span class="eyebrow">Stack</span>
-          <h2>使っている技術</h2>
-        </div>
-        <div class="ab-marquee ab-reveal" aria-label="使っている技術">
-          <div class="ab-track">
-            <span>HTML</span><span>CSS</span><span>JavaScript</span><span>Chrome 拡張機能</span><span>PWA</span><span>Firebase</span><span>GitHub Pages</span>
-            <span>HTML</span><span>CSS</span><span>JavaScript</span><span>Chrome 拡張機能</span><span>PWA</span><span>Firebase</span><span>GitHub Pages</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head ab-reveal">
-          <span class="eyebrow">Around</span>
-          <h2>このサイトのなかで</h2>
-        </div>
-        <div class="ab-links">
-          <a class="ab-link ab-reveal" href="/updates/"><span class="ab-link-ico" aria-hidden="true">↻</span><strong>アップデート</strong><span>サイトとプロダクトの更新情報</span></a>
-          <a class="ab-link ab-reveal" href="/brand/"><span class="ab-link-ico" aria-hidden="true">◐</span><strong>SK's Brand</strong><span>プロダクトに共通するデザインとことば</span></a>
-          <a class="ab-link ab-reveal" href="https://support.sk-hub.jp/" data-no-navigation="true"><span class="ab-link-ico" aria-hidden="true">?</span><strong>サポート</strong><span>使い方の記事とお知らせ</span></a>
-          <a class="ab-link ab-reveal" href="/credits/"><span class="ab-link-ico" aria-hidden="true">+</span><strong>Link &amp; Credit</strong><span>使わせてもらっているものと、つながりのあるサイト</span></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="ab-contact ab-reveal">
-          <div class="ab-contact-text">
-            <span class="eyebrow">Contact</span>
-            <h2>気になったら、<br>お気軽に。</h2>
-            <p>質問やご意見は、お問い合わせフォームから送れます。コードは GitHub で見られます。</p>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-ink" href="https://support.sk-hub.jp/contact/">お問い合わせ</a>
-            <a class="btn btn-tonal" href="https://github.com/sy9-k" target="_blank" rel="noopener">GitHub</a>
-          </div>
-        </div>
-      </div>
-    </section>
+  <main id="main" class="bp">
+<section class="bp-info-head"><div class="bp-wrap"><div class="bp-badges"><span class="bp-badge">いま、アプリをつくっています</span></div><h1>SK</h1><div class="bp-banner"><div class="pic sym"><img src="/assets/logo.svg" alt=""></div><div class="txt"><p>高校生で、アプリをつくっています。<br>毎日のネットを、もう少し安心で便利に。</p><div class="bp-actions"><a class="bp-pill fill" href="/products/">つくっているものを見る</a><a class="bp-pill" href="https://support.sk-hub.jp/contact/">お問い合わせ</a></div></div></div></div></section><div class="bp-wrap bp-info"><nav class="bp-side" aria-label="このページの内容"><b>このページの内容</b><a href="#s1">SK</a><a href="#s2">つくっているもの</a><a href="#s3">使っている技術</a><a href="#s4">このサイトのなかで</a><a href="#s5">気になったら、お気軽に。</a></nav><div class="bp-main"><section class="bp-sec" id="s1"><div class="bp-wrap"><h2>SK</h2><div class="bp-prose"><p>GitHub @sy9-k</p><dl><dt>年代</dt><dd>高校生</dd><dt>趣味</dt><dd>アプリ開発</dd><dt>つくったもの</dt><dd>6 件</dd></dl></div></div></section><section class="bp-sec" id="s2"><div class="bp-wrap"><h2>つくっているもの</h2><div class="bp-prose"><p>毎日のネットや、ちょっとした作業を少し楽にするためのものを、いくつかつくっています。</p><div class="bp-links"><a class="bp-link" href="/products/malu/"><b>MALU</b><span>国語・英語・韓国語・中国語などの辞書を、ひとつの検索ボックスから引けるアプリ。</span><i>→</i></a><a class="bp-link" href="/products/y-filter/"><b>Y-FILTER.</b><span>有害なサイトのブロックや利用時間の管理ができる、フィルタリング拡張機能。</span><i>→</i></a><a class="bp-link" href="/products/nagi/"><b>Nagi</b><span>集中と休憩をくり返して、勉強や作業の時間を記録。端末のあいだで同期できます。</span><i>→</i></a><a class="bp-link" href="/products/office/"><b>SK Hub Office</b><span>ブラウザだけで使える Doc・Sheet・Slide。Office の形式で書き出せます。</span><i>→</i></a><a class="bp-link" href="/toolbox/"><b>SK's Toolbox</b><span>時計、電卓、メモ、Todo、カウントダウンなど、毎日ちょっと使うものを集めました。</span><i>→</i></a><a class="bp-link" href="/sk-hub-systems/"><b>SK Hub Systems</b><span>Y-FILTER. などを支える、SK が運営するサーバー基盤。アカウントは、いつもの Google アカウントひとつで使えます。</span><i>→</i></a></div></div></div></section><section class="bp-sec" id="s3"><div class="bp-wrap"><h2>使っている技術</h2><div class="bp-prose"><p>
+HTMLCSSJavaScriptChrome 拡張機能PWAFirebaseGitHub Pages
+HTMLCSSJavaScriptChrome 拡張機能PWAFirebaseGitHub Pages
+</p></div></div></section><section class="bp-sec" id="s4"><div class="bp-wrap"><h2>このサイトのなかで</h2><div class="bp-prose"><p>
+<a href="/updates/">↻<strong>アップデート</strong>サイトとプロダクトの更新情報</a>
+<a href="/brand/">◐<strong>SK's Brand</strong>プロダクトに共通するデザインとことば</a>
+<a href="https://support.sk-hub.jp/">?<strong>サポート</strong>使い方の記事とお知らせ</a>
+<a href="/credits/">+<strong>Link &amp; Credit</strong>使わせてもらっているものと、つながりのあるサイト</a>
+</p></div></div></section><section class="bp-sec" id="s5"><div class="bp-wrap"><h2>気になったら、<br>お気軽に。</h2><div class="bp-prose"><p>質問やご意見は、お問い合わせフォームから送れます。コードは GitHub で見られます。</p><div class="bp-actions"><a class="bp-pill fill" href="https://support.sk-hub.jp/contact/">お問い合わせ</a><a class="bp-pill" href="https://github.com/sy9-k">GitHub</a></div></div></div></section></div></div>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="cols">
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
         <div>
-          <a class="logo" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36"><svg class="wm" viewBox="0 0 118.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1129.0 0.0)"/></g></svg></a>
-          <p class="about" data-region="jp">毎日のネットを、もう少し安心で便利に。Y-FILTER. と MALU を開発しています。</p>
-          <p class="about" data-region="kr" hidden>毎日のネットを、もう少し安心で便利に。アプリを開発しています。</p>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
-        <div>
-          <h2>プロダクト</h2>
-          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
-        </div>
-        <div>
-          <h2>困ったとき</h2>
-          <ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul>
-        </div>
-        <div>
-          <h2>情報</h2>
-          <ul><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="/about/">私について</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
       </div>
-      <div class="wordmark" aria-hidden="true"><svg class="wm-outline" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="none" stroke="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)" vector-effect="non-scaling-stroke"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)" vector-effect="non-scaling-stroke"/></g></svg></div>
       <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
-      <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
-      <div class="member-band"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div>
     </div>
   </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
 
   <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <script src="/support/articles.js" defer></script>
   <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
   <script src="/assets/region-hint.js" defer></script>
   <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
   <script src="/assets/maintenance.js" defer></script>

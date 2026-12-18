@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="utf-8">
   <script src="/assets/coming-soon.js"></script>
@@ -33,10 +33,11 @@
   <link rel="alternate" hreflang="zh-CN" href="https://cn.sk-hub.jp/sk-hub-systems/">
   <link rel="alternate" hreflang="zh-TW" href="https://tw.sk-hub.jp/sk-hub-systems/">
   <link rel="alternate" hreflang="x-default" href="https://sk-hub.jp/sk-hub-systems/">
-  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@700&display=swap"></script>
-  <script src="/sk-hub-systems/hub.js" defer></script>
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
 </head>
-<body class="hx-page">
+<body>
   <a class="skip" href="#main">本文へ移動</a>
   <header class="site-header">
     <a class="hd-logo" href="/" aria-label="ホーム">
@@ -54,375 +55,34 @@
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
-  <main id="main">
-    <!-- SK Hub Systems の紹介ページ（Apple の製品ページのような、スクロールで見せる 1 枚のページ）。動きは /sk-hub-systems/hub.js -->
-    <nav class="hx-localnav" aria-label="SK Hub Systems">
-      <div class="wrap">
-        <a class="hx-localnav-title" href="#top">SK Hub Systems</a>
-        <div class="hx-localnav-links">
-          <a href="#features">できること</a><a href="#how">しくみ</a><a href="#security">安全</a><a href="#toolbox">暗号化</a><a href="#privacy">プライバシー</a><a href="#history">あゆみ</a>
-        </div>
-        <a class="hx-pill hx-pill--sm" href="https://status.sk-hub.jp/">稼働状況</a>
-      </div>
-    </nav>
-
-    <!-- はじめ -->
-    <section class="hx-hero" id="top">
-      <div class="hx-orbit" aria-hidden="true">
-        <div class="hx-ring hx-ring--1"><span class="hx-planet" style="--a:0deg"><img class="yf-tile" src="/y-filter/shared/icon.svg" alt=""></span><span class="hx-planet" style="--a:180deg"><img src="/nagi/ico/icon-192.png" alt=""></span></div>
-        <div class="hx-ring hx-ring--2"><span class="hx-planet" style="--a:60deg"><img src="/dictionary/ico/icon-192.png" alt=""></span><span class="hx-planet" style="--a:155deg"><img src="/toolbox/icon-192.png" alt=""></span><span class="hx-planet hx-planet--svg" style="--a:250deg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span></div>
-        <div class="hx-ring hx-ring--3"><span class="hx-planet hx-planet--svg" style="--a:130deg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="hx-planet hx-planet--svg" style="--a:320deg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></div>
-        <div class="hx-core"><img src="/assets/logo.svg" alt=""></div>
-      </div>
-      <div class="wrap hx-hero-text">
-        <p class="hx-kicker">SK Hub Systems</p>
-        <h1 class="hx-display">見えないところで、<br>毎日を支える。</h1>
-        <p class="hx-sub">Y-FILTER. の遠隔管理、MALU・Nagi・SK's Toolbox の同期、このサイトのアクセスチェック。SK のすべてをつなぐ、SK 自身が運営するサーバー基盤です。</p>
-        <div class="hx-cta">
-          <a class="hx-pill" href="https://status.sk-hub.jp/">稼働状況を見る</a>
-          <a class="hx-link" href="/policies/#sk-hub-systems">SK Hub Systems 利用規約</a>
-          <a class="hx-link" href="/policies/privacy/">プライバシーポリシー</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ひとことで -->
-    <section class="hx-section hx-statement-wrap">
-      <div class="wrap">
-        <p class="hx-statement" data-hx-statement><span>ひとつの基盤が、</span><span>見守りを届け、</span><span>記録をつなぎ、</span><span>サイトを守る。</span><span class="hx-statement-em">そして、閲覧履歴は集めない。</span></p>
-      </div>
-    </section>
-
-    <!-- 数字で -->
-    <section class="hx-section hx-stats-wrap">
-      <div class="wrap">
-        <div class="hx-stats">
-          <div class="hx-stat" data-reveal><strong><small>約</small><span data-count>30</span><small>分</small></strong><p>ごとに、すべての Y-FILTER. がブロックリストを新しくします。</p></div>
-          <div class="hx-stat" data-reveal><strong><small>約</small><span data-count>2</span><small>分</small></strong><p>で、管理コンソールで変えた設定が端末に届きます。</p></div>
-          <div class="hx-stat" data-reveal><strong>東京</strong><p>データは Cloud Firestore の東京リージョンに保存します。</p></div>
-          <div class="hx-stat" data-reveal><strong><span>0</span><small>件</small></strong><p>集めている閲覧履歴と検索語。</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- できること -->
-    <section class="hx-section" id="features">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">できること</p>
-          <h2 class="hx-title">ひとつの基盤で、<br>いくつもの役わり。</h2>
-        </header>
-
-        <div class="hx-bento">
-          <!-- 遠隔管理 -->
-          <article class="hx-tile hx-tile--wide hx-tile--remote" data-reveal>
-            <div class="hx-tile-text">
-              <p class="hx-tile-kicker">Y-FILTER. の遠隔管理</p>
-              <h3>離れていても、<br>そっと見守る。</h3>
-              <p>保護者や先生が管理コンソールから、複数の端末に設定を配信したり、状態を確認したり、「サイトを開きたい」リクエストに返事をしたりできます。</p>
-              <a class="hx-link" href="/y-filter/" data-product="y-filter">管理コンソールを開く</a>
-            </div>
-            <div class="hx-console" aria-hidden="true">
-              <div class="hx-console-bar"><i></i><i></i><i></i></div>
-              <div class="hx-console-row"><span class="hx-dot is-on"></span><strong>リビングの PC</strong><small>1時間20分 / 2時間</small><span class="hx-meter"><b style="--v:.66"></b></span></div>
-              <div class="hx-console-row"><span class="hx-dot is-on"></span><strong>学習用タブレット</strong><small>35分 / 1時間</small><span class="hx-meter"><b style="--v:.58"></b></span></div>
-              <div class="hx-console-row"><span class="hx-dot"></span><strong>教室の PC 3</strong><small>きょうは未使用</small><span class="hx-meter"><b style="--v:0"></b></span></div>
-              <div class="hx-console-req">
-                <small>リクエスト</small>
-                <strong>あと 30 分使いたい</strong>
-                <div><span class="hx-mini is-yes">許可</span><span class="hx-mini">不許可</span></div>
-              </div>
-            </div>
-          </article>
-
-          <!-- ブロックリスト -->
-          <article class="hx-tile hx-tile--list" data-reveal>
-            <p class="hx-tile-kicker">ブロックリストの配信</p>
-            <h3>いつも、<br>新しいリストを。</h3>
-            <p>カテゴリごとのブロックリストを、すべての Y-FILTER. に配信します。ログインは不要で、端末を識別する情報は送りません。</p>
-            <div class="hx-stack" aria-hidden="true"><i></i><i></i><i></i><span class="hx-stack-badge">約30分ごと</span></div>
-          </article>
-
-          <!-- アクセスチェック -->
-          <article class="hx-tile hx-tile--shield" data-reveal>
-            <p class="hx-tile-kicker">アクセスチェック</p>
-            <h3>サイトを、<br>不正な利用から。</h3>
-            <p>このサイト・MALU・管理コンソール・SK's Lab で、利用規約のお知らせと同意、不正な利用へのアクセス制限を行います。</p>
-            <div class="hx-shield" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
-          </article>
-
-          <!-- 同期 -->
-          <article class="hx-tile hx-tile--wide hx-tile--sync" data-reveal>
-            <div class="hx-tile-text">
-              <p class="hx-tile-kicker">同期</p>
-              <h3>スマホでも、<br>パソコンでも。</h3>
-              <p>MALU の単語帳と検索履歴、Nagi の集中の記録と目標、SK's Toolbox のデータ（任意・暗号化）を、端末のあいだでまとめます。</p>
-              <a class="hx-link" href="#toolbox">SK's Toolbox の同期について</a>
-            </div>
-            <div class="hx-devices" aria-hidden="true">
-              <span class="hx-device hx-device--phone"></span>
-              <span class="hx-sync-arrows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></span>
-              <span class="hx-device hx-device--laptop"></span>
-            </div>
-          </article>
-
-          <!-- アカウント -->
-          <a class="hx-tile hx-tile--full hx-tile--account" href="/sk-hub-systems/account/" data-reveal>
-            <div class="hx-tile-text">
-              <p class="hx-tile-kicker">SK Hub Systems アカウント</p>
-              <h3>ひとつのアカウントで、<br>SK のすべてに。</h3>
-              <p>管理コンソールも、MALU も、Nagi も、SK's Toolbox も、ひとつのアカウントで。ログインは Google か GitHub。パスワードを新しく作る必要はありません。保存されている情報は、いつでもダウンロード・削除できます。</p>
-              <span class="hx-link">SK Hub Systems アカウントについて</span>
-            </div>
-            <div class="hx-apps" style="--n:4" aria-hidden="true">
-              <span class="hx-app hx-app--center"><img src="/assets/logo.svg" alt=""></span>
-              <span class="hx-app" style="--i:0"><img src="/dictionary/ico/icon-192.png" alt=""></span>
-              <span class="hx-app" style="--i:1"><img src="/nagi/ico/icon-192.png" alt=""></span>
-              <span class="hx-app" style="--i:2"><img class="yf-tile" src="/y-filter/shared/icon.svg" alt=""></span>
-              <span class="hx-app" style="--i:3"><img src="/toolbox/icon-192.png" alt=""></span>
-            </div>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- しくみ（左の図がスクロールに合わせて変わる） -->
-    <section class="hx-section hx-how" id="how">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">しくみ</p>
-          <h2 class="hx-title">コード 1 つで、<br>つながる。</h2>
-          <p class="hx-lead">Google の Firebase の上で動いています。データは Cloud Firestore の東京リージョンに保存し、通信はすべて HTTPS で暗号化されます。</p>
-        </header>
-
-        <div class="hx-story">
-          <div class="hx-story-visual">
-            <div class="hx-flow" data-hx-flow data-step="1" aria-hidden="true">
-              <div class="hx-flow-node" data-node="console">
-                <span class="hx-flow-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
-                <div><strong>管理コンソール</strong><small>保護者・先生</small></div>
-              </div>
-              <div class="hx-flow-line" data-line="top"><i></i></div>
-              <div class="hx-flow-node hx-flow-node--hub" data-node="hub">
-                <span class="hx-flow-ico"><img src="/assets/logo.svg" alt=""></span>
-                <div><strong>SK Hub Systems</strong><small>Cloud Firestore（東京）</small></div>
-              </div>
-              <div class="hx-flow-line" data-line="bottom"><i></i></div>
-              <div class="hx-flow-node" data-node="device">
-                <span class="hx-flow-ico"><img class="yf-tile" src="/y-filter/shared/icon.svg" alt=""></span>
-                <div><strong>Y-FILTER.</strong><small>子供・生徒の端末</small></div>
-              </div>
-              <div class="hx-flow-msg" data-msg="1"><span class="hx-code">K7Q2 M9XD</span></div>
-              <div class="hx-flow-msg" data-msg="2"><span class="hx-code">K7Q2 M9XD</span><span class="hx-ok">接続しました</span></div>
-              <div class="hx-flow-msg" data-msg="3"><span class="hx-chip">新しい設定</span></div>
-              <div class="hx-flow-msg" data-msg="4"><span class="hx-chip">きょう 1時間20分</span></div>
-              <div class="hx-flow-msg" data-msg="5"><span class="hx-chip">あと 30 分使いたい</span><span class="hx-mini is-yes">許可</span></div>
-            </div>
-          </div>
-          <ol class="hx-steps">
-            <li class="hx-step" data-step="1"><b>1</b><h3>ペアリングコードを発行</h3><p>管理コンソールで 8 文字のコードを発行します。有効期限は 30 分で、期限内なら何台でも登録できます。</p></li>
-            <li class="hx-step" data-step="2"><b>2</b><h3>端末で入力して接続</h3><p>子供の端末の Y-FILTER. でコードを入力し、SK Hub Systems 利用規約に同意すると接続されます。</p></li>
-            <li class="hx-step" data-step="3"><b>3</b><h3>設定を配信</h3><p>端末はおおむね 2 分ごとに新しい設定がないかを確認し、あれば反映します。</p></li>
-            <li class="hx-step" data-step="4"><b>4</b><h3>状態を報告</h3><p>設定が変わったときと、おおむね 10 分ごとに、端末の設定と状態が管理者に届きます。</p></li>
-            <li class="hx-step" data-step="5"><b>5</b><h3>リクエストに返事</h3><p>ブロック画面から届く「サイトを開きたい」「あと 15・30・60 分使いたい」に、許可・不許可で返事ができます。</p></li>
-          </ol>
-        </div>
-
-        <!-- 仕組みの中の名前（Firebase のプロジェクト ID）が、以前の名前のままであることの説明 -->
-        <p class="hx-note">仕組みの中（Firebase のプロジェクト）では、以前の名前「Y-FILTER. Systems」の名残で <code>y-filter-systems</code> という ID を使っています。Google でログインするときの画面などに表示されることがありますが、SK Hub Systems と同じものです。この ID はあとから変えられず、作り直すとアカウントや端末のつながりが切れてしまうため、そのまま使っています。<a href="https://support.sk-hub.jp/?a=hub-internal-name">詳しく</a></p>
-      </div>
-    </section>
-
-    <!-- 安全（いつも暗い帯） -->
-    <section class="hx-section hx-dark" id="security">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <div class="hx-lock" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path class="hx-lock-shackle" d="M20 28V20a12 12 0 0 1 24 0v8"/><rect x="12" y="28" width="40" height="28" rx="7"/><path d="M32 39v6"/></svg></div>
-          <p class="hx-eyebrow">安全</p>
-          <h2 class="hx-title">鍵は、<br>必要な人にだけ。</h2>
-          <p class="hx-lead">Firestore のセキュリティルールで、読み書きできる範囲を細かく決めています。これ以外の読み書きは、すべて拒否されます。</p>
-        </header>
-        <div class="hx-roles">
-          <div class="hx-role" data-reveal><small>匿名ログイン</small><h3>端末（Y-FILTER.）</h3><p>自分の情報だけを読めます。書き込めるのは、状態の報告とリクエストだけです。</p></div>
-          <div class="hx-role" data-reveal><small>Google アカウントでログイン</small><h3>管理者</h3><p>自分が参加している管理グループの端末とリクエストだけを読み書きできます。ほかの人のグループは見えません。</p></div>
-          <div class="hx-role" data-reveal><small>登録された Google アカウント</small><h3>開発者</h3><p>ブロックリストを編集できます。編集は開発者の PC で動く専用ツールからだけで、変更の履歴が残ります。</p></div>
-          <div class="hx-role" data-reveal><small>だれでも</small><h3>ログインしていない人</h3><p>ブロックリストを読むことと、アクセスチェックの記録を 1 件追加することだけができます。記録を読むことはできません。</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SK's Toolbox のオンライン同期（エンドツーエンド暗号化）。設定の画面の「詳しく」から #toolbox に来る -->
-    <section class="hx-section hx-e2e-wrap" id="toolbox">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">SK's Toolbox のオンライン同期</p>
-          <h2 class="hx-title">SK にも、<br>読めない同期。</h2>
-          <p class="hx-lead">Todo・Memo・Countdown などを、スマホやパソコンのあいだで同期できます。データは端末で暗号化してから保存するので、中身を読めるのはあなただけ。使うかどうかは自由で、最初はオフです。</p>
-        </header>
-
-        <!-- 端末では読める → SK Hub Systems には暗号文だけ → ほかの端末でまた読める -->
-        <div class="hx-e2e" data-reveal aria-hidden="true">
-          <div class="hx-e2e-end">
-            <small>スマホ</small>
-            <div class="hx-e2e-note"><b>牛乳を買う</b><i>明日 9:00</i></div>
-          </div>
-          <div class="hx-e2e-mid">
-            <span class="hx-e2e-line"><i></i></span>
-            <div class="hx-e2e-hub">
-              <span class="hx-e2e-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
-              <small>SK Hub Systems</small>
-              <code class="hx-e2e-cipher">9f3a c1e8 77b0 4d2e<br>a61c 0be9 52f7 …</code>
-            </div>
-            <span class="hx-e2e-line"><i></i></span>
-          </div>
-          <div class="hx-e2e-end">
-            <small>パソコン</small>
-            <div class="hx-e2e-note"><b>牛乳を買う</b><i>明日 9:00</i></div>
-          </div>
-        </div>
-
-        <div class="hx-e2e-points">
-          <div class="hx-e2e-point" data-reveal><h3>最初は、オフ。</h3><p>同期を始めるまで、Toolbox のデータは端末の中だけ。SK Hub Systems アカウントで Toolbox に接続し、Toolbox の設定で「同期を始める」を選んだ端末だけが同期します。</p></div>
-          <div class="hx-e2e-point" data-reveal><h3>鍵は、手元に。</h3><p>あなたが決めた同期用のパスフレーズから端末で鍵を作り、AES-GCM（256 ビット）で暗号化します。パスフレーズと鍵は、サーバーに送りません。</p></div>
-          <div class="hx-e2e-point" data-reveal><h3>アプリごとに選べる。</h3><p>Toolbox の設定・Todo・Memo の文章・Countdown・Calc の履歴から選べます。Memo の画像と Clock は同期しません。</p></div>
-          <div class="hx-e2e-point" data-reveal><h3>いつでも、消せる。</h3><p>Toolbox の設定やアカウントのページから、アカウントに保存した同期のデータをいつでも削除できます。端末のデータは消えません。</p></div>
-        </div>
-
-        <div class="hx-privacy hx-e2e-detail">
-          <ol class="hx-e2e-steps" data-reveal>
-            <li><b>1</b><div><h3>アカウントで Toolbox に接続</h3><p>Toolbox の設定の「オンライン同期」から、SK Hub Systems アカウントでログインして接続します。</p></div></li>
-            <li><b>2</b><div><h3>パスフレーズを決める</h3><p>8 文字以上の同期用のパスフレーズを決めると、同期が始まります。</p></div></li>
-            <li><b>3</b><div><h3>ほかの端末でも同じパスフレーズを</h3><p>パソコンやタブレットで同じパスフレーズを入れると、データがまとまります。変えた内容は、少したつと自動で同期します。</p></div></li>
-          </ol>
-          <div class="hx-uses" data-reveal>
-            <h3>扱う情報（同期を使う場合）</h3>
-            <ul>
-              <li>同期を選んだアプリのデータ（端末で暗号化したもの。大きさに上限があります）</li>
-              <li>パスフレーズが合っているかを確かめるための暗号文と、鍵を作るための値（パスフレーズそのものは保存しません）</li>
-              <li>最後に同期した日時</li>
-            </ul>
-            <p>パスフレーズを忘れると、アカウントに保存したデータは SK にも元に戻せません（端末のデータは消えず、同期をやり直せます）。正確な内容は <a href="/policies/#sk-hub-account">SK Hub Systems アカウント規約</a> と <a href="/policies/privacy/">SK プライバシーポリシー</a> をご覧ください。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- プライバシー -->
-    <section class="hx-section" id="privacy">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">プライバシー</p>
-          <h2 class="hx-title hx-title--xl">閲覧履歴は、<br>集めない。</h2>
-          <p class="hx-lead">見守りに必要な情報だけを扱います。広告、販売、第三者への提供、行動の分析には使いません。</p>
-        </header>
-        <div class="hx-privacy">
-          <ul class="hx-never" data-reveal>
-            <li>閲覧履歴</li>
-            <li>検索語</li>
-            <li>見たページの内容</li>
-            <li>ブロックされたページの記録</li>
-            <li>入力した内容</li>
-            <li>位置情報</li>
-          </ul>
-          <div class="hx-uses" data-reveal>
-            <h3>扱う情報（遠隔管理を使う場合）</h3>
-            <ul>
-              <li>Y-FILTER. の設定内容（アクセスコードは元に戻せない形に変換したもの）</li>
-              <li>端末の状態（最終接続日時、日ごとの利用時間と上限）</li>
-              <li>端末の情報（Y-FILTER. のバージョン、ブラウザの種類、OS）</li>
-              <li>接続の情報（端末名、匿名の端末 ID）</li>
-              <li>リクエストを送ったときの、そのページの URL とメッセージ</li>
-              <li>管理者の Google アカウントの識別子・メールアドレス・表示名</li>
-            </ul>
-            <p>正確な内容は <a href="/policies/#sk-hub-systems">SK Hub Systems 利用規約</a> と <a href="/policies/privacy/">SK プライバシーポリシー</a> をご覧ください。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 保存期間 -->
-    <section class="hx-section hx-soft">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">保存期間</p>
-          <h2 class="hx-title">消すまでの時間も、<br>決めています。</h2>
-        </header>
-        <div class="hx-keep">
-          <div class="hx-keep-item" data-reveal><strong>30分</strong><h3>ペアリングコード</h3><p>発行から 30 分で無効</p></div>
-          <div class="hx-keep-item" data-reveal><strong>24時間</strong><h3>共同管理者の招待コード</h3><p>発行から 24 時間で無効。1 回使うと削除</p></div>
-          <div class="hx-keep-item" data-reveal><strong>返事まで</strong><h3>リクエスト</h3><p>端末が返事を受け取った時点で削除（返事のないものは 30 日、受け取られないものは返事から 7 日で削除）</p></div>
-          <div class="hx-keep-item" data-reveal><strong>解除まで</strong><h3>端末の情報</h3><p>接続を解除した時点で削除（1 年以上接続がない端末は、開発者が削除する場合があります）</p></div>
-          <div class="hx-keep-item" data-reveal><strong>削除まで</strong><h3>SK's Toolbox の同期のデータ</h3><p>Toolbox の設定で同期のデータを削除した時点、または接続の解除で削除を選んだ時点で削除（アカウントを削除したときも削除）</p></div>
-          <div class="hx-keep-item" data-reveal><strong>削除まで</strong><h3>SK Hub Systems アカウント</h3><p>アカウントのページで削除した時点で削除（2 年以上ログインがないアカウントは、開発者が削除する場合があります）</p></div>
-          <div class="hx-keep-item" data-reveal><strong>1年</strong><h3>アクセスチェックの記録</h3><p>保存から 1 年を過ぎたものを順次削除</p></div>
-          <div class="hx-keep-item" data-reveal><strong>1年</strong><h3>お問い合わせ</h3><p>対応が終わってから 1 年を過ぎたものを順次削除（読めるのは開発者だけ）</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- あゆみ -->
-    <section class="hx-section" id="history">
-      <div class="wrap">
-        <header class="hx-head" data-reveal>
-          <p class="hx-eyebrow">あゆみ</p>
-          <h2 class="hx-title">小さく始めて、<br>少しずつ。</h2>
-        </header>
-        <ol class="hx-timeline">
-          <li data-reveal><time datetime="2026-09-25">2026年9月25日</time><h3>独自の Y-FILTER. Systems に移行</h3><p>それまで Search3958 のシステムを使わせてもらっていた Y-FILTER. の遠隔設定を、SK が運営する Firebase に移しました。</p></li>
-          <li data-reveal><time datetime="2026-09-25">2026年9月25日</time><h3>SK Hub Systems に名前を変更</h3><p>サイトのアクセスチェックも担うようになり、SK 全体のサーバー基盤として名前を変えました。仕組みの中の ID（<code>y-filter-systems</code>）は、変えずにそのまま使っています。</p></li>
-          <li data-reveal><time datetime="2026-09-26">2026年9月26日</time><h3>SK Hub Systems アカウントを開始</h3><p>SK のサービスで共通のアカウントを始めました。管理コンソールへのログインも、このアカウントになりました。</p></li>
-          <li data-reveal><time datetime="2026-09-27">2026年9月27日</time><h3>アカウントのページを新しくし、MALU と連携</h3><p>プロフィール・設定の同期・お知らせを追加し、サービスは最初に使うときに確認してから接続するようになりました。MALU の単語帳と検索履歴の同期も、このアカウントで使えます。</p></li>
-          <li data-reveal><time datetime="2026-10-08">2026年10月8日</time><h3>SK's Toolbox のオンライン同期を開始</h3><p>Todo・Memo・Countdown などを、端末で暗号化してから同期できるようになりました（任意）。SK にも中身は読めません。</p></li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- おわり -->
-    <section class="hx-section hx-end">
-      <div class="wrap" data-reveal>
-        <img src="/assets/logo.svg" alt="" width="72" height="72">
-        <h2 class="hx-title">いまも、<br>動いています。</h2>
-        <p class="hx-lead">データベースやブロックリストの配信が動いているかは、稼働状況のページでいつでも確認できます。</p>
-        <div class="hx-cta">
-          <a class="hx-pill" href="https://status.sk-hub.jp/"><span class="hx-live"></span>稼働状況を見る</a>
-          <a class="hx-link" href="/account/">SK Hub Systems アカウント</a>
-        </div>
-      </div>
-    </section>
+  <main id="main" class="bp">
+<section class="bp-hero hubp"><div class="bp-wrap"><div class="bp-hero-copy"><div class="bp-badges"><span class="bp-badge">SK Hub Systems</span></div><h1>見えないところで、<br>毎日を支える。</h1><p class="lead">Y-FILTER. の遠隔管理、MALU・Nagi・SK's Toolbox の同期、このサイトのアクセスチェック。SK のすべてをつなぐ、SK 自身が運営するサーバー基盤です。Search3958 のアプリも、順次つながっていきます。</p><div class="bp-actions"><a class="bp-pill fill" href="https://status.sk-hub.jp/" target="_blank" rel="noopener">稼働状況を見る</a><a class="bp-pill" href="/sk-hub-systems/account/">アカウントを見る</a></div></div><div class="bp-hubviz"><span class="core"><img src="/assets/apple-touch-icon.png" alt=""></span><span class="sat s0"><img class="yf" src="/y-filter/shared/icon.svg" alt=""></span><span class="sat s1"><img class="" src="/dictionary/ico/icon-192.png" alt=""></span><span class="sat s2"><img class="" src="/nagi/ico/icon-192.png" alt=""></span><span class="sat s3"><img class="" src="/toolbox/icon-192.png" alt=""></span><span class="sat s4"><img class="" src="/assets/search3958/saetab.svg" alt=""></span><span class="sat s5"><img class="" src="/assets/apple-touch-icon.png" alt=""></span></div></div></section><section class="bp-sec"><div class="bp-wrap"><h2>ひとつの基盤で、<br>いくつもの役わり。</h2><div class="bp-feat"><i><span class="bp-tile"><img class="ic yf" src="/y-filter/shared/icon.svg" alt="" loading="lazy"></span></i><h3>離れていても、そっと見守る。<small>Y-FILTER. の遠隔管理</small></h3><div class="main bp-prose"><p>保護者や先生が管理コンソールから、複数の端末に設定を配信したり、状態を確認したり、「サイトを開きたい」リクエストに返事をしたりできます。</p></div></div><div class="bp-feat"><i><span class="bp-tile"><img class="ic yf" src="/y-filter/shared/icon.svg" alt="" loading="lazy"></span></i><h3>いつも、新しいリストを。<small>ブロックリストの配信</small></h3><div class="main bp-prose"><p>カテゴリごとのブロックリストを、すべての Y-FILTER. に配信します。ログインは不要で、端末を識別する情報は送りません。</p></div></div><div class="bp-feat"><i><span class="bp-tile"><img class="ic" src="/dictionary/ico/icon-192.png" alt="" loading="lazy"></span></i><h3>サイトを、不正な利用から。<small>アクセスチェック</small></h3><div class="main bp-prose"><p>このサイト・MALU・管理コンソール・SK's Lab で、利用規約のお知らせと同意、不正な利用へのアクセス制限を行います。</p></div></div><div class="bp-feat"><i><span class="bp-tile"><img class="ic" src="/nagi/ico/icon-192.png" alt="" loading="lazy"></span></i><h3>スマホでも、パソコンでも。<small>同期</small></h3><div class="main bp-prose"><p>MALU の単語帳と検索履歴、Nagi の集中の記録と目標、SK's Toolbox のデータ（任意・暗号化）を、端末のあいだでまとめます。</p></div></div><div class="bp-feat"><i><span class="bp-tile"><img class="ic" src="/assets/search3958/saetab.svg" alt="" loading="lazy"></span></i><h3>Search3958 のアプリも、順次つながります。<small>Search3958 との連携</small></h3><div class="main bp-prose"><p>Search3958 のアプリ（SaeTab 7・記録メモなど）が、SK Hub Systems アカウントでのログインに順次対応しています。</p></div></div><div class="bp-feat"><i><span class="bp-tile"><img class="ic" src="/assets/apple-touch-icon.png" alt="" loading="lazy"></span></i><h3>ひとつのアカウントで、SK のすべてに。<small>SK Hub Systems アカウント</small></h3><div class="main bp-prose"><p>管理コンソールも、MALU も、Nagi も、SK's Toolbox も、ひとつのアカウントで。ログインは Google・GitHub・LINE・Kakao・パスキー、または SK Hub ID（旧 0F8 アカウント）。パスワードを新しく作る必要はありません。</p></div></div></div></section><section class="bp-band"><div class="bp-wrap wide"><h2>コード 1 つで、つながる。</h2><p>Google の Firebase の上で動いています。データは Cloud Firestore の東京リージョンに保存し、通信はすべて HTTPS で暗号化されます。</p><ol class="bp-steps5"><li><span>1</span><b>ペアリングコードを発行</b><p>管理コンソールで 8 文字のコードを発行します。有効期限は 30 分で、期限内なら何台でも登録できます。</p></li><li><span>2</span><b>端末で入力して接続</b><p>子供の端末の Y-FILTER. でコードを入力し、SK Hub Systems 利用規約に同意すると接続されます。</p></li><li><span>3</span><b>設定を配信</b><p>端末はおおむね 2 分ごとに新しい設定がないかを確認し、あれば反映します。</p></li><li><span>4</span><b>状態を報告</b><p>設定が変わったときと、おおむね 10 分ごとに、端末の設定と状態が管理者に届きます。</p></li><li><span>5</span><b>リクエストに返事</b><p>ブロック画面から届く「サイトを開きたい」「あと 15・30・60 分使いたい」に、許可・不許可で返事ができます。</p></li></ol><p class="note">仕組みの中（Firebase のプロジェクト）では、以前の名前「Y-FILTER. Systems」の名残で y-filter-systems という ID を使っています。Google でログインするときの画面などに表示されることがありますが、SK Hub Systems と同じものです。</p></div></section><section class="bp-navy"><div class="bp-wrap"><h2>鍵は、必要な人にだけ。</h2><p>Firestore のセキュリティルールで、読み書きできる範囲を細かく決めています。これ以外の読み書きは、すべて拒否されます。</p><div class="bp-cols4"><div><b>端末（Y-FILTER.）</b><p>自分の情報だけを読めます。書き込めるのは、状態の報告とリクエストだけです。</p></div><div><b>管理者</b><p>自分が参加している管理グループの端末とリクエストだけを読み書きできます。ほかの人のグループは見えません。</p></div><div><b>開発者</b><p>ブロックリストを編集できます。編集は開発者の PC で動く専用ツールからだけで、変更の履歴が残ります。</p></div><div><b>ログインしていない人</b><p>ブロックリストを読むことと、アクセスチェックの記録を 1 件追加することだけができます。記録を読むことはできません。</p></div></div></div></section><section class="bp-sec"><div class="bp-wrap"><div class="bp-state big"><p>SK にも、読めない同期。</p></div><div class="bp-prose" style="text-align:center"><p style="margin:0 auto 40px">SK's Toolbox のオンライン同期。Todo・Memo・Countdown などを、スマホやパソコンのあいだで同期できます。データは端末で暗号化してから保存するので、中身を読めるのはあなただけ。使うかどうかは自由で、最初はオフです。</p></div><div class="bp-trio3"><div><b>最初は、オフ。</b><p>同期を始めるまで、Toolbox のデータは端末の中だけ。SK Hub Systems アカウントで Toolbox に接続し、Toolbox の設定で「同期を始める」を選んだ端末だけが同期します。</p></div><div><b>鍵は、手元に。</b><p>あなたが決めた同期用のパスフレーズから端末で鍵を作り、AES-GCM（256 ビット）で暗号化します。パスフレーズと鍵は、サーバーに送りません。</p></div><div><b>アプリごとに選べる。</b><p>Toolbox の設定・Todo・Memo の文章・Countdown・Calc の履歴から選べます。Memo の画像と Clock は同期しません。</p></div></div><div class="bp-trio3" style="margin-top:0;border-top:0"><div><b>いつでも、消せる。</b><p>Toolbox の設定やアカウントのページから、アカウントに保存した同期のデータをいつでも削除できます。端末のデータは消えません。</p></div><div><b>はじめ方</b><p>1. Toolbox の設定の「オンライン同期」から、SK Hub Systems アカウントでログインして接続します。2. 8 文字以上の同期用のパスフレーズを決めると、同期が始まります。3. ほかの端末でも同じパスフレーズを入れると、データがまとまります。</p></div><div><b>扱う情報（同期を使う場合）</b><p>同期を選んだアプリのデータ（端末で暗号化したもの）、パスフレーズが合っているかを確かめる暗号文と鍵を作るための値、最後に同期した日時。パスフレーズを忘れると、アカウントに保存したデータは SK にも元に戻せません。</p></div></div></div></section><section class="bp-sec"><div class="bp-wrap"><h2>閲覧履歴は、集めない。</h2><div class="bp-prose"><p>見守りに必要な情報だけを扱います。広告、販売、第三者への提供、行動の分析には使いません。</p></div><ul class="bp-chips never"><li>閲覧履歴</li><li>検索語</li><li>見たページの内容</li><li>ブロックされたページの記録</li><li>入力した内容</li><li>位置情報</li></ul><h3 class="plain">扱う情報（遠隔管理を使う場合）</h3><ul class="bp-chips"><li>Y-FILTER. の設定内容（アクセスコードは元に戻せない形に変換したもの）</li><li>端末の状態（最終接続日時、日ごとの利用時間と上限）</li><li>端末の情報（Y-FILTER. のバージョン、ブラウザの種類、OS）</li><li>接続の情報（端末名、匿名の端末 ID）</li><li>リクエストを送ったときの、そのページの URL とメッセージ</li><li>管理者の Google アカウントの識別子・メールアドレス・表示名</li></ul><div class="bp-prose"><p>正確な内容は <a href="/policies/#sk-hub-systems">SK Hub Systems 利用規約</a> と <a href="/policies/privacy/">SK プライバシーポリシー</a> をご覧ください。</p></div></div></section><section class="bp-band"><div class="bp-wrap wide"><h2>消すまでの時間も、決めています。</h2><div class="bp-retain"><div><span class="big">30分</span><b>ペアリングコード</b><p>発行から 30 分で無効</p></div><div><span class="big">24時間</span><b>共同管理者の招待コード</b><p>発行から 24 時間で無効。1 回使うと削除</p></div><div><span class="big">30日</span><b>リクエスト</b><p>端末が返事を受け取った時点で削除（返事のないものは 30 日、受け取られないものは返事から 7 日で削除）</p></div><div><span class="big">解除時</span><b>端末の情報</b><p>接続を解除した時点で削除（1 年以上接続がない端末は、開発者が削除する場合があります）</p></div><div><span class="big">削除時</span><b>SK's Toolbox の同期のデータ</b><p>Toolbox の設定で同期のデータを削除した時点、または接続の解除で削除を選んだ時点で削除（アカウントを削除したときも削除）</p></div><div><span class="big">削除時</span><b>SK Hub Systems アカウント</b><p>アカウントのページで削除した時点で削除（2 年以上ログインがないアカウントは、開発者が削除する場合があります）</p></div></div></div></section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="cols">
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
         <div>
-          <a class="logo" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36"><svg class="wm" viewBox="0 0 118.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1129.0 0.0)"/></g></svg></a>
-          <p class="about" data-region="jp">毎日のネットを、もう少し安心で便利に。Y-FILTER. と MALU を開発しています。</p>
-          <p class="about" data-region="kr" hidden>毎日のネットを、もう少し安心で便利に。アプリを開発しています。</p>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
-        <div>
-          <h2>プロダクト</h2>
-          <ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul>
-        </div>
-        <div>
-          <h2>困ったとき</h2>
-          <ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul>
-        </div>
-        <div>
-          <h2>情報</h2>
-          <ul><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="/about/">私について</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
       </div>
-      <div class="wordmark" aria-hidden="true"><svg class="wm-outline" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="none" stroke="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)" vector-effect="non-scaling-stroke"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)" vector-effect="non-scaling-stroke"/></g></svg></div>
       <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
-      <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
-      <div class="member-band"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div>
     </div>
   </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
 
   <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <script src="/support/articles.js" defer></script>
   <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
   <script src="/assets/region-hint.js" defer></script>
   <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
   <script src="/assets/maintenance.js" defer></script>

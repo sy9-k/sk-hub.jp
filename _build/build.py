@@ -1,6 +1,6 @@
 # サイトのページを作るスクリプト（使い方は _build/README.md）
 #   python _build/build.py
-# index.html（トップ）のヘッダー・フッターを型にして、_build/pages/*.html の中身を差し込み、各ページの index.html を書き出す。
+# _build/template.html（ヘッダー・フッターの型。もとはトップの index.html）を型にして、_build/pages/*.html の中身を差し込み、各ページの index.html を書き出す。
 # 多言語: URL は変えず、ブラウザで選んだ言語に訳す（assets/i18n.js）。ここでは
 #   ・ブラウザで使う辞書（assets/i18n/<言語>.js）を _build/i18n/<言語>.json から作る
 #   ・ページとスクリプトの中の「辞書にない文」を探して _build/i18n/missing/<言語>.json に書き出す（訳を入れて辞書に足す）
@@ -15,7 +15,7 @@ ORIGIN = "https://sk-hub.jp"
 sys.path.insert(0, str(BUILD))
 from i18n import LANGS, Translator, key_of, load_table, translate  # noqa: E402
 
-index = (REPO / "index.html").read_text(encoding="utf-8")
+index = (BUILD / "template.html").read_text(encoding="utf-8")
 head, rest = index.split('  <main id="main">\n', 1)
 # トップだけにある hreflang（日本版と韓国版）は型に入れない。ほかのページには assemble で、そのページの分を足す
 head = re.sub(r'  <link rel="alternate" hreflang="[^"]*" href="[^"]*">\n', "", head)
@@ -23,11 +23,13 @@ home_body, tail = rest.split("  </main>\n", 1)
 
 # (元, 出力先, タイトル, 説明, リダイレクトしない, 検索に載せる)
 pages = [
+    ("home.html", "index.html", "SK", "高校生の SK が開発している Y-FILTER.・MALU・SK Hub Systems・SK's Lab の紹介とサポート情報。", False, True),
     ("sk-hub-systems.html", "sk-hub-systems/index.html", "SK Hub Systems | SK", "Y-FILTER. の遠隔管理・ブロックリストの配信・アクセスチェックを支える、SK が運営するサーバー基盤「SK Hub Systems」。", True, True),
     # Newsroom（プレスリリースの一覧）と、リリースの本文。公開するまでは検索に載せない（indexable=False）。訳さない（NOT_TRANSLATED）
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
+    ("press-brand-renewal.html", "press/brand-renewal/index.html", "SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub", "SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub アカウント」に改めます。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
     # SK Hub Develop（開くのは https://develop.sk-hub.jp/。_workers/develop/ の Worker が中継する）。訳さない（NOT_TRANSLATED）
@@ -67,7 +69,50 @@ pages = [
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
 NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
-NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+
+# ---- SK's Brand（作り直し）----------------------------------------------------------------
+# このページたちは、新しい見た目（assets/brand/）で出す。ヘッダーはそのまま、フッターは作り直したものに入れ替える。
+#   ・ページの中身（_build/pages/*.html）は、新しい見た目の main の中身。main のクラスは BRAND_MAIN_CLASS
+#   ・ライトだけ（ダーク・テーマカラーは使わない。assets/brand/lock.js）
+#   ・元のページが読んでいた CSS・JS は読まない（BRAND_EXTRA に書いたものだけ読む）
+BRAND_PAGES = {
+    "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
+    "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
+    "hub-account.html", "updates.html", "waiting.html",
+}
+# ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
+BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css"}
+BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
+BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
+BRAND_EXTRA = {
+    "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
+}
+BRAND_HEAD = (
+    '  <script src="/assets/brand/lock.js"></script>\n'
+    '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>\n'
+    '  <link rel="stylesheet" href="/assets/brand/brand.css">\n'
+)
+BRAND_TAIL_SCRIPT = '  <script src="/assets/brand/pages.js" defer></script>\n'
+BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
+      </div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
+"""
 
 # ログイン画面（account.html）の CSP。インラインのスクリプトを変えたら、sha256 も変える
 ACCOUNT_CSP = r'''  <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
@@ -88,6 +133,10 @@ EXTRA = {
     "press-artichoke-development-group.html": (
         '  <link rel="stylesheet" href="/press/press.css">\n'
         '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap"></script>\n',
+        "press-page",
+    ),
+    "press-brand-renewal.html": (
+        '  <link rel="stylesheet" href="/press/press.css">\n',
         "press-page",
     ),
     "account.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
@@ -304,6 +353,7 @@ DEV_NAV = (
 
 # 地域の専用サイト（kr / cn / tw .sk-hub.jp。_workers/kr/）でも出すページ。検索エンジンに日本版と韓国版を伝える（hreflang）
 KR_ALT = {
+    "index.html",
     "products/index.html", "products/nagi/index.html", "products/office/index.html", "products/study/index.html",
     "policies/index.html", "policies/privacy/index.html", "updates/index.html", "brand/index.html",
     "credits/index.html", "sk-hub-systems/index.html", "brand/material/index.html",
@@ -339,12 +389,27 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
     if dst.startswith("login/"):
         # このページ自身がアカウントのページ（assets/i18n.js の path が、/account/ をこのページに向ける）
         h = h.replace('<html lang="ja">', '<html lang="ja" data-account-home="/login/">', 1)
-    if src in EXTRA:
+    brand = src in BRAND_PAGES
+    if brand:
+        # 元のページの CSS・JS・body のクラスは使わない。新しい見た目（assets/brand/）だけ
+        h = h.replace("</head>\n", BRAND_HEAD + BRAND_EXTRA.get(src, "") + "</head>\n", 1)
+        h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
+    elif src in EXTRA:
         extra_head, body_class = EXTRA[src]
         h = h.replace("</head>\n", extra_head + "</head>\n", 1)
         if body_class:
             h = h.replace("<body>", f'<body class="{body_class}">', 1)
+    shell = src in BRAND_SHELL
+    if shell:
+        h = h.replace("</head>\n", BRAND_HEAD + f'  <link rel="stylesheet" href="{BRAND_SHELL[src]}">\n' + "</head>\n", 1)
+        h = h.replace('<html lang="ja"', '<html lang="ja" data-theme="light"', 1)
+        h = h.replace("<body", '<body class="brand-shell"' if "<body>" in h else "<body", 1) if "<body>" in h else h.replace("<body class=\"", '<body class="brand-shell ', 1)
     t = tail
+    if shell:
+        t = re.sub(r'  <footer class="site-footer">[\s\S]*?</footer>\n', lambda m_: BRAND_FOOTER, t, count=1)
+    if brand:
+        t = re.sub(r'  <footer class="site-footer">[\s\S]*?</footer>\n', lambda m_: BRAND_FOOTER, t, count=1)
+        t = t.replace('  <script src="/assets/site.js" defer></script>\n', '  <script src="/assets/site.js" defer></script>\n' + BRAND_TAIL_SCRIPT + BRAND_TAIL_EXTRA.get(src, ""), 1)
     if no_redirect:
         # ブロック中・同意撤回中の人も読めるように、リダイレクトしないモードで読み込む
         t = t.replace('/frameworks/check.js"', '/frameworks/check.js?check=none"')
@@ -358,12 +423,13 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
         # ヘッダー・フッター・メニューは英語で出す（本文のドキュメントは日本語のまま。data-i18n-skip）
         h = h.replace('<html lang="ja">', '<html lang="ja" data-i18n-langs="en">', 1)
         h = re.sub(r'(<a class="hd-logo"[\s\S]*?</a>\n)[\s\S]*?(<button class="hd-menu-btn")', lambda m: m.group(1).replace('href="/"', 'href="/develop/"', 1).replace('aria-label="ホーム"', 'aria-label="SK Hub Develop ホーム"', 1) + DEV_NAV + m.group(2), h, count=1)
-    return h + '  <main id="main">\n' + body + "  </main>\n" + t
+    main_open = f'  <main id="main" class="{BRAND_MAIN_CLASS.get(src, "bp")}">\n' if brand else '  <main id="main">\n'
+    return h + main_open + body + "  </main>\n" + t
 
 
 translators = {code: Translator(code, load_table(I18N / f"{code}.json")) for code, *_ in LANGS if code != "ja"}
-sitemap = [page_url("index.html")]
-checked = [index]
+sitemap = []
+checked = []
 
 for src, dst, title, desc, no_redirect, indexable in pages:
     body = privacy_body() if src == "privacy.html" else (PAGES / PAGE_BODY.get(src, src)).read_text(encoding="utf-8")
