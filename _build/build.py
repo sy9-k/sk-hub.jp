@@ -1,6 +1,6 @@
 # サイトのページを作るスクリプト（使い方は _build/README.md）
 #   python _build/build.py
-# index.html（トップ）のヘッダー・フッターを型にして、_build/pages/*.html の中身を差し込み、各ページの index.html を書き出す。
+# _build/template.html（ヘッダー・フッターの型。もとはトップの index.html）を型にして、_build/pages/*.html の中身を差し込み、各ページの index.html を書き出す。
 # 多言語: URL は変えず、ブラウザで選んだ言語に訳す（assets/i18n.js）。ここでは
 #   ・ブラウザで使う辞書（assets/i18n/<言語>.js）を _build/i18n/<言語>.json から作る
 #   ・ページとスクリプトの中の「辞書にない文」を探して _build/i18n/missing/<言語>.json に書き出す（訳を入れて辞書に足す）
@@ -15,7 +15,7 @@ ORIGIN = "https://sk-hub.jp"
 sys.path.insert(0, str(BUILD))
 from i18n import LANGS, Translator, key_of, load_table, translate  # noqa: E402
 
-index = (REPO / "index.html").read_text(encoding="utf-8")
+index = (BUILD / "template.html").read_text(encoding="utf-8")
 head, rest = index.split('  <main id="main">\n', 1)
 # トップだけにある hreflang（日本版と韓国版）は型に入れない。ほかのページには assemble で、そのページの分を足す
 head = re.sub(r'  <link rel="alternate" hreflang="[^"]*" href="[^"]*">\n', "", head)
@@ -23,6 +23,7 @@ home_body, tail = rest.split("  </main>\n", 1)
 
 # (元, 出力先, タイトル, 説明, リダイレクトしない, 検索に載せる)
 pages = [
+    ("home.html", "index.html", "SK", "高校生の SK が開発している Y-FILTER.・MALU・SK Hub Systems・SK's Lab の紹介とサポート情報。", False, True),
     ("sk-hub-systems.html", "sk-hub-systems/index.html", "SK Hub Systems | SK", "Y-FILTER. の遠隔管理・ブロックリストの配信・アクセスチェックを支える、SK が運営するサーバー基盤「SK Hub Systems」。", True, True),
     # Newsroom（プレスリリースの一覧）と、リリースの本文。公開するまでは検索に載せない（indexable=False）。訳さない（NOT_TRANSLATED）
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
@@ -75,11 +76,12 @@ NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom
 #   ・ライトだけ（ダーク・テーマカラーは使わない。assets/brand/lock.js）
 #   ・元のページが読んでいた CSS・JS は読まない（BRAND_EXTRA に書いたものだけ読む）
 BRAND_PAGES = {
-    "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
+    "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html",
 }
-BRAND_MAIN_CLASS = "bp"
+BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
+BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
     "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
 }
@@ -344,6 +346,7 @@ DEV_NAV = (
 
 # 地域の専用サイト（kr / cn / tw .sk-hub.jp。_workers/kr/）でも出すページ。検索エンジンに日本版と韓国版を伝える（hreflang）
 KR_ALT = {
+    "index.html",
     "products/index.html", "products/nagi/index.html", "products/office/index.html", "products/study/index.html",
     "policies/index.html", "policies/privacy/index.html", "updates/index.html", "brand/index.html",
     "credits/index.html", "sk-hub-systems/index.html", "brand/material/index.html",
@@ -392,7 +395,7 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
     t = tail
     if brand:
         t = re.sub(r'  <footer class="site-footer">[\s\S]*?</footer>\n', lambda m_: BRAND_FOOTER, t, count=1)
-        t = t.replace('  <script src="/assets/site.js" defer></script>\n', '  <script src="/assets/site.js" defer></script>\n' + BRAND_TAIL_SCRIPT, 1)
+        t = t.replace('  <script src="/assets/site.js" defer></script>\n', '  <script src="/assets/site.js" defer></script>\n' + BRAND_TAIL_SCRIPT + BRAND_TAIL_EXTRA.get(src, ""), 1)
     if no_redirect:
         # ブロック中・同意撤回中の人も読めるように、リダイレクトしないモードで読み込む
         t = t.replace('/frameworks/check.js"', '/frameworks/check.js?check=none"')
@@ -406,13 +409,13 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
         # ヘッダー・フッター・メニューは英語で出す（本文のドキュメントは日本語のまま。data-i18n-skip）
         h = h.replace('<html lang="ja">', '<html lang="ja" data-i18n-langs="en">', 1)
         h = re.sub(r'(<a class="hd-logo"[\s\S]*?</a>\n)[\s\S]*?(<button class="hd-menu-btn")', lambda m: m.group(1).replace('href="/"', 'href="/develop/"', 1).replace('aria-label="ホーム"', 'aria-label="SK Hub Develop ホーム"', 1) + DEV_NAV + m.group(2), h, count=1)
-    main_open = f'  <main id="main" class="{BRAND_MAIN_CLASS}">\n' if brand else '  <main id="main">\n'
+    main_open = f'  <main id="main" class="{BRAND_MAIN_CLASS.get(src, "bp")}">\n' if brand else '  <main id="main">\n'
     return h + main_open + body + "  </main>\n" + t
 
 
 translators = {code: Translator(code, load_table(I18N / f"{code}.json")) for code, *_ in LANGS if code != "ja"}
-sitemap = [page_url("index.html")]
-checked = [index]
+sitemap = []
+checked = []
 
 for src, dst, title, desc, no_redirect, indexable in pages:
     body = privacy_body() if src == "privacy.html" else (PAGES / PAGE_BODY.get(src, src)).read_text(encoding="utf-8")
