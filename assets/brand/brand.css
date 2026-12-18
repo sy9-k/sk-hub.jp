@@ -810,3 +810,6 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-av img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .am-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font-size:11.5px;font-weight:500}
 @media(prefers-reduced-motion:reduce){.am-panel,.am-back{transition:none}}
+
+/* ロゴだけの帯（Artichoke Development Group のプレスなど）: 画像ではなく、元のページと同じ単色の面 */
+body .bp-banner .pic.solid { background: #f7fbfb; box-shadow: inset 0 0 0 1px rgba(0, 187, 187, .22); }
