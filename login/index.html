@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
        0F8 のログインの画面は search3958.github.io（SDK）から読み、ポップアップで開く。api.sk-hub.jp・Firebase・Google の通信先を含む。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://search3958.github.io; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://sentaro-0f8-accounts.takesen2278.workers.dev https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://search3958.github.io; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://sentaro-0f8-accounts.takesen2278.workers.dev https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com https://search3958.github.io; form-action 'self'; base-uri 'self'; object-src 'none'">
   <script type="module" src="/account/account-page.js"></script>
   <script src="/assets/brand/lock.js"></script>
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
@@ -110,8 +110,13 @@
               <p class="acct-regional-note" data-acct-regional-note hidden>LINE・Kakao・パスキー・SK Hub IDでのログインは、<a href="https://sk-hub.jp/account/" data-acct-regional-link>sk-hub.jp</a> で行ってください。</p>
             </div>
             <div class="acct-lpane" data-acct-lpane="b" hidden>
-              <p class="acct-hint">「SK Hub ID」は、Search3958 のアカウントと同じものです。ログインは、SK Hub ID の画面（別のウィンドウ）で行います。</p>
-              <button class="acct-pill-l solid full" type="button" data-acct-signin="of8" hidden><span>SK Hub ID でログイン</span></button>
+              <!-- SK Hub ID: ID とパスワードを、Search3958 のログイン画面（?embed=1 の埋め込み）にその場で入れる。入力はこの iframe の中だけで、SK のページは受け取らない。
+                   iframe が使えないとき（SDK が古い）は、下のボタンで、いつものポップアップに切り替える -->
+              <iframe class="acct-of8-frame" data-acct-of8-frame title="SK Hub ID のログイン" allow="publickey-credentials-get" referrerpolicy="origin" hidden></iframe>
+              <div class="acct-of8-fallback">
+                <p class="acct-hint">「SK Hub ID」は、Search3958 のアカウントと同じものです。ログインは、SK Hub ID の画面（別のウィンドウ）で行います。</p>
+                <button class="acct-pill-l solid full" type="button" data-acct-signin="of8" hidden><span>SK Hub ID でログイン</span></button>
+              </div>
               <p class="acct-small warn" data-acct-of8-note hidden>パスワードを忘れると、再設定できません。</p>
             </div>
             <div class="acct-link-box" data-acct-link hidden>
