@@ -317,3 +317,6 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell [data-acct-connected]:has(.sv-card:not([hidden])) { display: grid; }
 .brand-shell .acct-plan-top { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 12px; }
 .brand-shell .acct-plan-badge, .brand-shell .acct-plan[data-state] .acct-plan-badge { position: static; }
+/* 項目のカードの中身: どの項目も、アイコンと文字を、枠の中央にそろえる */
+.brand-shell .acct-sidebar .acct-nav a { grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: center; text-align: center; }
+.brand-shell .acct-sidebar .acct-nav-label { text-align: center; }
