@@ -55,7 +55,11 @@ export function dashboardSection(ui, { classes, schools = [], schoolName = new M
     if (!list.length) { body.replaceChildren(h("p", { class: "muted" }, tx("クラスができると、ここに生徒の様子が出ます。"))); return; }
     const data = await Promise.all(list.map((c) => loadClass(c).catch(() => null)));
     if (location.hash !== hash) return;
-    draw(data.filter(Boolean));
+    const rows = data.filter(Boolean);
+    // どのクラスも読めなかったとき（権限が無い・通信できないなど）。draw は先頭のクラスを前提にしているので、ここで止める
+    //   （止めないと「Cannot read properties of undefined (reading 'c')」という意味の分からない文が出る）
+    if (!rows.length) { body.replaceChildren(h("p", { class: "warn small" }, tx("クラスの名簿・配布を読み込めませんでした。ログインし直すか、時間をおいてもう一度お試しください。"))); return; }
+    draw(rows);
   })().catch((e) => { console.error(e); body.replaceChildren(h("p", { class: "warn small" }, cloud.explain(e))); });
 
   function draw(data) {

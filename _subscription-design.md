@@ -45,6 +45,8 @@
 
 - **Stripe**（Checkout＋Customer Portal）。カード情報はサイトに残らない。
 - 商品は 2 つ、価格は 4 つ（SK+ 月・年、先生 月・年）。韓国ウォンの価格は後で足す。
+  - 2026-12 に `_workers/billing/` を作った。価格は env（`STRIPE_PRICE_*`）。地域（`accounts/{uid}.region === "kr"`）で KRW の Price に切り替え、未設定なら JPY に戻す（`STRIPE_PRICE_PLUS_MONTH_KRW` など）。
+- **公開スイッチ**: `config/billing = { publicOpen, updatedAt, updatedBy }`（なければ false）。管理画面 `admin.sk-hub.jp/plans/` のワンボタンで切り替える。false のあいだは、`POST /billing/checkout` は開発者（`config/developers`）だけ通す。
 - 解約・支払い方法の変更は Customer Portal に任せる（自前の画面は作らない）。
 
 ## 4. データ構造（Firestore）
@@ -59,6 +61,7 @@
 | `ownerId` | uid（将来は組織 ID） |
 | `plan` | `plus` / `teacher` |
 | `interval` | `month` / `year` |
+| `currency` | `jpy` / `krw`（地域で決まる。決めた通貨を残す） |
 | `status` | `trialing` / `active` / `past_due` / `canceled` |
 | `currentPeriodEnd` | 期間の終わり（Timestamp） |
 | `cancelAtPeriodEnd` | 期間末で解約するか |

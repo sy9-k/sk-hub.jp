@@ -54,6 +54,12 @@ export async function session({ fresh = false } = {}) {
   const { hub, fs, invite } = m;
   const user = await hub.currentUser();
   if (!user) return (cached = { status: "signed-out" });
+  // ログイン引き継ぎ（account.sk-hub.jp → sk-hub.jp）の写しのセッションで、トークンに「Google でログインした」印（google クレーム）が
+  //   載っていないときは、Firestore のルール（invitedTo）がその人を「招待された人」と扱わない。ログインできているのに、
+  //   クラスの名簿・配布・参加コード・指導者の申し込みが、すべて permission-denied になる
+  //   （2026-12-10、sso.sk-hub.jp の Worker のデプロイ待ちの間に起きた）。
+  //   このサイト（sk-hub.jp）の中で Google にログインし直せば、印のいらない本物のセッションになるので、その案内を出す（app.js の GATE の relogin）
+  if (await ssoWithoutGoogle(user)) return (cached = { status: "relogin", user });
   // 招待されていない人は、ここから先（アカウントの登録・接続）に進ませない
   let inv;
   try { inv = await invite.inviteStatus(user, "study"); } catch (e) { return { status: "offline" }; }
@@ -72,6 +78,25 @@ export async function session({ fresh = false } = {}) {
   if (!hub.isConnected(account, "study")) return (cached = { ...base, status: "not-connected" });
   return (cached = { ...base, status: "ready" });
 }
+
+// ログイン引き継ぎ（account.sk-hub.jp → sk-hub.jp。_workers/sso）の写しのセッションなのに、本物のログインが Google だという印
+//   （google クレーム）がトークンに載っていないか。載っていないと、Firestore のルールの invitedTo が通らない
+//   （Worker が古いままだと、sso・email・email_verified は載るが google が載らない）
+async function ssoWithoutGoogle(user) {
+  try {
+    const tok = await user.getIdTokenResult();
+    return tok.signInProvider === "custom" && tok.claims.sso === true && tok.claims.google !== true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// このサイト（sk-hub.jp）の中で Google にログインし直すページ（/login/）。上の relogin の行き先
+//   いまの写しのセッションは消してから（signout=1。消さないと /login/ が「ログイン中」と見て、そのまま戻ってきてしまう）。
+//   戻り先（next）はこのサイトの中の相対の URL にする（https://… の絶対 URL にすると、ログアウトしたあと
+//   ログインの画面を通らずにすぐ戻ってしまい、また同じ状態になる）
+export const reloginUrl = () =>
+  `/login/?signout=1&connect=study&next=${encodeURIComponent(location.pathname + location.hash)}`;
 
 // ログイン・接続のページ（assets/i18n.js の path を通す。PWA のときは /login/ になる）
 export const accountUrl = (connect = true) =>

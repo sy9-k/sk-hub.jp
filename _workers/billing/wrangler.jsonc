@@ -1,0 +1,29 @@
+// SK+ / For Teachersの決済（billing.sk-hub.jp）の Worker。手順は README.md
+{
+  "name": "sk-billing",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // 公開するアドレス（ゾーン sk-hub.jp が同じ Cloudflare アカウントにあること。DNS は deploy で自動で作られる）
+  "routes": [
+    { "pattern": "billing.sk-hub.jp", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "vars": {
+    // ウェブ用の API キー（y-filter/firebase-config.js の apiKey。公開してよい値）
+    "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
+    "FIREBASE_PROJECT": "y-filter-systems",
+    // 契約が終わったあとに戻る先
+    "SITE_ORIGIN": "https://sk-hub.jp",
+    // 初回の無料お試しの日数（0 でなし。_subscription-design.md 2 章は 14 日）
+    "TRIAL_DAYS": "14"
+  },
+  // シークレット（npx wrangler secret put …）:
+  //   FIREBASE_SERVICE_ACCOUNT_JSON・STRIPE_SECRET_KEY・STRIPE_WEBHOOK_SECRET
+  //   STRIPE_PRICE_PLUS_MONTH・STRIPE_PRICE_PLUS_YEAR・STRIPE_PRICE_TEACHER_MONTH・STRIPE_PRICE_TEACHER_YEAR（円）
+  //   STRIPE_PRICE_PLUS_MONTH_KRW・STRIPE_PRICE_PLUS_YEAR_KRW（ウォン。未設定なら円の価格で売る）
+  // IP ごとの回数制限（1 分に 30 回）
+  "ratelimits": [
+    { "name": "RATE_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

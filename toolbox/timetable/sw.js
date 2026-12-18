@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-timetable-v17';
+const CACHE_NAME = 'sk-timetable-v18';
 const ASSETS = [
   '/toolbox/timetable/',
   '/toolbox/timetable/index.html',

@@ -519,6 +519,8 @@ const allowed = (s) => !!s && (s.status === "ready" || (s.status === "offline" &
 const GATE = {
   "not-invited": [tx("招待制です"), tx("SK Study は、いまは招待した方だけが使えます。順番待ちに登録しておくと、順番がきたらメールでお知らせします。"), tx("順番待ちに登録する"), "hourglass_top"],
   "signed-out": [tx("ログインしてください"), tx("SK Study を使うには、SK Hub Systems アカウントでログインします。アカウントは無料で作れます。"), tx("ログイン"), "login"],
+  // ログイン引き継ぎの写しのセッションで、Google でログインした印がトークンに無い（cloud.js の ssoWithoutGoogle）
+  relogin: [tx("ログインし直してください"), tx("SK Hub Systems アカウントにはログインできていますが、この端末の SK Study 用のログインが古い形のため、クラスや配布物を読めません。もう一度ログインすると直ります。"), tx("ログインし直す"), "login"],
   unregistered: [tx("アカウントの登録を完了してください"), tx("SK Hub Systems アカウントの利用規約に同意すると、SK Study を使えるようになります。"), tx("登録を続ける"), "how_to_reg"],
   "not-connected": [tx("SK Study に接続してください"), tx("SK Hub Systems アカウントを SK Study に接続すると、学習をはじめられます。"), tx("SK Study に接続する"), "link"],
   offline: [tx("接続できませんでした"), tx("SK Hub Systems に接続できませんでした。ネットワークを確かめて、もう一度お試しください。"), tx("もう一度"), "refresh"]
@@ -545,7 +547,7 @@ function renderGate(s) {
             : null,
           status === "offline"
             ? button("filled", info[2], info[3], recheckAuth, { class: "filled-btn gate-btn" })
-            : linkButton("filled", info[2], info[3], status === "not-invited" ? "/waiting/?product=study" : cloud.accountUrl(true)),
+            : linkButton("filled", info[2], info[3], status === "relogin" ? cloud.reloginUrl() : status === "not-invited" ? "/waiting/?product=study" : cloud.accountUrl(true)),
           status === "not-invited" ? button("outlined", tx("別のアカウントでログイン"), "switch_account", switchAccount) : null
         ] : h("p", { class: "loading" }, h("span", { class: "spinner", "aria-hidden": "true" }), tx("ログインを確かめています…")),
         h("ul", { class: "gate-features", "aria-hidden": "true" },

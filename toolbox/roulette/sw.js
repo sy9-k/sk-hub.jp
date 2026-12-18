@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-roulette-v16';
+const CACHE_NAME = 'sk-roulette-v17';
 const ASSETS = [
   '/toolbox/roulette/',
   '/toolbox/roulette/index.html',

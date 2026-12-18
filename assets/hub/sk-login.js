@@ -12,7 +12,7 @@
 //   4. ここでは、account.sk-hub.jp から来た・state が合うメッセージだけを受け取り、signInWithCustomToken でログインする
 // ログアウトは、このサイトだけ（account.sk-hub.jp でログアウトしても、ここでは外れない。別のサイトなので、引き継ぎができない）。
 // Firebase の「承認済みドメイン」に、このモジュールを使うサイトを足しておく。
-import { getApp, getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithCustomToken, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 // 管理コンソール（y-filter/firebase-config.js）と同じ公開の設定
@@ -24,7 +24,9 @@ const firebaseConfig = {
 };
 const ACCOUNT_ORIGIN = "https://account.sk-hub.jp";
 
-export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// 呼び出し側のページが自分の Firebase アプリ（別プロジェクト）を持っていても混ざらないよう、名前つきのアプリを使う
+const APP_NAME = "sk-hub";
+export const app = getApps().find((a) => a.name === APP_NAME) || initializeApp(firebaseConfig, APP_NAME);
 export const auth = getAuth(app);
 
 function fail(code, message) { const e = new Error(message); e.code = code; return e; }

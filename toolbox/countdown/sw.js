@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-countdown-v22';
+const CACHE_NAME = 'sk-countdown-v23';
 const ASSETS = [
   '/toolbox/countdown/',
   '/toolbox/countdown/index.html',
