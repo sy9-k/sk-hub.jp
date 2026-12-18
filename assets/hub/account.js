@@ -351,7 +351,10 @@ export function loadOf8() {
 function of8Popup() {
   const sdk = window.OF8Account;
   if (!sdk) { const e = new Error("0f8-not-ready"); e.code = "sk/of8-not-ready"; return Promise.reject(e); }
-  return sdk.login().then(
+  // SK Hub のログインのページでは、iframe（埋め込み）の中でログインする（SDK が loginEmbedded を持っているとき）
+  const frame = document.querySelector("[data-acct-of8-frame]");
+  const run = frame && frame.isConnected && !frame.hidden && typeof sdk.loginEmbedded === "function" ? sdk.loginEmbedded(frame) : sdk.login();
+  return run.then(
     (res) => ({ token: res.accessToken, signature: res.signature }),
     (err) => {
       const msg = String(err?.message || "");
