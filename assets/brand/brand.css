@@ -814,15 +814,6 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 /* ロゴだけの帯（Artichoke Development Group のプレスなど）: 画像ではなく、元のページと同じ単色の面 */
 body .bp-banner .pic.solid { background: #f7fbfb; box-shadow: inset 0 0 0 1px rgba(0, 187, 187, .22); }
 
-/* 404: 帯の左は数字（5 回タップのひみつの入り口にもなる。assets/nf-secret.js） */
-.nf .bp-banner .pic{color:var(--ink)}
-.nf .nf-code{font-size:clamp(64px,10vw,112px);font-weight:300;letter-spacing:.04em;line-height:1;cursor:default;user-select:none;-webkit-tap-highlight-color:transparent}
-.nf .bp-links .bp-link{grid-template-columns:1fr 24px}
-.nf .bp-links .bp-link span{display:none}
-.nf{text-align:left;padding:0}
-body .nf .nf-code{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:currentColor;color:var(--ink);margin:0}
-body .nf .bp-banner .pic{background:var(--sky)}
-
 /* ---- BRAND_SHELL ページ共通（中身と仕組みは元のまま、色・形・文字だけ新しくする） ---- */
 body.brand-shell {
   --ink: #051766; --bg: #fff; --surface: #fff; --surface-2: #f3f7fb; --line: #d5deee; --line-strong: #051766; --muted: #52618f; --link: #1d6fb8;
@@ -837,3 +828,12 @@ body.brand-shell {
 .brand-shell .btn { border-radius: 999px; box-shadow: none; font-weight: 400; }
 .brand-shell .btn-ink, .brand-shell .btn-primary { background: #051766; color: #fff; }
 .brand-shell .btn-tonal { background: #fff; color: #051766; border: 1px solid #051766; }
+
+/* 404: 見出し・ひとこと・ボタンだけのシンプルな作り（数字は 5 回タップのひみつの入り口。assets/nf-secret.js） */
+.nf{padding:clamp(72px,12vw,140px) 0 clamp(64px,10vw,120px);text-align:left}
+.nf .nf-code{font-size:clamp(72px,12vw,140px);font-weight:300;line-height:1;margin:0 0 20px;color:#c3e1f5;user-select:none;-webkit-tap-highlight-color:transparent;background:none;-webkit-text-fill-color:currentColor}
+.nf h1{font-weight:300;font-size:clamp(28px,3.6vw,44px);line-height:1.4;margin:0 0 14px}
+.nf p{margin:0 0 28px;font-size:16px;line-height:1.9}
+.nf .nf-links{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:40px;padding-top:20px;border-top:1px solid #d5deee;font-size:14px}
+.nf .nf-links a{color:#1d6fb8}
+

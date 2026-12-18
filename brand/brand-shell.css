@@ -7,3 +7,29 @@
 .brand-shell .bx-panel, .brand-shell .bx-anatomy, .brand-shell .bx-tester, .brand-shell .bx-live, .brand-shell .bx-corner { box-shadow: none; }
 /* 文字のグラデーションは使わない */
 body.brand-shell .bx-title-accent, body.brand-shell .bx-statement-text span:last-child.is-lit { background: none; -webkit-text-fill-color: currentColor; color: #1d6fb8; }
+
+/* ---- モック（SK's Brand の新しい見た目）の考え方に寄せる: 白い面・細い線・軽い文字。中身・動きは元のまま ---- */
+.brand-shell .eyebrow { display: none; }
+.brand-shell .bx-hero { background: #e1eff9; min-height: 0; padding: clamp(64px, 9vw, 112px) 0 clamp(48px, 7vw, 88px); }
+.brand-shell .bx-title { font-weight: 300; font-size: clamp(44px, 6.4vw, 84px); line-height: 1.15; letter-spacing: 0; }
+.brand-shell .bx-lead { font-size: 17px; line-height: 2; color: #051766; max-width: 560px; }
+.brand-shell .bx-hero-meta { border-top: 1px solid #051766; padding-top: 18px; }
+.brand-shell .bx-hero-meta dd { font-weight: 300; }
+.brand-shell .bx-hero-meta dt { color: #52618f; }
+.brand-shell .bx-nav { background: #fff; border-bottom: 1px solid #d5deee; box-shadow: none; backdrop-filter: none; }
+.brand-shell .bx-nav a { font-weight: 400; color: #051766; }
+.brand-shell .bx-nav-progress { background: #3a9fe0; }
+.brand-shell .bx-statement { background: #fff; }
+.brand-shell .bx-statement-text { font-weight: 300; }
+.brand-shell .bx-chapter { background: #fff; border-top: 1px solid #d5deee; }
+.brand-shell .bx-chapter:nth-of-type(even) { background: #fff; }
+.brand-shell .bx-chapter-head h2 { font-weight: 300; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.35; }
+.brand-shell .bx-chapter-head p { color: #51618f; font-size: 16px; line-height: 1.9; }
+.brand-shell .bx-chapter-num { background: none; color: #3a9fe0; border: 0; box-shadow: none; font-weight: 300; font-size: 15px; width: auto; height: auto; }
+.brand-shell .bx-principle, .brand-shell .bx-resources, .brand-shell [class$="-card"], .brand-shell [class*="-card "] { box-shadow: none; }
+.brand-shell .bx-principle { background: #fff; border: 1px solid #d5deee; border-radius: 24px; }
+.brand-shell .bx-resource { border: 1px solid #d5deee; border-radius: 20px; box-shadow: none; background: #fff; }
+.brand-shell .bx-resource:hover { border-color: #051766; }
+.brand-shell .bx-resources { background: #e1eff9; border: 0; border-radius: 28px; }
+.brand-shell .bx-outro { color: #051766; }
+.brand-shell main *, .brand-shell main *::before, .brand-shell main *::after { text-shadow: none; }
