@@ -79,7 +79,7 @@ NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom
 BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
-    "hub-account.html", "updates.html", "waiting.html", "privacy.html", "develop.html", "develop-docs.html",
+    "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
     "404.html", "invites.html",
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
 }
