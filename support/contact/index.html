@@ -51,17 +51,14 @@
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
-  <main id="main">
-    <section class="sp-hero sp-hero--compact">
-      <div class="sp-wrap">
-        <p class="sp-hero-kicker">Contact</p>
+  <main id="main" class="sp">
+    <div class="sp-wrap"><div class="sp-grid">
+      <aside class="sp-side" data-sp-side aria-label="サポートのメニュー"></aside>
+      <div class="sp-main">
+        <p class="crumb">SK Hub Support</p>
         <h1>お問い合わせ</h1>
-        <p class="sp-hero-lead">不具合の報告、ご質問、ご要望を受け付けています。送る前に、<a href="../">サポート記事</a>で解決しないかもご覧ください。</p>
-      </div>
-    </section>
-
-    <section class="sp-section">
-      <div class="sp-wrap contact-layout">
+        <p class="lead">不具合の報告、ご質問、ご要望を受け付けています。送る前に、<a href="../">サポート記事</a>で解決しないかもご覧ください。</p>
+        <div class="contact-layout">
         <form class="card contact-form" data-contact novalidate>
           <fieldset class="contact-field">
             <legend>お問い合わせの種類</legend>
@@ -144,7 +141,8 @@
           </div>
         </aside>
       </div>
-    </section>
+      </div>
+    </div></div>
   </main>
 
   <div class="bx"><footer class="bx-foot">
@@ -167,7 +165,9 @@
 
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <!-- support.js（橋渡し）を先に。contact.js はログインをそこから受け取る -->
+  <script src="../articles.js" defer></script>
   <script src="../support.js" defer></script>
+  <script src="../side.js" defer></script>
   <script src="/assets/site.js" defer></script>
   <script src="contact.js" defer></script>
   <script src="/assets/maintenance.js" defer></script>
