@@ -161,3 +161,9 @@ body.sp-brand {
 .sp .sp-side .sub a { padding: 8px 12px 8px 22px; }
 .sp .sp-side .it .ic { width: 22px; height: 22px; }
 .sp .ic.mi svg { width: 62%; height: 62%; }
+
+/* カテゴリのアイコン: 四角いタイルの真ん中に、切れずに収める */
+.sp .ic { display: grid; place-items: center; }
+.sp .ic img { width: 100%; height: 100%; object-fit: contain; object-position: center; box-sizing: border-box; }
+.sp .ic img.yf { object-view-box: none; padding: 20%; }
+.sp .ic img[src$="logo.svg"] { padding: 16%; }
