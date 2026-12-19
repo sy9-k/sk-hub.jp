@@ -88,4 +88,4 @@ main{text-align:center}
 @media(max-width:820px){.o-layers .b1{left:-4%}.o-layers .b5{left:78%}}
 
 /* 韓紙の背景（ヒーロー）。紙の質感と、左右の端ににじむ染料 */
-.o-hero{background:#f5efe3 url("img/obang-bg.webp") 40% 100%/cover no-repeat;padding-bottom:22vh}
+.o-hero{background:#f5efe3 url("img/obang-bg.webp") center/100% 100% no-repeat}
