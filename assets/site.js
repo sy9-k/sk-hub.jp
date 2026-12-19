@@ -57,9 +57,18 @@
     } catch (e) { return false; }
   })();
   if (accountLink && isPwa) accountLink.setAttribute("href", "/login/");
+  let accountLabel = null;
   function renderAccountLink() {
     if (!accountLink) return;
     accountLink.querySelectorAll(".hd-account-photo, .hd-account-badge").forEach((el) => el.remove());
+    // ヘッダーの文字。PC は「アカウント」、スマホは（大韓航空のモバイルの「ログイン」と同じく）未ログインなら「ログイン」、ログイン中は名前
+    if (!accountLabel) {
+      accountLabel = document.createElement("span");
+      accountLabel.className = "hd-account-text";
+      accountLink.replaceChildren(accountLabel);
+    }
+    const narrow = window.matchMedia("(max-width: 680px)").matches || document.documentElement.classList.contains("hd-compact");
+    accountLabel.textContent = narrow ? (accountHint ? (accountHint.name || t("アカウント")) : t("ログイン")) : t("アカウント");
     const avatar = accountHint && accountAvatar("hd-account-photo");
     if (avatar) accountLink.prepend(avatar);
     if (accountUnread) {
@@ -76,6 +85,7 @@
     }
   }
   renderAccountLink();
+  window.matchMedia("(max-width: 680px)").addEventListener("change", renderAccountLink);
 
   // ヘッダーのアカウントのメニュー。ログイン中かどうかで中身を変える（profile があると、名前とアイコンを一覧の上に出す）
   function accountMenu() {
@@ -362,8 +372,59 @@
 
     // 細いヘッダー（<html class="hd-compact">。SK's Toolbox をアプリとして開いたとき）は、幅によらずスマホと同じ
     const isMobile = () => window.innerWidth <= MOBILE_BREAKPOINT || document.documentElement.classList.contains("hd-compact");
-    const fitHeight = () => { menu.style.height = `${inner.scrollHeight + (header.offsetHeight || 52)}px`; };
+    // スマホのメニューは、大韓航空のモバイルと同じ作り（全画面。assets/header.css の .hd-mobile-mode）
+    const syncMobileMode = () => menu.classList.toggle("hd-mobile-mode", isMobile());
+    syncMobileMode();
+    const fitHeight = () => {
+      if (menu.classList.contains("hd-mobile-mode")) { menu.style.height = ""; return; }
+      menu.style.height = `${inner.scrollHeight + (header.offsetHeight || 52)}px`;
+    };
     const setExpanded = active => triggers.forEach(t => t.setAttribute("aria-expanded", String(t === active)));
+
+    // ---- スマホのメニューの上の帯（ホーム・お知らせ・言語・閉じる）と、左の列（大項目） ----
+    //   大韓航空のモバイルのドロワー（ホームのアイコン・地域と言語・閉じる／左の大項目の列と右の面）を元にしている
+    const utilLinks = Array.from(header.querySelectorAll(".hd-util a"));
+    const langSrc = header.querySelector("a[data-lang-link]");
+    const mhead = document.createElement("div");
+    mhead.className = "hd-menu-mhead";
+    const mhome = document.createElement("a");
+    mhome.className = "hd-mhome";
+    mhome.href = (logo && logo.getAttribute("href")) || "/";
+    mhome.setAttribute("aria-label", t("ホーム"));
+    mhome.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>';
+    const mtools = document.createElement("div");
+    mtools.className = "hd-mtools";
+    const newsSrc = utilLinks.find(a => a !== langSrc && a !== utilLinks[0]) || null;
+    if (newsSrc) {
+      const a = document.createElement("a");
+      a.className = "hd-mnews";
+      a.href = newsSrc.getAttribute("href");
+      if (newsSrc.target) { a.target = newsSrc.target; a.rel = newsSrc.rel || "noopener"; }
+      a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><span></span>';
+      a.querySelector("span").textContent = t("お知らせ");
+      mtools.appendChild(a);
+    }
+    const mlang = document.createElement("a");
+    mlang.className = "hd-mlang";
+    mlang.setAttribute("data-lang-link", "");
+    mlang.href = (langSrc && langSrc.getAttribute("href")) || "/lang/";
+    mlang.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span></span>';
+    const LANG_NAMES = { ja: "日本語", en: "English", ko: "한국어", "zh-CN": "简体中文", "zh-TW": "繁體中文" };
+    mlang.querySelector("span").textContent = LANG_NAMES[I18N.lang] || "日本語";
+    mtools.appendChild(mlang);
+    const mclose = document.createElement("button");
+    mclose.type = "button";
+    mclose.className = "hd-mclose";
+    mclose.setAttribute("aria-label", t("閉じる"));
+    mclose.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    mclose.addEventListener("click", () => closeMenu());
+    mtools.appendChild(mclose);
+    mhead.append(mhome, mtools);
+    const mnav = document.createElement("nav");
+    mnav.className = "hd-menu-mnav";
+    mnav.setAttribute("aria-label", t("メニュー"));
+    inner.insertBefore(mhead, content);
+    inner.insertBefore(mnav, content);
 
     // start … 順番に出てくる動きの何番目から始めるか（列に分けたとき、前の列の続きから）
     function makeList(entries, start = 0) {
@@ -474,13 +535,44 @@
       content.replaceChildren(...nodes);
     }
 
-    function renderMobileRoot() {
-      // hidden の項目（管理コンソールでログイン前の「端末」など）は出さない
-      content.replaceChildren(makeList(navItems.filter(item => !item.hidden).map(item => {
+    // スマホの左の列（大項目）。言語は上の帯にあるので、ここには出さない（大韓航空のモバイルと同じ）
+    function renderMobileNav() {
+      mnav.replaceChildren();
+      navItems.filter(item => !item.hidden && !item.classList.contains("hd-lang")).forEach(item => {
         const type = item.dataset.menu;
-        if (!type) return [item.textContent.trim(), item.getAttribute("href")];
-        return [item.textContent.trim(), "#", e => { e.preventDefault(); openMobileSubmenu(type); }];
-      })));
+        // ヘッダーの「アカウント」はスマホでは「ログイン」と出るが、左の列では大項目の名前（アカウント）にする
+        const label = type === "account" ? t("アカウント") : item.textContent.trim();
+        if (type && MENUS[type]) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "hd-mnav-item";
+          b.dataset.menu = type;
+          b.textContent = label;
+          b.addEventListener("click", () => selectMobileCategory(type, b));
+          mnav.appendChild(b);
+        } else {
+          const a = document.createElement("a");
+          a.className = "hd-mnav-item";
+          a.href = item.getAttribute("href") || "#";
+          a.textContent = label;
+          if (item.target) { a.target = item.target; a.rel = item.rel || "noopener"; }
+          mnav.appendChild(a);
+        }
+      });
+    }
+
+    // 左の列で選んだ大項目を、右の面に出す
+    function selectMobileCategory(type, btn, immediate) {
+      if (!MENUS[type]) return;
+      activeType = type;
+      mnav.querySelectorAll(".hd-mnav-item").forEach(el => {
+        const on = el === btn;
+        el.classList.toggle("is-active", on);
+        if (on) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
+      });
+      const run = () => { renderMenu(type); content.scrollTop = 0; };
+      if (immediate) { clearTimeout(switchTimer); content.classList.remove("is-fading"); run(); fitHeight(); }
+      else swapContent(run);
     }
 
     // 中身を入れ替えるときは一度フェードしてから高さを合わせ直す
@@ -533,8 +625,10 @@
       setExpanded(null);
       menu.classList.remove("is-open");
       backdrop.classList.remove("is-open");
-      menu.style.height = "0px";
+      if (menu.classList.contains("hd-mobile-mode")) menu.style.height = "";
+      else menu.style.height = "0px";
       content.classList.remove("is-fading");
+      document.documentElement.classList.remove("hd-menu-open");
       setMobileState(false, false);
     }
 
@@ -547,26 +641,16 @@
       }, 80);
     }
 
-    function openMobileRoot() {
-      renderMobileRoot();
+    // スマホのメニューを開く（大韓航空のモバイルと同じく、左の列のいちばん上の大項目を選んだ状態で開く）
+    function openMobileDrawer() {
+      renderMobileNav();
       activeType = null;
       mobileLevel = "root";
       showPanel();
       setMobileState(true, false);
-    }
-
-    function openMobileSubmenu(type) {
-      mobileLevel = "submenu";
-      activeType = type;
-      swapContent(() => renderMenu(type));
-      setMobileState(true, true);
-    }
-
-    function backToMobileRoot() {
-      mobileLevel = "root";
-      activeType = null;
-      swapContent(renderMobileRoot);
-      setMobileState(true, false);
+      document.documentElement.classList.add("hd-menu-open");
+      const first = mnav.querySelector("button.hd-mnav-item");
+      if (first) selectMobileCategory(first.dataset.menu, first, true);
     }
 
     headerItems.forEach(item => {
@@ -608,28 +692,26 @@
       menuBtn.addEventListener("click", e => {
         if (!isMobile()) return;
         e.preventDefault();
+        syncMobileMode();
         if (menu.classList.contains("is-open")) closeMenu();
-        else openMobileRoot();
+        else openMobileDrawer();
       });
     }
 
-    logo.addEventListener("click", e => {
-      if (!isMobile() || mobileLevel !== "submenu" || !menu.classList.contains("is-open")) return;
-      e.preventDefault();
-      backToMobileRoot();
-    });
-
+    // 捕まえて先に見る（言語のダイアログが Esc で閉じるとき、メニューまで続けて閉じないように）
     document.addEventListener("keydown", e => {
       if (e.key !== "Escape" || !menu.classList.contains("is-open")) return;
+      if (document.querySelector(".lg-back.on")) return;
       const focusBack = triggers.find(t => t.getAttribute("aria-expanded") === "true") || menuBtn;
       closeMenu();
       if (focusBack && !isMobile()) focusBack.focus({ preventScroll: true });
-    });
+    }, true);
 
     let lastMobile = isMobile();
     window.addEventListener("resize", () => {
       if (isMobile() !== lastMobile) {
         lastMobile = isMobile();
+        syncMobileMode();
         closeMenu();
       } else if (menu.classList.contains("is-open")) {
         fitHeight();
@@ -640,7 +722,7 @@
     window.addEventListener("hashchange", () => { if (menu.classList.contains("is-open")) closeMenu(); });
 
     window.addEventListener("scroll", () => {
-      if (menu.classList.contains("is-open") && !menu.contains(document.activeElement)) closeMenu();
+      if (!isMobile() && menu.classList.contains("is-open") && !menu.contains(document.activeElement)) closeMenu();
     }, { passive: true });
 
     setMobileState(false, false);
