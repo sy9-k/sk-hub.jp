@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="/assets/brand/notice-panel.css">
   <script src="/assets/brand/lock.js"></script>
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
   <link rel="stylesheet" href="/assets/brand/brand.css">
@@ -41,7 +42,7 @@
   <header class="site-header hd-v2">
     <div class="hd-util">
       <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
-      <a href="https://support.sk-hub.jp/?type=news"><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
       <a href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
     </div>
     <a class="hd-logo" href="/" aria-label="ホーム">
@@ -53,6 +54,7 @@
     <a class="hd-item" href="/about/" data-menu="sk">SK</a>
     <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
     <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
     <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
     <a class="hd-item hd-lang" href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
     <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
@@ -155,6 +157,8 @@
   <script src="/support/articles.js" defer></script>
   <script src="/assets/site.js" defer></script>
   <script src="/assets/brand/pages.js" defer></script>
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル。SK's Brand） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
   <script src="/assets/region-hint.js" defer></script>
   <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
   <script src="/assets/maintenance.js" defer></script>
