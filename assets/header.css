@@ -24,7 +24,7 @@ html.hd-menu-open .RedCheckOSS-info-widget, html.hd-menu-open .RedCheckOSS-conse
 html.hd-search-open .RedCheckOSS-info-widget { display: none !important; }
 .hd-menu.hd-mobile-mode ~ .hd-backdrop { display: none; }
 .hd-menu.hd-mobile-mode .hd-menu-inner {
-  display: grid; grid-template-columns: clamp(126px, 36%, 152px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  display: grid; grid-template-columns: clamp(128px, 38%, 160px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   width: 100%; height: 100%; margin: 0; padding: 0;
 }
 /* 細いヘッダー（Toolbox をアプリとして開いたとき）は、パソコンの幅でも中身を 560px に収める */
@@ -50,17 +50,19 @@ html.hd-compact .hd-menu.hd-mobile-mode .hd-menu-inner { max-width: 560px; margi
 .hd-mnews:focus-visible, .hd-mlang:focus-visible, .hd-mhome:focus-visible, .hd-mclose:focus-visible, .hd-mnav-item:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
 .hd-menu.hd-mobile-mode .hd-menu-mnav {
   grid-column: 1; display: flex; flex-direction: column; align-items: stretch; overflow-y: auto; overscroll-behavior: contain;
-  background: #051766; padding: 6px 0 20px; -webkit-overflow-scrolling: touch;
+  background: #051766; padding: 0 0 12px; -webkit-overflow-scrolling: touch;
 }
 .hd-mnav-item {
-  display: block; width: 100%; flex: none; margin: 0; padding: 15px 12px 15px 16px; border: 0; border-radius: 0;
-  background: transparent; color: #fff; font-family: inherit; font-size: 15px; font-weight: 400; line-height: 1.4; letter-spacing: .01em;
-  text-align: left; text-decoration: none; cursor: pointer; appearance: none; -webkit-appearance: none; word-break: keep-all;
+  display: block; width: 100%; flex: none; margin: 0; padding: 32px 12px 32px 18px; border: 0; border-radius: 0;
+  background: transparent; color: #fff; font-family: inherit; font-size: 16px; font-weight: 400; line-height: 1.45; letter-spacing: 0;
+  text-align: left; text-decoration: none; cursor: pointer; appearance: none; -webkit-appearance: none;
+  word-break: normal; overflow-wrap: anywhere; transition: background .18s, color .18s;
 }
+.hd-mnav-item:hover:not(.is-active) { background: rgba(255, 255, 255, .08); }
 .hd-mnav-item.is-active { background: #fff; color: #051766; font-weight: 500; }
 .hd-menu.hd-mobile-mode .hd-menu-content {
   grid-column: 2; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: 20px 18px 48px 18px; background: #fff; -webkit-overflow-scrolling: touch;
+  padding: 22px 18px 44px 18px; background: #fff; -webkit-overflow-scrolling: touch;
 }
 .hd-menu.hd-mobile-mode .hd-menu-groups { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 26px; }
 .hd-menu.hd-mobile-mode .hd-menu-group { min-width: 0; }
@@ -75,6 +77,43 @@ html.hd-compact .hd-menu.hd-mobile-mode .hd-menu-inner { max-width: 560px; margi
 .hd-menu.hd-mobile-mode .hd-menu-profile strong { font-size: 17px; }
 .hd-menu.hd-mobile-mode .hd-menu-theme { margin-top: 20px; padding-top: 16px; border-top: 1px solid #d5deee; }
 @media (prefers-reduced-motion: reduce) { .hd-menu.hd-mobile-mode, .hd-menu.hd-mobile-mode.is-open { transition-duration: 1ms !important; } }
+
+/* ---------- スマホのメニューの右の面：大韓航空のモバイル（スカイパスの特典）と同じ、見出しと文字リンクだけ（モバイルだけ。assets/site.js の renderMobileCategory） ----------
+   丸いアイコン＋太字の見出し＋紺の細い下線 → 紺の太字のグループ見出し → 少しインデントした濃いグレーの文字リンク。
+   カード・状態のタグ・長い説明は使わない */
+.hd-menu.hd-mobile-mode .hd-mhero { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 0 13px; border-bottom: 1.5px solid #051766; }
+.hd-menu.hd-mobile-mode .hd-mhero-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #051766; color: #fff; }
+.hd-menu.hd-mobile-mode .hd-mhero-ico svg { width: 17px; height: 17px; }
+.hd-menu.hd-mobile-mode .hd-mhero-title { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 500; letter-spacing: .01em; color: #051766; }
+.hd-menu.hd-mobile-mode .hd-mgroup { margin: 27px 0 0; }
+.hd-menu.hd-mobile-mode .hd-mgroup-title { display: block; margin: 0; padding: 0; font-size: 16.5px; line-height: 1.4; font-weight: 500; letter-spacing: .01em; color: #051766; text-decoration: none; }
+.hd-menu.hd-mobile-mode a.hd-mgroup-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hd-menu.hd-mobile-mode .hd-mgroup-list { margin: 2px 0 0; padding: 0 0 0 14px; list-style: none; }
+.hd-menu.hd-mobile-mode .hd-mgroup-link { display: block; padding: 10px 0; color: #3c4356; font-size: 15px; line-height: 1.5; font-weight: 400; letter-spacing: .01em; text-decoration: none; overflow-wrap: anywhere; }
+.hd-menu.hd-mobile-mode .hd-mgroup-link:last-child { padding-bottom: 4px; }
+.hd-menu.hd-mobile-mode .hd-mgroup-link:hover, .hd-menu.hd-mobile-mode .hd-mgroup-link:active { color: #051766; text-decoration: underline; text-underline-offset: 3px; }
+/* 右の面のいちばん下の小さな補助（規約・お問い合わせ・言語） */
+.hd-menu.hd-mobile-mode .hd-mfoot { margin-top: 30px; padding-top: 13px; border-top: 1px solid #d5deee; }
+.hd-menu.hd-mobile-mode .hd-mfoot-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.hd-menu.hd-mobile-mode .hd-mfoot-links a { color: #7a89a8; font-size: 11px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c3cde0; }
+.hd-menu.hd-mobile-mode .hd-mfoot-links a:hover { color: #051766; }
+.hd-menu.hd-mobile-mode .hd-mfoot-copy { margin: 8px 0 0; font-size: 10.5px; line-height: 1.5; color: #9aa6bf; }
+.hd-menu.hd-mobile-mode .hd-mfoot-note { margin: 2px 0 0; font-size: 10.5px; line-height: 1.5; color: #9aa6bf; }
+.hd-menu.hd-mobile-mode .hd-mgroup-link:focus-visible, .hd-menu.hd-mobile-mode a.hd-mgroup-title:focus-visible, .hd-menu.hd-mobile-mode .hd-mfoot-links a:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
+/* 幅の狭いスマホ（320px など）では、左右の列の幅・余白・文字を少し詰めて、文字の幅をかせぐ */
+@media (max-width: 360px) {
+  .hd-menu.hd-mobile-mode .hd-menu-inner { grid-template-columns: clamp(120px, 40%, 140px) minmax(0, 1fr); }
+  .hd-mnav-item { padding: 22px 10px 22px 14px; font-size: 15px; }
+  .hd-menu.hd-mobile-mode .hd-menu-content { padding: 18px 13px 40px 14px; }
+  .hd-menu.hd-mobile-mode .hd-mhero { gap: 8px; padding-bottom: 10px; }
+  .hd-menu.hd-mobile-mode .hd-mhero-ico { width: 26px; height: 26px; }
+  .hd-menu.hd-mobile-mode .hd-mhero-ico svg { width: 15px; height: 15px; }
+  .hd-menu.hd-mobile-mode .hd-mhero-title { font-size: 17px; }
+  .hd-menu.hd-mobile-mode .hd-mgroup { margin-top: 22px; }
+  .hd-menu.hd-mobile-mode .hd-mgroup-title { font-size: 15.5px; }
+  .hd-menu.hd-mobile-mode .hd-mgroup-list { padding-left: 10px; }
+  .hd-menu.hd-mobile-mode .hd-mgroup-link { padding: 9px 0; font-size: 14px; }
+}
 
 /* ---------- ページを移動するときのアニメーション（View Transitions） ----------
    移動前と移動後の両方のページで、表示される時点で有効になっている必要があるので、CSS に最初から書いておく

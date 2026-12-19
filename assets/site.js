@@ -238,6 +238,254 @@
     },
     account: accountMenu()
   };
+
+  // ---------- スマホのメニュー（#hd-menu がモバイル表示のとき）だけの中身 ----------
+  // 大韓航空のモバイルメニュー（2026-12-19 の実機スクショ）に合わせた形。
+  //   左の紺の列に大項目を 8 こ（アカウントは置かない。ヘッダー右上のアカウントのアイコンから開く）。
+  //   右の面は「丸いアイコン＋太字の見出し＋紺の細い下線」の下に、紺の太字のグループ見出しと、
+  //   少しインデントした濃いグレーの文字リンクをゆったり並べる（カード・状態のタグ・長い説明は使わない）。
+  //   リンクはすべて、このリポジトリに実在するページ・アンカー・外部の公式サイトだけ。
+  //   cat = { id, label（左の列）, title（右の見出し。省略すると label）, icon（M_ICON のキー）,
+  //           groups: [{ title, href（見出しをリンクにできる）, items: [{ label, href }] }],
+  //           footer: { links: [[文字, URL, "lang"]] }（省略時は SK のサイト共通） }
+  //   サポートのサイト（support/support.js）は、同じ形の一覧を window.SK_HEADER.mobile で渡す。
+  const M_ICON = {
+    apps: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    ext: "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+    plans: "M12 2.5 21 9l-9 12.5L3 9zM3 9h18",
+    news: "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4",
+    about: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4.5-6 8-6s7 2 8 6",
+    guides: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 19v2H6",
+    contact: "M3 6h18v12H3zM3 7l9 7 9-7",
+    policies: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"
+  };
+  const MOBILE_NAV = [
+    {
+      id: "apps", label: t("アプリ"), icon: "apps",
+      groups: [
+        {
+          title: t("公開中のアプリ"),
+          items: [
+            { label: "MALU", href: "/products/malu/" },
+            { label: "Nagi", href: "/products/nagi/" },
+            { label: "SK's Toolbox", href: "/toolbox/" }
+          ]
+        },
+        {
+          title: t("招待制・開発中"),
+          items: [
+            { label: "SK Study", href: "/products/study/" },
+            { label: "SK Hub Office", href: "/products/office/" }
+          ]
+        },
+        {
+          title: t("プロダクト一覧"),
+          items: [
+            { label: t("すべてのプロダクト"), href: "/products/" },
+            { label: t("サポート記事"), href: "https://support.sk-hub.jp/" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "ext", label: t("拡張機能と基盤"), icon: "ext",
+      groups: [
+        {
+          title: t("ブラウザ拡張機能"),
+          items: [
+            { label: "Y-FILTER.", href: "/products/y-filter/" }
+          ]
+        },
+        {
+          title: t("サーバー基盤"),
+          items: [
+            { label: "SK Hub Systems", href: "/sk-hub-systems/" }
+          ]
+        },
+        {
+          title: t("実験中のツール"),
+          items: [
+            { label: "SK's Lab", href: "/lab/" }
+          ]
+        },
+        {
+          title: t("使い方と状況"),
+          items: [
+            { label: t("サポート記事（Y-FILTER.）"), href: "https://support.sk-hub.jp/#y-filter" },
+            { label: t("サポート記事（SK Hub Systems）"), href: "https://support.sk-hub.jp/#hub" },
+            { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "plans", label: t("プラン・特典"), icon: "plans",
+      groups: [
+        {
+          title: t("プラン"),
+          items: [
+            { label: t("SK+（有料プラン）"), href: "/plus/" },
+            { label: t("SK Study のプラン"), href: "/plans/study/" },
+            { label: t("Y-FILTER. のプラン"), href: "/plans/y-filter/" }
+          ]
+        },
+        {
+          title: t("早期アクセス"),
+          items: [
+            { label: t("早期アクセス（招待制）"), href: "/waiting/" },
+            { label: t("Y-FILTER. 早期アクセス"), href: "/waiting/?product=yfilter" }
+          ]
+        },
+        {
+          title: t("SK+ の確認"),
+          items: [
+            { label: t("プラン（SK+）"), href: "/account/#plan" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "news", label: t("お知らせ"), icon: "news",
+      groups: [
+        {
+          title: t("お知らせ"),
+          items: [
+            { label: t("すべてのお知らせ"), href: "https://support.sk-hub.jp/?type=news" },
+            { label: t("アップデート"), href: "/updates/" }
+          ]
+        },
+        {
+          title: t("プレスリリース"),
+          items: [
+            { label: "Newsroom", href: "/newsroom/" },
+            { label: t("共同開発組織「Artichoke Development Group」を設立"), href: "/press/artichoke-development-group/" },
+            { label: t("SK Hub のデザインを、新しいブランドに刷新します"), href: "/press/brand-renewal/" },
+            { label: t("0F8 アカウントを「SK Hub ID」として統合"), href: "/press/0f8-sk-hub-id/" }
+          ]
+        },
+        {
+          title: t("サイトの状況"),
+          items: [
+            { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "about", label: t("SK について"), icon: "about",
+      groups: [
+        {
+          title: "SK",
+          href: "/about/",
+          items: [
+            { label: t("私について"), href: "/about/" },
+            { label: t("私のGitHub"), href: "https://github.com/sy9-k" },
+            { label: "Link & Credit", href: "/credits/" },
+            { label: "SK's Brand", href: "/brand/" }
+          ]
+        },
+        {
+          title: t("提携・共同開発"),
+          items: [
+            { label: t("Sentaro（Search3958）との相互提携"), href: "/partner/sentaro/" },
+            { label: "Artichoke Development Group", href: "https://artichoke-d-g.github.io/" },
+            { label: "Search3958", href: "https://search3958.github.io/" }
+          ]
+        },
+        {
+          title: "SK+",
+          items: [
+            { label: t("SK+（有料プラン）"), href: "/plus/" },
+            { label: t("早期アクセス（招待制）"), href: "/waiting/" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "guides", label: t("サポート記事"), icon: "guides",
+      groups: [
+        {
+          title: t("記事を探す"),
+          href: "https://support.sk-hub.jp/",
+          items: [
+            { label: t("すべての記事"), href: "https://support.sk-hub.jp/" },
+            { label: t("アカウント"), href: "https://support.sk-hub.jp/#account" },
+            { label: t("このサイト"), href: "https://support.sk-hub.jp/#site" },
+            { label: t("情報と規約"), href: "https://support.sk-hub.jp/#privacy" }
+          ]
+        },
+        {
+          title: t("プロダクトごとの記事"),
+          items: [
+            { label: "Y-FILTER.", href: "https://support.sk-hub.jp/#y-filter" },
+            { label: "MALU", href: "https://support.sk-hub.jp/#malu" },
+            { label: "Nagi", href: "https://support.sk-hub.jp/#nagi" },
+            { label: "SK Hub Systems", href: "https://support.sk-hub.jp/#hub" },
+            { label: "SK's Toolbox", href: "https://support.sk-hub.jp/#toolbox" },
+            { label: "SK Hub Office", href: "https://support.sk-hub.jp/#office" },
+            { label: "SK's Lab", href: "https://support.sk-hub.jp/#lab" }
+          ]
+        },
+        {
+          title: t("困ったとき"),
+          items: [
+            { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" },
+            { label: t("お知らせ"), href: "https://support.sk-hub.jp/?type=news" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "contact", label: t("お問い合わせ"), icon: "contact",
+      groups: [
+        {
+          title: t("お問い合わせ"),
+          href: "https://support.sk-hub.jp/contact/",
+          items: [
+            { label: t("お問い合わせフォーム"), href: "https://support.sk-hub.jp/contact/" },
+            { label: t("データの削除（アカウント）"), href: "/account/#privacy" }
+          ]
+        },
+        {
+          title: t("先に確かめると早いこと"),
+          items: [
+            { label: t("サポート記事"), href: "https://support.sk-hub.jp/" },
+            { label: t("お知らせ"), href: "https://support.sk-hub.jp/?type=news" },
+            { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "policies", label: t("規約と方針"), icon: "policies",
+      groups: [
+        {
+          title: t("共通の規約"),
+          href: "/policies/",
+          items: [
+            { label: t("利用規約とプライバシーポリシー"), href: "/policies/" },
+            { label: t("SK 利用規約"), href: "/policies/docs/sk-terms.txt" },
+            { label: t("SK プライバシーポリシー"), href: "/policies/privacy/" }
+          ]
+        },
+        {
+          title: t("個別の規約"),
+          items: [
+            { label: t("SK Hub Systems アカウント規約"), href: "/policies/docs/sk-hub-account.txt" },
+            { label: t("SK Hub Systems 利用規約"), href: "/policies/docs/sk-hub-systems.txt" },
+            { label: t("Y-FILTER. 利用規約およびプライバシーポリシー"), href: "/policies/docs/y-filter.txt" },
+            { label: t("Newtab in Y-FILTER. 利用規約"), href: "/policies/docs/newtab.txt" }
+          ]
+        },
+        {
+          title: t("同意の撤回"),
+          items: [
+            { label: t("同意の撤回について"), href: "/policies/#withdraw" }
+          ]
+        }
+      ]
+    }
+  ];
   // ページごとのメニュー（管理コンソールなど）。site.js より先に window.SK_HEADER = { menus: { 名前: メニュー } } を置くと差し替わる
   //   メニューはオブジェクトか、ログイン情報（名前・アイコン。未ログインなら null）を受け取って返す関数
   //   項目は [文字, URL] か { label, href, action }（action があるとメニューを閉じてから実行する）
@@ -484,6 +732,7 @@
 
     function renderMenu(type) {
       const data = MENUS[type];
+      if (!data) return;
       if (data.groups) {
         const groups = document.createElement("div");
         groups.className = "hd-menu-groups hd-menu-mega" + (data.cards ? " has-cards" : "");
@@ -535,20 +784,148 @@
       content.replaceChildren(...nodes);
     }
 
+    // ---------- スマホのメニューの右の面（モバイル表示のときだけ） ----------
+    // MOBILE_NAV（またはサポートのサイトの window.SK_HEADER.mobile）の 1 項目を、右の面に描く。
+    //   見た目は assets/header.css の .hd-menu.hd-mobile-mode の .hd-mhero / .hd-mgroup〜。PC のメニューには使わない
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    function mSvg(pathD, cls) {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.7");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      if (cls) svg.setAttribute("class", cls);
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", pathD);
+      svg.appendChild(p);
+      return svg;
+    }
+    function mOpenTab(a, href) {
+      const sameTab = /(?:^|[?&])signout=1(?:&|$)/.test(href);
+      try {
+        if (/^https?:/.test(a.href) && new URL(a.href).origin !== location.origin && !sameTab) { a.target = "_blank"; a.rel = "noopener"; }
+      } catch (e) { /* URL にできないときは、そのまま */ }
+      return a;
+    }
+    const mobileLinkAllowed = href => !REGION_BLOCKED.length || !REGION_BLOCKED.some(re => re.test(String(href)));
+    // スマホの左の列に出す大項目の一覧。
+    //   サポートのサイトは window.SK_HEADER.mobile、ふつうのページは MOBILE_NAV（8 項目）。
+    //   管理コンソールなど、ページ独自の大項目（data-menu が products・guides 以外）のページは null（これまでどおり data-menu を並べる）
+    function mobileCatList() {
+      if (window.SK_HEADER && Array.isArray(window.SK_HEADER.mobile)) return window.SK_HEADER.mobile;
+      return navItems.some(it => it.dataset.menu === "products" || it.dataset.menu === "guides") ? MOBILE_NAV : null;
+    }
+    function mobileFoot(cat) {
+      const foot = document.createElement("div");
+      foot.className = "hd-mfoot";
+      // footer は、ページ（サポートのサイトは window.SK_HEADER.mobileFooter）があればそれを、なければ SK のサイト共通のもの
+      const customFooter = cat.footer && typeof cat.footer === "object" ? cat.footer : (window.SK_HEADER && window.SK_HEADER.mobileFooter);
+      const links = (customFooter && Array.isArray(customFooter.links)) ? customFooter.links : [
+        [t("利用規約とプライバシーポリシー"), "/policies/"],
+        [t("お問い合わせ"), "https://support.sk-hub.jp/contact/"],
+        [t("言語"), "/lang/", "lang"]
+      ];
+      const nav = document.createElement("nav");
+      nav.className = "hd-mfoot-links";
+      nav.setAttribute("aria-label", t("補助リンク"));
+      links.forEach(([label, href, opt]) => {
+        const a = document.createElement("a");
+        a.href = /^https?:/.test(href) ? href : link(href);
+        a.textContent = label;
+        if (opt === "lang") a.setAttribute("data-lang-link", "");
+        mOpenTab(a, href);
+        nav.appendChild(a);
+      });
+      const copy = document.createElement("p");
+      copy.className = "hd-mfoot-copy";
+      copy.textContent = (customFooter && customFooter.copy) || "© 2026 SK";
+      foot.append(nav, copy);
+      if (customFooter && customFooter.note) {
+        const note = document.createElement("p");
+        note.className = "hd-mfoot-note";
+        note.textContent = customFooter.note;
+        foot.appendChild(note);
+      }
+      return foot;
+    }
+    function renderMobileCategory(cat) {
+      const frag = document.createDocumentFragment();
+      const hero = document.createElement("div");
+      hero.className = "hd-mhero";
+      const ico = document.createElement("span");
+      ico.className = "hd-mhero-ico";
+      ico.appendChild(mSvg(M_ICON[cat.icon] || M_ICON.apps));
+      const title = document.createElement("h2");
+      title.className = "hd-mhero-title";
+      title.textContent = cat.title || cat.label || "";
+      hero.append(ico, title);
+      frag.appendChild(hero);
+      (cat.groups || []).forEach(group => {
+        const items = (group.items || []).filter(it => it && it.href && mobileLinkAllowed(it.href));
+        if (!items.length) return;
+        const sec = document.createElement("section");
+        sec.className = "hd-mgroup";
+        let h;
+        if (group.href && mobileLinkAllowed(group.href)) {
+          h = document.createElement("a");
+          h.href = link(group.href);
+          mOpenTab(h, group.href);
+        } else {
+          h = document.createElement("h3");
+        }
+        h.className = "hd-mgroup-title";
+        h.textContent = group.title || "";
+        const ul = document.createElement("ul");
+        ul.className = "hd-mgroup-list";
+        items.forEach(it => {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.className = "hd-mgroup-link";
+          a.href = link(it.href);
+          mOpenTab(a, it.href);
+          a.textContent = it.label;
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        sec.append(h, ul);
+        frag.appendChild(sec);
+      });
+      if (cat.footer !== false) frag.appendChild(mobileFoot(cat));
+      content.replaceChildren(frag);
+    }
+
     // スマホの左の列（大項目）。言語は上の帯にあるので、ここには出さない（大韓航空のモバイルと同じ）
+    // アカウントもここには出さない（ヘッダーの右上のアカウントのアイコンから、アカウントのメニュー・ログインへ）
+    let mobileCats = null;
     function renderMobileNav() {
       mnav.replaceChildren();
-      navItems.filter(item => !item.hidden && !item.classList.contains("hd-lang")).forEach(item => {
+      mobileCats = mobileCatList();
+      if (mobileCats) {
+        mobileCats.forEach((cat, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "hd-mnav-item";
+          b.dataset.mcat = cat.id || String(i);
+          b.textContent = cat.label;
+          b.addEventListener("click", () => selectMobileCategory(i, b));
+          mnav.appendChild(b);
+        });
+        return;
+      }
+      // 管理コンソールなど、ページ独自の左の列（これまでどおり data-menu の大項目を並べる）
+      navItems.filter(item => !item.hidden && !item.classList.contains("hd-lang") && item.dataset.menu !== "account" && !item.classList.contains("hd-account")).forEach(item => {
         const type = item.dataset.menu;
-        // ヘッダーの「アカウント」はスマホでは「ログイン」と出るが、左の列では大項目の名前（アカウント）にする
-        const label = type === "account" ? t("アカウント") : item.textContent.trim();
+        const label = item.textContent.trim();
         if (type && MENUS[type]) {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "hd-mnav-item";
           b.dataset.menu = type;
           b.textContent = label;
-          b.addEventListener("click", () => selectMobileCategory(type, b));
+          b.addEventListener("click", () => selectMobileLegacy(type, b));
           mnav.appendChild(b);
         } else {
           const a = document.createElement("a");
@@ -561,15 +938,30 @@
       });
     }
 
-    // 左の列で選んだ大項目を、右の面に出す
-    function selectMobileCategory(type, btn, immediate) {
-      if (!MENUS[type]) return;
-      activeType = type;
+    function markActiveMobileNav(btn) {
       mnav.querySelectorAll(".hd-mnav-item").forEach(el => {
         const on = el === btn;
         el.classList.toggle("is-active", on);
         if (on) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
       });
+    }
+
+    // 左の列で選んだ大項目を、右の面に出す（サイト共通の一覧）
+    function selectMobileCategory(index, btn, immediate) {
+      const cat = mobileCats && mobileCats[index];
+      if (!cat) return;
+      activeType = "mobile:" + (cat.id || index);
+      markActiveMobileNav(btn);
+      const run = () => { renderMobileCategory(cat); content.scrollTop = 0; };
+      if (immediate) { clearTimeout(switchTimer); content.classList.remove("is-fading"); run(); fitHeight(); }
+      else swapContent(run);
+    }
+
+    // 管理コンソールなど、ページ独自のメニュー（MENUS の data-menu）を出す
+    function selectMobileLegacy(type, btn, immediate) {
+      if (!MENUS[type]) return;
+      activeType = type;
+      markActiveMobileNav(btn);
       const run = () => { renderMenu(type); content.scrollTop = 0; };
       if (immediate) { clearTimeout(switchTimer); content.classList.remove("is-fading"); run(); fitHeight(); }
       else swapContent(run);
@@ -650,7 +1042,10 @@
       setMobileState(true, false);
       document.documentElement.classList.add("hd-menu-open");
       const first = mnav.querySelector("button.hd-mnav-item");
-      if (first) selectMobileCategory(first.dataset.menu, first, true);
+      if (first) {
+        if (mobileCats) selectMobileCategory(0, first, true);
+        else selectMobileLegacy(first.dataset.menu, first, true);
+      }
     }
 
     headerItems.forEach(item => {
