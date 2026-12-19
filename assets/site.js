@@ -120,7 +120,6 @@
             [t("SK+（有料プラン）"), lp("/plus/")],
             ["SK Hub Systems", lp("/sk-hub-systems/")],
             ["SK's Brand", lp("/brand/")],
-            ["SK's Toolbox", lp("/toolbox/")],
             [t("早期アクセス（招待制）"), lp("/waiting/")]
           ]
         },
@@ -132,6 +131,7 @@
             ["Nagi", lp("/products/nagi/")],
             ["SK Study", lp("/products/study/")],
             ["SK Hub Office", lp("/products/office/")],
+            ["SK's Toolbox", lp("/toolbox/")],
             ["SK's Lab", lp("/lab/")]
           ]
         }
@@ -159,14 +159,27 @@
         }
       ]
     },
+    // SK と SK+ をひとつの項目にまとめる（SK+ は、ヘッダーの独立した項目をやめた）
     sk: {
       title: "SK",
-      items: [
-        [t("私について"), lp("/about/")],
-        ["Newsroom", lp("/newsroom/")],
-        ["SK's Brand", lp("/brand/")],
-        ["Link & Credit", lp("/credits/")],
-        [t("私のGitHub"), "https://github.com/sy9-k"]
+      groups: [
+        {
+          title: "SK",
+          items: [
+            [t("私について"), lp("/about/")],
+            ["Newsroom", lp("/newsroom/")],
+            ["SK's Brand", lp("/brand/")],
+            ["Link & Credit", lp("/credits/")],
+            [t("私のGitHub"), "https://github.com/sy9-k"]
+          ]
+        },
+        {
+          title: "SK+",
+          items: [
+            [t("SK+（有料プラン）"), lp("/plus/")],
+            [t("プラン（SK+）"), lp("/account/#plan")]
+          ]
+        }
       ]
     },
     account: accountMenu()
@@ -460,6 +473,14 @@
 
     setMobileState(false, false);
   }
+
+  // ---------- 二段のヘッダー：スクロールすると上の段（検索・お知らせ・言語）をしまう（assets/header.css の .hd-v2） ----------
+  (function () {
+    const root = document.documentElement;
+    const on = () => root.classList.toggle("hd-scrolled", window.scrollY > 8);
+    window.addEventListener("scroll", on, { passive: true });
+    on();
+  })();
 
   // ---------- 言語の切り替え ----------
   // ヘッダーの地球のアイコン（スマホはメニューの「言語」）→ /lang/（戻り先つき）
