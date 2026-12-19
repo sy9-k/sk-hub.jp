@@ -122,8 +122,8 @@ export function explain(err) {
   const code = (err && err.code) || "";
   if (code === "permission-denied") return tx("この操作をする権限がありません。");
   if (code === "unavailable" || code === "offline") return tx("SK Hub Systems に接続できませんでした。ネットワークを確かめてください。");
-  if (code === "signed-out") return tx("SK Hub Systems アカウントでログインしてください。");
-  if (code === "not-connected") return tx("SK Hub Systems アカウントを SK Study に接続してください。");
+  if (code === "signed-out") return tx("SK Hub Account でログインしてください。");
+  if (code === "not-connected") return tx("SK Hub Account を SK Study に接続してください。");
   if (code === "not-found") return tx("見つかりませんでした。");
   return (err && err.message) || tx("うまくいきませんでした。");
 }

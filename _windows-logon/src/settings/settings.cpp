@@ -268,7 +268,7 @@ void OnRemove(HWND hwnd) {
   const int index = ListView_GetNextItem(GetDlgItem(hwnd, IDC_LIST), -1, LVNI_SELECTED);
   if (index < 0 || index >= (int)st->users.size()) return;
   const skhub::LinkedUser& user = st->users[index];
-  const std::wstring text = skhub::DisplayUser(user.domain, user.userName) + L" と SK Hub Systems アカウントのつながりを外しますか？\n\n保存した Windows のパスワードも消えます。";
+  const std::wstring text = skhub::DisplayUser(user.domain, user.userName) + L" と SK Hub Account のつながりを外しますか？\n\n保存した Windows のパスワードも消えます。";
   if (!Confirm(hwnd, text.c_str())) return;
   HRESULT hr = skhub::RemoveLinkedUser(user.uid);
   if (FAILED(hr)) Alert(hwnd, L"外せませんでした: " + skhub::ErrorText(hr));
@@ -613,7 +613,7 @@ void ShowLinkPage(HWND hwnd, int page, const std::wstring& doneText = L"") {
     SetDlgItemTextW(hwnd, IDL_CANCEL, L"キャンセル");
   } else if (page == 2) {
     SetDlgItemTextW(hwnd, IDL_TITLE, L"スマートフォンで承認してください");
-    SetDlgItemTextW(hwnd, IDL_LEAD, L"スマートフォンのカメラで QR コードを読み取り、つなぐ SK Hub Systems アカウントで承認してください。読み取れないときは " SKHUB_APPROVE_URL L" でコードを入力します。");
+    SetDlgItemTextW(hwnd, IDL_LEAD, L"スマートフォンのカメラで QR コードを読み取り、つなぐ SK Hub Account で承認してください。読み取れないときは " SKHUB_APPROVE_URL L" でコードを入力します。");
     SetDlgItemTextW(hwnd, IDL_CANCEL, L"やめる");
   } else {
     SetDlgItemTextW(hwnd, IDL_TITLE, L"つなぎました");

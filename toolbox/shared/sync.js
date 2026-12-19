@@ -278,7 +278,7 @@
     if (!window.M3) return Promise.resolve(null);
     var body = el("div", "tsy-dialog");
     var lead = el("p", "tbs-dialog__text", mode === "create"
-      ? t("Toolbox のデータは、このパスフレーズで暗号化してから SK Hub Systems アカウントに保存します。SK にも中身は読めません。ほかの端末で同期を始めるときにも使います。")
+      ? t("Toolbox のデータは、このパスフレーズで暗号化してから SK Hub Account に保存します。SK にも中身は読めません。ほかの端末で同期を始めるときにも使います。")
       : t("ほかの端末で同期を始めたときに決めた、同期用のパスフレーズを入れてください。"));
     body.appendChild(lead);
     function field(label) {
@@ -428,7 +428,7 @@
   function wipeAll() {
     M3.confirm({
       title: t("アカウントの同期のデータを削除しますか？"),
-      text: t("SK Hub Systems アカウントに保存した Toolbox のデータと、同期用のパスフレーズを削除し、この端末の同期も止めます。どの端末のデータも消えません。ほかの端末の同期も止まります。元に戻せません。"),
+      text: t("SK Hub Account に保存した Toolbox のデータと、同期用のパスフレーズを削除し、この端末の同期も止めます。どの端末のデータも消えません。ほかの端末の同期も止まります。元に戻せません。"),
       ok: t("削除"), danger: true
     }).then(function (yes) {
       if (!yes) return;
@@ -474,7 +474,7 @@
 
       if (!c) {
         sub.textContent = t("Toolbox のデータは、この端末にだけ保存されています。");
-        container.appendChild(el("p", "tsy-lead", t("SK Hub Systems アカウントを使うと、Todo・Memo・Countdown などを、スマホやパソコンのあいだで同期できます（任意）。データは端末で暗号化してから保存するので、SK にも中身は読めません。")));
+        container.appendChild(el("p", "tsy-lead", t("SK Hub Account を使うと、Todo・Memo・Countdown などを、スマホやパソコンのあいだで同期できます（任意）。データは端末で暗号化してから保存するので、SK にも中身は読めません。")));
         if (!h && document.documentElement.classList.contains("in-line")) {
           // LINE の中: LINE でログイン（/toolbox/shared/line.js）。アカウントの作成・Toolbox への接続がまだなら /account/ に移動する
           var lineGo = button("m3-btn", t("LINE でログインして使う"), function () {
@@ -602,7 +602,7 @@
 
       var more = el("div", "tsy-more");
       var note = el("p", "tsy-note");
-      note.append(icon("encrypted"), el("span", "", t("端末で暗号化してから、SK Hub Systems アカウントに保存しています。Memo の画像と Clock は同期しません。")));
+      note.append(icon("encrypted"), el("span", "", t("端末で暗号化してから、SK Hub Account に保存しています。Memo の画像と Clock は同期しません。")));
       more.appendChild(note);
       var wipe = el("button", "text-btn tbs-danger m3-state", t("アカウントの同期のデータを削除"));
       wipe.type = "button";

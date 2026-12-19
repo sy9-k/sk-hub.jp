@@ -119,7 +119,7 @@
     if (!window.M3) return Promise.resolve(null);
     var body = document.createElement("div");
     function para(text) { var p = document.createElement("p"); p.className = "tbs-dialog__text"; p.style.margin = "0 0 12px"; p.textContent = text; body.appendChild(p); return p; }
-    para(t("この LINE は、まだ SK Hub Systems アカウントにつながっていません。"));
+    para(t("この LINE は、まだ SK Hub Account につながっていません。"));
     para(t("はじめて使うときは「新しく作る」を選んでください。この LINE でログインするアカウントができます。"));
     para(t("Google などで作ったアカウントがあるときは、ブラウザでそのアカウントにログインし、アカウントのページの「サインインとセキュリティ」で LINE をつないでから、もう一度お試しください。"));
     var open = document.createElement("button");
@@ -128,7 +128,7 @@
     open.textContent = t("ブラウザで開く");
     body.appendChild(open);
     return window.M3.dialog({
-      title: t("SK Hub Systems アカウント"), icon: "account_circle", body: body, autofocus: false,
+      title: t("SK Hub Account"), icon: "account_circle", body: body, autofocus: false,
       actions: [{ label: t("キャンセル"), value: null }, { label: t("新しく作る"), primary: true, value: "new" }],
       onReady: function (close) { open.addEventListener("click", function () { close("browser"); }); }
     });

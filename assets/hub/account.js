@@ -20,7 +20,7 @@ import {
 // 管理コンソールと同じ設定を使う（同じ設定なら initializeApp は同じアプリを返す）
 import { firebaseConfig } from "/y-filter/firebase-config.js";
 
-export const ACCOUNT_NAME = "SK Hub アカウント";
+export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
 export const ACCOUNT_TERMS_VERSION = "2026-10-14";
 

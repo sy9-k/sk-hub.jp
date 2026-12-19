@@ -27,7 +27,7 @@
         {
           "list": [
             "Office のファイル（.docx・.xlsx・.pptx）の読み込みと書き出し",
-            "SK Hub Systems アカウントでのログイン",
+            "SK Hub Account でのログイン",
             "Doc・Sheet・Slide をそれぞれ別のアプリとして入れられる"
           ]
         },
@@ -46,7 +46,7 @@
             {
               "list": [
                 "Open and export Office files (.docx, .xlsx, .pptx)",
-                "Sign in with your SK Hub Systems account",
+                "Sign in with your SK Hub Account",
                 "Install Doc, Sheet, and Slide as separate apps"
               ]
             },
@@ -93,25 +93,25 @@
       "date": "2026-10-14",
       "category": "アカウント",
       "title": "LINE・Kakao・パスキーでもログインできるようになりました",
-      "summary": "SK Hub Systems アカウントのログイン方法が増えました。",
+      "summary": "SK Hub Account のログイン方法が増えました。",
       "body": [
         {
-          "p": "SK Hub Systems アカウントに、Google・GitHub に加えて、LINE・Kakao・パスキーでもログインできるようになりました。ログイン前の画面は「ログイン」と「新規登録」に分けています。"
+          "p": "SK Hub Account に、Google・GitHub に加えて、LINE・Kakao・パスキーでもログインできるようになりました。ログイン前の画面は「ログイン」と「新規登録」に分けています。"
         },
         {
-          "p": "あわせて、SK Hub Systems アカウント規約と SK プライバシーポリシーを改定しました（2026 年 10 月 14 日版）。内容は [利用規約とプライバシーポリシー](/policies/) でご覧いただけます。"
+          "p": "あわせて、SK Hub Account 規約と SK プライバシーポリシーを改定しました（2026 年 10 月 14 日版）。内容は [利用規約とプライバシーポリシー](/policies/) でご覧いただけます。"
         }
       ],
       "i18n": {
         "en": {
           "title": "You can now sign in with LINE, Kakao, and passkeys",
-          "summary": "More ways to sign in to your SK Hub Systems account.",
+          "summary": "More ways to sign in to your SK Hub Account.",
           "body": [
             {
-              "p": "In addition to Google and GitHub, you can now sign in to your SK Hub Systems account with LINE, Kakao, and passkeys. The pre-login screen is split into \"Sign in\" and \"Sign up\"."
+              "p": "In addition to Google and GitHub, you can now sign in to your SK Hub Account with LINE, Kakao, and passkeys. The pre-login screen is split into \"Sign in\" and \"Sign up\"."
             },
             {
-              "p": "We also revised the SK Hub Systems Account Terms and the SK Privacy Policy (October 14, 2026 version). Read them on the [Terms of Service and Privacy Policy](/policies/) page."
+              "p": "We also revised the SK Hub Account Terms and the SK Privacy Policy (October 14, 2026 version). Read them on the [Terms of Service and Privacy Policy](/policies/) page."
             }
           ]
         }
@@ -245,7 +245,7 @@
           ]
         },
         {
-          "p": "SK Hub Systems アカウントに接続すると、データを端末のあいだで同期できます（任意・暗号化）。ホーム画面やパソコンにアプリとして入れることもできます。[SK's Toolbox を開く](/toolbox/)"
+          "p": "SK Hub Account に接続すると、データを端末のあいだで同期できます（任意・暗号化）。ホーム画面やパソコンにアプリとして入れることもできます。[SK's Toolbox を開く](/toolbox/)"
         }
       ],
       "i18n": {
@@ -268,7 +268,7 @@
               ]
             },
             {
-              "p": "Connect your SK Hub Systems account to sync data between devices (optional, encrypted). You can also install it as an app on your home screen or computer. [Open SK's Toolbox](/toolbox/)"
+              "p": "Connect your SK Hub Account to sync data between devices (optional, encrypted). You can also install it as an app on your home screen or computer. [Open SK's Toolbox](/toolbox/)"
             }
           ]
         }
@@ -279,21 +279,21 @@
       "type": "news",
       "date": "2026-09-27",
       "category": "情報と規約",
-      "title": "SK プライバシーポリシーと SK Hub Systems アカウント規約を改定しました",
-      "summary": "MALU と SK Hub Systems アカウントの連携などにあわせて改定しました。",
+      "title": "SK プライバシーポリシーと SK Hub Account 規約を改定しました",
+      "summary": "MALU と SK Hub Account の連携などにあわせて改定しました。",
       "body": [
         {
           "p": "2026年9月27日、次の機能の追加にあわせて、規約を改定しました。"
         },
         {
           "list": [
-            "SK Hub Systems アカウントのプロフィール・設定の同期・お知らせ",
+            "SK Hub Account のプロフィール・設定の同期・お知らせ",
             "サービスを最初に使うときの接続の確認と、接続の解除",
             "MALU の単語帳と、検索履歴の同期（どちらも、選んだ人だけ）"
           ]
         },
         {
-          "p": "SK Hub Systems アカウント規約は、次にアカウントを使うときに、もう一度同意をお願いしています。SK Hub Systems 利用規約は、管理コンソールに接続するときに「続ける」を押して同意する形になりました。"
+          "p": "SK Hub Account 規約は、次にアカウントを使うときに、もう一度同意をお願いしています。SK Hub Systems 利用規約は、管理コンソールに接続するときに「続ける」を押して同意する形になりました。"
         },
         {
           "p": "内容は [利用規約とプライバシーポリシー](/policies/) でご覧いただけます。"
@@ -301,21 +301,21 @@
       ],
       "i18n": {
         "en": {
-          "title": "We've revised the SK Privacy Policy and the SK Hub Systems Account Terms",
-          "summary": "Revised for MALU integration with SK Hub Systems accounts and more.",
+          "title": "We've revised the SK Privacy Policy and the SK Hub Account Terms",
+          "summary": "Revised for MALU integration with SK Hub Account and more.",
           "body": [
             {
               "p": "On September 27, 2026, we revised our terms for the following new features."
             },
             {
               "list": [
-                "Profiles, settings sync, and notices for SK Hub Systems accounts",
+                "Profiles, settings sync, and notices for SK Hub Account",
                 "Confirming before connecting a service the first time you use it, and disconnecting",
                 "The MALU wordbook and search history sync (both only for people who choose them)"
               ]
             },
             {
-              "p": "You'll be asked to agree to the SK Hub Systems Account Terms again the next time you use your account. You now agree to the SK Hub Systems Terms of Service by choosing \"Continue\" when connecting to the management console."
+              "p": "You'll be asked to agree to the SK Hub Account Terms again the next time you use your account. You now agree to the SK Hub Systems Terms of Service by choosing \"Continue\" when connecting to the management console."
             },
             {
               "p": "You can read them on the [Terms of Service and Privacy Policy](/policies/) page."
@@ -323,21 +323,21 @@
           ]
         },
         "zh-CN": {
-          "title": "修订了 SK 隐私政策和 SK Hub Systems 账户条款",
-          "summary": "配合 MALU 与 SK Hub Systems 账户的联动等进行了修订。",
+          "title": "修订了 SK 隐私政策和 SK Hub Account 条款",
+          "summary": "配合 MALU 与 SK Hub Account 的联动等进行了修订。",
           "body": [
             {
               "p": "2026年9月27日，配合以下功能的新增，修订了条款。"
             },
             {
               "list": [
-                "SK Hub Systems 账户的个人资料、设置同步和通知",
+                "SK Hub Account 的个人资料、设置同步和通知",
                 "首次使用服务时的连接确认，以及解除连接",
                 "MALU 的单词本和搜索记录同步（均仅限选择使用的人）"
               ]
             },
             {
-              "p": "下次使用账户时，会请你再次同意 SK Hub Systems 账户条款。SK Hub Systems 使用条款改为在连接管理控制台时点按“继续”表示同意。"
+              "p": "下次使用账户时，会请你再次同意 SK Hub Account 条款。SK Hub Systems 使用条款改为在连接管理控制台时点按“继续”表示同意。"
             },
             {
               "p": "内容请参阅[使用条款和隐私政策](/policies/)。"
@@ -345,21 +345,21 @@
           ]
         },
         "zh-TW": {
-          "title": "修訂了 SK 隱私權政策和 SK Hub Systems 帳戶條款",
-          "summary": "配合 MALU 與 SK Hub Systems 帳戶的連動等進行了修訂。",
+          "title": "修訂了 SK 隱私權政策和 SK Hub Account 條款",
+          "summary": "配合 MALU 與 SK Hub Account 的連動等進行了修訂。",
           "body": [
             {
               "p": "2026年9月27日，配合以下功能的新增，修訂了條款。"
             },
             {
               "list": [
-                "SK Hub Systems 帳戶的個人資料、設定同步和通知",
+                "SK Hub Account 的個人資料、設定同步和通知",
                 "首次使用服務時的連接確認，以及解除連接",
                 "MALU 的單字本和搜尋紀錄同步（皆僅限選擇使用的人）"
               ]
             },
             {
-              "p": "下次使用帳戶時，會請你再次同意 SK Hub Systems 帳戶條款。SK Hub Systems 使用條款改為在連接管理主控台時點按「繼續」表示同意。"
+              "p": "下次使用帳戶時，會請你再次同意 SK Hub Account 條款。SK Hub Systems 使用條款改為在連接管理主控台時點按「繼續」表示同意。"
             },
             {
               "p": "內容請參閱[使用條款與隱私權政策](/policies/)。"
@@ -367,21 +367,21 @@
           ]
         },
         "ko": {
-          "title": "SK 개인정보 처리방침과 SK Hub Systems 계정 약관을 개정했습니다",
-          "summary": "MALU와 SK Hub Systems 계정의 연동 등에 맞춰 개정했습니다.",
+          "title": "SK 개인정보 처리방침과 SK Hub Account 약관을 개정했습니다",
+          "summary": "MALU와 SK Hub Account의 연동 등에 맞춰 개정했습니다.",
           "body": [
             {
               "p": "2026년 9월 27일, 다음 기능의 추가에 맞춰 약관을 개정했습니다."
             },
             {
               "list": [
-                "SK Hub Systems 계정의 프로필·설정 동기화·알림",
+                "SK Hub Account의 프로필·설정 동기화·알림",
                 "서비스를 처음 사용할 때의 연결 확인과 연결 해제",
                 "MALU의 단어장과 검색 기록 동기화(모두 선택한 사람만)"
               ]
             },
             {
-              "p": "SK Hub Systems 계정 약관은 다음에 계정을 사용할 때 다시 동의를 부탁드립니다. SK Hub Systems 이용약관은 관리 콘솔에 연결할 때 '계속'을 눌러 동의하는 방식으로 바뀌었습니다."
+              "p": "SK Hub Account 약관은 다음에 계정을 사용할 때 다시 동의를 부탁드립니다. SK Hub Systems 이용약관은 관리 콘솔에 연결할 때 '계속'을 눌러 동의하는 방식으로 바뀌었습니다."
             },
             {
               "p": "내용은 [이용약관과 개인정보 처리방침](/policies/)에서 보실 수 있습니다."
@@ -395,11 +395,11 @@
       "type": "news",
       "date": "2026-09-26",
       "category": "アカウント",
-      "title": "SK Hub Systems アカウントを始めました",
+      "title": "SK Hub Account を始めました",
       "summary": "SK のサービスを、ひとつの Google アカウントで使えるようになります。",
       "body": [
         {
-          "p": "SK のサービスを、ひとつのアカウントで使えるように「SK Hub Systems アカウント」を始めました。ログインは Google アカウントだけで、パスワードを新しく作る必要はありません。"
+          "p": "SK のサービスを、ひとつのアカウントで使えるように「SK Hub Account」を始めました。ログインは Google アカウントだけで、パスワードを新しく作る必要はありません。"
         },
         {
           "p": "まずは Y-FILTER. の管理コンソールがこのアカウントで使えます。これから増えるサービスも、同じアカウントで使えるようになります。"
@@ -411,16 +411,16 @@
           "p": "次に管理コンソールにログインしたとき、アカウントの作成（規約への同意）の画面が開きます。同意すると、これまでどおり管理コンソールに戻ります。管理グループや端末はそのまま使えます。"
         },
         {
-          "note": "アカウントの確認・データのダウンロード・削除は [アカウント](/account/) のページからできます。規約は [SK Hub Systems アカウント規約](/policies/#sk-hub-account) で読めます。"
+          "note": "アカウントの確認・データのダウンロード・削除は [アカウント](/account/) のページからできます。規約は [SK Hub Account 規約](/policies/#sk-hub-account) で読めます。"
         }
       ],
       "i18n": {
         "en": {
-          "title": "SK Hub Systems accounts are here",
+          "title": "SK Hub Account is here",
           "summary": "Use SK services with a single Google account.",
           "body": [
             {
-              "p": "We launched the SK Hub Systems account so you can use SK services with one account. You sign in with a Google account only — no new password needed."
+              "p": "We launched the SK Hub Account so you can use SK services with one account. You sign in with a Google account only — no new password needed."
             },
             {
               "p": "The Y-FILTER. management console works with this account first. Services we add later will use the same account too."
@@ -432,16 +432,16 @@
               "p": "The next time you sign in to the management console, a screen to create your account (agree to the terms) opens. Once you agree, you're taken back to the console as usual. Your management groups and devices stay as they are."
             },
             {
-              "note": "You can view your account and download or delete your data on the [Account](/account/) page. The terms are in the [SK Hub Systems Account Terms](/policies/#sk-hub-account)."
+              "note": "You can view your account and download or delete your data on the [Account](/account/) page. The terms are in the [SK Hub Account Terms](/policies/#sk-hub-account)."
             }
           ]
         },
         "zh-CN": {
-          "title": "推出 SK Hub Systems 账户",
+          "title": "推出 SK Hub Account",
           "summary": "可以用一个 Google 账号使用 SK 的各项服务。",
           "body": [
             {
-              "p": "为了让你用一个账户使用 SK 的各项服务，我们推出了“SK Hub Systems 账户”。仅使用 Google 账号登录，无需创建新密码。"
+              "p": "为了让你用一个账户使用 SK 的各项服务，我们推出了“SK Hub Account”。仅使用 Google 账号登录，无需创建新密码。"
             },
             {
               "p": "首先，Y-FILTER. 管理控制台可以使用此账户。今后新增的服务也可以使用同一个账户。"
@@ -453,16 +453,16 @@
               "p": "下次登录管理控制台时，会打开创建账户（同意条款）的界面。同意后会像以前一样返回管理控制台。管理群组和设备可以照常使用。"
             },
             {
-              "note": "可以在[账户](/account/)页面查看账户、下载或删除数据。条款可在[SK Hub Systems 账户条款](/policies/#sk-hub-account)中阅读。"
+              "note": "可以在[账户](/account/)页面查看账户、下载或删除数据。条款可在[SK Hub Account 条款](/policies/#sk-hub-account)中阅读。"
             }
           ]
         },
         "zh-TW": {
-          "title": "推出 SK Hub Systems 帳戶",
+          "title": "推出 SK Hub Account",
           "summary": "可以用一個 Google 帳戶使用 SK 的各項服務。",
           "body": [
             {
-              "p": "為了讓你用一個帳戶使用 SK 的各項服務，我們推出了「SK Hub Systems 帳戶」。僅使用 Google 帳戶登入，不需要建立新密碼。"
+              "p": "為了讓你用一個帳戶使用 SK 的各項服務，我們推出了「SK Hub Account」。僅使用 Google 帳戶登入，不需要建立新密碼。"
             },
             {
               "p": "首先，Y-FILTER. 管理主控台可以使用此帳戶。今後新增的服務也能使用同一個帳戶。"
@@ -474,16 +474,16 @@
               "p": "下次登入管理主控台時，會開啟建立帳戶（同意條款）的畫面。同意後會像以往一樣回到管理主控台。管理群組和裝置可以照常使用。"
             },
             {
-              "note": "可以在[帳戶](/account/)頁面查看帳戶、下載或刪除資料。條款可在[SK Hub Systems 帳戶條款](/policies/#sk-hub-account)中閱讀。"
+              "note": "可以在[帳戶](/account/)頁面查看帳戶、下載或刪除資料。條款可在[SK Hub Account 條款](/policies/#sk-hub-account)中閱讀。"
             }
           ]
         },
         "ko": {
-          "title": "SK Hub Systems 계정을 시작했습니다",
+          "title": "SK Hub Account을 시작했습니다",
           "summary": "하나의 Google 계정으로 SK 서비스를 이용할 수 있게 됩니다.",
           "body": [
             {
-              "p": "SK의 서비스를 하나의 계정으로 이용할 수 있도록 'SK Hub Systems 계정'을 시작했습니다. 로그인은 Google 계정으로만 하며, 비밀번호를 새로 만들 필요가 없습니다."
+              "p": "SK의 서비스를 하나의 계정으로 이용할 수 있도록 'SK Hub Account'을 시작했습니다. 로그인은 Google 계정으로만 하며, 비밀번호를 새로 만들 필요가 없습니다."
             },
             {
               "p": "우선 Y-FILTER. 관리 콘솔에서 이 계정을 사용할 수 있습니다. 앞으로 늘어날 서비스도 같은 계정으로 이용할 수 있게 됩니다."
@@ -495,7 +495,7 @@
               "p": "다음에 관리 콘솔에 로그인하면 계정 만들기(약관 동의) 화면이 열립니다. 동의하면 지금까지처럼 관리 콘솔로 돌아갑니다. 관리 그룹과 기기는 그대로 사용할 수 있습니다."
             },
             {
-              "note": "계정 확인·데이터 다운로드·삭제는 [계정](/account/) 페이지에서 할 수 있습니다. 약관은 [SK Hub Systems 계정 약관](/policies/#sk-hub-account)에서 볼 수 있습니다."
+              "note": "계정 확인·데이터 다운로드·삭제는 [계정](/account/) 페이지에서 할 수 있습니다. 약관은 [SK Hub Account 약관](/policies/#sk-hub-account)에서 볼 수 있습니다."
             }
           ]
         }
@@ -1049,10 +1049,10 @@
       "date": "2026-09-27",
       "category": "Nagi",
       "title": "Nagi の記録をほかの端末と同期する",
-      "summary": "SK Hub Systems アカウントで、スマホとパソコンの記録と目標をまとめます。",
+      "summary": "SK Hub Account で、スマホとパソコンの記録と目標をまとめます。",
       "body": [
         {
-          "p": "SK Hub Systems アカウントを Nagi に接続すると、集中の記録と 1 日の目標を、ログインしているほかの端末と同期できます。"
+          "p": "SK Hub Account を Nagi に接続すると、集中の記録と 1 日の目標を、ログインしているほかの端末と同期できます。"
         },
         {
           "h": "接続する"
@@ -1060,7 +1060,7 @@
         {
           "steps": [
             "Nagi の右上の歯車を押して、設定を開きます。",
-            "「SK Hub Systems アカウント」の「ログインして同期する」（ログイン中なら「Nagi に接続する」）を押します。",
+            "「SK Hub Account」の「ログインして同期する」（ログイン中なら「Nagi に接続する」）を押します。",
             "確認画面で「続ける」を押すと、Nagi に戻り、同期がはじまります。"
           ]
         },
@@ -1084,10 +1084,10 @@
       "i18n": {
         "en": {
           "title": "Sync Nagi records with your other devices",
-          "summary": "Use your SK Hub Systems account to bring together your records and goal on your phone and computer.",
+          "summary": "Use your SK Hub Account to bring together your records and goal on your phone and computer.",
           "body": [
             {
-              "p": "When you connect your SK Hub Systems account to Nagi, your focus records and daily goal sync with your other signed-in devices."
+              "p": "When you connect your SK Hub Account to Nagi, your focus records and daily goal sync with your other signed-in devices."
             },
             {
               "h": "Connect"
@@ -1095,7 +1095,7 @@
             {
               "steps": [
                 "Press the gear at the top right of Nagi to open settings.",
-                "Under \"SK Hub Systems account,\" press \"Sign in to sync\" (or \"Connect to Nagi\" if you're signed in).",
+                "Under \"SK Hub Account,\" press \"Sign in to sync\" (or \"Connect to Nagi\" if you're signed in).",
                 "Press \"Continue\" on the confirmation screen to return to Nagi and start syncing."
               ]
             },
@@ -1119,10 +1119,10 @@
         },
         "zh-CN": {
           "title": "将 Nagi 的记录与其他设备同步",
-          "summary": "通过 SK Hub Systems 账户，合并手机和电脑上的记录与目标。",
+          "summary": "通过 SK Hub Account，合并手机和电脑上的记录与目标。",
           "body": [
             {
-              "p": "将 SK Hub Systems 账户连接到 Nagi 后，专注记录和每日目标可以与其他已登录的设备同步。"
+              "p": "将 SK Hub Account 连接到 Nagi 后，专注记录和每日目标可以与其他已登录的设备同步。"
             },
             {
               "h": "连接"
@@ -1130,7 +1130,7 @@
             {
               "steps": [
                 "点按 Nagi 右上角的齿轮，打开设置。",
-                "在“SK Hub Systems 账户”中点按“登录并同步”（已登录时为“连接到 Nagi”）。",
+                "在“SK Hub Account”中点按“登录并同步”（已登录时为“连接到 Nagi”）。",
                 "在确认画面中点按“继续”，即可返回 Nagi 并开始同步。"
               ]
             },
@@ -1154,10 +1154,10 @@
         },
         "zh-TW": {
           "title": "將 Nagi 的記錄與其他裝置同步",
-          "summary": "透過 SK Hub Systems 帳戶，合併手機和電腦上的記錄與目標。",
+          "summary": "透過 SK Hub Account，合併手機和電腦上的記錄與目標。",
           "body": [
             {
-              "p": "將 SK Hub Systems 帳戶連接到 Nagi 後，專注記錄和每日目標可以與其他已登入的裝置同步。"
+              "p": "將 SK Hub Account 連接到 Nagi 後，專注記錄和每日目標可以與其他已登入的裝置同步。"
             },
             {
               "h": "連接"
@@ -1165,7 +1165,7 @@
             {
               "steps": [
                 "點按 Nagi 右上角的齒輪，開啟設定。",
-                "在「SK Hub Systems 帳戶」中點按「登入並同步」（已登入時為「連接到 Nagi」）。",
+                "在「SK Hub Account」中點按「登入並同步」（已登入時為「連接到 Nagi」）。",
                 "在確認畫面中點按「繼續」，即可返回 Nagi 並開始同步。"
               ]
             },
@@ -1189,10 +1189,10 @@
         },
         "ko": {
           "title": "Nagi 기록을 다른 기기와 동기화하기",
-          "summary": "SK Hub Systems 계정으로 스마트폰과 컴퓨터의 기록과 목표를 모읍니다.",
+          "summary": "SK Hub Account으로 스마트폰과 컴퓨터의 기록과 목표를 모읍니다.",
           "body": [
             {
-              "p": "SK Hub Systems 계정을 Nagi에 연결하면 집중 기록과 하루 목표를 로그인한 다른 기기와 동기화할 수 있습니다."
+              "p": "SK Hub Account을 Nagi에 연결하면 집중 기록과 하루 목표를 로그인한 다른 기기와 동기화할 수 있습니다."
             },
             {
               "h": "연결하기"
@@ -1200,7 +1200,7 @@
             {
               "steps": [
                 "Nagi 오른쪽 위의 톱니바퀴를 눌러 설정을 엽니다.",
-                "'SK Hub Systems 계정'의 '로그인하고 동기화'(로그인 중이면 'Nagi에 연결')를 누릅니다.",
+                "'SK Hub Account'의 '로그인하고 동기화'(로그인 중이면 'Nagi에 연결')를 누릅니다.",
                 "확인 화면에서 '계속'을 누르면 Nagi로 돌아가 동기화가 시작됩니다."
               ]
             },
@@ -1460,7 +1460,7 @@
       "summary": "検索語・履歴・設定はブラウザの中に保存されます。アカウントで同期することもできます。",
       "body": [
         {
-          "p": "MALU の検索語・検索履歴・設定は、お使いのブラウザの中に保存されます。SK Hub Systems アカウントでログインしている場合は設定が端末のあいだで同期され、MALU に接続して選んだ場合に限り、単語帳と検索履歴もアカウントに保存されます。"
+          "p": "MALU の検索語・検索履歴・設定は、お使いのブラウザの中に保存されます。SK Hub Account でログインしている場合は設定が端末のあいだで同期され、MALU に接続して選んだ場合に限り、単語帳と検索履歴もアカウントに保存されます。"
         },
         {
           "h": "検索履歴を消す"
@@ -1490,7 +1490,7 @@
           "summary": "Search terms, history, and settings are stored in your browser. You can also sync them with your account.",
           "body": [
             {
-              "p": "MALU's search terms, search history, and settings are stored in your browser. When you're signed in with an SK Hub Systems account, settings are synced across devices, and only if you connect to MALU and choose to, the wordbook and search history are also saved to your account."
+              "p": "MALU's search terms, search history, and settings are stored in your browser. When you're signed in with an SK Hub Account, settings are synced across devices, and only if you connect to MALU and choose to, the wordbook and search history are also saved to your account."
             },
             {
               "h": "Clear your search history"
@@ -1520,7 +1520,7 @@
           "summary": "搜索词、记录和设置保存在浏览器中。也可以通过账户同步。",
           "body": [
             {
-              "p": "MALU 的搜索词、搜索记录和设置保存在你使用的浏览器中。使用 SK Hub Systems 账户登录时，设置会在设备之间同步；仅在连接 MALU 并选择使用时，单词本和搜索记录也会保存到账户中。"
+              "p": "MALU 的搜索词、搜索记录和设置保存在你使用的浏览器中。使用 SK Hub Account 登录时，设置会在设备之间同步；仅在连接 MALU 并选择使用时，单词本和搜索记录也会保存到账户中。"
             },
             {
               "h": "删除搜索记录"
@@ -1550,7 +1550,7 @@
           "summary": "搜尋字詞、紀錄和設定儲存在瀏覽器中。也可以透過帳戶同步。",
           "body": [
             {
-              "p": "MALU 的搜尋字詞、搜尋紀錄和設定儲存在你使用的瀏覽器中。使用 SK Hub Systems 帳戶登入時，設定會在裝置之間同步；僅在連接 MALU 並選擇使用時，單字本和搜尋紀錄也會儲存到帳戶中。"
+              "p": "MALU 的搜尋字詞、搜尋紀錄和設定儲存在你使用的瀏覽器中。使用 SK Hub Account 登入時，設定會在裝置之間同步；僅在連接 MALU 並選擇使用時，單字本和搜尋紀錄也會儲存到帳戶中。"
             },
             {
               "h": "刪除搜尋紀錄"
@@ -1580,7 +1580,7 @@
           "summary": "검색어·기록·설정은 브라우저 안에 저장됩니다. 계정으로 동기화할 수도 있습니다.",
           "body": [
             {
-              "p": "MALU의 검색어·검색 기록·설정은 사용 중인 브라우저 안에 저장됩니다. SK Hub Systems 계정으로 로그인한 경우에는 설정이 기기 사이에서 동기화되며, MALU에 연결하여 선택한 경우에만 단어장과 검색 기록도 계정에 저장됩니다."
+              "p": "MALU의 검색어·검색 기록·설정은 사용 중인 브라우저 안에 저장됩니다. SK Hub Account으로 로그인한 경우에는 설정이 기기 사이에서 동기화되며, MALU에 연결하여 선택한 경우에만 단어장과 검색 기록도 계정에 저장됩니다."
             },
             {
               "h": "검색 기록 지우기"
@@ -1616,7 +1616,7 @@
       "summary": "調べた言葉を保存して、ログインしているどの端末でも見られます。",
       "body": [
         {
-          "p": "MALU の単語帳には、調べた言葉を辞書と一緒に保存できます。SK Hub Systems アカウントに保存するので、ログインしているどの端末でも同じ単語帳を使えます。"
+          "p": "MALU の単語帳には、調べた言葉を辞書と一緒に保存できます。SK Hub Account に保存するので、ログインしているどの端末でも同じ単語帳を使えます。"
         },
         {
           "h": "はじめて使うとき"
@@ -1650,7 +1650,7 @@
           "summary": "Save words you've looked up and see them on any device you're signed in to.",
           "body": [
             {
-              "p": "The MALU wordbook saves words you've looked up together with the dictionary. It's stored in your SK Hub Systems account, so you can use the same wordbook on any device you're signed in to."
+              "p": "The MALU wordbook saves words you've looked up together with the dictionary. It's stored in your SK Hub Account, so you can use the same wordbook on any device you're signed in to."
             },
             {
               "h": "The first time"
@@ -1684,7 +1684,7 @@
           "summary": "保存查过的词语，在任何已登录的设备上都能查看。",
           "body": [
             {
-              "p": "MALU 的单词本可以将查过的词语与字典一起保存。保存在 SK Hub Systems 账户中，因此在任何已登录的设备上都能使用同一个单词本。"
+              "p": "MALU 的单词本可以将查过的词语与字典一起保存。保存在 SK Hub Account 中，因此在任何已登录的设备上都能使用同一个单词本。"
             },
             {
               "h": "首次使用时"
@@ -1718,7 +1718,7 @@
           "summary": "儲存查過的詞語，在任何已登入的裝置上都能查看。",
           "body": [
             {
-              "p": "MALU 的單字本可以將查過的詞語與字典一起儲存。儲存在 SK Hub Systems 帳戶中，因此在任何已登入的裝置上都能使用同一個單字本。"
+              "p": "MALU 的單字本可以將查過的詞語與字典一起儲存。儲存在 SK Hub Account 中，因此在任何已登入的裝置上都能使用同一個單字本。"
             },
             {
               "h": "首次使用時"
@@ -1752,7 +1752,7 @@
           "summary": "찾아본 단어를 저장해, 로그인한 어느 기기에서든 볼 수 있습니다.",
           "body": [
             {
-              "p": "MALU의 단어장에는 찾아본 단어를 사전과 함께 저장할 수 있습니다. SK Hub Systems 계정에 저장하므로, 로그인한 어느 기기에서든 같은 단어장을 사용할 수 있습니다."
+              "p": "MALU의 단어장에는 찾아본 단어를 사전과 함께 저장할 수 있습니다. SK Hub Account에 저장하므로, 로그인한 어느 기기에서든 같은 단어장을 사용할 수 있습니다."
             },
             {
               "h": "처음 사용할 때"
@@ -1792,7 +1792,7 @@
       "summary": "有効にした人だけ、検索履歴をアカウントに保存して端末のあいだでそろえます。",
       "body": [
         {
-          "p": "MALU の検索履歴は、ふだんはブラウザの中だけに保存されます。SK Hub Systems アカウントに接続して同期を有効にすると、ログインしているほかの端末と検索履歴をそろえられます。"
+          "p": "MALU の検索履歴は、ふだんはブラウザの中だけに保存されます。SK Hub Account に接続して同期を有効にすると、ログインしているほかの端末と検索履歴をそろえられます。"
         },
         {
           "steps": [
@@ -1817,7 +1817,7 @@
           "summary": "Only if you turn it on: your search history is saved to your account and kept the same across devices.",
           "body": [
             {
-              "p": "MALU's search history is normally stored only in the browser. Connect it to your SK Hub Systems account and turn on sync to keep your search history the same on your other signed-in devices."
+              "p": "MALU's search history is normally stored only in the browser. Connect it to your SK Hub Account and turn on sync to keep your search history the same on your other signed-in devices."
             },
             {
               "steps": [
@@ -1842,7 +1842,7 @@
           "summary": "仅限开启的人：将搜索记录保存到账户，并在设备之间统一。",
           "body": [
             {
-              "p": "MALU 的搜索记录通常只保存在浏览器中。连接 SK Hub Systems 账户并开启同步后，即可与其他已登录的设备统一搜索记录。"
+              "p": "MALU 的搜索记录通常只保存在浏览器中。连接 SK Hub Account 并开启同步后，即可与其他已登录的设备统一搜索记录。"
             },
             {
               "steps": [
@@ -1867,7 +1867,7 @@
           "summary": "僅限開啟的人：將搜尋紀錄儲存到帳戶，並在裝置之間統一。",
           "body": [
             {
-              "p": "MALU 的搜尋紀錄通常只儲存在瀏覽器中。連接 SK Hub Systems 帳戶並開啟同步後，即可與其他已登入的裝置統一搜尋紀錄。"
+              "p": "MALU 的搜尋紀錄通常只儲存在瀏覽器中。連接 SK Hub Account 並開啟同步後，即可與其他已登入的裝置統一搜尋紀錄。"
             },
             {
               "steps": [
@@ -1892,7 +1892,7 @@
           "summary": "켠 사람만 검색 기록을 계정에 저장해 기기 사이에서 맞춥니다.",
           "body": [
             {
-              "p": "MALU의 검색 기록은 보통 브라우저 안에만 저장됩니다. SK Hub Systems 계정에 연결하고 동기화를 켜면, 로그인한 다른 기기와 검색 기록을 맞출 수 있습니다."
+              "p": "MALU의 검색 기록은 보통 브라우저 안에만 저장됩니다. SK Hub Account에 연결하고 동기화를 켜면, 로그인한 다른 기기와 검색 기록을 맞출 수 있습니다."
             },
             {
               "steps": [
@@ -2393,7 +2393,7 @@
       "summary": "8 文字のペアリングコードで、子供の端末を管理コンソールにつなぎます。",
       "body": [
         {
-          "note": "管理コンソールは、現在テストに協力いただいている関係者向けに公開しています。ログインには [SK Hub Systems アカウント](/support/?a=account-about) を使います。管理コンソールを使うと、SK Hub Systems 利用規約に同意したことになります。"
+          "note": "管理コンソールは、現在テストに協力いただいている関係者向けに公開しています。ログインには [SK Hub Account](/support/?a=account-about) を使います。管理コンソールを使うと、SK Hub Systems 利用規約に同意したことになります。"
         },
         {
           "steps": [
@@ -2412,7 +2412,7 @@
           "summary": "Connect a child's device to the management console with an 8-character pairing code.",
           "body": [
             {
-              "note": "The management console is currently available to people helping with testing. You sign in with an [SK Hub Systems account](/support/?a=account-about). Using the management console means you agree to the SK Hub Systems Terms of Service."
+              "note": "The management console is currently available to people helping with testing. You sign in with an [SK Hub Account](/support/?a=account-about). Using the management console means you agree to the SK Hub Systems Terms of Service."
             },
             {
               "steps": [
@@ -2431,7 +2431,7 @@
           "summary": "用 8 位配对码把孩子的设备连接到管理控制台。",
           "body": [
             {
-              "note": "管理控制台目前面向协助测试的相关人员公开。登录使用 [SK Hub Systems 账户](/support/?a=account-about)。使用管理控制台即表示同意 SK Hub Systems 使用条款。"
+              "note": "管理控制台目前面向协助测试的相关人员公开。登录使用 [SK Hub Account](/support/?a=account-about)。使用管理控制台即表示同意 SK Hub Systems 使用条款。"
             },
             {
               "steps": [
@@ -2450,7 +2450,7 @@
           "summary": "用 8 碼配對碼把孩子的裝置連線到管理主控台。",
           "body": [
             {
-              "note": "管理主控台目前開放給協助測試的相關人員使用。登入使用 [SK Hub Systems 帳戶](/support/?a=account-about)。使用管理主控台即表示同意 SK Hub Systems 使用條款。"
+              "note": "管理主控台目前開放給協助測試的相關人員使用。登入使用 [SK Hub Account](/support/?a=account-about)。使用管理主控台即表示同意 SK Hub Systems 使用條款。"
             },
             {
               "steps": [
@@ -2469,7 +2469,7 @@
           "summary": "8자리 페어링 코드로 아이의 기기를 관리 콘솔에 연결합니다.",
           "body": [
             {
-              "note": "관리 콘솔은 현재 테스트에 협조해 주시는 관계자용으로 공개하고 있습니다. 로그인에는 [SK Hub Systems 계정](/support/?a=account-about)을 사용합니다. 관리 콘솔을 사용하면 SK Hub Systems 이용약관에 동의한 것이 됩니다."
+              "note": "관리 콘솔은 현재 테스트에 협조해 주시는 관계자용으로 공개하고 있습니다. 로그인에는 [SK Hub Account](/support/?a=account-about)을 사용합니다. 관리 콘솔을 사용하면 SK Hub Systems 이용약관에 동의한 것이 됩니다."
             },
             {
               "steps": [
@@ -2583,7 +2583,7 @@
           "steps": [
             "管理コンソールの「管理者」を開き、「招待コードを発行」を押します。",
             "表示された招待コードを相手に伝えます。",
-            "相手が管理コンソールに SK Hub Systems アカウントでログインし、「招待コードで参加」に入力します。"
+            "相手が管理コンソールに SK Hub Account でログインし、「招待コードで参加」に入力します。"
           ]
         },
         {
@@ -2605,7 +2605,7 @@
               "steps": [
                 "Open \"Admins\" in the management console and click \"Issue invite code.\"",
                 "Share the invite code with the other person.",
-                "They sign in to the management console with an SK Hub Systems account and enter it under \"Join with an invite code.\""
+                "They sign in to the management console with an SK Hub Account and enter it under \"Join with an invite code.\""
               ]
             },
             {
@@ -2627,7 +2627,7 @@
               "steps": [
                 "在管理控制台打开“管理员”，点击“发放邀请码”。",
                 "把显示的邀请码告诉对方。",
-                "对方使用 SK Hub Systems 账户登录管理控制台，在“使用邀请码加入”中输入。"
+                "对方使用 SK Hub Account 登录管理控制台，在“使用邀请码加入”中输入。"
               ]
             },
             {
@@ -2649,7 +2649,7 @@
               "steps": [
                 "在管理主控台開啟「管理員」，點選「發放邀請碼」。",
                 "把顯示的邀請碼告訴對方。",
-                "對方使用 SK Hub Systems 帳戶登入管理主控台，在「使用邀請碼加入」中輸入。"
+                "對方使用 SK Hub Account 登入管理主控台，在「使用邀請碼加入」中輸入。"
               ]
             },
             {
@@ -2671,7 +2671,7 @@
               "steps": [
                 "관리 콘솔의 '관리자'를 열고 '초대 코드 발급'을 누릅니다.",
                 "표시된 초대 코드를 상대에게 알려 줍니다.",
-                "상대가 SK Hub Systems 계정으로 관리 콘솔에 로그인해 '초대 코드로 참여'에 입력합니다."
+                "상대가 SK Hub Account으로 관리 콘솔에 로그인해 '초대 코드로 참여'에 입력합니다."
               ]
             },
             {
@@ -2773,7 +2773,7 @@
         {
           "list": [
             "Firebase のプロジェクトの ID は、あとから変えられません。",
-            "新しく作り直すと、SK Hub Systems アカウントの ID が全員変わり、アカウント・管理グループ・単語帳のつながりが切れてしまいます。",
+            "新しく作り直すと、SK Hub Account の ID が全員変わり、アカウント・管理グループ・単語帳のつながりが切れてしまいます。",
             "接続している Y-FILTER. の端末も、すべて接続し直しになってしまいます。"
           ]
         },
@@ -2801,7 +2801,7 @@
             {
               "list": [
                 "A Firebase project's ID can't be changed afterward.",
-                "Recreating it would change everyone's SK Hub Systems account ID and break the links to accounts, management groups, and wordbooks.",
+                "Recreating it would change everyone's SK Hub Account ID and break the links to accounts, management groups, and wordbooks.",
                 "Every connected Y-FILTER. device would also have to be connected again."
               ]
             },
@@ -2829,7 +2829,7 @@
             {
               "list": [
                 "Firebase 项目的 ID 之后无法更改。",
-                "如重新创建，所有人的 SK Hub Systems 账户 ID 都会改变，与账户、管理群组、单词本的关联会中断。",
+                "如重新创建，所有人的 SK Hub Account ID 都会改变，与账户、管理群组、单词本的关联会中断。",
                 "已连接的 Y-FILTER. 设备也都需要重新连接。"
               ]
             },
@@ -2857,7 +2857,7 @@
             {
               "list": [
                 "Firebase 專案的 ID 之後無法變更。",
-                "如重新建立，所有人的 SK Hub Systems 帳戶 ID 都會改變，與帳戶、管理群組、單字本的連結會中斷。",
+                "如重新建立，所有人的 SK Hub Account ID 都會改變，與帳戶、管理群組、單字本的連結會中斷。",
                 "已連線的 Y-FILTER. 裝置也都需要重新連線。"
               ]
             },
@@ -2885,7 +2885,7 @@
             {
               "list": [
                 "Firebase 프로젝트의 ID는 나중에 바꿀 수 없습니다.",
-                "새로 만들면 모든 사람의 SK Hub Systems 계정 ID가 바뀌어, 계정·관리 그룹·단어장과의 연결이 끊어집니다.",
+                "새로 만들면 모든 사람의 SK Hub Account ID가 바뀌어, 계정·관리 그룹·단어장과의 연결이 끊어집니다.",
                 "연결된 Y-FILTER. 기기도 모두 다시 연결해야 합니다."
               ]
             },
@@ -2904,11 +2904,11 @@
       "type": "guide",
       "date": "2026-09-27",
       "category": "アカウント",
-      "title": "SK Hub Systems アカウントとは",
+      "title": "SK Hub Account とは",
       "summary": "SK のサービスで共通のアカウントです。ログインは Google アカウントだけです。",
       "body": [
         {
-          "p": "SK Hub Systems アカウントは、SK のサービス（Y-FILTER. の管理コンソールや、これからのサービス）をひとつのアカウントで使うための仕組みです。"
+          "p": "SK Hub Account は、SK のサービス（Y-FILTER. の管理コンソールや、これからのサービス）をひとつのアカウントで使うための仕組みです。"
         },
         {
           "h": "作り方"
@@ -2941,11 +2941,11 @@
       ],
       "i18n": {
         "en": {
-          "title": "What is an SK Hub Systems account?",
+          "title": "What is an SK Hub Account?",
           "summary": "One account for SK services. You sign in with a Google account only.",
           "body": [
             {
-              "p": "An SK Hub Systems account lets you use SK services (the Y-FILTER. management console and upcoming services) with one account."
+              "p": "An SK Hub Account lets you use SK services (the Y-FILTER. management console and upcoming services) with one account."
             },
             {
               "h": "How to create one"
@@ -2978,11 +2978,11 @@
           ]
         },
         "zh-CN": {
-          "title": "什么是 SK Hub Systems 账户",
+          "title": "什么是 SK Hub Account",
           "summary": "SK 各项服务通用的账户，仅使用 Google 账号登录。",
           "body": [
             {
-              "p": "SK Hub Systems 账户是用一个账户使用 SK 各项服务（Y-FILTER. 管理控制台及今后的服务）的机制。"
+              "p": "SK Hub Account 是用一个账户使用 SK 各项服务（Y-FILTER. 管理控制台及今后的服务）的机制。"
             },
             {
               "h": "创建方法"
@@ -3015,11 +3015,11 @@
           ]
         },
         "zh-TW": {
-          "title": "什麼是 SK Hub Systems 帳戶",
+          "title": "什麼是 SK Hub Account",
           "summary": "SK 各項服務共用的帳戶，僅使用 Google 帳戶登入。",
           "body": [
             {
-              "p": "SK Hub Systems 帳戶是用一個帳戶使用 SK 各項服務（Y-FILTER. 管理主控台及今後的服務）的機制。"
+              "p": "SK Hub Account 是用一個帳戶使用 SK 各項服務（Y-FILTER. 管理主控台及今後的服務）的機制。"
             },
             {
               "h": "建立方式"
@@ -3052,11 +3052,11 @@
           ]
         },
         "ko": {
-          "title": "SK Hub Systems 계정이란",
+          "title": "SK Hub Account이란",
           "summary": "SK 서비스 공통 계정입니다. 로그인은 Google 계정으로만 합니다.",
           "body": [
             {
-              "p": "SK Hub Systems 계정은 SK의 서비스(Y-FILTER. 관리 콘솔과 앞으로의 서비스)를 하나의 계정으로 이용하기 위한 구조입니다."
+              "p": "SK Hub Account은 SK의 서비스(Y-FILTER. 관리 콘솔과 앞으로의 서비스)를 하나의 계정으로 이용하기 위한 구조입니다."
             },
             {
               "h": "만드는 방법"
@@ -3099,12 +3099,12 @@
       "summary": "はじめて使うときは、アカウントの作成と、管理コンソールへの接続を確認します。",
       "body": [
         {
-          "p": "Y-FILTER. の管理コンソールは、SK Hub Systems アカウントで使います。アカウントをまだ作っていない場合、アカウント規約が新しくなった場合、管理コンソールにまだ接続していない場合は、ログインのあとにアカウントのページが開きます。"
+          "p": "Y-FILTER. の管理コンソールは、SK Hub Account で使います。アカウントをまだ作っていない場合、アカウント規約が新しくなった場合、管理コンソールにまだ接続していない場合は、ログインのあとにアカウントのページが開きます。"
         },
         {
           "steps": [
             "アカウントを作っていないとき・規約が新しくなったときは、内容を確認し、「同意します」にチェックを入れて「アカウントを作成」（または「同意して続ける」）を押します。",
-            "「Y-FILTER. 管理コンソールで SK Hub Systems アカウントを使いますか？」と表示されたら、内容を確認して「続ける」を押します。「続ける」を押すと、SK Hub Systems 利用規約に同意したことになります。",
+            "「Y-FILTER. 管理コンソールで SK Hub Account を使いますか？」と表示されたら、内容を確認して「続ける」を押します。「続ける」を押すと、SK Hub Systems 利用規約に同意したことになります。",
             "自動で管理コンソールに戻ります。"
           ]
         },
@@ -3121,12 +3121,12 @@
           "summary": "The first time, you'll create an account and confirm connecting it to the management console.",
           "body": [
             {
-              "p": "The Y-FILTER. management console is used with an SK Hub Systems account. If you haven't created an account yet, if the Account Terms have been updated, or if you haven't connected to the management console yet, the account page opens after you sign in."
+              "p": "The Y-FILTER. management console is used with an SK Hub Account. If you haven't created an account yet, if the Account Terms have been updated, or if you haven't connected to the management console yet, the account page opens after you sign in."
             },
             {
               "steps": [
                 "If you haven't created an account or the terms have been updated, review the details, check \"I agree,\" and click \"Create account\" (or \"Agree and continue\").",
-                "When \"Use your SK Hub Systems account with the Y-FILTER. management console?\" appears, review it and click \"Continue.\" Clicking \"Continue\" means you agree to the SK Hub Systems Terms of Service.",
+                "When \"Use your SK Hub Account with the Y-FILTER. management console?\" appears, review it and click \"Continue.\" Clicking \"Continue\" means you agree to the SK Hub Systems Terms of Service.",
                 "You'll be taken back to the management console automatically."
               ]
             },
@@ -3143,12 +3143,12 @@
           "summary": "首次使用时，会创建账户并确认是否连接到管理控制台。",
           "body": [
             {
-              "p": "Y-FILTER. 管理控制台需要使用 SK Hub Systems 账户。尚未创建账户、账户条款已更新，或尚未连接管理控制台时，登录后会打开账户页面。"
+              "p": "Y-FILTER. 管理控制台需要使用 SK Hub Account。尚未创建账户、账户条款已更新，或尚未连接管理控制台时，登录后会打开账户页面。"
             },
             {
               "steps": [
                 "尚未创建账户或条款已更新时，确认内容后勾选“同意”，点按“创建账户”（或“同意并继续”）。",
-                "显示“要在 Y-FILTER. 管理控制台中使用 SK Hub Systems 账户吗？”时，确认内容后点按“继续”。点按“继续”即表示同意 SK Hub Systems 使用条款。",
+                "显示“要在 Y-FILTER. 管理控制台中使用 SK Hub Account 吗？”时，确认内容后点按“继续”。点按“继续”即表示同意 SK Hub Systems 使用条款。",
                 "会自动返回管理控制台。"
               ]
             },
@@ -3165,12 +3165,12 @@
           "summary": "首次使用時，會建立帳戶並確認是否連接到管理主控台。",
           "body": [
             {
-              "p": "Y-FILTER. 管理主控台需要使用 SK Hub Systems 帳戶。尚未建立帳戶、帳戶條款已更新，或尚未連接管理主控台時，登入後會開啟帳戶頁面。"
+              "p": "Y-FILTER. 管理主控台需要使用 SK Hub Account。尚未建立帳戶、帳戶條款已更新，或尚未連接管理主控台時，登入後會開啟帳戶頁面。"
             },
             {
               "steps": [
                 "尚未建立帳戶或條款已更新時，確認內容後勾選「同意」，點按「建立帳戶」（或「同意並繼續」）。",
-                "顯示「要在 Y-FILTER. 管理主控台中使用 SK Hub Systems 帳戶嗎？」時，確認內容後點按「繼續」。點按「繼續」即表示同意 SK Hub Systems 使用條款。",
+                "顯示「要在 Y-FILTER. 管理主控台中使用 SK Hub Account 嗎？」時，確認內容後點按「繼續」。點按「繼續」即表示同意 SK Hub Systems 使用條款。",
                 "會自動返回管理主控台。"
               ]
             },
@@ -3187,12 +3187,12 @@
           "summary": "처음 사용할 때는 계정 만들기와 관리 콘솔 연결을 확인합니다.",
           "body": [
             {
-              "p": "Y-FILTER. 관리 콘솔은 SK Hub Systems 계정으로 사용합니다. 아직 계정을 만들지 않았거나, 계정 약관이 새로워졌거나, 아직 관리 콘솔에 연결하지 않은 경우에는 로그인 후 계정 페이지가 열립니다."
+              "p": "Y-FILTER. 관리 콘솔은 SK Hub Account으로 사용합니다. 아직 계정을 만들지 않았거나, 계정 약관이 새로워졌거나, 아직 관리 콘솔에 연결하지 않은 경우에는 로그인 후 계정 페이지가 열립니다."
             },
             {
               "steps": [
                 "계정을 만들지 않았거나 약관이 새로워졌을 때는 내용을 확인하고 '동의합니다'에 체크한 뒤 '계정 만들기'(또는 '동의하고 계속')를 누릅니다.",
-                "'Y-FILTER. 관리 콘솔에서 SK Hub Systems 계정을 사용할까요?'가 표시되면 내용을 확인하고 '계속'을 누릅니다. '계속'을 누르면 SK Hub Systems 이용약관에 동의한 것으로 간주됩니다.",
+                "'Y-FILTER. 관리 콘솔에서 SK Hub Account을 사용할까요?'가 표시되면 내용을 확인하고 '계속'을 누릅니다. '계속'을 누르면 SK Hub Systems 이용약관에 동의한 것으로 간주됩니다.",
                 "자동으로 관리 콘솔로 돌아갑니다."
               ]
             },
@@ -3361,7 +3361,7 @@
       "summary": "SK のサービスで表示される名前とアイコンを、Google アカウントとは別に決められます。",
       "body": [
         {
-          "p": "SK Hub Systems アカウントの表示名とアイコンは、Google アカウントの名前・写真とは別に決められます。サイトのヘッダーや、管理コンソールの共同管理者の一覧に表示されます。"
+          "p": "SK Hub Account の表示名とアイコンは、Google アカウントの名前・写真とは別に決められます。サイトのヘッダーや、管理コンソールの共同管理者の一覧に表示されます。"
         },
         {
           "steps": [
@@ -3381,7 +3381,7 @@
           "summary": "Choose the name and icon shown in SK services, separately from your Google account.",
           "body": [
             {
-              "p": "You can choose a display name and icon for your SK Hub Systems account, separate from your Google account name and picture. They're shown in the site header and in the co-admin list of the management console."
+              "p": "You can choose a display name and icon for your SK Hub Account, separate from your Google account name and picture. They're shown in the site header and in the co-admin list of the management console."
             },
             {
               "steps": [
@@ -3401,7 +3401,7 @@
           "summary": "可以独立于 Google 账号，设置在 SK 服务中显示的名称和头像。",
           "body": [
             {
-              "p": "SK Hub Systems 账户的显示名称和头像，可以独立于 Google 账号的名称和图片进行设置。会显示在网站页眉和管理控制台的共同管理员列表中。"
+              "p": "SK Hub Account 的显示名称和头像，可以独立于 Google 账号的名称和图片进行设置。会显示在网站页眉和管理控制台的共同管理员列表中。"
             },
             {
               "steps": [
@@ -3421,7 +3421,7 @@
           "summary": "可以獨立於 Google 帳戶，設定在 SK 服務中顯示的名稱和大頭貼。",
           "body": [
             {
-              "p": "SK Hub Systems 帳戶的顯示名稱和大頭貼，可以獨立於 Google 帳戶的名稱和圖片進行設定。會顯示在網站頁首和管理主控台的共同管理員清單中。"
+              "p": "SK Hub Account 的顯示名稱和大頭貼，可以獨立於 Google 帳戶的名稱和圖片進行設定。會顯示在網站頁首和管理主控台的共同管理員清單中。"
             },
             {
               "steps": [
@@ -3441,7 +3441,7 @@
           "summary": "SK 서비스에 표시되는 이름과 아이콘을 Google 계정과 별도로 정할 수 있습니다.",
           "body": [
             {
-              "p": "SK Hub Systems 계정의 표시 이름과 아이콘은 Google 계정의 이름·사진과 별도로 정할 수 있습니다. 사이트 헤더와 관리 콘솔의 공동 관리자 목록에 표시됩니다."
+              "p": "SK Hub Account의 표시 이름과 아이콘은 Google 계정의 이름·사진과 별도로 정할 수 있습니다. 사이트 헤더와 관리 콘솔의 공동 관리자 목록에 표시됩니다."
             },
             {
               "steps": [
@@ -3467,7 +3467,7 @@
       "summary": "サービスは、最初に使うときに「このアカウントで使いますか？」と確認してから接続します。",
       "body": [
         {
-          "p": "Y-FILTER. の管理コンソールや MALU を最初に使うときは、SK Hub Systems アカウントを接続するかどうかの確認画面が開きます。そのサービスが使う情報を確認して「続ける」を押すと接続され、サービスに戻ります。"
+          "p": "Y-FILTER. の管理コンソールや MALU を最初に使うときは、SK Hub Account を接続するかどうかの確認画面が開きます。そのサービスが使う情報を確認して「続ける」を押すと接続され、サービスに戻ります。"
         },
         {
           "h": "接続を解除する"
@@ -3492,7 +3492,7 @@
           "summary": "A service asks \"Use this account?\" the first time you use it, before connecting.",
           "body": [
             {
-              "p": "The first time you use the Y-FILTER. management console or MALU, a screen asks whether to connect your SK Hub Systems account. Review the information the service uses and click \"Continue\" to connect and return to the service."
+              "p": "The first time you use the Y-FILTER. management console or MALU, a screen asks whether to connect your SK Hub Account. Review the information the service uses and click \"Continue\" to connect and return to the service."
             },
             {
               "h": "Disconnect"
@@ -3517,7 +3517,7 @@
           "summary": "首次使用服务时，会先确认“要使用此账户吗？”再进行连接。",
           "body": [
             {
-              "p": "首次使用 Y-FILTER. 管理控制台或 MALU 时，会打开是否连接 SK Hub Systems 账户的确认画面。确认该服务使用的信息后点按“继续”，即可完成连接并返回服务。"
+              "p": "首次使用 Y-FILTER. 管理控制台或 MALU 时，会打开是否连接 SK Hub Account 的确认画面。确认该服务使用的信息后点按“继续”，即可完成连接并返回服务。"
             },
             {
               "h": "解除连接"
@@ -3542,7 +3542,7 @@
           "summary": "首次使用服務時，會先確認「要使用此帳戶嗎？」再進行連接。",
           "body": [
             {
-              "p": "首次使用 Y-FILTER. 管理主控台或 MALU 時，會開啟是否連接 SK Hub Systems 帳戶的確認畫面。確認該服務使用的資訊後點按「繼續」，即可完成連接並返回服務。"
+              "p": "首次使用 Y-FILTER. 管理主控台或 MALU 時，會開啟是否連接 SK Hub Account 的確認畫面。確認該服務使用的資訊後點按「繼續」，即可完成連接並返回服務。"
             },
             {
               "h": "解除連接"
@@ -3567,7 +3567,7 @@
           "summary": "서비스는 처음 사용할 때 '이 계정을 사용할까요?'라고 확인한 뒤 연결합니다.",
           "body": [
             {
-              "p": "Y-FILTER. 관리 콘솔이나 MALU를 처음 사용할 때는 SK Hub Systems 계정을 연결할지 묻는 확인 화면이 열립니다. 그 서비스가 사용하는 정보를 확인하고 '계속'을 누르면 연결되고 서비스로 돌아갑니다."
+              "p": "Y-FILTER. 관리 콘솔이나 MALU를 처음 사용할 때는 SK Hub Account을 연결할지 묻는 확인 화면이 열립니다. 그 서비스가 사용하는 정보를 확인하고 '계속'을 누르면 연결되고 서비스로 돌아갑니다."
             },
             {
               "h": "연결 해제하기"
@@ -3598,7 +3598,7 @@
       "summary": "表示言語や MALU・QR Drop の設定を、ログインしている端末のあいだで自動でそろえます。",
       "body": [
         {
-          "p": "SK Hub Systems アカウントでログインしていると、次の設定が端末のあいだで自動でそろいます。"
+          "p": "SK Hub Account でログインしていると、次の設定が端末のあいだで自動でそろいます。"
         },
         {
           "list": [
@@ -3620,7 +3620,7 @@
           "summary": "Display language and MALU and QR Drop settings are kept the same across devices you're signed in to.",
           "body": [
             {
-              "p": "When you're signed in with an SK Hub Systems account, the following settings are automatically kept the same across devices."
+              "p": "When you're signed in with an SK Hub Account, the following settings are automatically kept the same across devices."
             },
             {
               "list": [
@@ -3642,7 +3642,7 @@
           "summary": "在已登录的设备之间，自动统一显示语言以及 MALU、QR Drop 的设置。",
           "body": [
             {
-              "p": "使用 SK Hub Systems 账户登录后，以下设置会在设备之间自动统一。"
+              "p": "使用 SK Hub Account 登录后，以下设置会在设备之间自动统一。"
             },
             {
               "list": [
@@ -3664,7 +3664,7 @@
           "summary": "在已登入的裝置之間，自動統一顯示語言以及 MALU、QR Drop 的設定。",
           "body": [
             {
-              "p": "使用 SK Hub Systems 帳戶登入後，以下設定會在裝置之間自動統一。"
+              "p": "使用 SK Hub Account 登入後，以下設定會在裝置之間自動統一。"
             },
             {
               "list": [
@@ -3686,7 +3686,7 @@
           "summary": "표시 언어와 MALU·QR Drop의 설정을 로그인한 기기 사이에서 자동으로 맞춥니다.",
           "body": [
             {
-              "p": "SK Hub Systems 계정으로 로그인하면 다음 설정이 기기 사이에서 자동으로 맞춰집니다."
+              "p": "SK Hub Account으로 로그인하면 다음 설정이 기기 사이에서 자동으로 맞춰집니다."
             },
             {
               "list": [
@@ -3720,7 +3720,7 @@
           "h": "お問い合わせの返事をアカウントで受け取る"
         },
         {
-          "p": "ログインした状態で [お問い合わせ](/contact/) を送るときに「返事を SK Hub Systems アカウントのお知らせで受け取る」にチェックを入れると、返事がアカウントのお知らせに届きます。メールアドレスを書かなくても返事を受け取れます。"
+          "p": "ログインした状態で [お問い合わせ](/contact/) を送るときに「返事を SK Hub Account のお知らせで受け取る」にチェックを入れると、返事がアカウントのお知らせに届きます。メールアドレスを書かなくても返事を受け取れます。"
         },
         {
           "note": "個別のお知らせは、お知らせの「削除」でいつでも消せます。"
@@ -3738,7 +3738,7 @@
               "h": "Get replies to inquiries in your account"
             },
             {
-              "p": "When you send a message from [Contact](/contact/) while signed in, check \"Receive the reply in my SK Hub Systems account notices\" and the reply will arrive in your account notices. You can get a reply without entering an email address."
+              "p": "When you send a message from [Contact](/contact/) while signed in, check \"Receive the reply in my SK Hub Account notices\" and the reply will arrive in your account notices. You can get a reply without entering an email address."
             },
             {
               "note": "You can remove a notice from SK at any time with \"Delete.\""
@@ -3756,7 +3756,7 @@
               "h": "在账户中接收咨询的回复"
             },
             {
-              "p": "登录状态下从[咨询](/contact/)发送时，勾选“通过 SK Hub Systems 账户的通知接收回复”，回复就会送达账户的通知。即使不填写电子邮件地址也能收到回复。"
+              "p": "登录状态下从[咨询](/contact/)发送时，勾选“通过 SK Hub Account 的通知接收回复”，回复就会送达账户的通知。即使不填写电子邮件地址也能收到回复。"
             },
             {
               "note": "个别通知可以随时通过通知中的“删除”删除。"
@@ -3774,7 +3774,7 @@
               "h": "在帳戶中接收聯絡事項的回覆"
             },
             {
-              "p": "登入狀態下從[聯絡我們](/contact/)傳送時，勾選「透過 SK Hub Systems 帳戶的通知接收回覆」，回覆就會送達帳戶的通知。即使不填寫電子郵件地址也能收到回覆。"
+              "p": "登入狀態下從[聯絡我們](/contact/)傳送時，勾選「透過 SK Hub Account 的通知接收回覆」，回覆就會送達帳戶的通知。即使不填寫電子郵件地址也能收到回覆。"
             },
             {
               "note": "個別通知可以隨時透過通知中的「刪除」刪除。"
@@ -3792,7 +3792,7 @@
               "h": "문의 답변을 계정으로 받기"
             },
             {
-              "p": "로그인한 상태에서 [문의](/contact/)를 보낼 때 '답변을 SK Hub Systems 계정의 알림으로 받기'에 체크하면 답변이 계정 알림으로 도착합니다. 이메일 주소를 쓰지 않아도 답변을 받을 수 있습니다."
+              "p": "로그인한 상태에서 [문의](/contact/)를 보낼 때 '답변을 SK Hub Account의 알림으로 받기'에 체크하면 답변이 계정 알림으로 도착합니다. 이메일 주소를 쓰지 않아도 답변을 받을 수 있습니다."
             },
             {
               "note": "개별 알림은 알림의 '삭제'로 언제든 지울 수 있습니다."
@@ -4289,7 +4289,7 @@
           "steps": [
             "[お問い合わせ](/contact/) を開き、種類で「データの確認・削除」を選びます。",
             "「サポートIDとブラウザの情報を添える」にチェックが入ったまま、削除してほしい旨を書いて送ります。",
-            "SK Hub Systems アカウントの情報は、お問い合わせをしなくても [アカウント](/account/) のページから削除できます。"
+            "SK Hub Account の情報は、お問い合わせをしなくても [アカウント](/account/) のページから削除できます。"
           ]
         },
         {
@@ -4305,7 +4305,7 @@
               "steps": [
                 "Open [Contact](/contact/) and choose \"Viewing or deleting data\" as the type.",
                 "Leave \"Include my support ID and browser info\" checked, write that you'd like your data deleted, and send.",
-                "You can delete your SK Hub Systems account data from the [Account](/account/) page without contacting us."
+                "You can delete your SK Hub Account data from the [Account](/account/) page without contacting us."
               ]
             },
             {
@@ -4321,7 +4321,7 @@
               "steps": [
                 "打开[联系我们](/contact/)，在类型中选择“查看或删除数据”。",
                 "保持勾选“附上支持 ID 和浏览器信息”，写明希望删除后发送。",
-                "SK Hub Systems 账户的信息无需联系我们，可直接在[账户](/account/)页面删除。"
+                "SK Hub Account 的信息无需联系我们，可直接在[账户](/account/)页面删除。"
               ]
             },
             {
@@ -4337,7 +4337,7 @@
               "steps": [
                 "開啟[聯絡我們](/contact/)，在類型中選擇「查看或刪除資料」。",
                 "保持勾選「附上支援 ID 和瀏覽器資訊」，寫明希望刪除後傳送。",
-                "SK Hub Systems 帳戶的資訊不必聯絡我們，可直接在[帳戶](/account/)頁面刪除。"
+                "SK Hub Account 的資訊不必聯絡我們，可直接在[帳戶](/account/)頁面刪除。"
               ]
             },
             {
@@ -4353,7 +4353,7 @@
               "steps": [
                 "[문의](/contact/)를 열고 종류에서 '데이터 확인·삭제'를 선택합니다.",
                 "'지원 ID와 브라우저 정보 첨부'에 체크한 채로 삭제를 원한다는 내용을 써서 보냅니다.",
-                "SK Hub Systems 계정의 정보는 문의하지 않아도 [계정](/account/) 페이지에서 삭제할 수 있습니다."
+                "SK Hub Account의 정보는 문의하지 않아도 [계정](/account/) 페이지에서 삭제할 수 있습니다."
               ]
             },
             {
@@ -4865,7 +4865,7 @@
       "date": "2026-10-22",
       "category": "SK's Toolbox",
       "title": "Toolbox のオンライン同期を使うには",
-      "summary": "SK Hub Systems アカウントで、端末のあいだでデータをそろえられます（任意）。",
+      "summary": "SK Hub Account で、端末のあいだでデータをそろえられます（任意）。",
       "body": [
         {
           "p": "オンライン同期は任意の機能で、最初はオフです。オンにした端末どうしで、データをそろえられます。中身は **端末で暗号化してから** 送られ、同期用のパスフレーズはサーバーに送られません。"
@@ -4875,7 +4875,7 @@
         },
         {
           "steps": [
-            "[SK Hub Systems アカウント](/account/) でログインします。",
+            "[SK Hub Account](/account/) でログインします。",
             "アカウントのページで、SK's Toolbox に接続します。",
             "Toolbox の設定を開き、「オンライン同期」で「同期を始める」を選びます。",
             "同期用のパスフレーズを決めます。別の端末でも、同じパスフレーズを入れます。"
@@ -4897,7 +4897,7 @@
       "i18n": {
         "en": {
           "title": "How to use Toolbox online sync",
-          "summary": "Keep data the same across devices with your SK Hub Systems account (optional).",
+          "summary": "Keep data the same across devices with your SK Hub Account (optional).",
           "body": [
             {
               "p": "Online sync is optional and off by default. Devices where you turn it on keep the same data. Contents are **encrypted on your device** before being sent, and your sync passphrase is never sent to the server."
@@ -4907,7 +4907,7 @@
             },
             {
               "steps": [
-                "Log in with your [SK Hub Systems account](/account/).",
+                "Log in with your [SK Hub Account](/account/).",
                 "On the account page, connect SK's Toolbox.",
                 "Open Toolbox settings and choose \"Start syncing\" under \"Online sync\".",
                 "Set a sync passphrase. Enter the same passphrase on your other devices."
@@ -5025,7 +5025,7 @@
           ]
         },
         {
-          "note": "Google ドライブへの保存と、SK Hub Systems アカウントどうしでの共有・同時編集は準備中です。使えるようになったらお知らせします。"
+          "note": "Google ドライブへの保存と、SK Hub Account どうしでの共有・同時編集は準備中です。使えるようになったらお知らせします。"
         },
         {
           "h": "ファイルが見つからないとき"
@@ -5056,7 +5056,7 @@
               ]
             },
             {
-              "note": "Saving to Google Drive, and sharing and co-editing between SK Hub Systems accounts, are in preparation. We'll let you know when they're available."
+              "note": "Saving to Google Drive, and sharing and co-editing between SK Hub Account users, are in preparation. We'll let you know when they're available."
             },
             {
               "h": "If you can't find a file"
