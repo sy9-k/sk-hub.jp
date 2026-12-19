@@ -134,12 +134,19 @@
             ]
           },
           {
-            title: t("SK のプロダクト"), href: `${MAIN}/products/`,
+            title: "SK's Products", href: `${MAIN}/products/`,
             items: [
               ["Y-FILTER.", `${MAIN}/products/y-filter/`],
               ["MALU", `${MAIN}/products/malu/`],
-              ["Nagi", `${MAIN}/products/nagi/`],
-              ["SK's Lab", `${MAIN}/lab/`]
+              ["Nagi", `${MAIN}/products/nagi/`]
+            ]
+          },
+          {
+            title: "yeorm's Products", href: `${MAIN}/yeorm/products/`,
+            items: [
+              ["QR Drop", `${MAIN}/yeorm/products/#qr-prj`],
+              [t("スマートダッシュボード"), `${MAIN}/yeorm/products/#smart-dash`],
+              ["Lyrics Flow", `${MAIN}/yeorm/products/#lyrics`]
             ]
           },
           {
@@ -210,6 +217,7 @@
             items: [
               { label: "Newsroom", href: `${MAIN}/newsroom/` },
               { label: t("共同開発組織「Artichoke Development Group」を設立"), href: `${MAIN}/press/artichoke-development-group/` },
+              { label: t("yeorm と OBANG を、SK Hub Groupの「傘下レーベル」に迎えます"), href: `${MAIN}/press/group-labels/` },
               { label: t("SK Hub のデザインを、新しいブランドに刷新します"), href: `${MAIN}/press/brand-renewal/` },
               { label: t("0F8 アカウントを「SK Hub ID」として統合"), href: `${MAIN}/press/0f8-sk-hub-id/` }
             ]
@@ -288,7 +296,7 @@
           {
             title: t("実験中のツール"),
             items: [
-              { label: "SK's Lab", href: `${MAIN}/lab/` }
+              { label: "yeorm", href: `${MAIN}/yeorm/products/` }
             ]
           },
           {

@@ -1,12 +1,12 @@
-// obang（obang.sk-hub.jp）のヘッダーのメニュー。ヘッダー・言語・アカウントのメニューは sk-hub.jp と同じ /assets/site.js が動かす。
-// このファイルは site.js より先に読み込む（window.SK_HEADER でメニューを obang 向けにするため。support/support.js と同じしくみ）。
+// OBANG（obang.sk-hub.jp）のヘッダーのメニュー。ヘッダー・言語・アカウントのメニューは sk-hub.jp と同じ /assets/site.js が動かす。
+// このファイルは site.js より先に読み込む（window.SK_HEADER でメニューを OBANG 向けにするため。support/support.js と同じしくみ）。
 (function () {
   "use strict";
   const MAIN = "https://sk-hub.jp";
   const Y = location.hostname === "obang.sk-hub.jp" ? "/" : "/obang/";
 
   window.SK_HEADER = {
-    // 検索のパネル（site.js の searchPanel が読む）。obang にはまだ記事がないので、行き先は SK Hub のサポート検索。キーワードの粒は obang のページ
+    // 検索のパネル（site.js の searchPanel が読む）。OBANG にはまだ記事がないので、行き先は SK Hub のサポート検索。キーワードの粒は OBANG のページ
     search: {
       url: "https://support.sk-hub.jp/",
       recentKey: "obang_recent_search",
@@ -42,7 +42,7 @@
     },
     // スマホのメニュー（左の列の大項目とその中身）。アイコンは site.js の M_ICON のキー
     mobile: [
-      { id: "about", label: "考え方", icon: "about", groups: [{ title: "obang", items: [{ label: "考え方", href: Y + "#idea" }, { label: "obang とは", href: Y + "#about" }] }] },
+      { id: "about", label: "考え方", icon: "about", groups: [{ title: "OBANG", items: [{ label: "考え方", href: Y + "#idea" }, { label: "obang とは", href: Y + "#about" }] }] },
       { id: "news", label: "お知らせ", icon: "news", groups: [{ title: "お知らせ", items: [{ label: "最近のこと", href: Y + "#news" }, { label: "知らせを受け取る", href: Y + "#join" }] }] },
       { id: "brand", label: "SK Hub", icon: "about", groups: [{ title: "obang のブランド", items: [{ label: "An SK Hub brand（SK Hub のホーム）", href: MAIN + "/" }] }] },
       { id: "contact", label: "お問い合わせ", icon: "contact", groups: [{ title: "お問い合わせ", items: [{ label: "お問い合わせフォーム", href: "https://support.sk-hub.jp/contact/" }] }] },
