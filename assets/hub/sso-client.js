@@ -5,8 +5,8 @@
 // 切り替えは SSO_ENABLED（false にすると、sk-hub.jp は今までどおり自分のログインだけで動く）
 export const SSO_ENABLED = true;
 export const SSO_ORIGIN = "https://account.sk-hub.jp";
-// 引き継ぎを受けてよいサイト（account.sk-hub.jp 側の sso.js の ALLOWED_ORIGINS と同じ一覧）
-export const SSO_RP_ORIGINS = ["https://sk-hub.jp"];
+// 引き継ぎを受けてよいサイト（account.sk-hub.jp 側の sso.js の ALLOWED_ORIGINS、_workers/sso の ALLOWED_ORIGINS、_workers/account の FRAME_ALLOW と同じ一覧）
+export const SSO_RP_ORIGINS = ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"];
 const SSO_FRAME_URL = SSO_ORIGIN + "/assets/hub/sso.html";
 const SSO_TIMEOUT = 2500;
 const HINT_KEY = "skhub_account"; // 名前・アイコンなど、ログイン中らしいかの表示用（assets/hub/account.js が保存）

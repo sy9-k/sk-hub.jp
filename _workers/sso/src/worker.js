@@ -20,7 +20,7 @@
 //   SA_PRIVATE_KEY     … シークレット。サービスアカウントの鍵 JSON の private_key
 //   RATE_LIMIT（任意） … Workers の rate limiting のバインド。あれば IP ごとに制限する
 
-const ALLOWED_ORIGINS = ["https://sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
+const ALLOWED_ORIGINS = ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
 const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
 const RP_SERVICES = ["saetab", "toolbox", "zhisight", "zhiboxsummary"]; // service を付けて /grant するときの、連携の確認ができるアプリ。account.js の RP_SERVICE_KEYS と同じにする
 const RP_ORIGINS = ["https://search3958.github.io"]; // /grant で渡してよいサイト。account.js の RP_GRANT_ORIGINS と同じにする

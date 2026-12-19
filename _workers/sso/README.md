@@ -8,7 +8,8 @@ api.sk-hub.jp（sk-api）は、ソースが手元にない（Cloudflare に depl
 
 `POST https://sso.sk-hub.jp/exchange`（`Authorization: Bearer <Firebase の ID トークン>`）
 
-1. `Origin` が `https://sk-hub.jp` でなければ 403（ブラウザの CORS も同じ一覧）。
+1. `Origin` が許可したサイト（`ALLOWED_ORIGINS`。`https://sk-hub.jp`・`https://yeorm.sk-hub.jp`・`https://obang.sk-hub.jp`）でなければ 403（ブラウザの CORS も同じ一覧）。
+   サイトを足すときは、この一覧と `assets/hub/sso-client.js` の `SSO_RP_ORIGINS`・`assets/hub/sso.js` の `ALLOWED_ORIGINS`・`_workers/account` の `FRAME_ALLOW` の 4 か所を同じにする（`_workers/sso` と `_workers/account` は deploy が要る）。
 2. ID トークンを Firebase（Identity Toolkit の `accounts:lookup`）に確かめてもらう。期限切れ・失効・不正は 401 `invalid-token`、無効化されたユーザーは 403 `disabled`。
 3. `accounts/{UID}`（アカウントの登録）がなければ 404 `no-account`。
 4. 同じ UID のカスタムトークン（RS256・寿命 1 時間・`claims: { sso: true }`）を `{ token }` で返す。本物のログインが Google でメールアドレスが確認済みのときは、`claims` に `google: true`・`email`（小文字）・`email_verified: true` も載せる（招待制のプロダクトの Firestore のルールが、Google でログインしたトークンと同じに扱えるようにするため）。

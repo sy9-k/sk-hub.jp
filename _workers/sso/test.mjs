@@ -66,6 +66,16 @@ assert.deepEqual(await claimsOf("google"), { sso: true, google: true, email: "sa
 assert.deepEqual(await claimsOf("line"), { sso: true });
 assert.deepEqual(await claimsOf("unverified"), { sso: true });
 
+// サブドメインのブランドサイト（yeorm・obang）も /exchange を呼べる（CORS もそのサイトに返す）
+for (const o of ["https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]) {
+  r = await post("good", o);
+  assert.equal(r.status, 200, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), o);
+  r = await call({ method: "OPTIONS", headers: { Origin: o, "Access-Control-Request-Method": "POST" } });
+  assert.equal(r.status, 204, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), o);
+}
+
 // 使えないトークン・無効化・アカウント未登録
 r = await post("bad"); assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-token");
 r = await post("off"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "disabled");
@@ -73,7 +83,7 @@ r = await post("noacct"); assert.equal(r.status, 404); assert.equal((await r.jso
 r = await post(""); assert.equal(r.status, 401);
 
 // Origin: 許可していないもの・ないものは断る（CORS ヘッダーも付けない）
-for (const o of ["https://evil.example", "https://sk-hub.jp.evil.example", "http://sk-hub.jp", "https://account.sk-hub.jp", ""]) {
+for (const o of ["https://evil.example", "https://sk-hub.jp.evil.example", "http://sk-hub.jp", "https://account.sk-hub.jp", "https://yeorm.sk-hub.jp.evil.example", "http://yeorm.sk-hub.jp", "https://obang.sk-hub.jp.evil.example", ""]) {
   r = await post("good", o);
   assert.equal(r.status, 403, o);
   assert.equal(r.headers.get("access-control-allow-origin"), null, o);
@@ -109,12 +119,12 @@ assert.deepEqual(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "b
 r = await grantSvc("toolbox"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "not-connected"); // 記録メモは Toolbox と連携してログインする
 r = await grantSvc("girog"); assert.equal(r.status, 400); // 記録メモ専用の連携は、もうない
 // rp: 一覧にないもの・部分一致・なし・壊れた中身は断る（完全一致だけ）
-for (const rp of ["https://evil.example", "https://search3958.github.io.evil.example", "http://search3958.github.io", "https://search3958.github.io/", "https://sk-hub.jp", "", undefined]) {
+for (const rp of ["https://evil.example", "https://search3958.github.io.evil.example", "http://search3958.github.io", "https://search3958.github.io/", "https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp", "", undefined]) {
   r = await grant("good", rp); assert.equal(r.status, 400, String(rp));
 }
 r = await grant("good", "", "https://account.sk-hub.jp", "not json"); assert.equal(r.status, 400);
 // Origin: account.sk-hub.jp 以外は断る（sk-hub.jp からも、RP のサイトからも呼べない）
-for (const o of ["https://sk-hub.jp", "https://search3958.github.io", "https://evil.example", "https://account.sk-hub.jp.evil.example", ""]) {
+for (const o of ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp", "https://search3958.github.io", "https://evil.example", "https://account.sk-hub.jp.evil.example", ""]) {
   r = await grant("good", "https://search3958.github.io", o);
   assert.equal(r.status, 403, o);
   assert.equal(r.headers.get("access-control-allow-origin"), null, o);
