@@ -834,7 +834,11 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
   .am-who{flex:1 1 100%;min-width:0}
   .am-name{font-size:24px;font-weight:300}
   .am-on{display:none}
-  .am-head .am-card{flex:1 1 100%;width:100%;max-width:340px}
+  /* カードは、下の半分を面の下の端で切って、上だけ顔を出す（大韓航空のモバイルと同じ） */
+  .am-head{overflow:hidden;padding-bottom:0}
+  .am-head .am-card{flex:1 1 100%;width:100%;max-width:340px;justify-content:flex-start;gap:12px;margin-bottom:-84px;padding:16px 18px}
+  .am-head .am-card-label{margin-top:8px;font-size:20px;font-weight:300}
+  .am-head .am-card-name{display:none}
   .am-body{grid-template-columns:1fr;gap:14px;padding:20px 20px 0}
   .am-foot{padding:22px 20px 0;justify-content:flex-start;flex-wrap:wrap}
 }
