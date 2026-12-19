@@ -14,9 +14,10 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var hint = function () { try { return JSON.parse(localStorage.getItem("skhub_account") || "null"); } catch (e) { return null; } };
 
-  var P = { person: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z", shield: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z", bell: "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z", tune: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z", lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z", apps: "M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z", star: "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z", help: "M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z", out: "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" };
-  var ic = function (k) { return '<i class="am-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + P[k] + '"/></svg></i>'; };
-  var ch = '<svg class="am-ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+  // アイコンの名前（Material Symbols Rounded。assets/icons.css の .msr）
+  var P = { person: "person", shield: "verified_user", bell: "notifications", tune: "tune", lock: "lock", apps: "apps", star: "star", help: "help", out: "logout" };
+  var ic = function (k) { return '<i class="am-ic"><span class="msr msr--fill" aria-hidden="true">' + (P[k] || P.person) + '</span></i>'; };
+  var ch = '<span class="msr am-ch" aria-hidden="true">chevron_right</span>';
   var row = function (i, label, href, v) { return '<a class="am-row" href="' + esc(lp(href)) + '">' + ic(i) + "<span>" + esc(label) + "</span>" + (v != null ? "<b>" + v + "</b>" : "") + ch + "</a>"; };
   var line = '<div class="am-line"></div>';
   var X = '<span class="msr" aria-hidden="true">close</span>';
@@ -43,7 +44,7 @@
   function html() {
     var h = hint();
     if (!h) {
-      return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26" aria-hidden="true"><path d="' + P.person + '"/></svg></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub Account")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
+      return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<span class="msr msr--fill" aria-hidden="true">person</span></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub Account")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
         '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div></div>" +
         '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + "</div></div>" +
         '<div class="am-col"><div class="am-box">' + row("help", t("SK Hub Account とは"), "https://support.sk-hub.jp/?a=account-about") + line + row("apps", "Y-FILTER. 管理コンソール", "/y-filter/") + "</div></div></div></div>";

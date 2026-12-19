@@ -47,7 +47,7 @@ body.sp-brand {
 .sp .sp-main .tg{border:1px solid var(--ink);color:var(--ink);border-radius:999px;padding:2px 12px;font-size:12px}
 .sp .sp-main .tg.dark{background:var(--ink);color:#fff}
 .sp .sp-search{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:20px;padding:12px 12px 12px 24px;max-width:860px;background:#fff}
-.sp .sp-search svg{width:22px;height:22px;flex:none;color:var(--mute)}
+.sp .sp-search .msr{font-size:22px;color:var(--mute)}
 .sp .sp-search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;background:none;color:var(--ink);min-width:0}
 .sp .sp-search button{border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-size:15px;padding:14px 44px;cursor:pointer}
 .sp .sp-search:focus-within{border-color:var(--ink)}
@@ -62,12 +62,12 @@ body.sp-brand {
 .sp .ca .ic img.yf{object-fit:contain;object-view-box:inset(-22%)}
 .sp .ca .ic.ph{background:#fff}
 .sp .ca .ic.big{width:48px;height:48px;border-radius:0;background:none;box-shadow:none}
-.sp .ca .ic.big svg{width:30px;height:30px}
+.sp .ca .ic.big .msr{font-size:30px}
 .sp .ca .tx{flex:1;min-width:0}
 .sp .ca .tx b{display:block;font-weight:400;font-size:17px;line-height:1.55;margin-bottom:4px;word-break:auto-phrase;text-wrap:balance}
 .sp .ca .tx small{display:block;font-size:13px;color:var(--mute);line-height:1.7}
 .sp .ca.sm .tx b{font-size:15px;margin:0}
-.sp .ca .chev{width:22px;height:22px;flex:none;color:var(--ink)}
+.sp .ca .chev{font-size:22px;flex:none;color:var(--ink)}
 .sp .tabs{display:flex;gap:30px;border-bottom:1px solid var(--line);margin:0 0 18px}
 .sp .tabs a,.sp .tabs button{padding:14px 4px;font-size:16px;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .sp .tabs a,.sp .tabs button.on{color:var(--ink);border-color:var(--ink);font-weight:500}
@@ -119,7 +119,7 @@ body.sp-brand {
 .sp .sp-side .it.big{color:var(--ink)}
 .sp .sp-side .it.on{color:var(--ink)}
 .sp .ic.mi{display:grid;place-items:center;color:var(--ink);background:var(--wash)!important;box-shadow:none!important}
-.sp .ic.mi svg{width:60%;height:60%}
+.sp .ic.mi .msr{font-size:26px}
 
 /* 追加: 本物の部品に合わせる */
 .sp .tabs{display:flex}.sp .tabs button{font:inherit;font-size:16px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;cursor:pointer;padding:14px 4px;margin-bottom:-1px;height:auto;color:var(--mute)}
@@ -160,7 +160,7 @@ body.sp-brand {
 .sp .sp-side .sub { margin: 2px 0 8px 23px; }
 .sp .sp-side .sub a { padding: 8px 12px 8px 22px; }
 .sp .sp-side .it .ic { width: 22px; height: 22px; }
-.sp .ic.mi svg { width: 62%; height: 62%; }
+.sp .ic.mi .msr { font-size: 26px; }
 
 /* カテゴリのアイコン: 四角いタイルの真ん中に、切れずに収める */
 .sp .ic { display: grid; place-items: center; }
@@ -169,5 +169,5 @@ body.sp-brand {
 .sp .ic img[src$="logo.svg"] { padding: 16%; }
 /* Google アイコン（アカウント・Lab・情報と規約）: 四角の真ん中に置く（左メニューの display: block に負けないように） */
 .sp .sp-side .it .ic.mi, .sp .ca .ic.mi { display: grid; place-items: center; }
-.sp .sp-side .it .ic.mi svg { width: 15px; height: 15px; display: block; }
-.sp .ca .ic.mi svg { width: 28px; height: 28px; display: block; }
+.sp .sp-side .it .ic.mi .msr { font-size: 15px; display: block; }
+.sp .ca .ic.mi .msr { font-size: 28px; display: block; }

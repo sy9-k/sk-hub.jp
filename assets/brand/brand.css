@@ -776,7 +776,7 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-inner{width:min(1180px,calc(100% - 48px));margin:0 auto;padding:30px 0 34px}
 .am-head{display:flex;align-items:center;gap:16px;margin:0 0 22px;padding-bottom:20px;border-bottom:1px solid #e1e4e9}
 .am-av{width:48px;height:48px;border-radius:22.4%;box-shadow:inset 0 0 0 1px #d9e2ea;display:grid;place-items:center;font-size:20px;font-weight:300}
-.am-name{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:400;color:#051766;text-decoration:none}.am-name .am-ch{width:20px;height:20px}
+.am-name{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:400;color:#051766;text-decoration:none}.am-name .am-ch{font-size:20px}
 .am-sub{display:block;font-size:12.5px;color:#5b6896}
 .am-body{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;align-items:start}
 .am-col{display:grid;gap:14px;align-content:start}
@@ -785,15 +785,15 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-art{display:flex;align-items:center;gap:14px;background:#eef6fb;border-color:#eef6fb;padding:16px 22px;cursor:default}
 .am-art img{width:34px;height:34px;flex:none}.am-art b{display:block;font-weight:500;font-size:15px}.am-art small{font-size:12px;color:#5b6896}
 .am-art em{margin-left:auto;font-style:normal;font-size:11.5px;border:1px solid #051766;border-radius:999px;padding:2px 10px;white-space:nowrap}
-.am-row{display:flex;align-items:center;gap:10px;padding:15px 0;color:#051766;text-decoration:none}.am-row span{flex:1}.am-row b{font-weight:500}.am-row:hover span{text-decoration:underline;text-underline-offset:4px}
+.am-row{display:flex;align-items:center;gap:10px;padding:15px 0;color:#051766;text-decoration:none}.am-row > span:not(.msr){flex:1}.am-row b{font-weight:500}.am-row:hover > span:not(.msr){text-decoration:underline;text-underline-offset:4px}
 .am-box.grey .am-row{padding:6px 0 12px}.am-line{border-top:1px solid #e3e9ee}
 .am-kv{display:flex;justify-content:space-between;padding-top:12px}.am-kv span{color:#5b6896}
-.am-ch{width:16px;height:16px;flex:none}
+.am-ch{font-size:16px;flex:none}
 .am-foot{display:flex;justify-content:flex-end;gap:24px;padding-top:22px}.am-foot a{color:#051766;text-underline-offset:4px;font-size:14px}
 .site-header .hd-account[aria-expanded="true"]{font-weight:500}
 .am-who{flex:1}.am-av{width:52px;height:52px;font-size:22px;background:#fff}
 .am-on{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;border:1px solid #d9e2ea;border-radius:999px;padding:6px 14px}.am-on i{width:8px;height:8px;border-radius:50%;background:#3a9fe0}
-.am-ic{width:32px;height:32px;border-radius:10px;background:#e1eff9;display:grid;place-items:center;flex:none;font-style:normal}.am-ic svg{width:18px;height:18px}
+.am-ic{width:32px;height:32px;border-radius:10px;background:#e1eff9;display:grid;place-items:center;flex:none;font-style:normal}.am-ic .msr{font-size:18px}
 .am-box.grey .am-ic{background:#fff}.am-row{gap:14px}
 .am-cap{font-size:12px;color:#5b6896;padding:16px 0 0}
 .am-art b,.am-art small{white-space:nowrap}.am-art em{margin-left:auto}
@@ -927,3 +927,12 @@ html body .RedCheckOSS-set__foot a { color: #1d6fb8; }
   html body:not(.x) .site-header.hd-v2 > a.hd-account { border-color: #051766; color: #051766; }
   html body:not(.x) .site-header.hd-v2 > a.hd-account:hover, html body:not(.x) .site-header.hd-v2 > a.hd-account:focus-visible, html body:not(.x) .site-header.hd-v2 > a.hd-account[aria-expanded="true"] { background: #051766; border-color: #051766; color: #fff; }
 }
+
+/* Material Symbols（assets/icons.css の .msr）の大きさ: もとは矢印の文字・SVG だったところ */
+.bp-link i.msr{font-size:20px}
+.bp-ic i.msr{font-size:20px}
+.bp-related .rel a i.msr{font-size:18px}
+.bx-rows a > .msr{font-size:18px}
+.am-av .msr{font-size:26px}
+.bp-badge .msr{font-size:14px;vertical-align:-2px;margin-right:1px}
+.bp-prose a > .msr{font-size:1.15em;vertical-align:-0.18em;margin-right:4px}

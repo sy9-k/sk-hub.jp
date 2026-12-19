@@ -38,10 +38,11 @@
   };
   var ALWAYS = /^\/(status\/|support\/)?$/;                    // 帯は、ホーム・稼働状況・サポートにはいつも出す
   var NEVER_CLOSE = /^\/(status|policies|usercheck|admin)\//;  // 閉じない（いまの状況・規約・同意と制限の画面・管理画面）
+  // アイコンの名前（Material Symbols Rounded。assets/icons.css の .msr）
   var LEVEL = {
-    info: { label: "お知らせ", title: "ただいま使えません", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z" },
-    warning: { label: "障害", title: "ただいま障害のため使えません", icon: "M1 21h22L12 2 1 21Zm12-3h-2v-2h2v2Zm0-4h-2v-4h2v4Z" },
-    maintenance: { label: "メンテナンス", title: "ただいまメンテナンス中です", icon: "M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z" }
+    info: { label: "お知らせ", title: "ただいま使えません", icon: "info" },
+    warning: { label: "障害", title: "ただいま障害のため使えません", icon: "warning" },
+    maintenance: { label: "メンテナンス", title: "ただいまメンテナンス中です", icon: "build" }
   };
   var t = function (s) { return window.SKI18N ? window.SKI18N.t(s) : s; };
 
@@ -116,12 +117,13 @@
   // 見た目は SK's Brand（白・SK Navy・Sky・細い線・丸いボタン。影・グラデーションなし。ライトだけ）
   var STYLE = ".skm{position:relative;z-index:60;display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));border-bottom:1px solid #d5deee;font:300 14px/1.7 " + FONT + ";color:#051766;background:#e1eff9;color-scheme:light}" +
     ".skm--warning,.skm--maintenance{background:#f3f7fb}" +
-    ".skm svg{flex:none;width:20px;height:20px;margin-top:2px;fill:#051766}" +
+    ".skm .msr{flex:none;font-size:20px;margin-top:2px;color:#051766}" +
     ".skm p{flex:1;min-width:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".skm strong{display:inline-block;margin-right:10px;padding:0 10px;border-radius:999px;background:#c3e1f5;font-size:12px;font-weight:500;line-height:22px;vertical-align:1px}" +
     ".skm--warning strong{background:#051766;color:#fff}.skm--maintenance strong{background:#fff;border:1px solid #051766;line-height:20px}" +
     ".skm small{display:block;font-size:12.5px;color:#52618f}" +
-    ".skm button{flex:none;width:32px;height:32px;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:none;color:#051766;font:300 20px/1 " + FONT + ";cursor:pointer}" +
+    ".skm button{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:none;color:#051766;font:300 20px/1 " + FONT + ";cursor:pointer}" +
+    ".skm button .msr{font-size:20px;margin:0}" +
     ".skm button:hover{background:rgba(5,23,102,.08)}.skm button:focus-visible,.skm-closed a:focus-visible,.skm-closed button:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}" +
     // 共通ヘッダーのページでは、閉じるを他のパネルと同じ統一仕様に（モバイルだけ。44×44・円・Navy・hover で Wash・Material Symbols の close）
     ".skm button .msr{display:none}" +
@@ -131,7 +133,7 @@
     ".skm-closed__card{width:100%;max-width:480px;padding:40px 32px 32px;border:1px solid #d5deee;border-radius:28px;background:#fff;animation:skm-rise .5s cubic-bezier(.2,0,0,1) both}" +
     ".skm-closed__logo{display:block;width:32px;height:32px;margin:0 auto 24px;border-radius:22.4%}" +
     ".skm-closed__icon{display:inline-grid;place-items:center;width:72px;height:72px;border-radius:22.4%;background:#e1eff9;color:#051766}" +
-    ".skm-closed__icon svg{width:36px;height:36px;fill:currentColor}" +
+    ".skm-closed__icon .msr{font-size:36px}" +
     ".skm-closed h1{margin:24px 0 0;font-size:clamp(21px,5.6vw,26px);font-weight:400;line-height:1.5;text-wrap:balance;word-break:auto-phrase}" +
     ".skm-closed__msg{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:auto-phrase;color:#52618f}" +
     ".skm-closed__when{display:inline-block;margin:20px 0 0;padding:4px 16px;border-radius:999px;background:#c3e1f5;color:#051766;font-size:13px;font-weight:400}" +
@@ -157,14 +159,12 @@
     var d = new Date(ms(v));
     return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
   }
-  function svgIcon(level) {
-    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", LEVEL[level].icon);
-    svg.appendChild(path);
-    return svg;
+  function levelIcon(level) {
+    var span = document.createElement("span");
+    span.className = "msr msr--fill";
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = LEVEL[level].icon;
+    return span;
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -178,7 +178,7 @@
     p.appendChild(el("strong", null, t(LEVEL[level].label)));
     p.appendChild(document.createTextNode(m.message || ""));
     if (m.startsAt || m.endsAt) p.appendChild(el("small", null, (m.startsAt ? fmt(m.startsAt) : "") + " 〜 " + (m.endsAt ? fmt(m.endsAt) : "")));
-    box.appendChild(svgIcon(level));
+    box.appendChild(levelIcon(level));
     box.appendChild(p);
     if (closable) {
       // 共通ヘッダー（#hd-menu）があるページだけ、閉じるボタンを統一仕様（Material Symbols の close）にする。
@@ -211,7 +211,7 @@
     logo.src = ORIGIN + "/assets/logo.svg";
     logo.alt = "SK";
     var icon = el("span", "skm-closed__icon");
-    icon.appendChild(svgIcon(level));
+    icon.appendChild(levelIcon(level));
     var h1 = el("h1", null, t(LEVEL[level].title));
     h1.id = "skm-closed-title";
     card.appendChild(logo);

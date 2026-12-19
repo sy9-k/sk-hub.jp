@@ -9,17 +9,14 @@
   const HASH = { malu: "MALU", nagi: "Nagi", "y-filter": "Y-FILTER.", hub: "SK Hub Systems", toolbox: "SK's Toolbox", office: "SK Hub Office", account: "アカウント", lab: "SK's Lab", site: "このサイト", privacy: "情報と規約" };
   const hashOf = (c) => Object.keys(HASH).find((k) => HASH[k] === c) || "";
   const IMG = { "MALU": "/dictionary/ico/icon-192.png", "Nagi": "/nagi/ico/icon-192.png", "Y-FILTER.": "/y-filter/shared/icon.svg", "SK Hub Systems": "/assets/apple-touch-icon.png", "SK's Toolbox": "/toolbox/icon-192.png", "SK Hub Office": "/products/office/icon.png", "このサイト": "/assets/logo.svg" };
-  const MI = {
-    "アカウント": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z",
-    "SK's Lab": "M19.8 18.4L14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z",
-    "情報と規約": "M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"
-  };
+  // Material Symbols の名前（Google のアイコン）
+  const MI = { "アカウント": "account_circle", "SK's Lab": "science", "情報と規約": "description" };
   // カテゴリのアイコン（要素を返す）
   function icon(c) {
     const s = document.createElement("span");
     if (MI[c]) {
       s.className = "ic mi";
-      s.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="' + MI[c] + '"/></svg>';
+      s.innerHTML = '<span class="msr msr--fill" aria-hidden="true">' + MI[c] + '</span>';
     } else if (IMG[c]) {
       s.className = "ic";
       const i = document.createElement("img");

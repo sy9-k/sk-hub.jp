@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const TYPE_LABEL = { news: t("お知らせ"), guide: t("サポート記事") };
   const categoryName = (c) => t(c);
-  const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 5 7 7-7 7"/></svg>';
+  const CHEV = '<span class="msr chev" aria-hidden="true">chevron_right</span>';
 
   let articles = [];
   let categories = [];

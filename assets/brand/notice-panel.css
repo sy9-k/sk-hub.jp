@@ -12,6 +12,7 @@
   }
   html:not(.hd-compact) .hd-v2 .hd-util .hd-news:hover { background: color-mix(in srgb, var(--hd-text, #051766) 8%, transparent); }
   html:not(.hd-compact) .hd-v2 .hd-util .hd-news svg { width: 17px; height: 17px; flex: none; }
+  html:not(.hd-compact) .hd-v2 .hd-util .hd-news .msr { font-size: 17px; }
   .hd-news .np-dot { margin-left: 1px; }
 }
 
@@ -23,6 +24,7 @@
     width: 42px; height: 44px; padding: 0; margin: 0; border: 0; background: none; color: var(--hd-text, #051766); cursor: pointer;
   }
   .hd-mbell svg { width: 23px; height: 23px; }
+  .hd-mbell .msr { font-size: 23px; }
   .hd-mbell .np-dot { position: absolute; top: 8px; right: 8px; outline: 2px solid var(--hd-bg, #fff); }
   html:not(.hd-compact) .site-header.hd-v2 > a.hd-msearch { margin-left: auto; }
   html:not(.hd-compact) .site-header.hd-v2 > button.hd-mbell + a.hd-account { margin-left: 0; }
@@ -69,6 +71,7 @@
 .np-state { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px 24px 32px; text-align: center; }
 .np-state__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 22.4%; background: #e1eff9; color: #051766; margin-bottom: 6px; }
 .np-state__icon svg { width: 26px; height: 26px; }
+.np-state__icon .msr { font-size: 26px; }
 .np-state__title { margin: 0; font-size: 14.5px; font-weight: 500; line-height: 1.6; color: #051766; }
 .np-state__text { margin: 0; font-size: 12.5px; font-weight: 300; color: #52618f; line-height: 1.8; max-width: 300px; }
 .np-state__link { display: inline-flex; align-items: center; height: 36px; margin-top: 8px; padding: 0 18px; border: 1px solid #051766; border-radius: 999px; background: #fff; color: #051766; font-size: 12.5px; text-decoration: none; }

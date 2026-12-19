@@ -138,7 +138,7 @@ html[data-yfilter-version] [data-yf-when="missing"],
 
 /* 色付きのアイコンタイル */
 .tile-ico { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; flex: none; }
-.tile-ico svg { width: 22px; height: 22px; }
+.tile-ico .msr { font-size: 22px; }
 .ti-green { background: var(--green-soft); color: var(--green); }
 .ti-blue { background: var(--blue-soft); color: var(--blue); }
 .ti-gold { background: var(--yf-soft); color: var(--yf); }
@@ -838,7 +838,8 @@ img.yf-tile.yf-tile {
 .acct-login-logo--line { background-image: url("data:image/svg+xml,%3Csvg viewBox=%220 0 24 24%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225.5%22 fill=%22%2306c755%22/%3E%3Cpath fill=%22%23fff%22 d=%22M12 4.6c-4.4 0-8 2.9-8 6.5 0 3.2 2.9 5.9 6.7 6.4.3.1.6.2.7.4.1.2.1.5 0 .7l-.1.7c0 .2-.2.8.7.4.9-.4 4.8-2.8 6.5-4.8 1.2-1.3 1.5-2.6 1.5-3.8 0-3.6-3.6-6.5-8-6.5z%22/%3E%3Cpath fill=%22%2306c755%22 d=%22M7.3 9.3h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2H7.5V9.5c0-.1-.1-.2-.2-.2zm2.6 0h-.5c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.8 0h-.5c-.1 0-.2.1-.2.2v2l-1.6-2.1-.1-.1h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2v-2l1.6 2.1.1.1h.6c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.3.7v-.5c0-.1-.1-.2-.2-.2h-2.2c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2z%22/%3E%3C/svg%3E"); }
 .acct-login-logo--kakao { background-image: url("data:image/svg+xml,%3Csvg viewBox=%220 0 24 24%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225.5%22 fill=%22%23fee500%22/%3E%3Cpath fill=%22%23191919%22 d=%22M12 5.2c-4.3 0-7.8 2.7-7.8 6.1 0 2.2 1.5 4.1 3.7 5.2l-.9 3.3c-.1.3.3.5.5.3l3.9-2.6c.2 0 .4.1.6.1 4.3 0 7.8-2.7 7.8-6.1S16.3 5.2 12 5.2z%22/%3E%3C/svg%3E"); }
 .acct-login-logo--of8 { background-image: url("/assets/logo.svg"); background-size: contain; background-repeat: no-repeat; background-position: center; }
-.acct-login-logo--passkey { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M2 21v-1a6 6 0 0 1 9.5-4.9'/%3E%3Ccircle cx='18' cy='13' r='2.5'/%3E%3Cpath d='M18 15.5V21m0-2h2m-2-1.5h1.5'/%3E%3C/svg%3E"); }
+.acct-login-logo--passkey { background-image: none; display: grid; place-items: center; color: #2563eb; font-family: "SK Material Symbols", "Material Symbols Rounded"; font-size: 26px; line-height: 1; letter-spacing: normal; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24; }
+.acct-login-logo--passkey::before { content: "passkey"; }
 .acct-login-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .acct-login-text small { font-size: 12.5px; opacity: .7; }
 .acct-login-link { font-size: 13px; }
@@ -900,9 +901,9 @@ img.yf-tile.yf-tile {
 .acct-data h3 { font-size: 15px; font-weight: 700; }
 .acct-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.6; }
 .acct-list li { position: relative; padding-left: 26px; }
-.acct-list li::before { content: ""; position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border-radius: 6px; background: center / 12px no-repeat; }
-.acct-list--yes li::before { background-color: var(--green-soft); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a56db' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); }
-.acct-list--no li::before { background-color: var(--down-soft); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b91c1c' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+.acct-list li::before { content: ""; position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; font-family: "SK Material Symbols", "Material Symbols Rounded"; font-size: 14px; line-height: 1; letter-spacing: normal; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24; }
+.acct-list--yes li::before { content: "check"; background-color: var(--green-soft); color: #1a56db; }
+.acct-list--no li::before { content: "close"; background-color: var(--down-soft); color: #b91c1c; }
 .acct-agree { display: flex; align-items: flex-start; gap: 12px; margin: 22px 0 0; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--acct-line); cursor: pointer; font-size: 14.5px; line-height: 1.7; text-align: left; }
 .acct-agree input { width: 20px; height: 20px; margin: 3px 0 0; flex: none; accent-color: var(--acct-blue); }
 .acct-agree:has(input:checked) { border-color: var(--accent-line); background: var(--tint-blue); }
@@ -970,12 +971,12 @@ img.yf-tile.yf-tile {
 .acct-plan-badge { flex: none; padding: 5px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #a8a294; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
 .acct-plan--teacher .acct-plan-badge { color: var(--acct-muted); background: var(--acct-tile); box-shadow: none; }
 .acct-plan-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 16px; font-size: 14px; font-weight: 700; color: #e9c46a; text-decoration: none; }
-.acct-plan-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
-.acct-plan-link:hover svg { transform: translateX(3px); }
+.acct-plan-link .msr { font-size: 16px; transition: transform .15s ease; }
+.acct-plan-link:hover .msr { transform: translateX(3px); }
 .acct-plan-link:focus-visible { outline: 2px solid #e9c46a; outline-offset: 4px; border-radius: 4px; }
 .acct-plan[data-state="active"], .acct-plan[data-state="ending"], .acct-plan[data-state="grace"] { box-shadow: inset 0 0 0 1.5px rgba(233, 196, 106, .7), 0 12px 40px -16px rgba(233, 196, 106, .35); }
 .acct-plan[data-state="active"] .acct-plan-badge, .acct-plan[data-state="ending"] .acct-plan-badge, .acct-plan[data-state="grace"] .acct-plan-badge { color: #1a1304; background: linear-gradient(100deg, #d6a94f, #f4d98a 55%, #e9c46a); box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { .acct-plan--plus::after { transition: none; } .acct-plan-link svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .acct-plan--plus::after { transition: none; } .acct-plan-link .msr { transition: none; } }
 /* 操作列: 期間の切り替え（月額・年額）と「申し込む」、または「お支払いの管理・解約」だけ（account-page.js の renderPlanActions） */
 .acct-plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
 .acct-plan-actions:empty { display: none; }
@@ -1157,7 +1158,7 @@ a.acct-notice-title:hover { color: var(--acct-link); text-decoration: underline;
 .contact-done { text-align: center; }
 .contact-done:focus { outline: 0; }
 .contact-done .tile-ico { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 14px; }
-.contact-done .tile-ico svg { width: 28px; height: 28px; }
+.contact-done .tile-ico .msr { font-size: 28px; }
 .contact-done h2 { font-size: 24px; font-weight: 800; }
 .contact-done p { color: var(--muted); margin-top: 8px; }
 .contact-done .btn-row { justify-content: center; margin-top: 20px; }
@@ -1344,7 +1345,7 @@ a.acct-notice-title:hover { color: var(--acct-link); text-decoration: underline;
 [data-lang-app] .lang-appbar { position: fixed; z-index: 10; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 6px; height: calc(env(safe-area-inset-top) + 60px); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
 .lang-appbar-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); }
 .lang-appbar-back:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.lang-appbar-back svg { width: 24px; height: 24px; }
+.lang-appbar-back .msr { font-size: 24px; }
 .lang-appbar-app { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--ink); }
 .lang-appbar-app img { width: 22px; height: 22px; border-radius: 6px; }
 /* スマホでは、カードの枠をなくしてアプリの画面のように */
@@ -2241,7 +2242,7 @@ a.acct-todo-text:hover { text-decoration: underline; }
 .acct-localnav-link { justify-self: end; }
 .acct-search { position: relative; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 18px; border-radius: 999px; background: var(--acct-tile); color: var(--acct-muted); transition: background .15s ease, box-shadow .15s ease; }
 .acct-search:focus-within { background: var(--acct-bg); color: var(--acct-ink); box-shadow: 0 1px 6px rgba(0, 0, 0, .18), inset 0 0 0 1px var(--acct-line); }
-.acct-search svg { flex: none; width: 20px; height: 20px; }
+.acct-search .msr { flex: none; font-size: 20px; }
 .acct-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--acct-ink); font: inherit; font-size: 15.5px; }
 .acct-search input::-webkit-search-cancel-button { display: none; }
 .acct-search-results { position: absolute; z-index: 60; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 8px 0; list-style: none; border-radius: 16px; background: var(--acct-bg); box-shadow: 0 6px 24px rgba(0, 0, 0, .22), inset 0 0 0 1px var(--acct-line); }
@@ -2261,7 +2262,7 @@ a.acct-todo-text:hover { text-decoration: underline; }
 .acct-sidebar .acct-nav a[aria-current="page"]::after { content: none; }
 .acct-sidebar .acct-nav a[hidden] { display: none; }
 .acct-nav-ico { flex: none; display: grid; place-items: center; width: 22px; height: 22px; }
-.acct-nav-ico svg { width: 22px; height: 22px; }
+.acct-nav-ico .msr { font-size: 22px; }
 .acct-nav-label { flex: 1; min-width: 0; }
 .acct-main { margin-top: 0; max-width: 840px; }
 

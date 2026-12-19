@@ -68,8 +68,8 @@
   let footEl = null;
   let busy = false;
 
-  function svgBell() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>';
+  function bellIcon() {
+    return '<span class="msr" aria-hidden="true">notifications</span>';
   }
 
   function buildPanel() {
@@ -189,7 +189,7 @@
     } else if (icon === "bell") {
       const ic = document.createElement("span");
       ic.className = "np-state__icon";
-      ic.innerHTML = svgBell();
+      ic.innerHTML = bellIcon();
       box.append(ic);
     }
     if (title) { const h = document.createElement("p"); h.className = "np-state__title"; h.textContent = title; box.append(h); }

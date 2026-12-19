@@ -11,9 +11,9 @@
           var t = document.createElement("time"); t.dateTime = a.date; t.textContent = a.date.replace(/-/g, "/");
           var g = document.createElement("span"); g.className = "tag" + (a.important ? " imp" : ""); g.textContent = a.important ? "重要" : a.category;
           var s = document.createElement("strong"); s.textContent = a.title;
-          el.append(t, g, s); el.insertAdjacentHTML("beforeend", "<span>→</span>"); nb.appendChild(el);
+          el.append(t, g, s); el.insertAdjacentHTML("beforeend", '<span class="msr" aria-hidden="true">arrow_forward</span>'); nb.appendChild(el);
         });
-      }).catch(function () { nb.innerHTML = '<a href="https://support.sk-hub.jp/?type=news"><span></span><span></span><strong>お知らせを見る</strong><span>→</span></a>'; });
+      }).catch(function () { nb.innerHTML = '<a href="https://support.sk-hub.jp/?type=news"><span></span><span></span><strong>お知らせを見る</strong><span class="msr" aria-hidden="true">arrow_forward</span></a>'; });
     }
     var ub = document.querySelector("[data-bx-updates]");
     if (ub) {
