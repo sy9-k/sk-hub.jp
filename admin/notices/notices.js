@@ -1,4 +1,4 @@
-// お知らせを送る（/notices/）。SK Hub Systems アカウントの「お知らせ」（accounts/{UID}/notices、kind: info）に届ける
+// お知らせを送る（/notices/）。SK Hub Account の「お知らせ」（accounts/{UID}/notices、kind: info）に届ける
 //   送り先: UID を指定 / 全員 / サービスに接続している人（Y-FILTER.・MALU・Nagi）
 //   まとめて送るときは accounts を一覧して、ブラウザで絞り込む（人数が少ないうちはこれで足りる）
 //   送ったことは操作の記録（adminLogs）に残る。送ったお知らせの一覧はここには出さない（本人のアカウントにだけある）
@@ -6,7 +6,7 @@ import {
   collection, doc, getDocs, limit, orderBy, query, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, LOG_LABEL, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtAgo, listItem, logAction, note, num, startAdmin, toast
+  $, LOG_LABEL, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtAgo, icon, listItem, logAction, note, num, startAdmin, toast
 } from "/shared/admin.js";
 
 const TITLE_MAX = 120;
@@ -46,8 +46,8 @@ bodyInput.required = true;
 bodyField.append(el("span", "m3-field__label", `本文（${BODY_MAX} 文字まで）`), bodyInput);
 const send = button("送る", { iconName: "send", type: "submit" });
 const countBtn = button("人数を数える", { kind: "text-btn", iconName: "calculate" });
-const actions = el("div", "ad-row ad-row--end");
-actions.append(countBtn, send);
+const actions = el("div", "notice-actions");
+actions.append(countHint, countBtn, send);
 
 TARGETS.forEach((t) => {
   const b = el("button", "tbs-chip m3-state");
@@ -65,11 +65,10 @@ function syncTarget() {
     b.setAttribute("aria-checked", String(b.dataset.target === target));
   });
   uidField.hidden = target !== "uids";
-  countBtn.hidden = target === "uids";
-  countHint.textContent = target === "uids" ? "" : "「人数を数える」で、送る前に人数を確かめられます。";
+  countHint.textContent = "「人数を数える」で、送る前に人数を確かめられます。";
 }
 
-form.append(chips, uidField, countHint, titleField, bodyField, actions);
+form.append(chips, uidField, titleField, bodyField, actions);
 const history = el("ul", "ad-list");
 
 // 送り先の UID を集める
@@ -145,11 +144,102 @@ async function loadHistory() {
   }
 }
 
-root.append(
-  note("お知らせは本人のアカウントのページ（sk-hub.jp/account/ の「お知らせ」）と、ヘッダーの未読の印に出ます。メールは送りません。"),
-  card("edit", "新しいお知らせ", form),
-  card("history", "最近送ったもの", history)
+// ---------- 届いたときの見え方（プレビュー） ----------
+//   フォームのタイトル・本文を、そのままヘッダーのお知らせパネル（/assets/brand/notice-panel.js と同じ見た目）に映す。送信・Firestore は変えない
+const pvTitle = el("p", "pv-title-text");
+const pvBody = el("p", "pv-body-text");
+const pvTitle2 = el("p", "pv-title-text");
+const pvBody2 = el("p", "pv-body-text pv-body-text--full");
+const pvStage = { header: el("div", "pv-stage"), account: el("div", "pv-stage") };
+pvStage.account.hidden = true;
+
+const pvTabs = el("div", "pv-tabs");
+pvTabs.setAttribute("role", "tablist");
+pvTabs.setAttribute("aria-label", "プレビューの種類");
+[["header", "ヘッダーのお知らせ"], ["account", "アカウント"]].forEach(([key, label]) => {
+  const b = el("button", "pv-tab", label);
+  b.type = "button";
+  b.setAttribute("role", "tab");
+  b.dataset.pvTab = key;
+  b.setAttribute("aria-selected", String(key === "header"));
+  b.addEventListener("click", () => {
+    pvStage.header.hidden = key !== "header";
+    pvStage.account.hidden = key !== "account";
+    pvTabs.querySelectorAll(".pv-tab").forEach((x) => {
+      const on = x.dataset.pvTab === key;
+      x.classList.toggle("is-on", on);
+      x.setAttribute("aria-selected", String(on));
+    });
+  });
+  if (key === "header") b.classList.add("is-on");
+  pvTabs.append(b);
+});
+
+function pvUtil(iconName, label, on) {
+  const s = el("span", on ? "is-on" : "");
+  s.append(icon(iconName), document.createTextNode(label));
+  if (on) s.append(el("i", "pv-dot"));
+  return s;
+}
+const miniUtil = el("div", "pv-util");
+miniUtil.append(pvUtil("search", "検索", false), pvUtil("notifications", "お知らせ", true), pvUtil("language", "言語", false));
+const miniHead = el("div", "pv-panel__head");
+const miniHeadL = el("div", "pv-panel__head-l");
+miniHeadL.append(el("b", "pv-panel__h", "お知らせ"), el("span", "pv-panel__count", "未読 1 件"));
+miniHead.append(miniHeadL, el("span", "pv-panel__all", "すべて見る →"));
+const miniItem = el("div", "pv-panel__item");
+miniItem.append(el("i", "pv-panel__dot"));
+const miniBody = el("div", "pv-panel__body");
+const miniMeta = el("div", "pv-panel__meta");
+miniMeta.append(el("span", "pv-tag is-sk", "SK から"), el("time", "pv-time", "たった今"));
+miniBody.append(miniMeta, pvTitle, pvBody);
+miniItem.append(miniBody);
+const miniPanel = el("div", "pv-panel");
+miniPanel.append(miniHead, miniItem);
+const miniSite = el("div", "pv-site");
+miniSite.append(miniUtil, miniPanel);
+pvStage.header.append(miniSite);
+
+const pvAcct = el("div", "pv-acct");
+const pvAcctMeta = el("div", "pv-panel__meta");
+pvAcctMeta.append(el("span", "pv-tag is-sk", "SK から"), el("time", "pv-time", "たった今"));
+pvAcct.append(pvAcctMeta, pvTitle2, pvBody2);
+pvStage.account.append(pvAcct);
+
+const preview = el("section", "pv");
+preview.setAttribute("aria-label", "届いたときの見え方");
+const pvEyebrow = el("p", "pv-eyebrow", "PREVIEW");
+const pvHeading = el("h2", "pv-heading", "届いたときの見え方");
+const pvCard = el("div", "pv-card");
+pvCard.append(pvTabs, pvStage.header, pvStage.account);
+const pvHint = el("p", "pv-hint", "ヘッダーの「お知らせ」を押すと、このように出ます。アカウントのページ（sk-hub.jp/account/#notices）にも同じ内容が並びます。");
+preview.append(pvEyebrow, pvHeading, pvCard, pvHint);
+
+function syncPreview() {
+  const title = titleInput.value.trim();
+  const body = bodyInput.value.trim();
+  [pvTitle, pvTitle2].forEach((n) => {
+    n.textContent = title || "（タイトルを入れると、ここに出ます）";
+    n.classList.toggle("is-empty", !title);
+  });
+  [pvBody, pvBody2].forEach((n) => {
+    n.textContent = body || "（本文を入れると、ここに出ます）";
+    n.classList.toggle("is-empty", !body);
+  });
+}
+titleInput.addEventListener("input", syncPreview);
+bodyInput.addEventListener("input", syncPreview);
+syncPreview();
+
+const noticeMain = el("div", "notice-main");
+noticeMain.append(
+  note("お知らせは本人のアカウントのページ（sk-hub.jp/account/ の「お知らせ」）と、ヘッダーのお知らせに出ます。メールは送りません。"),
+  card("edit", "新しいお知らせ", form)
 );
+const noticeLayout = el("div", "notice-layout");
+noticeLayout.append(noticeMain, preview);
+
+root.append(noticeLayout, card("history", "最近送ったもの", history));
 
 startAdmin({
   page: "notices",
