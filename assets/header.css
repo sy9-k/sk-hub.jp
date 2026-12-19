@@ -76,6 +76,78 @@ html.hd-compact .hd-menu.hd-mobile-mode .hd-menu-inner { max-width: 560px; margi
 .hd-menu.hd-mobile-mode .hd-menu-theme { margin-top: 20px; padding-top: 16px; border-top: 1px solid #d5deee; }
 @media (prefers-reduced-motion: reduce) { .hd-menu.hd-mobile-mode, .hd-menu.hd-mobile-mode.is-open { transition-duration: 1ms !important; } }
 
+/* ---------- スマホのメニューの右の面：見出し・説明・アイコンつきの一覧（モバイルだけ。assets/site.js の renderMobileMenu） ---------- */
+.hd-menu.hd-mobile-mode .hd-mhero { margin: 0 0 18px; }
+.hd-menu.hd-mobile-mode .hd-mhero-title { margin: 0 0 5px; font-size: 21px; line-height: 1.3; font-weight: 500; letter-spacing: .01em; color: #051766; }
+.hd-menu.hd-mobile-mode .hd-mhero-lead { margin: 0; font-size: 12.5px; line-height: 1.65; font-weight: 300; color: #52618f; }
+.hd-menu.hd-mobile-mode .hd-msec { margin: 0 0 22px; }
+.hd-menu.hd-mobile-mode .hd-msec-title { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 12px; line-height: 1.4; font-weight: 500; letter-spacing: .04em; color: #52618f; text-decoration: none; }
+.hd-menu.hd-mobile-mode a.hd-msec-title:hover { color: #051766; text-decoration: underline; text-underline-offset: 3px; }
+.hd-menu.hd-mobile-mode .hd-mrows, .hd-menu.hd-mobile-mode .hd-mlinks { margin: 0; padding: 0; list-style: none; }
+.hd-menu.hd-mobile-mode .hd-mrows { display: flex; flex-direction: column; gap: 8px; }
+.hd-menu.hd-mobile-mode .hd-mrow { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 14px; background: #f5f8fc; color: #051766; text-decoration: none; transition: background .18s; }
+.hd-menu.hd-mobile-mode .hd-mrow:hover, .hd-menu.hd-mobile-mode .hd-mrow:active { background: #e4effa; }
+.hd-menu.hd-mobile-mode .hd-mico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #fff; color: #051766; box-shadow: 0 0 0 1px #e1e8f4 inset; overflow: hidden; }
+.hd-menu.hd-mobile-mode .hd-mico img { display: block; width: 26px; height: 26px; object-fit: contain; }
+.hd-menu.hd-mobile-mode .hd-mico svg { width: 20px; height: 20px; }
+.hd-menu.hd-mobile-mode .hd-mrow-main { flex: 1; min-width: 0; }
+.hd-menu.hd-mobile-mode .hd-mrow-top { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
+.hd-menu.hd-mobile-mode .hd-mrow-name { font-size: 14px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.hd-menu.hd-mobile-mode .hd-mrow-tag { display: inline-block; flex: none; padding: 1px 6px; border-radius: 999px; background: #e8edf8; color: #2b4a8b; font-size: 10px; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+.hd-menu.hd-mobile-mode .hd-mrow-tag.is-live { background: #dff4e6; color: #136a37; }
+.hd-menu.hd-mobile-mode .hd-mrow-tag.is-invite { background: #fff1cc; color: #6f5300; }
+.hd-menu.hd-mobile-mode .hd-mrow-tag.is-dev { background: #e8edf8; color: #2b4a8b; }
+.hd-menu.hd-mobile-mode .hd-mrow-tag.is-lab { background: #f1e7ff; color: #5a2ca0; }
+.hd-menu.hd-mobile-mode .hd-mrow-tag.is-date { background: transparent; padding: 0; color: #7a89a8; font-size: 10.5px; }
+.hd-menu.hd-mobile-mode .hd-mrow-desc { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.5; font-weight: 300; color: #52618f; overflow-wrap: anywhere; }
+/* 説明つきのリンクの列 */
+.hd-menu.hd-mobile-mode .hd-mlink { display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid #e6edf6; color: #051766; text-decoration: none; }
+.hd-menu.hd-mobile-mode .hd-mlinks li:last-child .hd-mlink { border-bottom: 0; }
+.hd-menu.hd-mobile-mode .hd-mlink:hover, .hd-menu.hd-mobile-mode .hd-mlink:active { background: #f5f8fc; }
+.hd-menu.hd-mobile-mode .hd-mlink-t { flex: 1; min-width: 0; }
+.hd-menu.hd-mobile-mode .hd-mlink-name { display: block; font-size: 13.5px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.hd-menu.hd-mobile-mode .hd-mlink small { display: block; margin-top: 1px; font-size: 11px; font-weight: 300; line-height: 1.5; color: #52618f; overflow-wrap: anywhere; }
+.hd-menu.hd-mobile-mode .hd-mlink-go { flex: none; width: 14px; height: 14px; color: #8a98b8; }
+/* プロダクトごとの記事などの小さなボタン */
+.hd-menu.hd-mobile-mode .hd-mchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hd-menu.hd-mobile-mode .hd-mchip { display: inline-block; padding: 7px 11px; border: 1px solid #dbe6f4; border-radius: 999px; background: #eef4fb; color: #051766; font-size: 12.5px; line-height: 1.25; text-decoration: none; white-space: nowrap; }
+.hd-menu.hd-mobile-mode .hd-mchip:hover, .hd-menu.hd-mobile-mode .hd-mchip:active { background: #d9e9f8; }
+/* いちばん下の紹介カードとフッター */
+.hd-menu.hd-mobile-mode .hd-mcards { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; }
+.hd-menu.hd-mobile-mode .hd-mfeat { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 16px; background: #f3f7fb; color: #051766; text-decoration: none; transition: background .18s; }
+.hd-menu.hd-mobile-mode .hd-mfeat:hover, .hd-menu.hd-mobile-mode .hd-mfeat:active { background: #e1eff9; }
+.hd-menu.hd-mobile-mode .hd-mfeat-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; }
+.hd-menu.hd-mobile-mode .hd-mfeat-ico svg { width: 19px; height: 19px; }
+.hd-menu.hd-mobile-mode .hd-mfeat-t { flex: 1; min-width: 0; }
+.hd-menu.hd-mobile-mode .hd-mfeat-t b { display: block; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.hd-menu.hd-mobile-mode .hd-mfeat-t small { display: block; margin-top: 1px; font-size: 11px; font-weight: 300; line-height: 1.45; color: #52618f; }
+.hd-menu.hd-mobile-mode .hd-mfeat-go { flex: none; width: 16px; height: 16px; color: #051766; }
+.hd-menu.hd-mobile-mode .hd-mfoot { margin-top: 26px; padding-top: 14px; border-top: 1px solid #d5deee; }
+.hd-menu.hd-mobile-mode .hd-mfoot-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.hd-menu.hd-mobile-mode .hd-mfoot-links a { color: #52618f; font-size: 11.5px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #b9c5db; }
+.hd-menu.hd-mobile-mode .hd-mfoot-links a:hover { color: #051766; }
+.hd-menu.hd-mobile-mode .hd-mfoot-copy { margin: 10px 0 0; font-size: 10.5px; line-height: 1.5; color: #8a98b8; }
+.hd-menu.hd-mobile-mode .hd-mfoot-note { margin: 2px 0 0; font-size: 10.5px; line-height: 1.5; color: #8a98b8; }
+.hd-menu.hd-mobile-mode .hd-mrow:focus-visible, .hd-menu.hd-mobile-mode .hd-mlink:focus-visible, .hd-menu.hd-mobile-mode .hd-mchip:focus-visible, .hd-menu.hd-mobile-mode .hd-mfeat:focus-visible, .hd-menu.hd-mobile-mode .hd-mfoot-links a:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
+/* 左の列の下の余白に置くブランド（飾り） */
+.hd-mnav-brand { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: auto; padding: 18px 16px 0; color: #fff; font-size: 12.5px; font-weight: 500; opacity: .85; }
+.hd-mnav-brand img { width: 20px; height: 20px; }
+.hd-mnav-brand small { flex-basis: 100%; font-size: 10px; font-weight: 400; opacity: .7; }
+/* 幅の狭いスマホ（320px など）では、右の面の余白と絵を少し小さくして、文字の幅をかせぐ */
+@media (max-width: 360px) {
+  .hd-menu.hd-mobile-mode .hd-menu-content { padding: 16px 12px 40px; }
+  .hd-menu.hd-mobile-mode .hd-mhero-title { font-size: 18px; }
+  .hd-menu.hd-mobile-mode .hd-mrow { gap: 8px; padding: 8px; }
+  .hd-menu.hd-mobile-mode .hd-mico { width: 28px; height: 28px; border-radius: 8px; }
+  .hd-menu.hd-mobile-mode .hd-mico img { width: 22px; height: 22px; }
+  .hd-menu.hd-mobile-mode .hd-mico svg { width: 17px; height: 17px; }
+  .hd-menu.hd-mobile-mode .hd-mrow-name { font-size: 13px; }
+  .hd-menu.hd-mobile-mode .hd-mrow-desc { font-size: 11px; }
+  .hd-menu.hd-mobile-mode .hd-mfeat { gap: 8px; padding: 10px; }
+  .hd-menu.hd-mobile-mode .hd-mfeat-ico { width: 28px; height: 28px; }
+  .hd-menu.hd-mobile-mode .hd-mfeat-go { width: 14px; height: 14px; }
+}
+
 /* ---------- ページを移動するときのアニメーション（View Transitions） ----------
    移動前と移動後の両方のページで、表示される時点で有効になっている必要があるので、CSS に最初から書いておく
    （frameworks/check.js もあとから同じものを入れるが、それだけだと間に合わず、出たり出なかったりする）。

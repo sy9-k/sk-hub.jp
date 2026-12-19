@@ -18,6 +18,18 @@
   // ---------- ヘッダーのメニュー（site.js）。サポート記事・お知らせ・お問い合わせと、「SK のサイト」（sk-hub.jp へのリンク） ----------
   // 記事の分類は help.js の HASH_CATEGORY と同じ #malu など
   const SUPPORT = ON_SUBDOMAIN ? "/" : "/support/";
+  // スマホのメニュー（site.js の renderMobileMenu）で使う、いちばん下のカードとフッター
+  const S_STATUS_CARD = { label: t("システム稼働状況"), sub: t("いまの稼働状況を確認。"), href: "https://status.sk-hub.jp/", icon: "pulse" };
+  const S_NEWS_CARD = { label: t("お知らせを見る"), sub: t("サービスや規約のお知らせ。"), href: `${SUPPORT}?type=news`, icon: "bell" };
+  const S_FOOT = {
+    copy: "© 2026 SK",
+    note: t("サーバー基盤: SK Hub Systems"),
+    links: [
+      [t("利用規約とプライバシーポリシー"), `${MAIN}/policies/`],
+      [t("お問い合わせ"), `${SUPPORT}contact/`],
+      [t("言語"), `${MAIN}/lang/`]
+    ]
+  };
   window.SK_HEADER = {
     menus: {
       guides: {
@@ -63,7 +75,51 @@
         cards: [
           { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" },
           { label: t("お知らせを見る"), href: `${SUPPORT}?type=news`, icon: "bell" }
-        ]
+        ],
+        mobile: {
+          lead: t("困ったときの使い方と、お知らせ。"),
+          sections: [
+            {
+              title: t("記事を探す"),
+              items: [
+                { label: t("すべての記事"), href: SUPPORT, svg: "book", desc: t("SK Hub Support。使い方の記事とお知らせ。") },
+                { label: t("アカウント"), href: `${SUPPORT}#account`, svg: "user", desc: t("ログイン・表示名とアイコン・データの削除。") },
+                { label: t("このサイト"), href: `${SUPPORT}#site`, svg: "home", desc: t("SK のサイトとサポートについて。") },
+                { label: t("情報と規約"), href: `${SUPPORT}#privacy`, svg: "lock", desc: t("プライバシー・規約・サポートID。") }
+              ]
+            },
+            {
+              title: t("プロダクトごとの記事"),
+              chips: true,
+              items: [
+                { label: "Y-FILTER.", href: `${SUPPORT}#y-filter` },
+                { label: "MALU", href: `${SUPPORT}#malu` },
+                { label: "Nagi", href: `${SUPPORT}#nagi` },
+                { label: "SK Hub Systems", href: `${SUPPORT}#hub` },
+                { label: "SK's Toolbox", href: `${SUPPORT}#toolbox` },
+                { label: "SK Hub Office", href: `${SUPPORT}#office` },
+                { label: "SK's Lab", href: `${SUPPORT}#lab` }
+              ]
+            },
+            {
+              title: t("お知らせ"),
+              items: [
+                { label: t("すべてのお知らせ"), href: `${SUPPORT}?type=news`, svg: "bell", desc: t("サービスや規約のお知らせ。") },
+                { label: t("アップデート"), href: `${MAIN}/updates/`, svg: "spark", desc: t("新しい機能や変更のお知らせ。") },
+                { label: "Newsroom", href: `${MAIN}/newsroom/`, svg: "document", desc: t("SK Hub のプレスリリース。") }
+              ]
+            },
+            {
+              title: t("お問い合わせ"),
+              items: [
+                { label: t("お問い合わせフォーム"), href: `${SUPPORT}contact/`, svg: "mail", desc: t("不具合の報告・ご要望。") },
+                { label: t("データの削除（アカウント）"), href: `${MAIN}/account/#privacy`, svg: "download", desc: t("アカウントのデータのダウンロードと削除。") }
+              ]
+            }
+          ],
+          cards: [S_STATUS_CARD, S_NEWS_CARD],
+          footer: S_FOOT
+        }
       },
       news: {
         title: t("お知らせ"),
@@ -86,7 +142,32 @@
         ],
         cards: [
           { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" }
-        ]
+        ],
+        mobile: {
+          title: t("お知らせ"),
+          lead: t("サービスや規約のお知らせ。"),
+          sections: [
+            {
+              title: t("お知らせ一覧"),
+              items: [
+                { label: t("すべてのお知らせ"), href: `${SUPPORT}?type=news`, svg: "bell", desc: t("サービスや規約のお知らせ。") },
+                { label: t("アップデート"), href: `${MAIN}/updates/`, svg: "spark", desc: t("新しい機能や変更のお知らせ。") },
+                { label: "Newsroom", href: `${MAIN}/newsroom/`, svg: "document", desc: t("SK Hub のプレスリリース。") }
+              ]
+            },
+            {
+              title: t("あわせて見る"),
+              plain: true,
+              items: [
+                { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", desc: t("いまの稼働状況。") },
+                { label: t("サポート記事"), href: SUPPORT, desc: t("使い方と困ったときの記事。") },
+                { label: t("利用規約とプライバシーポリシー"), href: `${MAIN}/policies/`, desc: t("SK 利用規約・SK プライバシーポリシーと、個別の規約。") }
+              ]
+            }
+          ],
+          cards: [S_STATUS_CARD],
+          footer: S_FOOT
+        }
       },
       contact: {
         title: t("お問い合わせ"),
@@ -109,7 +190,31 @@
         ],
         cards: [
           { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" }
-        ]
+        ],
+        mobile: {
+          title: t("お問い合わせ"),
+          lead: t("ご意見や不具合の報告は、お問い合わせフォームから。"),
+          sections: [
+            {
+              title: t("お問い合わせ先"),
+              items: [
+                { label: t("お問い合わせフォーム"), href: `${SUPPORT}contact/`, svg: "mail", desc: t("不具合の報告・ご要望。") },
+                { label: t("データの削除（アカウント）"), href: `${MAIN}/account/#privacy`, svg: "download", desc: t("アカウントのデータのダウンロードと削除。") }
+              ]
+            },
+            {
+              title: t("先に確かめると早いこと"),
+              plain: true,
+              items: [
+                { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", desc: t("いまの稼働状況。") },
+                { label: t("お知らせ"), href: `${SUPPORT}?type=news`, desc: t("サービスや規約のお知らせ。") },
+                { label: t("サポート記事"), href: SUPPORT, desc: t("使い方と困ったときの記事。") }
+              ]
+            }
+          ],
+          cards: [S_STATUS_CARD],
+          footer: S_FOOT
+        }
       },
       sk: {
         title: t("SK のサイト"),
@@ -145,7 +250,44 @@
         ],
         cards: [
           { label: t("SK+ のご案内"), href: `${MAIN}/plus/`, icon: "spark" }
-        ]
+        ],
+        mobile: {
+          title: t("SK のサイト"),
+          lead: t("SK のプロダクトと、サイトの情報。"),
+          sections: [
+            {
+              title: "SK",
+              items: [
+                { label: t("SK のホーム"), href: `${MAIN}/`, svg: "home", desc: t("SK のサイトのトップ。") },
+                { label: t("すべてのプロダクト"), href: `${MAIN}/products/`, svg: "book", desc: t("アプリ・拡張機能・サーバー基盤・実験中のツール。") },
+                { label: "SK Hub Systems", href: `${MAIN}/sk-hub-systems/`, icon: `${MAIN}/assets/logo.svg`, tag: t("提供中"), tone: "live", desc: t("Y-FILTER. の遠隔管理やアクセスチェックを支えるサーバー基盤。") },
+                { label: "SK's Brand", href: `${MAIN}/brand/`, svg: "spark", desc: t("SK のプロダクトに共通するデザインとことばのきまり。") },
+                { label: "SK's Toolbox", href: `${MAIN}/toolbox/`, icon: `${MAIN}/toolbox/icon-192.png`, tag: t("公開中"), tone: "live", desc: t("時計・電卓・メモ・Todo・カウントダウンなど、7 つの小さなアプリ。") }
+              ]
+            },
+            {
+              title: t("SK のプロダクト"),
+              items: [
+                { label: "Y-FILTER.", href: `${MAIN}/products/y-filter/`, icon: `${MAIN}/y-filter/shared/icon.svg`, tag: t("開発中・招待制"), tone: "dev", desc: t("有害なサイトのブロックや利用時間の管理ができるフィルタリング拡張機能。") },
+                { label: "MALU", href: `${MAIN}/products/malu/`, icon: `${MAIN}/dictionary/ico/icon-192.png`, tag: t("公開中"), tone: "live", desc: t("国語・英語・韓国語・中国語などの辞書を、ひとつの検索ボックスから。") },
+                { label: "Nagi", href: `${MAIN}/products/nagi/`, icon: `${MAIN}/nagi/ico/icon-192.png`, tag: t("公開中"), tone: "live", desc: t("集中と休憩をくり返して、勉強や作業の時間を記録。") },
+                { label: "SK's Lab", href: `${MAIN}/lab/`, svg: "lab", tag: t("実験中"), tone: "lab", desc: t("思いついたアイデアを形にする場所。QR Drop やスマートダッシュボードなど。") }
+              ]
+            },
+            {
+              title: t("情報"),
+              plain: true,
+              items: [
+                { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", desc: t("いまの稼働状況。") },
+                { label: t("アップデート"), href: `${MAIN}/updates/`, desc: t("新しい機能や変更のお知らせ。") },
+                { label: t("利用規約とプライバシーポリシー"), href: `${MAIN}/policies/`, desc: t("SK 利用規約・SK プライバシーポリシーと、個別の規約。") },
+                { label: t("私について"), href: `${MAIN}/about/`, desc: t("SK の自己紹介と、これまでにつくったもの。") }
+              ]
+            }
+          ],
+          cards: [{ label: t("SK+ のご案内"), sub: t("いつもの SK を、もう一段上へ。"), href: `${MAIN}/plus/`, icon: "spark" }],
+          footer: S_FOOT
+        }
       }
     }
   };
