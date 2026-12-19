@@ -11,7 +11,7 @@
 //     services が空ならすべてのページ。指定があれば、そのサービスのページと、ホーム・稼働状況・サポートにだけ出す（閉じるのはそのサービスのページだけ）
 //   読み込みはログインなしの REST（support/articles.js と同じ）。結果は 5 分だけ sessionStorage に取っておく
 //   読めない・ない・期間の外のときは、何もしない
-//   文字は M PLUS 1（/assets/fonts.js と同じく、EU・英国・スイスなどのタイムゾーンでは Google Fonts を読み込まず端末の文字で出す）
+//   文字は Google Sans Flex・Noto Sans JP（/assets/fonts.js と同じく、EU・英国・スイスなどのタイムゾーンでは Google Fonts を読み込まず端末の文字で出す）
 //   sy9-k/sy9-k.github.io と sy9-k/sk-hub.jp の 2 つのリポジトリに、同じファイルを置く（直すときは両方を同じに）
 //   管理画面のプレビュー: <script src="/assets/maintenance.js" data-manual> で読み込むと自分では出さず、
 //     window.SKMaintenance.render(data, closable)（帯）・renderClosed(data)（閉じた画面）を使える
@@ -25,8 +25,8 @@
   var SKIP_KEY = "sk_maintenance_skip";
   var CACHE_MS = 5 * 60 * 1000;
   var RECHECK_MS = 60 * 1000;
-  var FONT_URL = "https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;800&display=swap";
-  var FONT = "\"M PLUS 1\",\"Hiragino Sans\",\"Hiragino Kaku Gothic ProN\",\"Noto Sans JP\",\"Yu Gothic UI\",Meiryo,system-ui,sans-serif";
+  var FONT_URL = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap";
+  var FONT = "\"Google Sans Flex\",\"Noto Sans JP\",\"Noto Sans KR\",\"Hiragino Sans\",\"Yu Gothic UI\",Meiryo,system-ui,sans-serif";
   var SERVICE_PATHS = {
     "y-filter": ["/y-filter/", "/products/y-filter/"],
     malu: ["/dictionary/", "/products/malu/"],
@@ -100,7 +100,7 @@
   function dismissed() { try { var v = JSON.parse(sessionStorage.getItem(CLOSED_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function skipping() { try { return sessionStorage.getItem(SKIP_KEY) === "1"; } catch (e) { return false; } }
 
-  // M PLUS 1（Google Fonts。EU などでは読み込まない）
+  // 文字（Noto Sans JP・KR。Google Fonts。EU などでは読み込まない）
   function loadFont() {
     if (document.getElementById("skm-font")) return;
     var zone = "";
@@ -113,40 +113,34 @@
     document.head.appendChild(link);
   }
 
-  var STYLE = ".skm{position:relative;z-index:60;display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));font:500 14px/1.6 " + FONT + ";color:#1b1b1f;background:#dbe4ff}" +
-    ".skm--warning{background:#ffe2a8}.skm--maintenance{background:#ffd8c2}" +
-    ".skm svg{flex:none;width:20px;height:20px;margin-top:1px;fill:currentColor}" +
+  // 見た目は SK's Brand（白・SK Navy・Sky・細い線・丸いボタン。影・グラデーションなし。ライトだけ）
+  var STYLE = ".skm{position:relative;z-index:60;display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));border-bottom:1px solid #d5deee;font:300 14px/1.7 " + FONT + ";color:#051766;background:#e1eff9;color-scheme:light}" +
+    ".skm--warning,.skm--maintenance{background:#f3f7fb}" +
+    ".skm svg{flex:none;width:20px;height:20px;margin-top:2px;fill:#051766}" +
     ".skm p{flex:1;min-width:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}" +
-    ".skm strong{margin-right:8px;font-weight:800}.skm small{display:block;font-size:12.5px;opacity:.8}" +
-    ".skm button{flex:none;width:32px;height:32px;margin:-4px -6px -4px 0;border:0;border-radius:16px;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}" +
-    ".skm button:hover{background:rgba(0,0,0,.08)}" +
-    // 閉じた画面（Material 3 の見た目。色は SK's Blue）
-    ".skm-closed{position:fixed;z-index:2147483000;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#faf8ff;color:#191b23;font:400 15px/1.7 " + FONT + ";text-align:center;-webkit-font-smoothing:antialiased}" +
-    ".skm-closed__card{width:100%;max-width:480px;padding:36px 28px 28px;border-radius:28px;background:#f3f3fe;animation:skm-rise .5s cubic-bezier(.2,0,0,1) both}" +
-    ".skm-closed__icon{display:inline-grid;place-items:center;width:80px;height:80px;border-radius:28px;background:#ffdbcc;color:#7a2e00}" +
-    ".skm-closed--warning .skm-closed__icon{background:#ffdad6;color:#93000a}.skm-closed--info .skm-closed__icon{background:#dce2ff;color:#394c84}" +
-    ".skm-closed__icon svg{width:40px;height:40px;fill:currentColor}" +
-    ".skm-closed__logo{display:block;width:32px;height:32px;margin:0 auto 20px;border-radius:9px}" +
-    ".skm-closed h1{margin:22px 0 0;font-size:clamp(21px,5.6vw,28px);font-weight:800;line-height:1.4;text-wrap:balance;word-break:auto-phrase}" +
-    ".skm-closed__msg{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:auto-phrase;color:#434655}" +
-    ".skm-closed__when{display:inline-block;margin:18px 0 0;padding:6px 14px;border-radius:10px;background:#dce2ff;color:#394c84;font-size:13.5px;font-weight:500}" +
-    ".skm-closed__actions{display:flex;flex-direction:column;gap:8px;margin-top:24px}" +
-    ".skm-closed__actions a,.skm-closed__actions button{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 24px;border:0;border-radius:24px;font:500 15px/1 " + FONT + ";text-decoration:none;cursor:pointer}" +
-    ".skm-closed__reload{background:#004ac6;color:#fff}.skm-closed__status{background:none;color:#004ac6}" +
-    ".skm-closed__foot{margin:16px 0 0;font-size:12.5px;color:#737686}" +
+    ".skm strong{display:inline-block;margin-right:10px;padding:0 10px;border-radius:999px;background:#c3e1f5;font-size:12px;font-weight:500;line-height:22px;vertical-align:1px}" +
+    ".skm--warning strong{background:#051766;color:#fff}.skm--maintenance strong{background:#fff;border:1px solid #051766;line-height:20px}" +
+    ".skm small{display:block;font-size:12.5px;color:#52618f}" +
+    ".skm button{flex:none;width:32px;height:32px;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:none;color:#051766;font:300 20px/1 " + FONT + ";cursor:pointer}" +
+    ".skm button:hover{background:rgba(5,23,102,.08)}.skm button:focus-visible,.skm-closed a:focus-visible,.skm-closed button:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}" +
+    // 閉じた画面（空の背景に、白いカード）
+    ".skm-closed{position:fixed;z-index:2147483000;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#e1eff9 url(\"" + ORIGIN + "/assets/brand/img/bg-sky.webp\") center / cover no-repeat;color:#051766;color-scheme:light;font:300 15px/1.8 " + FONT + ";text-align:center;-webkit-font-smoothing:antialiased}" +
+    ".skm-closed__card{width:100%;max-width:480px;padding:40px 32px 32px;border:1px solid #d5deee;border-radius:28px;background:#fff;animation:skm-rise .5s cubic-bezier(.2,0,0,1) both}" +
+    ".skm-closed__logo{display:block;width:32px;height:32px;margin:0 auto 24px;border-radius:22.4%}" +
+    ".skm-closed__icon{display:inline-grid;place-items:center;width:72px;height:72px;border-radius:22.4%;background:#e1eff9;color:#051766}" +
+    ".skm-closed__icon svg{width:36px;height:36px;fill:currentColor}" +
+    ".skm-closed h1{margin:24px 0 0;font-size:clamp(21px,5.6vw,26px);font-weight:400;line-height:1.5;text-wrap:balance;word-break:auto-phrase}" +
+    ".skm-closed__msg{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:auto-phrase;color:#52618f}" +
+    ".skm-closed__when{display:inline-block;margin:20px 0 0;padding:4px 16px;border-radius:999px;background:#c3e1f5;color:#051766;font-size:13px;font-weight:400}" +
+    ".skm-closed__actions{display:flex;flex-direction:column;gap:8px;margin-top:28px}" +
+    ".skm-closed__actions a,.skm-closed__actions button{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 28px;border:0;border-radius:999px;font:400 15px/1 " + FONT + ";text-decoration:none;cursor:pointer}" +
+    ".skm-closed__reload{background:#051766;color:#fff}.skm-closed__reload:hover{background:#0a2288}.skm-closed__status{background:none;color:#1d6fb8}.skm-closed__status:hover{text-decoration:underline}" +
+    ".skm-closed__foot{margin:20px 0 0;font-size:12.5px;color:#52618f}" +
     "html.skm-locked,html.skm-locked body{overflow:hidden!important}" +
     // 閉じているあいだは、同意のカードと右下のマーク（frameworks/check.js）も出さない（閉じた画面の上に重なるため）
     "html.skm-locked .RedCheckOSS-consent-card,html.skm-locked .RedCheckOSS-info-widget{display:none!important}" +
     "@keyframes skm-rise{from{opacity:0;transform:translateY(16px)}}" +
-    "@media (prefers-reduced-motion:reduce){.skm-closed__card{animation:none}}" +
-    "@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .skm{color:#e4e1e6;background:#24365e}:root:not([data-theme=light]) .skm--warning{background:#5a4300}:root:not([data-theme=light]) .skm--maintenance{background:#6a2f12}" +
-    ":root:not([data-theme=light]) .skm-closed{background:#11131b;color:#e1e2ed}:root:not([data-theme=light]) .skm-closed__card{background:#191b23}:root:not([data-theme=light]) .skm-closed__msg{color:#c3c6d7}" +
-    ":root:not([data-theme=light]) .skm-closed__icon{background:#7a2e00;color:#ffdbcc}:root:not([data-theme=light]) .skm-closed--warning .skm-closed__icon{background:#93000a;color:#ffdad6}:root:not([data-theme=light]) .skm-closed--info .skm-closed__icon{background:#33467e;color:#dce2ff}" +
-    ":root:not([data-theme=light]) .skm-closed__when{background:#33467e;color:#dce2ff}:root:not([data-theme=light]) .skm-closed__reload{background:#b4c5ff;color:#002a78}:root:not([data-theme=light]) .skm-closed__status{color:#b4c5ff}}" +
-    ":root[data-theme=dark] .skm{color:#e4e1e6;background:#24365e}:root[data-theme=dark] .skm--warning{background:#5a4300}:root[data-theme=dark] .skm--maintenance{background:#6a2f12}" +
-    ":root[data-theme=dark] .skm-closed{background:#11131b;color:#e1e2ed}:root[data-theme=dark] .skm-closed__card{background:#191b23}:root[data-theme=dark] .skm-closed__msg{color:#c3c6d7}" +
-    ":root[data-theme=dark] .skm-closed__icon{background:#7a2e00;color:#ffdbcc}:root[data-theme=dark] .skm-closed--warning .skm-closed__icon{background:#93000a;color:#ffdad6}:root[data-theme=dark] .skm-closed--info .skm-closed__icon{background:#33467e;color:#dce2ff}" +
-    ":root[data-theme=dark] .skm-closed__when{background:#33467e;color:#dce2ff}:root[data-theme=dark] .skm-closed__reload{background:#b4c5ff;color:#002a78}:root[data-theme=dark] .skm-closed__status{color:#b4c5ff}";
+    "@media (prefers-reduced-motion:reduce){.skm-closed__card{animation:none}}";
 
   function addStyle() {
     loadFont();
