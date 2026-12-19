@@ -219,7 +219,7 @@
           items: [
             [t("私について"), lp("/about/")],
             ["Newsroom", lp("/newsroom/")],
-            ["SK's Brand", lp("/brand/")],
+            ["Brands", lp("/brand/")],
             ["Link & Credit", lp("/credits/")],
             [t("私のGitHub"), "https://github.com/sy9-k"]
           ]
@@ -382,7 +382,7 @@
             { label: t("私について"), href: "/about/" },
             { label: t("私のGitHub"), href: "https://github.com/sy9-k" },
             { label: "Link & Credit", href: "/credits/" },
-            { label: "SK's Brand", href: "/brand/" }
+            { label: "Brands", href: "/brand/" }
           ]
         },
         {
@@ -507,9 +507,11 @@
   // ---------- 検索（全画面のパネル）: 「検索」を押すと開く。最近の検索（この端末だけ）と、トップキーワード ----------
   //   行き先は SK Hub Support の検索（?q=）
   (function searchPanel() {
-    const SUPPORT_URL = "https://support.sk-hub.jp/";
-    const RECENT_KEY = "sk_recent_search";
-    const KEYWORDS = ["ログイン", "パスワード", "招待", "SK+", "データの削除", "Y-FILTER."];
+    // 別ブランドのサイト（yeorm など）は window.SK_HEADER.search で、行き先・ロゴ・案内・キーワードを差し替える（なければ SK Hub のもの）
+    const SC = (window.SK_HEADER && window.SK_HEADER.search) || {};
+    const SUPPORT_URL = SC.url || "https://support.sk-hub.jp/";
+    const RECENT_KEY = SC.recentKey || "sk_recent_search";
+    const KEYWORDS = Array.isArray(SC.keywords) ? SC.keywords : ["ログイン", "パスワード", "招待", "SK+", "データの削除", "Y-FILTER."];
     const triggers = Array.from(document.querySelectorAll(".site-header .hd-util a:first-child, .site-header .hd-msearch"));
     if (!triggers.length) return;
     const readRecent = () => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string").slice(0, 5) : []; } catch (e) { return []; } };
@@ -525,10 +527,10 @@
       panel.setAttribute("aria-label", t("検索"));
       panel.hidden = true;
       panel.innerHTML =
-        '<div class="hd-search-bar"><a class="hd-search-logo" href="/" aria-label="' + t("ホーム") + '"><img src="/assets/logo.svg" alt="" width="36" height="36"><span>SK Hub</span></a>' +
+        '<div class="hd-search-bar"><a class="hd-search-logo" href="' + (SC.logoHref || "/") + '" aria-label="' + t("ホーム") + '">' + (SC.logoText ? "" : '<img src="/assets/logo.svg" alt="" width="36" height="36">') + "<span>" + (SC.logoText || "SK Hub") + "</span></a>" +
         '<button class="hd-search-close sk-close" type="button" aria-label="' + t("閉じる") + '"><span class="msr" aria-hidden="true">close</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
         '<div class="hd-search-body"><h2>' + t("検索") + '</h2>' +
-        '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t("記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><span class="msr" aria-hidden="true">search</span></button></form>' +
+        '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t(SC.placeholder || "記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><span class="msr" aria-hidden="true">search</span></button></form>' +
         '<div class="hd-search-cols"><section><h3>' + t("最近の検索") + '</h3><div class="hd-search-recent"></div></section>' +
         '<section><h3>' + t("トップキーワード") + '</h3><div class="hd-search-chips"></div></section></div></div>';
       document.body.appendChild(panel);
