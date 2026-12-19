@@ -39,13 +39,18 @@ export function inviteMail(email, products) {
   const text = [
     `${names} に、招待されました。`,
     "",
-    "いまは、招待した人だけが使えます。下のページを開いて、ログインするとはじめられます。",
+    "いまは、招待した人だけが使えます。下のページを開いて、ログインすると、はじめられます。",
     "",
     ...items.flatMap((x) => [`${x.name}（${x.what}）`, x.url, ""]),
-    `ログインは、このメールアドレス（${email}）の Google アカウントで行ってください。GitHub や LINE など、Google 以外のログインでは開けません。`,
-    "SK Hub Systems のアカウントがまだない場合も、ログインの画面から無料で作れます。",
+    "ログインのしかた",
+    `1. 上のページを開きます。`,
+    `2. ログインの画面で、このメールアドレス（${email}）の Google アカウントを選びます。`,
+    "3. SK Hub Systems のアカウントがまだないときは、ログインの画面から無料で作れます。",
     "",
-    "心当たりがない場合は、このメールを破棄してください。",
+    "GitHub や LINE など、Google 以外のログインでは開けません。",
+    "",
+    "心当たりがないときは、このメールを破棄してください。",
+    "SK は、閲覧履歴や検索語を集めません。",
     "",
     "---",
     `You have been invited to ${names}. Open the link above and sign in to your SK Hub Systems account with the Google account for ${email}.`,
@@ -53,56 +58,63 @@ export function inviteMail(email, products) {
     "SK Hub Systems",
     "https://sk-hub.jp/"
   ].join("\n");
-  // 見た目は SK's Brand にそろえる（飾りは足さない。ライトだけ）
-  //   ・文字: 見出し 400・名前 500・本文 300（行間 1.75）。メールは Web フォントが使えないので、日本語の標準のフォントにする
-  //   ・色: SK Navy（#051766）・灰青（#52618f）・線（#d5deee）・地（Sky の薄い色 #e1eff9）・リンク（#1d6fb8）。ラベル（エイブロウ）は置かない
-  //   ・形: カード 28・アイコン 22.4%・ボタンは丸（Navy の丸いボタン）
-  //   ・ことば: です・ます、短く、やさしく、次にすることを伝える（SK's Brand「ことば」）。日本語と英数字のあいだは半角スペース
+  // SK's Brand（https://sk-hub.jp/brand/）のきまりで、組み直したメール。ライトだけ
+  //   ・白い面を広くとる（白 60%）。色をつけるのは、見てほしいプロダクトのカードと、ボタンだけ
+  //   ・色: SK Navy #051766（文字・ボタン）・Wash #e1eff9（カード）・Sky #c3e1f5（番号の丸）・Mute #52618f（説明）・Line #d5deee（1px の線）・Link #1d6fb8
+  //   ・文字: 本文 300（行間 1.95）・小見出し 500・見出しも太くしない。日本語は Noto Sans JP（メールは Web フォントが使えないので、端末の日本語の標準のフォントにそろう）
+  //   ・形: カード 24（白い面に 1px の線・影なし）・アイコン 22.4%・ボタンは Navy の丸い錠剤
+  //   ・ことば: です・ます、短く、やさしく、次にすることを伝える。押すところは「」で。日本語と英数字のあいだは半角スペース
   //   ・画像は sk-hub.jp に置いてある PNG（SVG はメールで出ないことがある）
   const ICONS = { study: "https://sk-hub.jp/study/ico/icon-192.png", office: "https://office.sk-hub.jp/icons/office-logo.png", yfilter: "https://sk-hub.jp/y-filter/shared/icon-128.png" };
-  const row = (p, last) => {
+  const FONT = "'Google Sans Flex','Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif";
+  const card = (p) => {
     const x = PRODUCTS[p];
     return `
-          <tr><td class="sk-line" style="padding:20px 0;${last ? "" : "border-bottom:1px solid #d5deee"}">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-              <td width="52" valign="top"><img src="${esc(ICONS[p])}" width="40" height="40" alt="" style="display:block;border:0;border-radius:22.4%"></td>
-              <td valign="top">
-                <p class="sk-ink" style="margin:0;font-size:17px;font-weight:500;line-height:1.5;color:#051766">${esc(x.name)}</p>
-                <p class="sk-muted" style="margin:2px 0 14px;font-size:13px;line-height:1.7;color:#52618f">${esc(x.what)}</p>
-                <a class="sk-btn" href="${esc(x.url)}" style="display:inline-block;padding:13px 24px;border-radius:999px;background:#051766;color:#ffffff;font-size:14px;font-weight:500;line-height:1;text-decoration:none">${esc(x.name)} を開く&nbsp;&rarr;</a>
-              </td>
-            </tr></table>
-          </td></tr>`;
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#e1eff9;border-radius:24px"><tr><td style="padding:24px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td width="64" valign="top"><img src="${esc(ICONS[p])}" width="48" height="48" alt="" style="display:block;border:0;border-radius:22.4%"></td>
+            <td valign="top">
+              <p style="margin:0;font-size:20px;font-weight:500;line-height:1.5;color:#051766">${esc(x.name)}</p>
+              <p style="margin:2px 0 18px;font-size:14px;font-weight:300;line-height:1.8;color:#52618f">${esc(x.what)}</p>
+              <a href="${esc(x.url)}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#051766;color:#ffffff;font-size:15px;font-weight:400;line-height:1;text-decoration:none">${esc(x.name)} を開く</a>
+            </td>
+          </tr></table>
+        </td></tr></table>`;
   };
+  const step = (n, body) => `
+        <tr>
+          <td width="40" valign="top" style="padding:0 0 14px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="28" height="28" align="center" valign="middle" style="width:28px;height:28px;border-radius:14px;background:#c3e1f5;font-size:13px;font-weight:500;line-height:28px;color:#051766">${n}</td></tr></table></td>
+          <td valign="top" style="padding:3px 0 14px;font-size:15px;font-weight:300;line-height:1.8;color:#051766">${body}</td>
+        </tr>`;
   const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title>
-<style>
-  @media (max-width: 480px) { .sk-pad { padding-left:22px !important; padding-right:22px !important } .sk-h1 { font-size:22px !important } }
-</style></head>
-<body class="sk-bg" style="margin:0;padding:0;background:#e1eff9;font-family:'Google Sans Flex','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;color:#051766">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px">${esc(names)} を使えるようになりました。</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="sk-bg" background="https://sk-hub.jp/assets/brand/img/bg-sky.webp" bgcolor="#e1eff9" style="background:#e1eff9 url(https://sk-hub.jp/assets/brand/img/bg-sky.webp) center / cover no-repeat"><tr><td align="center" background="https://sk-hub.jp/assets/brand/img/bg-sky.webp" style="padding:40px 16px 48px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px">
-      <tr><td style="padding:0 4px 18px">
+<style>@media (max-width:520px){.sk-pad{padding-left:20px!important;padding-right:20px!important}.sk-h1{font-size:24px!important}}</style></head>
+<body style="margin:0;padding:0;background:#ffffff;font-family:${FONT};font-weight:300;color:#051766">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px">${esc(names)} を使えるようになりました。「開く」を押して、ログインしてください。</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" class="sk-pad" style="padding:48px 24px 56px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+      <tr><td style="padding:0 0 40px">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-          <td valign="middle"><img src="https://sk-hub.jp/assets/apple-touch-icon.png" width="32" height="32" alt="SK" style="display:block;border:0;border-radius:22.4%"></td>
-          <td valign="middle" style="padding-left:10px"><span class="sk-ink" style="font-size:16px;font-weight:500;letter-spacing:-.01em;color:#051766">SK</span></td>
+          <td valign="middle"><img src="https://sk-hub.jp/assets/apple-touch-icon.png" width="40" height="40" alt="SK" style="display:block;border:0;border-radius:22.4%"></td>
+          <td valign="middle" style="padding-left:12px;font-size:20px;font-weight:500;color:#051766">SK</td>
         </tr></table>
       </td></tr>
-      <tr><td class="sk-card sk-pad" style="background:#ffffff;border:1px solid #d5deee;border-radius:28px;padding:36px 36px 12px">
-        <h1 class="sk-ink sk-h1" style="margin:0 0 16px;font-size:26px;line-height:1.5;font-weight:400;letter-spacing:-.01em;color:#051766">${esc(names)} に、<br>招待されました。</h1>
-        <p class="sk-muted" style="margin:0 0 8px;font-size:15px;line-height:1.75;color:#52618f">いまは、招待した人だけが使えます。下のボタンを開いて、ログインするとはじめられます。</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:12px 0 0">${items.map((_, i) => row(products[i], i === items.length - 1)).join("")}
-        </table>
-        <div style="margin:8px 0 0;padding-top:22px;border-top:1px solid #d5deee">
-        <p class="sk-muted" style="margin:0 0 8px;font-size:13px;line-height:1.8;color:#52618f">ログインは、このメールアドレス（<strong class="sk-ink" style="color:#051766">${esc(email)}</strong>）の Google アカウントで行ってください。GitHub や LINE など、Google 以外のログインでは開けません。</p>
-        <p class="sk-muted" style="margin:0 0 24px;font-size:13px;line-height:1.8;color:#52618f">SK Hub Systems のアカウントがまだない場合も、ログインの画面から無料で作れます。</p>
-        </div>
+      <tr><td>
+        <h1 class="sk-h1" style="margin:0 0 20px;font-size:28px;font-weight:300;line-height:1.6;color:#051766">${esc(names)} に、<br>招待されました。</h1>
+        <p style="margin:0 0 32px;font-size:16px;font-weight:300;line-height:1.95;color:#051766">いまは、招待した人だけが使えます。下の「開く」を押して、ログインすると、はじめられます。</p>${items.map((_, i) => card(products[i])).join("")}
       </td></tr>
-      <tr><td class="sk-foot" align="center" style="padding:24px 8px 0;text-align:center;font-size:12px;line-height:1.8;color:#52618f">
-        心当たりがない場合は、このメールを破棄してください。<br>
-        <a href="https://sk-hub.jp/" style="color:#52618f;text-decoration:underline">sk-hub.jp</a>
-        <p lang="en" style="margin:14px 0 0;font-size:11px;line-height:1.7;color:#52618f">You have been invited to ${esc(names)}. Open a button above and sign in to your SK Hub Systems account with the Google account for ${esc(email)}.</p>
+      <tr><td style="padding:36px 0 0">
+        <p style="margin:0 0 16px;font-size:16px;font-weight:500;line-height:1.6;color:#051766">ログインのしかた</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${step(1, "「開く」を押します。")}${step(2, `ログインの画面で、このメールアドレス（<strong style="font-weight:500">${esc(email)}</strong>）の Google アカウントを選びます。`)}${step(3, "SK Hub Systems のアカウントがまだないときは、ログインの画面から無料で作れます。")}
+        </table>
+        <p style="margin:6px 0 0;font-size:14px;font-weight:300;line-height:1.9;color:#52618f">GitHub や LINE など、Google 以外のログインでは開けません。</p>
+      </td></tr>
+      <tr><td style="padding:40px 0 0"><div style="height:1px;line-height:1px;font-size:1px;background:#d5deee">&nbsp;</div></td></tr>
+      <tr><td style="padding:24px 0 0;font-size:13px;font-weight:300;line-height:1.9;color:#52618f">
+        心当たりがないときは、このメールを破棄してください。<br>
+        SK は、閲覧履歴や検索語を集めません。<br>
+        <a href="https://sk-hub.jp/" style="color:#1d6fb8;text-decoration:underline">sk-hub.jp</a>
+        <p lang="en" style="margin:16px 0 0;font-size:12px;font-weight:300;line-height:1.8;color:#52618f">You have been invited to ${esc(names)}. Press the buttons above and sign in to your SK Hub Systems account with the Google account for ${esc(email)}.</p>
       </td></tr>
     </table>
   </td></tr></table>
