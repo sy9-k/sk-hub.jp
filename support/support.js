@@ -24,7 +24,7 @@
         title: t("サポート記事"),
         groups: [
           {
-            title: t("サポート記事"),
+            title: t("サポート記事"), href: SUPPORT,
             items: [
               [t("すべての記事"), SUPPORT],
               [t("アカウント"), `${SUPPORT}#account`],
@@ -33,7 +33,7 @@
             ]
           },
           {
-            title: t("プロダクトごと"),
+            title: t("プロダクトごと"), href: SUPPORT,
             items: [
               ["Y-FILTER.", `${SUPPORT}#y-filter`],
               ["MALU", `${SUPPORT}#malu`],
@@ -43,52 +43,79 @@
               ["SK Hub Office", `${SUPPORT}#office`],
               ["SK's Lab", `${SUPPORT}#lab`]
             ]
+          },
+          {
+            title: t("お知らせ"), href: `${SUPPORT}?type=news`,
+            items: [
+              [t("すべてのお知らせ"), `${SUPPORT}?type=news`],
+              [t("アップデート"), `${MAIN}/updates/`],
+              ["Newsroom", `${MAIN}/newsroom/`]
+            ]
+          },
+          {
+            title: t("お問い合わせ"), href: `${SUPPORT}contact/`,
+            items: [
+              [t("お問い合わせフォーム"), `${SUPPORT}contact/`],
+              [t("データの削除（アカウント）"), `${MAIN}/account/#privacy`]
+            ]
           }
+        ],
+        cards: [
+          { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" },
+          { label: t("お知らせを見る"), href: `${SUPPORT}?type=news`, icon: "bell" }
         ]
       },
       news: {
         title: t("お知らせ"),
         groups: [
           {
-            title: t("お知らせ"),
+            title: t("お知らせ"), href: `${SUPPORT}?type=news`,
             items: [
-              [t("すべてのお知らせ"), `${SUPPORT}?type=news`]
+              [t("すべてのお知らせ"), `${SUPPORT}?type=news`],
+              [t("アップデート"), `${MAIN}/updates/`],
+              ["Newsroom", `${MAIN}/newsroom/`]
             ]
           },
           {
-            title: t("あわせて見る"),
+            title: t("あわせて見る"), href: "https://status.sk-hub.jp/",
             items: [
               [t("システム稼働状況"), "https://status.sk-hub.jp/"],
-              [t("アップデート"), `${MAIN}/updates/`]
+              [t("サポート記事"), SUPPORT]
             ]
           }
+        ],
+        cards: [
+          { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" }
         ]
       },
       contact: {
         title: t("お問い合わせ"),
         groups: [
           {
-            title: t("お問い合わせ"),
+            title: t("お問い合わせ"), href: `${SUPPORT}contact/`,
             items: [
               [t("お問い合わせフォーム"), `${SUPPORT}contact/`],
-              [t("データの削除（アカウント）"), `${MAIN}/account/`]
+              [t("データの削除（アカウント）"), `${MAIN}/account/#privacy`]
             ]
           },
           {
-            title: t("先に確かめると早いこと"),
+            title: t("先に確かめると早いこと"), href: SUPPORT,
             items: [
               [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("お知らせ"), `${SUPPORT}?type=news`],
               [t("サポート記事"), SUPPORT]
             ]
           }
+        ],
+        cards: [
+          { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" }
         ]
       },
       sk: {
         title: t("SK のサイト"),
         groups: [
           {
-            title: t("SK"),
+            title: t("SK"), href: `${MAIN}/`,
             items: [
               [t("SK のホーム"), `${MAIN}/`],
               [t("すべてのプロダクト"), `${MAIN}/products/`],
@@ -98,7 +125,7 @@
             ]
           },
           {
-            title: t("SK のプロダクト"),
+            title: t("SK のプロダクト"), href: `${MAIN}/products/`,
             items: [
               ["Y-FILTER.", `${MAIN}/products/y-filter/`],
               ["MALU", `${MAIN}/products/malu/`],
@@ -107,7 +134,7 @@
             ]
           },
           {
-            title: t("情報"),
+            title: t("情報"), href: `${MAIN}/updates/`,
             items: [
               [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("アップデート"), `${MAIN}/updates/`],
@@ -115,6 +142,9 @@
               [t("私について"), `${MAIN}/about/`]
             ]
           }
+        ],
+        cards: [
+          { label: t("SK+ のご案内"), href: `${MAIN}/plus/`, icon: "spark" }
         ]
       }
     }

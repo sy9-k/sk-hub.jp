@@ -181,6 +181,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const params = new URLSearchParams(location.search);
     const id = params.get("a");
     state.type = ["news", "guide"].includes(params.get("type")) ? params.get("type") : "";
+    // 検索（ヘッダーの検索の画面から ?q=言葉 で来る）
+    const q = params.get("q");
+    if (q !== null) { state.query = q.slice(0, 100); if (searchEl) searchEl.value = state.query; }
     state.category = HASH[location.hash.slice(1)] || "";
     if (id) openArticle(id, false); else showList(false);
   }
