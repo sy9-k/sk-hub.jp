@@ -141,24 +141,32 @@
         <!-- サービスへの接続の確認（/account/?connect=yfilter&next=/y-filter/。サービスを最初に使うとき） -->
         <div class="acct-center acct-connect" data-acct-view="connect" hidden>
           <!-- 文言とアイコンはサービスごとに account-page.js が入れる -->
-          <div class="acct-connect-icons" aria-hidden="true">
-            <img src="/y-filter/shared/sk-icon.svg" alt="" width="64" height="64">
-            <span class="acct-connect-link"><i></i><i></i><i></i></span>
-            <img data-acct-connect-icon src="" alt="" width="64" height="64">
+          <div class="acct-connect-brand">
+            <img src="/assets/logo.svg" alt="" width="24" height="24">
+            <span>SK Hub アカウント</span>
           </div>
-          <h1 class="acct-center-title" data-acct-connect-title></h1>
-          <p class="acct-center-lead" data-acct-connect-lead></p>
-          <div class="acct-user" data-acct-connect-user></div>
+          <div class="acct-connect-apps" aria-hidden="true">
+            <span class="acct-connect-app"><img src="/y-filter/shared/sk-icon.svg" alt="" width="60" height="60"></span>
+            <span class="acct-connect-link"></span>
+            <span class="acct-connect-app"><img data-acct-connect-icon src="" alt="" width="60" height="60"></span>
+          </div>
+          <h1 class="acct-center-title acct-connect-title" data-acct-connect-title></h1>
+          <p class="acct-center-lead acct-connect-lead" data-acct-connect-lead></p>
+          <div class="acct-connect-who">
+            <span class="acct-connect-who-label">ログイン中のアカウント</span>
+            <div class="acct-user" data-acct-connect-user></div>
+          </div>
           <div class="acct-connect-box">
             <h3 data-acct-connect-uses-title></h3>
             <ul class="acct-list acct-list--yes" data-acct-connect-uses></ul>
             <p data-acct-connect-note></p>
           </div>
-          <div class="acct-center-actions">
-            <button class="acct-pill" type="button" data-acct-connect-cancel>キャンセル</button>
-            <button class="acct-pill acct-pill--primary" type="button" data-acct-connect>続ける</button>
+          <div class="acct-center-actions acct-connect-actions">
+            <button class="acct-pill" type="button" data-acct-connect-cancel>許可しない</button>
+            <button class="acct-pill acct-pill--primary" type="button" data-acct-connect>許可する</button>
           </div>
           <p class="acct-center-note" data-acct-connect-terms></p>
+          <p class="acct-connect-policies"><a href="/policies/#sk-terms" target="_blank" rel="noopener">SK 利用規約</a>・<a href="/policies/privacy/" target="_blank" rel="noopener">SK プライバシーポリシー</a></p>
           <p class="acct-msg" data-acct-msg role="alert"></p>
         </div>
 

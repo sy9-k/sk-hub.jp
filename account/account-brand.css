@@ -330,3 +330,66 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .acct-popup.brand-shell .acct-login-band, .acct-popup .brand-shell .acct-login-band { padding-top: 28px; padding-bottom: 96px; font-size: 26px; }
 .acct-popup .brand-shell .acct-center[data-acct-view="signed-out"], .acct-popup body.brand-shell .acct-center[data-acct-view="signed-out"] { display: block; margin-top: -64px; width: calc(100% - 32px); padding: 24px 0; }
 .acct-popup .brand-shell .acct-login-r { padding: 0 22px !important; }
+
+/* =====================================================================
+   接続の同意画面（/account/?connect=…・/login/?connect=…）
+   SK's Brand: 白い面に 1px の線・角は 28px・影なし。SK Navy の主ボタン、白の副ボタン。
+   つなぐ相手のアプリ、使う情報、ログイン中のアカウントを 1 枚のカードにまとめる
+   ===================================================================== */
+.brand-shell .acct-center[data-acct-view="connect"] {
+  width: min(100% - 32px, 560px);
+  max-width: 560px;
+  margin: clamp(24px, 5vw, 56px) auto clamp(48px, 7vw, 96px);
+  padding: clamp(22px, 4vw, 36px) clamp(18px, 4vw, 40px) clamp(24px, 4vw, 36px);
+  background: #fff;
+  border: 1px solid #d5deee;
+  border-radius: 28px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.brand-shell .acct-connect-brand { display: flex; align-items: center; justify-content: center; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid #d5deee; color: #051766; font-size: 14px; font-weight: 500; letter-spacing: .01em; line-height: 1.3; }
+.brand-shell .acct-connect-brand img { width: 24px; height: 24px; display: block; }
+.brand-shell .acct-connect-apps { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 24px; }
+.brand-shell .acct-connect-app { position: relative; width: 60px; height: 60px; flex: none; border-radius: 22.4%; overflow: hidden; background: #fff; }
+.brand-shell .acct-connect-app::after { content: ""; position: absolute; inset: 0; border: 1px solid #d5deee; border-radius: inherit; pointer-events: none; }
+.brand-shell .acct-connect-app img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.brand-shell .acct-connect-app img.yf-tile { padding: 10px; box-sizing: border-box; object-fit: contain; background: #fff; }
+.brand-shell .acct-connect-link { position: relative; width: 44px; height: 1px; flex: none; background: #d5deee; }
+.brand-shell .acct-connect-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: #3a9fe0; transform: translate(-50%, -50%); }
+.brand-shell .acct-connect .acct-connect-title { margin: 22px auto 0; max-width: 440px; color: #051766; font-size: clamp(22px, 3.4vw, 28px); font-weight: 400; line-height: 1.45; letter-spacing: 0; word-break: auto-phrase; text-wrap: balance; }
+.brand-shell .acct-connect .acct-connect-lead { margin: 12px auto 0; max-width: 420px; color: #52618f; font-size: 14.5px; line-height: 1.9; word-break: auto-phrase; text-wrap: pretty; }
+.brand-shell .acct-connect-who { margin-top: 22px; padding: 14px 16px; border: 1px solid #d5deee; border-radius: 18px; text-align: left; }
+.brand-shell .acct-connect-who-label { display: block; margin: 0 0 8px; color: #52618f; font-size: 12px; line-height: 1.4; }
+.brand-shell .acct-connect .acct-user { display: block; margin: 0; text-align: left; }
+.brand-shell .acct-connect .acct-user-chip { display: inline-flex; align-items: center; gap: 12px; padding: 0; border-radius: 0; background: none; }
+.brand-shell .acct-connect .acct-user-chip img { width: 40px; height: 40px; border-radius: 50%; }
+.brand-shell .acct-connect .acct-user-chip strong { color: #051766; font-size: 14.5px; font-weight: 400; }
+.brand-shell .acct-connect .acct-user-chip small { color: #52618f; font-size: 12.5px; }
+.brand-shell .acct-connect-box { margin-top: 14px; padding: 18px 20px; border-radius: 22px; background: #e1eff9; text-align: left; }
+.brand-shell .acct-connect-box h3 { margin: 0; color: #051766; font-size: 14px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
+.brand-shell .acct-connect .acct-list { margin: 12px 0 0; gap: 10px; color: #051766; font-size: 14px; line-height: 1.8; }
+.brand-shell .acct-connect .acct-list li { padding-left: 28px; }
+.brand-shell .acct-connect .acct-list--yes li::before { top: 3.5px; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid #d5deee; border-radius: 50%; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23051766' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); background-size: 11px; }
+.brand-shell .acct-connect-box p { margin: 12px 0 0; color: #52618f; font-size: 13px; line-height: 1.8; }
+.brand-shell .acct-connect-actions { display: flex; gap: 10px; margin-top: 20px; }
+.brand-shell .acct-connect-actions .acct-pill { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 18px; border: 1px solid #d5deee; border-radius: 999px; background: #fff; color: #051766; font-size: 15px; font-weight: 400; transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.brand-shell .acct-connect-actions .acct-pill:hover { border-color: #051766; background: #fff; }
+.brand-shell .acct-connect-actions .acct-pill--primary { border-color: #051766; background: #051766; color: #fff; }
+.brand-shell .acct-connect-actions .acct-pill--primary:hover { border-color: #0a2288; background: #0a2288; }
+.brand-shell .acct-connect-actions .acct-pill:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
+.brand-shell .acct-connect .acct-center-note { margin: 16px auto 0; max-width: 420px; color: #52618f; font-size: 12.5px; line-height: 1.8; }
+.brand-shell .acct-connect .acct-center-note a { color: #1d6fb8; text-underline-offset: 3px; }
+.brand-shell .acct-connect-policies { margin: 10px auto 0; color: #52618f; font-size: 12px; line-height: 1.8; }
+.brand-shell .acct-connect-policies a { color: #52618f; text-decoration: underline; text-underline-offset: 3px; }
+.brand-shell .acct-connect-policies a:hover { color: #1d6fb8; }
+.brand-shell .acct-connect .acct-msg { margin-top: 12px; font-size: 13px; line-height: 1.7; }
+@media (max-width: 480px) {
+  .brand-shell .acct-center[data-acct-view="connect"] { width: calc(100% - 24px); margin-top: 16px; margin-bottom: 56px; padding: 20px 16px 22px; border-radius: 24px; }
+  .brand-shell .acct-connect-brand { padding-bottom: 16px; }
+  .brand-shell .acct-connect-apps { gap: 12px; margin-top: 20px; }
+  .brand-shell .acct-connect-app { width: 54px; height: 54px; }
+  .brand-shell .acct-connect-link { width: 32px; }
+  .brand-shell .acct-connect-who { padding: 12px 14px; }
+  .brand-shell .acct-connect-box { padding: 16px 14px; }
+  .brand-shell .acct-connect-actions { flex-direction: column-reverse; gap: 8px; }
+}
