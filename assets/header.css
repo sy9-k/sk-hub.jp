@@ -11,12 +11,12 @@
 .hd-menu.hd-mobile-mode {
   top: 0; height: 100vh; height: 100dvh; padding-top: 0; z-index: 1001;
   background: #fff; color: #051766;
-  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(10px);
-  transition: opacity .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .3s;
+  visibility: hidden; pointer-events: none; transform: translateY(100%);
+  transition: transform .38s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .38s;
 }
 .hd-menu.hd-mobile-mode.is-open {
-  opacity: 1; visibility: visible; pointer-events: auto; transform: none;
-  transition: opacity .18s ease, transform .3s cubic-bezier(.22, 1, .36, 1), visibility 0s;
+  visibility: visible; pointer-events: auto; transform: none;
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1), visibility 0s;
 }
 html.hd-menu-open, html.hd-menu-open body { overflow: hidden; }
 /* メニューを開いているあいだは、右下の情報ボタンと同意のカードを隠す */
@@ -40,7 +40,13 @@ html.hd-compact .hd-menu.hd-mobile-mode .hd-menu-inner { max-width: 560px; margi
 .hd-mnews svg, .hd-mlang svg { width: 18px; height: 18px; flex: none; }
 .hd-mnews:hover, .hd-mlang:hover, .hd-mhome:hover { text-decoration: underline; text-underline-offset: 4px; }
 .hd-mclose { display: grid; place-items: center; width: 38px; height: 38px; margin-left: 4px; padding: 0; border: 1px solid #051766; border-radius: 10px; background: #fff; color: #051766; cursor: pointer; appearance: none; -webkit-appearance: none; }
-.hd-mclose svg { width: 20px; height: 20px; }
+.hd-mclose { position: relative; }
+.hd-mclose span { position: absolute; left: 9px; top: 50%; width: 18px; height: 1.5px; margin-top: -.75px; border-radius: 999px; background: currentColor; transition: transform .38s cubic-bezier(.22, 1, .36, 1) .12s; }
+.hd-mclose span:first-child { transform: translateY(-3.5px); }
+.hd-mclose span:last-child { transform: translateY(3.5px); }
+.hd-menu.hd-mobile-mode.is-open .hd-mclose span:first-child { transform: rotate(45deg); }
+.hd-menu.hd-mobile-mode.is-open .hd-mclose span:last-child { transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .hd-mclose span { transition-duration: 1ms !important; } }
 .hd-mnews:focus-visible, .hd-mlang:focus-visible, .hd-mhome:focus-visible, .hd-mclose:focus-visible, .hd-mnav-item:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
 .hd-menu.hd-mobile-mode .hd-menu-mnav {
   grid-column: 1; display: flex; flex-direction: column; align-items: stretch; overflow-y: auto; overscroll-behavior: contain;
@@ -288,6 +294,10 @@ html.hd-compact .hd-menu-link { font-size: 18px; }
   html:not(.hd-compact) .site-header.hd-v2 > a.hd-account .hd-account-text { display: block; max-width: 98px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1px solid currentColor; padding-bottom: 3px; }
   html:not(.hd-compact) .hd-v2 .hd-account-photo { width: 26px; height: 26px; margin: 0; }
   html:not(.hd-compact) .hd-v2 .hd-account-badge { top: 5px; right: 0; }
+  /* ログイン中は、名前を出さずに、アイコンだけ */
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account:has(.hd-account-photo) { width: 44px; max-width: 44px; justify-content: center; padding: 0; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account:has(.hd-account-photo) .hd-account-text { display: none; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account:has(.hd-account-photo) .hd-account-photo { width: 30px; height: 30px; }
 }
 
 /* メニューの右側の紹介カード（PC のみ）。背景は SK Hub の空の画像 */

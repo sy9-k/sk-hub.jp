@@ -416,7 +416,7 @@
     mclose.type = "button";
     mclose.className = "hd-mclose";
     mclose.setAttribute("aria-label", t("閉じる"));
-    mclose.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    mclose.innerHTML = '<span></span><span></span>'; // 開くと、2 本線が × に変わる（assets/header.css）
     mclose.addEventListener("click", () => closeMenu());
     mtools.appendChild(mclose);
     mhead.append(mhome, mtools);
