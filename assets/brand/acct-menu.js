@@ -4,8 +4,10 @@
 (function () {
   "use strict";
   var A = document.querySelector(".site-header .hd-account");
-  if (!A || innerWidth <= 680) return;
-  A.removeAttribute("data-menu");
+  if (!A) return;
+  // スマホ（680px 以下）: ログイン中にアカウントを押すと、同じ中身を全画面で出す（大韓航空のモバイルと同じ）。ログインしていないときは、そのままログインへ
+  var narrow = function () { return innerWidth <= 680; };
+  if (!narrow()) A.removeAttribute("data-menu"); // PC だけ、標準のメニューをアカウントでは使わない（スマホは、左の列の「アカウント」のため、残す）
 
   var t = function (s, p) { return window.SKI18N ? window.SKI18N.t(s, p) : (p ? s.replace(/\{(\w+)\}/g, function (m, k) { return p[k] != null ? p[k] : m; }) : s); };
   var lp = function (u) { return window.SKI18N && /^\//.test(u) ? window.SKI18N.path(u) : u; };
@@ -17,6 +19,17 @@
   var ch = '<svg class="am-ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
   var row = function (i, label, href, v) { return '<a class="am-row" href="' + esc(lp(href)) + '">' + ic(i) + "<span>" + esc(label) + "</span>" + (v != null ? "<b>" + v + "</b>" : "") + ch + "</a>"; };
   var line = '<div class="am-line"></div>';
+  var X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  var HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>';
+  // スマホの上の帯（ホーム・閉じる）
+  var mbar = '<div class="am-mbar"><a class="am-home" href="' + esc(lp("/")) + '" aria-label="' + esc(t("ホーム")) + '">' + HOME + '</a><button type="button" class="am-x" data-am-x aria-label="' + esc(t("閉じる")) + '">' + X + "</button></div>";
+  // アカウントのカード（名前・アイコン。空の画像の背景）
+  function card(h, name) {
+    var logo = (document.querySelector(".hd-logo-image img") || {}).src || "";
+    return '<a class="am-card" href="' + esc(lp("/account/")) + '" aria-label="' + esc(t("SK Hub アカウント")) + '"><span class="am-card-head">' +
+      (logo ? '<img src="' + esc(logo) + '" alt="">' : "") + "<span>SK Hub</span>" + avatar(h).replace("am-av", "am-av am-card-av") + "</span>" +
+      '<span class="am-card-label">' + esc(t("SK Hub アカウント")) + '</span><span class="am-card-name">' + esc(name) + "</span></a>";
+  }
 
   function avatar(h) {
     var photo = /^https:\/\//.test(h.photo || "") ? h.photo : "";
@@ -37,7 +50,7 @@
     }
     var unread = Math.max(0, Number(h.unread) || 0), n = (h.services || []).length;
     var name = h.name || h.email || t("SK Hub アカウント");
-    return '<div class="am-inner"><div class="am-head">' + avatar(h) + '<div class="am-who"><a class="am-name" href="' + esc(lp("/account/")) + '">' + esc(name) + ch + '</a><span class="am-sub">' + esc(h.email || t("SK Hub アカウント")) + '</span></div><span class="am-on"><i></i>' + esc(t("ログイン中")) + "</span></div>" +
+    return '<div class="am-inner">' + mbar + '<div class="am-head">' + avatar(h) + '<div class="am-who"><a class="am-name" href="' + esc(lp("/account/")) + '">' + esc(name) + ch + '</a><span class="am-sub">' + esc(h.email || t("SK Hub アカウント")) + '</span></div><span class="am-on"><i></i>' + esc(t("ログイン中")) + "</span>" + card(h, name) + "</div>" +
       '<div class="am-body"><div class="am-col">' +
       '<div class="am-box grey">' + row("star", t("プラン"), "/account/#plan") + "</div>" + artichoke +
       '<div class="am-box">' + row("apps", t("サービス"), "/account/#services", n) + "</div></div>" +
@@ -61,14 +74,26 @@
       if (out.href.indexOf("&next=") < 0) out.href += "&next=" + encodeURIComponent(location.href);
       try { localStorage.removeItem("skhub_account"); localStorage.setItem("skhub_signout", "1"); } catch (e) { /* 消せなくても進む */ }
     });
+    var x = panel.querySelector("[data-am-x]");
+    if (x) x.addEventListener("click", close);
+    el.classList.toggle("am-narrow", narrow());
     el.classList.add("on");
+    if (narrow()) document.documentElement.classList.add("am-sheet-open", "hd-menu-open");
     panel.style.setProperty("--am-h", panel.querySelector(".am-inner").scrollHeight + "px");
     A.setAttribute("aria-expanded", "true");
   }
-  function close() { el.classList.remove("on"); A.setAttribute("aria-expanded", "false"); }
-  function later() { clearTimeout(timer); timer = setTimeout(function () { if (!A.matches(":hover") && !panel.matches(":hover") && !el.contains(document.activeElement)) close(); }, 90); }
+  function close() { el.classList.remove("on"); A.setAttribute("aria-expanded", "false"); document.documentElement.classList.remove("am-sheet-open", "hd-menu-open"); }
+  function later() { if (narrow()) return; clearTimeout(timer); timer = setTimeout(function () { if (!A.matches(":hover") && !panel.matches(":hover") && !el.contains(document.activeElement)) close(); }, 90); }
   A.setAttribute("aria-haspopup", "true");
-  A.addEventListener("pointerenter", open); A.addEventListener("focus", open); A.addEventListener("pointerleave", later);
+  A.addEventListener("pointerenter", function () { if (!narrow()) open(); });
+  A.addEventListener("focus", function () { if (!narrow()) open(); });
+  A.addEventListener("pointerleave", later);
+  A.addEventListener("click", function (e) {
+    if (!narrow() || !hint()) return;
+    e.preventDefault();
+    if (el.classList.contains("on")) close(); else open();
+  });
+  window.addEventListener("resize", function () { if (el.classList.contains("on") && narrow() !== el.classList.contains("am-narrow")) close(); });
   document.addEventListener("DOMContentLoaded", function () {
     attach();
     var hd = document.querySelector(".site-header");

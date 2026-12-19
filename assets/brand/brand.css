@@ -810,6 +810,34 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-av img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .am-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font-size:11.5px;font-weight:500}
 @media(prefers-reduced-motion:reduce){.am-panel,.am-back{transition:none}}
+/* アカウントのカード（名前・アイコン。ログイン中のメニューの右上） */
+.am-mbar{display:none}
+.am-card{display:flex;flex-direction:column;justify-content:space-between;flex:0 0 268px;width:268px;aspect-ratio:1.586;padding:16px 18px;border-radius:20px;border:1px solid #d5deee;background:#c3e1f5 url(/assets/brand/img/bg-sky.webp) 60% 40%/cover;color:#051766;text-decoration:none;box-sizing:border-box}
+.am-card-head{display:flex;align-items:center;gap:8px;font-family:"Google Sans","Google Sans Flex",Inter,"Noto Sans JP",sans-serif;font-weight:500;font-size:15px}
+.am-card-head img{width:22px;height:22px;flex:none}
+.am-card .am-card-av{width:28px;height:28px;margin-left:auto;font-size:13px;border-radius:50%;box-shadow:none;flex:none}
+.am-card-label{margin-top:auto;font-size:12px;font-weight:300}
+.am-card-name{margin-top:2px;font-size:19px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:681px){.am-head{align-items:center}.am-head .am-card{margin-left:20px}}
+/* スマホ: 全画面の面（上から、すっと降りてくる） */
+@media(max-width:680px){
+  .am-root{z-index:1002}
+  .am-back{display:none}
+  .am-panel{position:absolute;inset:0;height:100vh!important;height:100dvh!important;padding-top:0;overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(-48px);transition:opacity .28s ease,transform .4s cubic-bezier(.22,1,.36,1)}
+  .am-root.on .am-panel{opacity:1;transform:none;transition:opacity .3s ease,transform .55s cubic-bezier(.16,1,.3,1)}
+  .am-inner{width:100%;padding:0 0 40px}
+  .am-mbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 10px 0 4px;background:#f3f7fb}
+  .am-home,.am-x{display:grid;place-items:center;width:44px;height:44px;color:#051766;background:none;border:0;padding:0;cursor:pointer}
+  .am-home svg,.am-x svg{width:24px;height:24px}
+  .am-head{flex-wrap:wrap;gap:12px 14px;margin:0;padding:6px 20px 28px;border:0;background:#f3f7fb}
+  .am-head > .am-av{display:none}
+  .am-who{flex:1 1 100%;min-width:0}
+  .am-name{font-size:24px;font-weight:300}
+  .am-on{display:none}
+  .am-head .am-card{flex:1 1 100%;width:100%;max-width:340px}
+  .am-body{grid-template-columns:1fr;gap:14px;padding:20px 20px 0}
+  .am-foot{padding:22px 20px 0;justify-content:flex-start;flex-wrap:wrap}
+}
 
 /* ロゴだけの帯（Artichoke Development Group のプレスなど）: 画像ではなく、元のページと同じ単色の面 */
 body .bp-banner .pic.solid { background: #f7fbfb; box-shadow: inset 0 0 0 1px rgba(0, 187, 187, .22); }
