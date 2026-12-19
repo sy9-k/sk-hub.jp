@@ -29,7 +29,7 @@ pages = [
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
-    ("press-brand-renewal.html", "press/brand-renewal/index.html", "SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub", "SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub アカウント」に改めます。", False, False),
+    ("press-brand-renewal.html", "press/brand-renewal/index.html", "SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub", "SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub Account」に改めます。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
     # SK Hub Develop（開くのは https://develop.sk-hub.jp/。_workers/develop/ の Worker が中継する）。訳さない（NOT_TRANSLATED）
@@ -54,14 +54,14 @@ pages = [
     ("plus.html", "plus/index.html", "SK+ | SK", "SK のプロダクトをもっと便利に使えるようにする有料のプラン「SK+」の予告ページ（準備中）。考えていること・無料のまま使えるもの・よくある質問。", False, True),
     ("plans-study.html", "plans/study/index.html", "SK Study のプラン | SK", "SK Study の有料プランの予告ページ（準備中）。Free・SK+・For Teachersで、使えるものの案。", False, True),
     ("plans-yfilter.html", "plans/y-filter/index.html", "Y-FILTER. のプラン | SK", "Y-FILTER. の有料プランの予告ページ（準備中）。Free・For Professional・For Max で、使えるものの案。", False, True),
-    ("hub-account.html", "sk-hub-systems/account/index.html", "SK Hub アカウント | SK", "SK のサービスを、いつもの Google アカウントひとつで。使えるサービス、端末のあいだの同期、保存する情報、データのダウンロードと削除について。", False, True),
-    ("account.html", "account/index.html", "SK Hub アカウント | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, True),
+    ("hub-account.html", "sk-hub-systems/account/index.html", "SK Hub Account | SK", "SK のサービスを、いつもの Google アカウントひとつで。使えるサービス、端末のあいだの同期、保存する情報、データのダウンロードと削除について。", False, True),
+    ("account.html", "account/index.html", "SK Hub Account | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Account」。ログイン・アカウントの確認・削除。", True, True),
     # ホーム画面から開いたアプリ（PWA）用のアカウントのページ（/login/）。中身は account.html と同じ
     #   iPhone の PWA では account.sk-hub.jp に移ると Safari のシートが開き、ログインが PWA に戻らないので、同じ sk-hub.jp の中で完結させる
     #   検索には載せない（indexable=False。account/index.html と中身が同じなので、canonical も付けない）
-    ("login.html", "login/index.html", "ログイン | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Systems アカウント」。ログイン・アカウントの確認・削除。", True, False),
-    ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Systems アカウント）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
-    ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Systems アカウント・Y-FILTER. の利用規約。", True, True),
+    ("login.html", "login/index.html", "ログイン | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Account」。ログイン・アカウントの確認・削除。", True, False),
+    ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Account）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
+    ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Account・Y-FILTER. の利用規約。", True, True),
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
     ("invites.html", "account/invites/index.html", "招待の状況 | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。ログインしているアカウントが招待されているかを確かめて、そのまま開けます。", True, False),
     ("waiting.html", "waiting/index.html", "早期アクセス | SK", "SK Study・SK Office は、いまは招待制です。早期アクセスに登録すると、順番がきたときにお知らせします。", True, False),
@@ -316,7 +316,7 @@ def privacy_body():
       <div class="wrap">
         <span class="eyebrow">Privacy Policy</span>
         <h1>SK プライバシーポリシー</h1>
-        <p class="lead">SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Systems アカウント）での情報の取り扱いです。Google アカウントでログインしたときの情報は、<a href="#google-user-data">第四条の三</a>にあります。</p>
+        <p class="lead">SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Account）での情報の取り扱いです。Google アカウントでログインしたときの情報は、<a href="#google-user-data">第四条の三</a>にあります。</p>
         <p class="lead" lang="en">How SK handles information in its services. For data received when you sign in with a Google Account, see <a href="#google-user-data-en">Article 4-3</a>. <a href="#en">Read in English</a></p>
       </div>
     </section>
@@ -345,7 +345,7 @@ def privacy_body_brand():
     en = sec((docs / "sk-privacy.en.txt").read_text(encoding="utf-8"), "en", "google-user-data-en", "en")
     return (
         '<section class="bp-info-head"><div class="bp-wrap"><h1>SK プライバシーポリシー</h1><div class="bp-banner"><div class="pic sym"><img src="/assets/logo.svg" alt=""></div><div class="txt">'
-        '<p>SK のサービス（サイト・MALU・Nagi・SK\'s Toolbox・Y-FILTER.・SK Hub Systems アカウント）での情報の取り扱いです。Google アカウントでログインしたときの情報は、<a href="#google-user-data">第四条の三</a>にあります。</p>'
+        '<p>SK のサービス（サイト・MALU・Nagi・SK\'s Toolbox・Y-FILTER.・SK Hub Account）での情報の取り扱いです。Google アカウントでログインしたときの情報は、<a href="#google-user-data">第四条の三</a>にあります。</p>'
         '<p lang="en">How SK handles information in its services. For data received when you sign in with a Google Account, see <a href="#google-user-data-en">Article 4-3</a>. <a href="#en">Read in English</a></p>'
         '</div></div></div></section>'
         '<div class="bp-wrap bp-info" style="grid-template-columns:1fr;max-width:860px"><div class="bp-main">'

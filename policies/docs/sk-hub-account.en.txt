@@ -1,8 +1,8 @@
-SK Hub Systems Account Terms
+SK Hub Account Terms
 Established: September 26, 2026
 
 Article 1 Purpose and Scope
-1. These Terms set out the conditions for using the "SK Hub Systems account" (the "Account") provided by SK (the "Developer").
+1. These Terms set out the conditions for using the "SK Hub Account" (the "Account") provided by SK (the "Developer").
 2. These Terms are Service Terms under the SK Terms of Service. Matters not covered by these Terms are governed by the SK Terms of Service and the SK Privacy Policy. Where they differ from these Terms with respect to the Account, these Terms prevail.
 3. Each service used with the Account (such as the Y-FILTER. management console) is also subject to that service's own Service Terms (such as the SK Hub Systems Terms of Service), in addition to these Terms.
 

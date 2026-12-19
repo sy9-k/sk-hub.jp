@@ -7,20 +7,20 @@ Article 1 Purpose and Scope
 (a) The website "sk-hub.jp" (including SK's Lab tools; the "Site")
 (b) The dictionary search app "MALU"
 (c) The browser extension "Y-FILTER." and its management console
-(d) The server platform "SK Hub Systems" and the "SK Hub Systems account"
+(d) The server platform "SK Hub Systems" and the "SK Hub Account"
 (e) The focus timer "Nagi"
 3. How information is handled in the Services is set out in the "SK Privacy Policy."
 4. The Developer may establish separate terms for individual services ("Service Terms"). Service Terms apply together with these Terms, and where they differ from these Terms, the Service Terms prevail for that service. The current Service Terms are:
 (a) Y-FILTER. Terms of Service and Privacy Policy
 (b) SK Hub Systems Terms of Service (Y-FILTER. remote management)
 (c) Newtab in Y-FILTER. Terms of Service
-(d) SK Hub Systems Account Terms
+(d) SK Hub Account Terms
 
 Article 2 Consent
 1. Anyone who uses the Services ("Users") shall do so after agreeing to these Terms and the SK Privacy Policy.
 2. On the Site, MALU, and Nagi, a notice about these Terms and the SK Privacy Policy is shown at the bottom of the screen until you agree. You are deemed to agree when you choose "Agree and close" in the notice.
 3. In Y-FILTER., consent is formed when the User agrees to these Terms, the SK Privacy Policy, and the Y-FILTER. Terms of Service and Privacy Policy on the consent screen at first launch.
-4. For the SK Hub Systems account, consent is formed when the User agrees to these Terms, the SK Privacy Policy, and the SK Hub Systems Account Terms when creating an account.
+4. For the SK Hub Account, consent is formed when the User agrees to these Terms, the SK Privacy Policy, and the SK Hub Account Terms when creating an account.
 5. Users who do not agree may be unable to use all or part of the Services.
 
 Article 3 Use by Minors
@@ -76,7 +76,7 @@ Article 15 Notices and Inquiries
 
 Supplementary Provisions
 1. These Terms take effect on September 25, 2026.
-2. On September 26, 2026, Articles 1 and 2 were revised for the launch of the SK Hub Systems account, and Article 7 was revised for the change in how inquiries are received.
+2. On September 26, 2026, Articles 1 and 2 were revised for the launch of the SK Hub Account, and Article 7 was revised for the change in how inquiries are received.
 3. On September 27, 2026, Article 2 was revised so that agreement is given when "Agree and close" is chosen (agreement is no longer deemed given on the next visit).
 4. On September 27, 2026, Article 13 was revised to state the protection of consumers living outside Japan.
 5. On September 27, 2026, Articles 1 and 2 were revised with the launch of the focus timer "Nagi."

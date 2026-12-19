@@ -518,11 +518,11 @@ const allowed = (s) => !!s && (s.status === "ready" || (s.status === "offline" &
 
 const GATE = {
   "not-invited": [tx("招待制です"), tx("SK Study は、いまは招待した方だけが使えます。順番待ちに登録しておくと、順番がきたらメールでお知らせします。"), tx("順番待ちに登録する"), "hourglass_top"],
-  "signed-out": [tx("ログインしてください"), tx("SK Study を使うには、SK Hub Systems アカウントでログインします。アカウントは無料で作れます。"), tx("ログイン"), "login"],
+  "signed-out": [tx("ログインしてください"), tx("SK Study を使うには、SK Hub Account でログインします。アカウントは無料で作れます。"), tx("ログイン"), "login"],
   // ログイン引き継ぎの写しのセッションで、Google でログインした印がトークンに無い（cloud.js の ssoWithoutGoogle）
-  relogin: [tx("ログインし直してください"), tx("SK Hub Systems アカウントにはログインできていますが、この端末の SK Study 用のログインが古い形のため、クラスや配布物を読めません。もう一度ログインすると直ります。"), tx("ログインし直す"), "login"],
-  unregistered: [tx("アカウントの登録を完了してください"), tx("SK Hub Systems アカウントの利用規約に同意すると、SK Study を使えるようになります。"), tx("登録を続ける"), "how_to_reg"],
-  "not-connected": [tx("SK Study に接続してください"), tx("SK Hub Systems アカウントを SK Study に接続すると、学習をはじめられます。"), tx("SK Study に接続する"), "link"],
+  relogin: [tx("ログインし直してください"), tx("SK Hub Account にはログインできていますが、この端末の SK Study 用のログインが古い形のため、クラスや配布物を読めません。もう一度ログインすると直ります。"), tx("ログインし直す"), "login"],
+  unregistered: [tx("アカウントの登録を完了してください"), tx("SK Hub Account の利用規約に同意すると、SK Study を使えるようになります。"), tx("登録を続ける"), "how_to_reg"],
+  "not-connected": [tx("SK Study に接続してください"), tx("SK Hub Account を SK Study に接続すると、学習をはじめられます。"), tx("SK Study に接続する"), "link"],
   offline: [tx("接続できませんでした"), tx("SK Hub Systems に接続できませんでした。ネットワークを確かめて、もう一度お試しください。"), tx("もう一度"), "refresh"]
 };
 
@@ -723,7 +723,7 @@ function drawDrawer() {
   const who = h(canSwitch ? "button" : "div", canSwitch ? { type: "button", class: `drawer-head drawer-switch${ctxInfo ? " is-class" : ""}`, "aria-label": tx("プロファイルを切り替え"), onclick: openProfileSwitcher } : { class: `drawer-head${ctxInfo ? " is-class" : ""}` },
     avatar,
     h("div", { class: "drawer-who" },
-      h("strong", null, shown || tx("SK Hub Systems アカウント")),
+      h("strong", null, shown || tx("SK Hub Account")),
       ctxInfo ? h("span", null, `${ctxInfo.staff || ctxInfo.org ? "" : (tx("クラス:") + " ")}${ctxInfo.className}`) : email ? h("span", null, email) : null),
     canSwitch ? icon("unfold_more", "drawer-switch-icon") : null);
   // 個人には指導者メニューを出さない（先生・総合管理者は、自分のプロファイルに切り替えて使う）
@@ -1049,8 +1049,8 @@ async function renderAccount() {
   const o = store.overall();
   const head = h("section", { class: "mk-card acct-card" },
     h("div", { class: "acct-head" }, avatar,
-      h("div", { class: "acct-who" }, h("strong", null, name || tx("SK Hub Systems アカウント")), email ? h("span", null, email) : null,
-        h("small", null, tx("SK Hub Systems アカウントでログイン中")))),
+      h("div", { class: "acct-who" }, h("strong", null, name || tx("SK Hub Account")), email ? h("span", null, email) : null,
+        h("small", null, tx("SK Hub Account でログイン中")))),
     h("ul", { class: "acct-facts" },
       h("li", null, icon("local_fire_department"), h("span", null, h("strong", null, tx("{streak} 日", { streak: o.streak })), tx("連続で学習"))),
       h("li", null, icon("verified"), h("span", null, h("strong", null, tx("{mastered} 語", { mastered: o.mastered })), tx("記憶済み"))),
@@ -1073,7 +1073,7 @@ async function renderAccount() {
       linkButton("outlined", tx("設定"), "settings", "#/settings"),
       button("outlined", tx("学習の記録を書き出す"), "download", exportRecords),
       button("outlined", tx("ログアウト"), "logout", logout, { "data-danger": "" })),
-    h("p", { class: "muted small" }, tx("メールアドレスやパスワードの変更は、SK Hub Systems アカウントで行います。"), h("a", { href: window.SKI18N ? window.SKI18N.path("/account/") : "/account/" }, tx("SK Hub Systems アカウントを開く")), "。")));
+    h("p", { class: "muted small" }, tx("メールアドレスやパスワードの変更は、SK Hub Account で行います。"), h("a", { href: window.SKI18N ? window.SKI18N.path("/account/") : "/account/" }, tx("SK Hub Account を開く")), "。")));
 
   if (!auth || auth.status !== "ready") { profiles.querySelector("p").textContent = tx("オフラインのため、プロファイルは表示できません。"); return; }
   const hash = location.hash;

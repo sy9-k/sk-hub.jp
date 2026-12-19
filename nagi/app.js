@@ -601,7 +601,7 @@
     }).catch(function () {});
   }
   $("clear-button").addEventListener("click", function () {
-    if (!confirm(t("このブラウザに保存した集中の記録を消します。SK Hub Systems アカウントで同期している記録は消えません。よろしいですか？"))) return;
+    if (!confirm(t("このブラウザに保存した集中の記録を消します。SK Hub Account で同期している記録は消えません。よろしいですか？"))) return;
     sessions = [];
     save(SESSIONS_KEY, sessions);
     renderStats();

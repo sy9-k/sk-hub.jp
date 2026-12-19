@@ -105,8 +105,8 @@ async function signIn(create) {
 }
 
 function notLinked() {
-  screen("link", "SK Hub Systems アカウントにつなぐ",
-    "この LINE は、まだ SK Hub Systems アカウントにつながっていません。はじめての人は「新しく作る」、Google などで作ったアカウントがある人は「持っているアカウントにつなぐ」（ブラウザが開きます）を選んでください。",
+  screen("link", "SK Hub Account につなぐ",
+    "この LINE は、まだ SK Hub Account につながっていません。はじめての人は「新しく作る」、Google などで作ったアカウントがある人は「持っているアカウントにつなぐ」（ブラウザが開きます）を選んでください。",
     btn("btn--line", "新しく作る", "person_add", async (e) => {
       e.currentTarget.disabled = true;
       try { await signIn(true); start(); } catch (err) { e.currentTarget.disabled = false; toast("作れませんでした。時間をおいてもう一度お試しください。"); }
@@ -139,7 +139,7 @@ async function start() {
   const account = snap.exists() ? snap.data() : null;
   if (!account || account.termsVersion !== ACCOUNT_TERMS_VERSION) {
     screen("verified_user", account ? "規約が新しくなりました" : "アカウントを作成",
-      account ? "引き続き使うには、新しい規約を確認して同意してください。" : "SK Hub Systems アカウントの規約を確認して、同意するとアカウントができます。",
+      account ? "引き続き使うには、新しい規約を確認して同意してください。" : "SK Hub Account の規約を確認して、同意するとアカウントができます。",
       btn("btn--primary", "規約を確認する", "description", () => { location.href = accountPageUrl("/line/"); }));
     return;
   }
@@ -158,7 +158,7 @@ function renderMain(user, account) {
   if (p.photo) { const img = el("img"); img.src = p.photo; img.alt = ""; img.referrerPolicy = "no-referrer"; av.appendChild(img); }
   else { av.textContent = p.letter; av.style.background = p.colorValue; }
   const who = el("div");
-  who.appendChild(el("b", "", p.name || "SK Hub Systems アカウント"));
+  who.appendChild(el("b", "", p.name || "SK Hub Account"));
   const chip = el("span", "chip");
   chip.append(icon("check_circle"), el("span", "", "LINE とつながっています"));
   who.appendChild(chip);

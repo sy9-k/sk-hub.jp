@@ -53,7 +53,7 @@ export function inviteMail(email, products) {
     "SK は、閲覧履歴や検索語を集めません。",
     "",
     "---",
-    `You have been invited to ${names}. Open the link above and sign in to your SK Hub Systems account with the Google account for ${email}.`,
+    `You have been invited to ${names}. Open the link above and sign in to your SK Hub Account with the Google account for ${email}.`,
     "",
     "SK Hub Systems",
     "https://sk-hub.jp/"
@@ -114,7 +114,7 @@ export function inviteMail(email, products) {
         心当たりがないときは、このメールを破棄してください。<br>
         SK は、閲覧履歴や検索語を集めません。<br>
         <a href="https://sk-hub.jp/" style="color:#1d6fb8;text-decoration:underline">sk-hub.jp</a>
-        <p lang="en" style="margin:16px 0 0;font-size:12px;font-weight:300;line-height:1.8;color:#52618f">You have been invited to ${esc(names)}. Press the buttons above and sign in to your SK Hub Systems account with the Google account for ${esc(email)}.</p>
+        <p lang="en" style="margin:16px 0 0;font-size:12px;font-weight:300;line-height:1.8;color:#52618f">You have been invited to ${esc(names)}. Press the buttons above and sign in to your SK Hub Account with the Google account for ${esc(email)}.</p>
       </td></tr>
     </table>
   </td></tr></table>

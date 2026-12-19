@@ -8,7 +8,7 @@ Article 1 Purpose and Scope
 4. The Feature is intended for use in Japan. Use in the European Economic Area (EEA), the United Kingdom, and Switzerland is currently being prepared, and the Feature is not offered to residents of these regions.
 
 Article 2 Definitions
-1. "Administrator" means a person (such as a parent or guardian, or a person in charge at a school or organization) who signs in to the management console with an SK Hub Systems account (an account signed in with a Google account, as set out in the SK Hub Systems Account Terms) and registers and manages devices. Administrators include the "Owner," who created the management group, and "Co-admins" invited by the Owner.
+1. "Administrator" means a person (such as a parent or guardian, or a person in charge at a school or organization) who signs in to the management console with an SK Hub Account (an account signed in with a Google account, as set out in the SK Hub Account Terms) and registers and manages devices. Administrators include the "Owner," who created the management group, and "Co-admins" invited by the Owner.
 2. "User" means a person who uses the Software on a device under an Administrator's management.
 3. "Device" means an instance of the Software (per browser profile) connected to the Feature.
 4. "Management console" means the web page for Administrators to manage devices (https://sk-hub.jp/y-filter/).
@@ -17,15 +17,15 @@ Article 2 Definitions
 7. "Management group" means a set of devices managed jointly by an Owner and Co-admins.
 8. "Request" means a request a User sends to Administrators from the block page, asking that a blocked site be made accessible.
 9. "Blocklist" means the lists of domains and keywords by category that the Software uses to judge sites.
-10. "Personal device" means a device that a User has connected to their own SK Hub Systems account from the settings screen of Y-FILTER.; the owner of the account also acts as its Administrator. In contrast, a device connected to a management group with a pairing code is called a "managed device."
+10. "Personal device" means a device that a User has connected to their own SK Hub Account from the settings screen of Y-FILTER.; the owner of the account also acts as its Administrator. In contrast, a device connected to a management group with a pairing code is called a "managed device."
 11. "Backup" means a copy of a personal device's settings saved by that device.
 
 Article 3 Starting Use and Agreement
 1. The Feature is disabled by default. It becomes enabled when these Terms are agreed to on the device and the device is connected by entering a pairing code.
-2. Administrators shall review and agree to these Terms before using the management console. Administrators are deemed to have agreed to these Terms when they choose "Continue" on the confirmation, shown the first time they use the management console, asking whether to connect their SK Hub Systems account to the management console.
+2. Administrators shall review and agree to these Terms before using the management console. Administrators are deemed to have agreed to these Terms when they choose "Continue" on the confirmation, shown the first time they use the management console, asking whether to connect their SK Hub Account to the management console.
 3. If the User is a minor, the device shall be connected and these Terms agreed to by a parent or guardian, or by an Administrator entrusted by a parent or guardian.
 4. Administrators shall inform Users in advance that the device is managed by the Feature and that the information set out in Article 5 is reported to Administrators.
-5. A personal device is connected when, after these Terms have been agreed to on the device, the User chooses "Connect as my device" on the settings screen of the Software, signs in to the SK Hub Systems account on the page that opens, and chooses "Connect."
+5. A personal device is connected when, after these Terms have been agreed to on the device, the User chooses "Connect as my device" on the settings screen of the Software, signs in to the SK Hub Account on the page that opens, and chooses "Connect."
 
 Article 4 How the Feature Works
 1. From the management console, Administrators can send settings to one or more devices, start learning mode, copy another device's settings, disconnect devices, and so on.
@@ -65,7 +65,7 @@ Article 7 Retention Period and Deletion
 4. A request is deleted when the device receives the Administrator's reply. Requests not received 7 days after the reply, requests with no reply after 30 days, and requests from disconnected devices are automatically deleted when an Administrator opens the management console.
 5. When a Co-admin leaves a management group, or the Owner removes a Co-admin, that Co-admin's information is deleted from the management group.
 6. The Developer may delete the information of devices that have not connected for one year or more.
-7. Administrators can delete their own sign-in information and all information they manage as Owner (management groups, device information, requests, pairing codes, and invite codes) by deleting their account on the SK Hub Systems account page (https://sk-hub.jp/account/). If deletion is not possible by this method, they may contact the Developer by the method set out in Article 15 of the SK Terms of Service to request deletion. This deletion includes backups of personal devices.
+7. Administrators can delete their own sign-in information and all information they manage as Owner (management groups, device information, requests, pairing codes, and invite codes) by deleting their account on the SK Hub Account page (https://sk-hub.jp/account/). If deletion is not possible by this method, they may contact the Developer by the method set out in Article 15 of the SK Terms of Service to request deletion. This deletion includes backups of personal devices.
 8. Backups are not deleted when a device is disconnected. They are deleted when the Owner deletes them in the management console, when the account is deleted, or, for disconnected devices, when more than 1 year has passed since they were saved (deleted when the Owner opens the management console).
 
 Article 8 Administrators' Responsibilities
@@ -108,7 +108,7 @@ Supplementary Provisions
 2. With these Terms taking effect, the previous Y-FILTER. Systems Terms of Service, which assumed outsourcing to Search3958, are abolished.
 3. Information stored on devices by the previous remote settings mechanism (UUID, etc.) is deleted from devices when the Software is updated. Information stored on Search3958's servers under the previous mechanism is outside the scope of these Terms, and its deletion and so on follow Search3958's rules.
 4. On September 25, 2026, the Feature was renamed from "Y-FILTER. Systems" to "SK Hub Systems," and references were reorganized with the establishment of the SK Terms of Service and the SK Privacy Policy. The renaming does not change the content.
-5. On September 26, 2026, with the launch of the SK Hub Systems account, sign-in to the management console was changed to the SK Hub Systems account, and Articles 2, 3, and 7 were revised.
-6. On September 27, 2026, Article 3 was revised to reflect the confirmation, shown the first time the management console is used, asking whether to connect the SK Hub Systems account.
+5. On September 26, 2026, with the launch of the SK Hub Account, sign-in to the management console was changed to the SK Hub Account, and Articles 2, 3, and 7 were revised.
+6. On September 27, 2026, Article 3 was revised to reflect the confirmation, shown the first time the management console is used, asking whether to connect the SK Hub Account.
 7. On September 27, 2026, Article 1 was revised to state that use in the EEA, the UK, and Switzerland is being prepared.
 8. On September 27, 2026, Articles 2 through 7 were revised with the addition of personal devices and backups.

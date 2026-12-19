@@ -1119,7 +1119,7 @@
     if (embed || !hint()) return Promise.resolve();
     return loadShare().then(function (m) { return m.receive(); }).then(function (res) {
       if (res.status !== "ready") {
-        if (manual) say(res.status === "unregistered" ? t("SK Hub Systems アカウントの作成（規約への同意）がまだです") : t("ログインし直してください"));
+        if (manual) say(res.status === "unregistered" ? t("SK Hub Account の作成（規約への同意）がまだです") : t("ログインし直してください"));
         return;
       }
       var next = {};
@@ -1195,7 +1195,7 @@
       if (adminView) renderAdmin();
     }, function (e) {
       console.warn("[Timetable share]", e);
-      say(t("配信できませんでした。管理者の SK Hub Systems アカウントでログインしているか確認してください。"));
+      say(t("配信できませんでした。管理者の SK Hub Account でログインしているか確認してください。"));
     });
   }
   function openShare() {
@@ -1203,7 +1203,7 @@
     var tb = data.table;
     var box = el("div", "tt-edit tt-share");
     var info = el("p", "tt-info");
-    info.append(icon("info"), el("span", "", t("自分の時間割を、メールアドレスを入れた人に配信します。受け取る人は、そのメールアドレスの SK Hub Systems アカウントでログインすると、時間割が表示されます（見るだけ）。メールアドレスは配信する相手を決めるためだけに使い、受け取る人どうしには見えません。")));
+    info.append(icon("info"), el("span", "", t("自分の時間割を、メールアドレスを入れた人に配信します。受け取る人は、そのメールアドレスの SK Hub Account でログインすると、時間割が表示されます（見るだけ）。メールアドレスは配信する相手を決めるためだけに使い、受け取る人どうしには見えません。")));
     box.appendChild(info);
     var title = input((tb.share && tb.share.title) || tb.name, 60, t("例: 2 年 3 組"));
     box.appendChild(field(t("配信する名前（クラス名など）"), title));
@@ -1268,7 +1268,7 @@
         if (adminView) renderAdmin();
       }, function (e) {
         console.warn("[Timetable share]", e);
-        say(t("配信できませんでした。管理者の SK Hub Systems アカウントでログインしているか確認してください。"));
+        say(t("配信できませんでした。管理者の SK Hub Account でログインしているか確認してください。"));
       });
     });
   }
@@ -1325,7 +1325,7 @@
   function doJoin(code) {
     // LINE の中では、LINE でログインしてから参加する（/toolbox/shared/line.js）
     if (!hint() && window.SKLine && SKLine.inLine) {
-      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", t("招待コードで参加するには、SK Hub Systems アカウントにログインします。LINE でログインできます。")),
+      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", t("招待コードで参加するには、SK Hub Account にログインします。LINE でログインできます。")),
         actions: [{ label: t("キャンセル"), value: null }, { label: t("LINE でログイン"), primary: true, value: "login" }] })
         .then(function (v) {
           if (v !== "login") return;
@@ -1334,7 +1334,7 @@
       return;
     }
     if (!hint()) {
-      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", t("招待コードで参加するには、SK Hub Systems アカウント（Google・GitHub）でログインします。ログインしたあと、もう一度招待のリンクを開いてください。")),
+      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", t("招待コードで参加するには、SK Hub Account（Google・GitHub）でログインします。ログインしたあと、もう一度招待のリンクを開いてください。")),
         actions: [{ label: t("キャンセル"), value: null }, { label: t("ログイン"), primary: true, value: "login" }] })
         .then(function (v) { if (v === "login") location.href = loginUrl(location.pathname + "?join=" + encodeURIComponent(code)); });
       return;
@@ -1343,7 +1343,7 @@
     loadShare().then(function (m) {
       return m.checkInvite(code).then(function (info) {
         if (info.status === "signed-out") { say(t("ログインし直してください")); return; }
-        if (info.status === "unregistered") { say(t("SK Hub Systems アカウントの作成（規約への同意）がまだです")); return; }
+        if (info.status === "unregistered") { say(t("SK Hub Account の作成（規約への同意）がまだです")); return; }
         if (info.status === "not-found") { say(t("招待コードが見つかりません。もう一度確かめてください")); return; }
         if (info.status === "expired") { say(t("この招待コードは期限が切れています。配信している人に新しいコードをもらってください")); return; }
         if (info.joined) { say(t("「{title}」にはもう参加しています", { title: info.title })); receive(true); return; }

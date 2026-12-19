@@ -303,11 +303,11 @@ function renderAccount() {
   const nodes = [];
   const s = state.status;
   if (s === "loading") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("読み込み中…")));
+    nodes.push(item(t("SK Hub Account"), t("読み込み中…")));
   } else if (s === "signed-out") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("ログインして MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("ログイン"), connectUrl())));
+    nodes.push(item(t("SK Hub Account"), t("ログインして MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("ログイン"), connectUrl())));
   } else if (s === "offline") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("オフラインのため、アカウントを確認できません。")));
+    nodes.push(item(t("SK Hub Account"), t("オフラインのため、アカウントを確認できません。")));
   } else if (s === "unregistered" || s === "not-connected") {
     nodes.push(profileRow());
     nodes.push(item(t("MALU に接続"), t("このアカウントを MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("接続する"), connectUrl())));
@@ -349,8 +349,8 @@ function renderWordbook() {
     const box = el("div", "wordbook-prompt");
     box.appendChild(el("p", "wordbook-prompt__title", t("単語帳を使うには")));
     box.appendChild(el("p", "wordbook-prompt__text", s === "signed-out"
-      ? t("SK Hub Systems アカウントでログインして、MALU に接続してください。保存した言葉は、あなただけが見られます。")
-      : t("この SK Hub Systems アカウントを MALU に接続してください。保存した言葉は、あなただけが見られます。")));
+      ? t("SK Hub Account でログインして、MALU に接続してください。保存した言葉は、あなただけが見られます。")
+      : t("この SK Hub Account を MALU に接続してください。保存した言葉は、あなただけが見られます。")));
     box.appendChild(linkButton(s === "signed-out" ? t("ログインして接続") : t("MALU に接続"), connectUrl()));
     wordbookContent.replaceChildren(box);
     return;

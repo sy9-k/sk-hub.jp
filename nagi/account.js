@@ -69,14 +69,14 @@ function render() {
   } else if (state.status === "signed-out") {
     box.append(
       el("strong", null, t("記録をほかの端末と同期できます")),
-      el("p", "support", t("SK Hub Systems アカウントでログインすると、スマホとパソコンの集中の記録と目標をまとめられます。")),
+      el("p", "support", t("SK Hub Account でログインすると、スマホとパソコンの集中の記録と目標をまとめられます。")),
       linkButton(t("ログインして同期する"), connectUrl(), true)
     );
   } else if (state.status === "offline") {
     box.appendChild(el("p", "support", t("アカウントを確認できませんでした。インターネットの接続を確認してください。")));
   } else if (state.status === "unregistered") {
     box.append(
-      el("p", "support", t("SK Hub Systems アカウントの作成（規約への同意）がまだです。")),
+      el("p", "support", t("SK Hub Account の作成（規約への同意）がまだです。")),
       linkButton(t("アカウントのページを開く"), connectUrl(), true)
     );
   } else if (state.status === "not-connected") {

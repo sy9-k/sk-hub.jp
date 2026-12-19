@@ -607,7 +607,7 @@
   function refreshUi() { updaters.forEach(function (fn) { fn(); }); }
 
   function accountSection() {
-    var sec = section(t("SK Hub Systems アカウント"));
+    var sec = section(t("SK Hub Account"));
     var card = el("div", "tbs-account");
     sec.appendChild(card);
     function draw() {
@@ -628,7 +628,7 @@
         av.appendChild(icon("person"));
       }
       var who = el("div", "tbs-account__who");
-      who.appendChild(el("span", "tbs-account__name", hint ? (hint.name || hint.email || t("SK Hub Systems アカウント")) : t("ログインしていません")));
+      who.appendChild(el("span", "tbs-account__name", hint ? (hint.name || hint.email || t("SK Hub Account")) : t("ログインしていません")));
       if (hint && hint.email && hint.name) who.appendChild(el("span", "tbs-account__email", hint.email));
       var status = el("span", "tbs-account__status" + (hint ? " is-on" : ""));
       status.append(el("i"), document.createTextNode(hint ? t("ログイン中") : t("ログインしていません")));
@@ -686,7 +686,7 @@
   //   状態は api.sk-hub.jp に聞く（/toolbox/shared/line-account.js の status()。ログインしているときだけ）
   function lineSection() {
     var sec = section(t("公式 LINE"));
-    sec.appendChild(el("p", "tbs-text", t("SK Hub の公式 LINE を友だちに追加すると、SK Hub Systems アカウントのお知らせ（お問い合わせへの返事など）を LINE で受け取れます。お知らせの中身は LINE に送りません。")));
+    sec.appendChild(el("p", "tbs-text", t("SK Hub の公式 LINE を友だちに追加すると、SK Hub Account のお知らせ（お問い合わせへの返事など）を LINE で受け取れます。お知らせの中身は LINE に送りません。")));
     var box = el("div");
     sec.appendChild(box);
     var state = null, loading = false, loadedFor = null;
@@ -891,7 +891,7 @@
     function drawMe() {
       var hint = readHint();
       me.textContent = "";
-      me.setAttribute("aria-label", hint ? (hint.name || hint.email || t("SK Hub Systems アカウント")) : t("ログイン"));
+      me.setAttribute("aria-label", hint ? (hint.name || hint.email || t("SK Hub Account")) : t("ログイン"));
       if (hint && hint.photo) {
         var img = el("img");
         img.src = hint.photo;
@@ -1015,7 +1015,7 @@
     general.appendChild(links);
 
     // ---- アカウントと同期（LINE の中では、LINE でログインする。公式 LINE の設定も出す）----
-    var acc = page("account", "account_circle", t("アカウントと同期"), null, IN_LINE ? t("LINE でログイン・オンライン同期・公式 LINE") : t("SK Hub Systems アカウント・オンライン同期"), "#0ea5a4");
+    var acc = page("account", "account_circle", t("アカウントと同期"), null, IN_LINE ? t("LINE でログイン・オンライン同期・公式 LINE") : t("SK Hub Account・オンライン同期"), "#0ea5a4");
     acc.appendChild(accountSection());
     // オンライン同期（任意。中身は /toolbox/shared/sync.js）
     var syncSec = section(t("オンライン同期"));
@@ -1148,7 +1148,7 @@
     }
     updaters.push(function () {
       dataNote.textContent = syncOn()
-        ? t("Toolbox のデータは、この端末のブラウザに保存し、オンライン同期で暗号化して SK Hub Systems アカウントにも保存しています。ここで消去しても、次に同期するときにアカウントから読み込み直します。")
+        ? t("Toolbox のデータは、この端末のブラウザに保存し、オンライン同期で暗号化して SK Hub Account にも保存しています。ここで消去しても、次に同期するときにアカウントから読み込み直します。")
         : t("Toolbox のデータは、この端末のブラウザにだけ保存されます。SK Hub Systems などには送られません。ブラウザのデータを消すと、Toolbox のデータも消えます。");
     });
     dataPage.appendChild(data);

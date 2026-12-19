@@ -39,7 +39,7 @@ function loadClient() {
 // store: テスト用に差し替えられる（既定は skStore(appId)）。of8: 同じく 0F8 の代わり
 export async function migrateFrom0F8(appId, { filter, store = skStore(appId), of8 = null, onProgress = () => {} } = {}) {
   if (typeof filter !== "function") throw fail("sk/migrate-filter", "filter（そのアプリのキーを選ぶ関数）が必要です。");
-  if (!(await store.isLoggedIn())) throw fail("sk/migrate-login", "先に SK Hub アカウントでログインしてください。");
+  if (!(await store.isLoggedIn())) throw fail("sk/migrate-login", "先に SK Hub Account でログインしてください。");
   const OF8 = of8 || (await loadClient());
   if (!(await OF8.isLoggedIn())) await OF8.login(); // 0F8 のログイン（ポップアップ）。やめたときは、そのエラーが出る
   const { items } = await OF8.sync();

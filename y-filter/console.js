@@ -170,7 +170,7 @@ document.addEventListener("skconsole:signout", () => signOutAccount());
 // データも消したいときは、アカウントのページの「サービス」から
 document.addEventListener("skconsole:disconnect", async () => {
   if (!state.user) return;
-  if (!confirm("この SK Hub Systems アカウントと管理コンソールの接続を解除します。管理グループと接続している端末はそのまま残り、次に管理コンソールを開いたときに、もう一度接続するか確認します。よろしいですか？")) return;
+  if (!confirm("この SK Hub Account と管理コンソールの接続を解除します。管理グループと接続している端末はそのまま残り、次に管理コンソールを開いたときに、もう一度接続するか確認します。よろしいですか？")) return;
   try {
     await disconnectService(state.user, "yfilter");
     location.href = (window.SKI18N ? window.SKI18N.path("/account/#services") : "/account/#services");
@@ -657,7 +657,7 @@ function renderDevices() {
     tr.classList.toggle("selected", state.selected.has(d.id));
     tr.innerHTML = `
       <td class="cb"><input type="checkbox" ${state.selected.has(d.id) ? "checked" : ""} aria-label="選択"></td>
-      <td><div class="dev-name">${escapeHtml(d.name || "名前なし")}${isPersonal(d) ? ' <span class="pill info" title="Y-FILTER. の設定画面から、SK Hub Systems アカウントにつないだ端末です">自分の端末</span>' : ""}</div><div class="dev-sub">${escapeHtml(d.id.slice(0, 10))}…</div></td>
+      <td><div class="dev-name">${escapeHtml(d.name || "名前なし")}${isPersonal(d) ? ' <span class="pill info" title="Y-FILTER. の設定画面から、SK Hub Account につないだ端末です">自分の端末</span>' : ""}</div><div class="dev-sub">${escapeHtml(d.id.slice(0, 10))}…</div></td>
       <td><span class="pill ${st.online ? "on" : "off"}">${st.online ? "オンライン" : "オフライン"}</span>${info.incognitoAllowed === false ? ' <span class="pill danger" title="シークレットウィンドウではフィルターがかかりません">シークレット未対策</span>' : ""}</td>
       <td>${st.pending ? '<span class="pill warn">反映待ち</span>' : st.changed ? '<span class="pill info">端末側で変更あり</span>' : '<span class="pill on">最新</span>'}</td>
       <td class="usage">${usage ? escapeHtml(usage) : '<span class="hint">-</span>'}</td>
@@ -1286,7 +1286,7 @@ function openDetail(id) {
   $("detail-name").value = d.name || "";
   const rows = [
     ["端末 ID", `<span class="mono">${escapeHtml(d.id)}</span>`],
-    ["種類", isPersonal(d) ? "自分の端末（SK Hub Systems アカウント。あなたにだけ見えます）" : "管理している端末"],
+    ["種類", isPersonal(d) ? "自分の端末（SK Hub Account。あなたにだけ見えます）" : "管理している端末"],
     ["状態", st.online ? "オンライン" : "オフライン"],
     ["最終接続", escapeHtml(timeAgo(st.lastSeen))],
     ["今日の利用時間", escapeHtml(usageText(d) || "-")],
