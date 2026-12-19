@@ -1329,7 +1329,7 @@ function fillConnect(key) {
   $("[data-acct-connect-uses]").replaceChildren(...text.uses.map((u) => el("li", null, u)));
   $("[data-acct-connect-note]").textContent = text.note;
   const link = `<a href="${s.terms}" target="_blank" rel="noopener">${text.termsName}</a>`;
-  $("[data-acct-connect-terms]").innerHTML = t("「続ける」を選ぶと、{terms}に同意したことになります。", { terms: link });
+  $("[data-acct-connect-terms]").innerHTML = t("「許可する」を選ぶと、{terms}に同意したことになります。", { terms: link });
 }
 
 function renderServices(user, account) {
