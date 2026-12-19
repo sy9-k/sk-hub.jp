@@ -818,7 +818,15 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-card .am-card-av{width:28px;height:28px;margin-left:auto;font-size:13px;border-radius:50%;box-shadow:none;flex:none}
 .am-card-label{margin-top:auto;font-size:12px;font-weight:300}
 .am-card-name{margin-top:2px;font-size:19px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(min-width:681px){.am-head{align-items:center}.am-head .am-card{margin-left:20px}}
+/* PC: 名前の帯（淡い面）の右に、カードの上だけ顔を出す（下の半分は、帯の下の端で切る） */
+@media(min-width:681px){
+  .am-head{align-items:center;min-height:150px;margin:0 0 24px;padding:0 0 0 28px;border:0;border-radius:28px;background:#f3f7fb;overflow:hidden}
+  .am-head .am-av{background:#fff}
+  .am-head .am-card{align-self:flex-start;justify-content:flex-start;gap:12px;margin:24px 40px -90px 20px}
+  .am-head .am-card-label{margin-top:8px;font-size:20px;font-weight:300}
+  .am-head .am-card-name{display:none}
+  .am-name{font-size:26px;font-weight:300}
+}
 /* スマホ: 全画面の面（上から、すっと降りてくる） */
 @media(max-width:680px){
   .am-root{z-index:1002}
