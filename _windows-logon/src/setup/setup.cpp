@@ -64,7 +64,7 @@ int Install() {
   PrintLine(L"サインイン画面に「Sign in with SK Hub」を追加しました。");
   PrintLine(L"  " + target);
   PrintLine();
-  PrintLine(L"次に、使う人ごとに次のコマンドで SK Hub Systems アカウントをつないでください。");
+  PrintLine(L"次に、使う人ごとに次のコマンドで SK Hub Account をつないでください。");
   PrintLine(L"  skhub-logon-setup add [Windows のユーザー名]");
   PrintLine(L"パスワード・PIN でのサインインはこれまでどおり使えます。");
   return 0;
@@ -169,7 +169,7 @@ int Add(const std::wstring& input) {
   }
   const std::wstring url = L"https://" SKHUB_APPROVE_URL L"/?code=" + code;
   PrintLine();
-  PrintLine(L"スマートフォンのカメラで QR コードを読み取るか、次のページを開いて、つなぐ SK Hub Systems アカウントで承認してください。");
+  PrintLine(L"スマートフォンのカメラで QR コードを読み取るか、次のページを開いて、つなぐ SK Hub Account で承認してください。");
   PrintLine();
   PrintQr(url);
   PrintLine();
@@ -220,7 +220,7 @@ int Add(const std::wstring& input) {
         PrintLine(L"保存できませんでした: " + skhub::ErrorText(hr));
       } else {
         PrintLine(L"つなぎました。サインイン画面の「Sign in with SK Hub」から " + shown + L" にサインインできます。");
-        PrintLine(L"  SK Hub Systems アカウントの UID: " + uid);
+        PrintLine(L"  SK Hub Account の UID: " + uid);
         PrintLine(L"Windows のパスワードを変えたら、もう一度 add でつなぎ直してください。");
         result = 0;
       }
@@ -292,7 +292,7 @@ void Usage() {
   PrintLine(L"SK Hub で Windows にサインイン — 設定ツール");
   PrintLine();
   PrintLine(L"  skhub-logon-setup install          サインイン画面に「Sign in with SK Hub」を追加する");
-  PrintLine(L"  skhub-logon-setup add [ユーザー名]  SK Hub Systems アカウントと Windows のユーザーをつなぐ");
+  PrintLine(L"  skhub-logon-setup add [ユーザー名]  SK Hub Account と Windows のユーザーをつなぐ");
   PrintLine(L"  skhub-logon-setup add-0f8 [ユーザー名]  0F8 アカウント（ID とパスワード）をつなぐ");
   PrintLine(L"  skhub-logon-setup list             つないだアカウントの一覧");
   PrintLine(L"  skhub-logon-setup remove <UID か ユーザー名>");

@@ -229,7 +229,7 @@
     render() {
       var hint = this.hint();
       var unread = hint && hint.unread ? Number(hint.unread) : 0;
-      var label = hint ? t("SK Hub アカウント: {name}", { name: hint.name || "" }) : t("SK Hub アカウント（ログインしていません）");
+      var label = hint ? t("SK Hub Account: {name}", { name: hint.name || "" }) : t("SK Hub Account（ログインしていません）");
       this.root.innerHTML =
         "<style>" + CSS + "</style>" +
         '<button class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
@@ -254,7 +254,7 @@
       var me, qa = "";
       if (hint) {
         var devices = Number(hint.devices) || 0;
-        me = '<div class="me">' + tile(hint) + "<div><b>" + esc(hint.name || hint.email || t("SK Hub アカウント")) + "</b>" +
+        me = '<div class="me">' + tile(hint) + "<div><b>" + esc(hint.name || hint.email || t("SK Hub Account")) + "</b>" +
           (hint.email ? "<small>" + esc(hint.email) + "</small>" : "") + "</div></div>" +
           (devices > 0 ? '<div class="sync"><i></i>' + esc(t("{n}台で同期中", { n: devices })) + "</div>" : "");
         qa = '<div class="qa">' +
@@ -262,7 +262,7 @@
           '<a class="q" href="' + this.url("/account/#notices") + '"><span class="c">' + ICON.bell + "</span>" + esc(t("お知らせ")) + (unread ? "<em>" + unread + "</em>" : "") + "</a>" +
           '<a class="q" ' + (this.base ? 'href="#" data-act="logout"' : 'href="' + this.url("/account/?signout=1") + "&next=" + encodeURIComponent(location.href) + '"') + '><span class="c">' + ICON.out + "</span>" + esc(t("ログアウト")) + "</a></div>";
       } else {
-        me = '<div class="me out">' + tile(null) + "<b>" + esc(t("SK Hub アカウント")) + "</b>" +
+        me = '<div class="me out">' + tile(null) + "<b>" + esc(t("SK Hub Account")) + "</b>" +
           "<p>" + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + "</p>" +
           '<div class="pills"><a class="pill" ' + (this.base ? 'href="#" data-act="login"' : 'href="' + this.url("/account/") + "?next=" + encodeURIComponent(here()) + '"') + ">" + esc(t("ログイン")) + "</a>" +
           '<a class="pill ghost" href="' + this.url("/sk-hub-systems/account/") + '">' + esc(t("詳しく")) + "</a></div></div>";
@@ -284,12 +284,12 @@
       var migrated = false;
       try { migrated = localStorage.getItem("sk_migrated_0f8_" + current) === "1"; } catch (e) { /* 保存できなければ、出す */ }
       var mig = hint && this.base && this.hasAttribute("migrate") && !migrated ?
-        '<a class="mig" href="#" data-act="migrate"><span class="c">' + ICON.move + "</span><div><b>" + esc(t("0F8 のデータを移行")) + "</b><small>" + esc(t("いまのデータを、SK Hub アカウントへ")) + '</small></div><span class="go">' + esc(t("移行する")) + "</span></a>" : "";
+        '<a class="mig" href="#" data-act="migrate"><span class="c">' + ICON.move + "</span><div><b>" + esc(t("0F8 のデータを移行")) + "</b><small>" + esc(t("いまのデータを、SK Hub Account へ")) + '</small></div><span class="go">' + esc(t("移行する")) + "</span></a>" : "";
       var list = hint ?
         '<div class="list"><a class="li" href="' + this.url("/account/#privacy") + '"><span class="ic">' + ICON.shield + "</span><span>" + esc(t("データのダウンロード・削除")) + "</span>" + ICON.chev.replace('class="msr"', 'class="msr ch"') + "</a></div>" : "";
 
-      return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub アカウント")) + '" tabindex="-1" style="--navy:url(' + esc(this.abs("/assets/brand/img/bg-navy.webp")) + ')">' +
-        '<div class="hd"><img src="' + esc(this.abs("/assets/logo.svg")) + '" alt=""><b>' + esc(t("SK Hub アカウント")) + "</b>" +
+      return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub Account")) + '" tabindex="-1" style="--navy:url(' + esc(this.abs("/assets/brand/img/bg-navy.webp")) + ')">' +
+        '<div class="hd"><img src="' + esc(this.abs("/assets/logo.svg")) + '" alt=""><b>' + esc(t("SK Hub Account")) + "</b>" +
         '<button class="x" type="button" aria-label="' + esc(t("閉じる")) + '">' + ICON.close + "</button></div>" +
         me + qa + tabs + mig + list +
         '<div class="ft"><a href="' + this.url("/policies/privacy/") + '">' + esc(t("プライバシーポリシー")) + "</a>" +

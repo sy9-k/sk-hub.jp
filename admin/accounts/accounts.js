@@ -43,7 +43,7 @@ const result = el("div", "ad-stack");
 const recent = el("div");
 
 root.append(
-  note("アカウントを確かめるのは、お問い合わせ・障害・不正利用・法令に基づく要請への対応のときだけです（SK Hub Systems アカウント規約 第四条4）。調べると操作の記録に残ります。Y-FILTER. の情報は出しません。", "warn", "policy"),
+  note("アカウントを確かめるのは、お問い合わせ・障害・不正利用・法令に基づく要請への対応のときだけです（SK Hub Account 規約 第四条4）。調べると操作の記録に残ります。Y-FILTER. の情報は出しません。", "warn", "policy"),
   form, result, card("person_add", "最近できたアカウント", recent)
 );
 

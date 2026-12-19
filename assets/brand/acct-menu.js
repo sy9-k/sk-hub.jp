@@ -27,9 +27,9 @@
   // アカウントのカード（名前・アイコン。空の画像の背景）
   function card(h, name) {
     var logo = (document.querySelector(".hd-logo-image img") || {}).src || "";
-    return '<a class="am-card" href="' + esc(lp("/account/")) + '" aria-label="' + esc(t("SK Hub アカウント")) + '"><span class="am-card-head">' +
+    return '<a class="am-card" href="' + esc(lp("/account/")) + '" aria-label="' + esc(t("SK Hub Account")) + '"><span class="am-card-head">' +
       (logo ? '<img src="' + esc(logo) + '" alt="">' : "") + "<span>SK Hub</span>" + avatar(h).replace("am-av", "am-av am-card-av") + "</span>" +
-      '<span class="am-card-label">' + esc(t("SK Hub アカウント")) + '</span><span class="am-card-name">' + esc(name) + "</span></a>";
+      '<span class="am-card-label">' + esc(t("SK Hub Account")) + '</span><span class="am-card-name">' + esc(name) + "</span></a>";
   }
 
   function avatar(h) {
@@ -44,14 +44,14 @@
   function html() {
     var h = hint();
     if (!h) {
-      return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<span class="msr msr--fill" aria-hidden="true">person</span></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub アカウント")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
+      return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<span class="msr msr--fill" aria-hidden="true">person</span></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub Account")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
         '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div></div>" +
         '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + "</div></div>" +
-        '<div class="am-col"><div class="am-box">' + row("help", t("SK Hub アカウントとは"), "https://support.sk-hub.jp/?a=account-about") + line + row("apps", "Y-FILTER. 管理コンソール", "/y-filter/") + "</div></div></div></div>";
+        '<div class="am-col"><div class="am-box">' + row("help", t("SK Hub Account とは"), "https://support.sk-hub.jp/?a=account-about") + line + row("apps", "Y-FILTER. 管理コンソール", "/y-filter/") + "</div></div></div></div>";
     }
     var unread = Math.max(0, Number(h.unread) || 0), n = (h.services || []).length;
-    var name = h.name || h.email || t("SK Hub アカウント");
-    return '<div class="am-inner">' + mbar + '<div class="am-head">' + avatar(h) + '<div class="am-who"><a class="am-name" href="' + esc(lp("/account/")) + '">' + esc(name) + ch + '</a><span class="am-sub">' + esc(h.email || t("SK Hub アカウント")) + '</span></div><span class="am-on"><i></i>' + esc(t("ログイン中")) + "</span>" + card(h, name) + "</div>" +
+    var name = h.name || h.email || t("SK Hub Account");
+    return '<div class="am-inner">' + mbar + '<div class="am-head">' + avatar(h) + '<div class="am-who"><a class="am-name" href="' + esc(lp("/account/")) + '">' + esc(name) + ch + '</a><span class="am-sub">' + esc(h.email || t("SK Hub Account")) + '</span></div><span class="am-on"><i></i>' + esc(t("ログイン中")) + "</span>" + card(h, name) + "</div>" +
       '<div class="am-body"><div class="am-col">' +
       '<div class="am-box grey">' + row("star", t("プラン"), "/account/#plan") + "</div>" + artichoke +
       '<div class="am-box">' + row("apps", t("サービス"), "/account/#services", n) + "</div></div>" +

@@ -90,7 +90,7 @@
   // ヘッダーのアカウントのメニュー。ログイン中かどうかで中身を変える（profile があると、名前とアイコンを一覧の上に出す）
   function accountMenu() {
     return accountHint ? {
-      title: t("SK Hub アカウント"),
+      title: t("SK Hub Account"),
       profile: accountHint,
       appearance: true,
       items: [
@@ -104,11 +104,11 @@
         [t("ログアウト"), lp("/account/?signout=1")]
       ]
     } : {
-      title: t("SK Hub アカウント"),
+      title: t("SK Hub Account"),
       appearance: true,
       items: [
         [t("ログイン・アカウントを作成"), lp("/account/")],
-        [t("SK Hub アカウントとは"), lp("https://support.sk-hub.jp/?a=account-about")],
+        [t("SK Hub Account とは"), lp("https://support.sk-hub.jp/?a=account-about")],
         [t("SK+ について"), lp("/plus/")],
         [t("早期アクセス（招待制）"), lp("/waiting/")],
         [t("Y-FILTER. 管理コンソール"), "/y-filter/"]
@@ -472,7 +472,7 @@
         {
           title: t("個別の規約"),
           items: [
-            { label: t("SK Hub Systems アカウント規約"), href: "/policies/docs/sk-hub-account.txt" },
+            { label: t("SK Hub Account 規約"), href: "/policies/docs/sk-hub-account.txt" },
             { label: t("SK Hub Systems 利用規約"), href: "/policies/docs/sk-hub-systems.txt" },
             { label: t("Y-FILTER. 利用規約およびプライバシーポリシー"), href: "/policies/docs/y-filter.txt" },
             { label: t("Newtab in Y-FILTER. 利用規約"), href: "/policies/docs/newtab.txt" }

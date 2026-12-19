@@ -41,7 +41,7 @@ export async function renderTeach(parts, ui) {
     app.replaceChildren(h("section", { class: "message" },
       icon("school", "message-icon"),
       h("h1", null, tx("指導者メニュー")),
-      h("p", null, s.status === "offline" ? tx("SK Hub Systems に接続できませんでした。") : s.status === "not-connected" ? tx("SK Hub Systems アカウントを SK Study に接続してください。") : tx("SK Hub Systems アカウントでログインしてください。")),
+      h("p", null, s.status === "offline" ? tx("SK Hub Systems に接続できませんでした。") : s.status === "not-connected" ? tx("SK Hub Account を SK Study に接続してください。") : tx("SK Hub Account でログインしてください。")),
       s.status === "offline" ? linkButton("filled", tx("ホームへ"), "home", "#/") : linkButton("filled", s.status === "not-connected" ? tx("SK Study に接続する") : tx("ログイン"), "login", cloud.accountUrl(true))));
     return;
   }
@@ -387,7 +387,7 @@ async function classView(cid, ui) {
         h("h2", null, icon("apartment"), tx("このクラスについて")),
         h("p", { class: "muted small" }, tx("生徒は、学校の名簿から入れます（下の「生徒」）。生徒は、学校のコードで学校に入ると、このクラスの課題が自動で出ます。クラスごとの参加コードは、要りません。"))) : h("section", { class: "mk-card tc-code" },
         h("h2", null, icon("key"), tx("参加のしかた")),
-        h("p", { class: "muted small" }, tx("下の「生徒プロファイル」ごとに、専用の参加コードがあります。生徒は自分の SK Hub Systems アカウントで SK Study（{joinUrl}）を開き、「クラス」→「参加コードを入れる」で専用コードを入れます。コードは 1 人 1 回だけ使えます。", { joinUrl })),
+        h("p", { class: "muted small" }, tx("下の「生徒プロファイル」ごとに、専用の参加コードがあります。生徒は自分の SK Hub Account で SK Study（{joinUrl}）を開き、「クラス」→「参加コードを入れる」で専用コードを入れます。コードは 1 人 1 回だけ使えます。", { joinUrl })),
         h("label", { class: "switch-row" },
           h("input", { type: "checkbox", checked: cls.open, onchange: async (e) => {
             try { await cloud.updateClass(cls, { open: e.target.checked }); toast(e.target.checked ? tx("参加を受け付けます") : tx("参加の受け付けを終えました")); reload(); } catch (err) { toast(cloud.explain(err)); }

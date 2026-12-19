@@ -365,7 +365,7 @@
           {
             title: t("個別の規約"),
             items: [
-              { label: t("SK Hub Systems アカウント規約"), href: `${MAIN}/policies/docs/sk-hub-account.txt` },
+              { label: t("SK Hub Account 規約"), href: `${MAIN}/policies/docs/sk-hub-account.txt` },
               { label: t("SK Hub Systems 利用規約"), href: `${MAIN}/policies/docs/sk-hub-systems.txt` },
               { label: t("Y-FILTER. 利用規約およびプライバシーポリシー"), href: `${MAIN}/policies/docs/y-filter.txt` },
               { label: t("Newtab in Y-FILTER. 利用規約"), href: `${MAIN}/policies/docs/newtab.txt` }

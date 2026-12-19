@@ -49,13 +49,13 @@ export function classSection(ui) {
       body.replaceChildren(h("div", { class: "empty-card" },
         icon("groups", "empty-icon"),
         h("p", null, tx("先生から渡された専用コードで参加すると、配られた単語帳・小テスト・プリントに取り組んで提出できます。")),
-        linkButton("filled", tx("SK Hub Systems アカウントでログイン"), "login", cloud.accountUrl(true))));
+        linkButton("filled", tx("SK Hub Account でログイン"), "login", cloud.accountUrl(true))));
       return;
     }
     if (s.status === "not-connected") {
       body.replaceChildren(h("div", { class: "empty-card" },
         icon("link", "empty-icon"),
-        h("p", null, tx("クラスに参加するには、SK Hub Systems アカウントを SK Study に接続します。")),
+        h("p", null, tx("クラスに参加するには、SK Hub Account を SK Study に接続します。")),
         linkButton("filled", tx("SK Study に接続する"), "link", cloud.accountUrl(true))));
       return;
     }
@@ -197,7 +197,7 @@ async function needReady(ui, offline = null) {
   app.replaceChildren(h("section", { class: "message" },
     ui.icon("lock", "message-icon"),
     h("h1", null, s.status === "offline" ? tx("接続できませんでした") : tx("ログインが必要です")),
-    h("p", null, s.status === "offline" ? tx("ネットワークを確かめて、もう一度開いてください。") : s.status === "not-connected" ? tx("SK Hub Systems アカウントを SK Study に接続してください。") : tx("SK Hub Systems アカウントでログインしてください。")),
+    h("p", null, s.status === "offline" ? tx("ネットワークを確かめて、もう一度開いてください。") : s.status === "not-connected" ? tx("SK Hub Account を SK Study に接続してください。") : tx("SK Hub Account でログインしてください。")),
     s.status === "offline" ? linkButton("filled", tx("ホームへ"), "home", "#/") : linkButton("filled", s.status === "not-connected" ? tx("SK Study に接続する") : tx("ログイン"), "login", cloud.accountUrl(true))));
   return false;
 }
