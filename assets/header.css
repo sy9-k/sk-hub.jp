@@ -1,6 +1,7 @@
 /* SK — ヘッダー（サイトの全ページと Y-FILTER. 管理コンソールで共通）
    動きは assets/site.js のヘッダーメニュー。管理コンソールは site.css を読み込まないので、ここだけで完結させる
    色は --hd-〜 の変数（ダークモードのときに site.css が入れる）。変数がなければライトの色（管理コンソールはいつもライト） */
+@import url("https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@500&display=swap");
 .site-header, .site-header *, .hd-menu, .hd-menu *, .hd-backdrop { box-sizing: border-box; }
 
 /* ---------- ページを移動するときのアニメーション（View Transitions） ----------
@@ -152,3 +153,72 @@ html.hd-compact .hd-menu-link { font-size: 18px; }
 .site-header > a.hd-plus:hover, .site-header > a.hd-plus:focus-visible { transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 7px rgba(233, 196, 106, .65)); animation: hd-plus-shine 1.1s cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes hd-plus-shine { from { background-position: 100% 0; } to { background-position: -20% 0; } }
 @media (prefers-reduced-motion: reduce) { .site-header > a.hd-plus:hover, .site-header > a.hd-plus:focus-visible { animation: none; transform: none; } }
+
+/* ---------- 二段のヘッダー（<header class="site-header hd-v2">）----------
+   上の段（検索・お知らせ・言語）と、下の段（ロゴ・メニュー・アカウント）。スクロールすると上の段がしまって、下の段は従来の 52px になる
+   （sticky の top: 51px などは、しまったあとの高さに合わせてある）。細いヘッダー（html.hd-compact）とスマホは従来のまま */
+.hd-logo-text, .hd-util, .hd-msearch { display: none; }
+@media (min-width: 681px) {
+  html:not(.hd-compact) { --hd-top: 44px; --hd-row: 80px; --hd-h2: 124px; }
+  html:not(.hd-compact).hd-scrolled { --hd-top: 0px; --hd-row: 52px; --hd-h2: 52px; }
+  html:not(.hd-compact) body:has(> .site-header.hd-v2) { padding-top: 124px; }
+  html:not(.hd-compact) .site-header.hd-v2 {
+    height: auto; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; padding: 0 32px;
+    transition: box-shadow .3s;
+  }
+  html.hd-scrolled:not(.hd-compact) .site-header.hd-v2 { box-shadow: 0 1px 0 color-mix(in srgb, var(--hd-text, #000) 12%, transparent); }
+  html:not(.hd-compact) .hd-v2 .hd-util {
+    flex: 0 0 100%; height: var(--hd-top); display: flex; justify-content: flex-end; align-items: center; gap: 4px;
+    overflow: hidden; transition: height .35s cubic-bezier(.22, 1, .36, 1), opacity .25s;
+  }
+  html.hd-scrolled:not(.hd-compact) .hd-v2 .hd-util { opacity: 0; pointer-events: none; }
+  .hd-v2 .hd-util a {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; line-height: 1.4;
+    color: var(--hd-text, #000); text-decoration: none; font-size: 14px;
+  }
+  .hd-v2 .hd-util a:hover { background: color-mix(in srgb, var(--hd-text, #000) 8%, transparent); }
+  .hd-v2 .hd-util svg { width: 17px; height: 17px; flex: none; }
+  html:not(.hd-compact) .site-header.hd-v2 > a, html:not(.hd-compact) .site-header.hd-v2 > button.hd-menu-btn { height: var(--hd-row); transition: height .3s; }
+  html:not(.hd-compact) .site-header.hd-v2 > a { display: inline-flex; align-items: center; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-logo { margin-right: auto; padding: 0; gap: 12px; }
+  .hd-v2 .hd-logo-image img { width: 36px; height: 36px; }
+  .hd-v2 .hd-logo-text { display: inline; font-family: "Google Sans", "Google Sans Flex", Inter, "Noto Sans JP", sans-serif; font-weight: 500; font-size: 21px; letter-spacing: .01em; color: var(--hd-text, #000); }
+  html.hd-scrolled .hd-v2 .hd-logo-image img { width: 28px; height: 28px; }
+  html.hd-scrolled .hd-v2 .hd-logo-text { font-size: 18px; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-item { position: relative; padding: 0 24px; font-size: 17px; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-item:not(.hd-account):not(.hd-lang)::after {
+    content: ""; position: absolute; left: 24px; right: 24px; bottom: 14px; height: 2px; border-radius: 2px; background: currentColor;
+    transform: scaleX(0); transition: transform .25s cubic-bezier(.22, 1, .36, 1);
+  }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-item[aria-expanded="true"]::after, html:not(.hd-compact) .site-header.hd-v2 > a.hd-item:not(.hd-account):not(.hd-lang):hover::after { transform: scaleX(1); }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-lang { display: none; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account {
+    margin-left: auto; height: auto; padding: 10px 26px; border: 1.5px solid var(--hd-text, #000); border-radius: 999px; font-size: 15px; line-height: 1.2;
+  }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account:has(.hd-account-photo) { padding: 5px 22px 5px 6px; gap: 10px; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account:hover { background: var(--hd-text, #000); color: var(--hd-menu-bg, #fff); }
+  html:not(.hd-compact) .hd-v2 .hd-account-photo { width: 32px; height: 32px; margin: 0; }
+  html:not(.hd-compact) .hd-v2 .hd-account-photo.hd-avatar-letter { font-size: 14px; }
+  html:not(.hd-compact) .hd-v2 .hd-account-badge { top: 4px; right: 6px; }
+  /* 開くパネル・うしろの面は、ヘッダーの高さの分だけ下げる */
+  html:not(.hd-compact) .hd-v2 ~ .hd-menu { padding-top: var(--hd-h2, 124px); }
+  html:not(.hd-compact) .hd-v2 ~ .hd-backdrop { top: calc(var(--hd-h2, 124px) - 1px); }
+  html:not(.hd-compact) .hd-v2 ~ .hd-menu .hd-menu-link { font-size: 22px; font-weight: 400; }
+  html:not(.hd-compact) .hd-v2 ~ .hd-menu .hd-menu-groups { gap: 8px 96px; }
+  html:not(.hd-compact) .hd-v2 ~ .hd-menu .hd-menu-group { min-width: 240px; }
+}
+/* スマホ：ロゴ（文字つき）・検索・アカウント・メニューのボタン */
+@media (max-width: 680px) {
+  html:not(.hd-compact) .hd-v2 .hd-logo-text { display: inline; font-family: "Google Sans", "Google Sans Flex", Inter, "Noto Sans JP", sans-serif; font-weight: 500; font-size: 19px; color: var(--hd-text, #000); margin-left: 8px; }
+  html:not(.hd-compact) .site-header.hd-v2 > .hd-logo { width: auto; flex: 0 0 auto; padding-right: 8px; }
+  html:not(.hd-compact) .hd-v2 .hd-logo.is-back .hd-logo-text { display: none; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-msearch { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; margin-left: auto; }
+  .hd-msearch svg { width: 23px; height: 23px; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; font-size: 0; }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-account:not(:has(.hd-account-photo))::before {
+    content: ""; width: 24px; height: 24px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4.5-6 8-6s7 2 8 6'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4.5-6 8-6s7 2 8 6'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  html:not(.hd-compact) .hd-v2 .hd-account-photo { width: 30px; height: 30px; margin: 0; }
+}
