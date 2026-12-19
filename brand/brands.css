@@ -1,0 +1,10 @@
+/* ブランド一覧（/brand/）: 各ブランドのロゴを大きく。ロゴは新しく作ったもの（記号は SVG、名前は文字） */
+.bp-links.has-mark .bp-link{grid-template-columns:minmax(240px,440px) 1fr 24px;gap:8px 48px;align-items:center;padding:28px 0}
+.bp-link .mk{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:clamp(10px,1.4vw,16px);width:100%;aspect-ratio:16/9;border-radius:20px;overflow:hidden;padding:14px}
+.bp-link .mk img{display:block;width:clamp(40px,5vw,64px);height:auto;flex:none}
+.bp-link .mk em{font-style:normal;display:inline-flex;align-items:center}
+.bp-link .mk em .dot{display:block;width:.27em;height:.27em;border-radius:50%;background:#f06a12;margin:.32em 0 0 .06em}
+.bp-link .mk.sky{background:#cfe0f3 url(/assets/brand/img/bg-sky.webp) center/cover no-repeat;color:#051766}.bp-link .mk.sky em{font:500 clamp(26px,3.4vw,44px)/1.1 "Google Sans Flex","Google Sans",Inter,"Noto Sans JP",sans-serif;letter-spacing:-.005em}
+.bp-link .mk.ye{background:#faf6ee url(/yeorm/img/yeorm-bg.webp) 100% 50%/cover no-repeat;box-shadow:inset 0 0 0 1px #d9cfba;color:#241a14}.bp-link .mk.ye em{font:600 clamp(26px,3.2vw,42px)/1.1 "Fraunces",Georgia,serif;letter-spacing:-.01em}
+.bp-link .tx{display:grid;gap:8px}.bp-link .tx b{font-size:clamp(22px,2.4vw,30px);font-weight:300}.bp-link .tx span{font-size:14px;line-height:1.9;color:var(--mute)}
+@media(max-width:680px){.bp-links.has-mark .bp-link{grid-template-columns:1fr 24px}.bp-link .mk{grid-column:1/3}.bp-link .tx{grid-column:1}.bp-link i{grid-column:2;grid-row:2}}

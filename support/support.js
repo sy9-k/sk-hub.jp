@@ -129,7 +129,7 @@
               [t("SK のホーム"), `${MAIN}/`],
               [t("すべてのプロダクト"), `${MAIN}/products/`],
               ["SK Hub Systems", `${MAIN}/sk-hub-systems/`],
-              ["SK's Brand", `${MAIN}/brand/`],
+              ["Brands", `${MAIN}/brand/`],
               ["SK's Toolbox", `${MAIN}/toolbox/`]
             ]
           },
@@ -337,7 +337,7 @@
               { label: t("私について"), href: `${MAIN}/about/` },
               { label: t("私のGitHub"), href: "https://github.com/sy9-k" },
               { label: "Link & Credit", href: `${MAIN}/credits/` },
-              { label: "SK's Brand", href: `${MAIN}/brand/` }
+              { label: "Brands", href: `${MAIN}/brand/` }
             ]
           },
           {
