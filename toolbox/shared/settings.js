@@ -11,7 +11,7 @@
 //         apps: { clock: { notify }, calc: { history, group }, memo: { trashDays }, todo: { notify } },
 //         titlebar: { center: "command|menu|island|chips|ticker|timeline|tabs|none", chips: ["class","todo","alarm","timer"], brand, name, apps, search, settings: true|false } }
 //   ・テーマ: <html data-theme="light|dark">（auto のときは付けない。各アプリの CSS が端末の設定に合わせる）
-//   ・テーマカラー: SK's Brand のテーマカラー（SK's Blue など 7 色）から作った Material 3 の配色で --md-* を上書きする
+//   ・テーマカラー: Sky Gureum のテーマカラー（SK's Blue など 7 色）から作った Material 3 の配色で --md-* を上書きする
 //       配色は Google の material-color-utilities（SchemeFidelity）で前もって計算したもの。
 //       Toolbox とミニアプリのアイコンも同じ色で塗りなおす（前にあった「アプリの色」は廃止。初期値は SK's Blue）
 //   ・動きを減らす: <html data-motion="reduce">（/toolbox/shared/m3.css が動きを止める）
@@ -60,7 +60,7 @@
   }
   function t(s, p) { return I18N ? I18N.t(s, p) : s.replace(/\{(\w+)\}/g, function (m, k) { return p && k in p ? p[k] : m; }); }
 
-  // ---- テーマカラー（SK's Brand の 7 色。[ライト, ダーク] の順に ROLES の色を 6 桁ずつつなげたもの）----
+  // ---- テーマカラー（Sky Gureum の 7 色。[ライト, ダーク] の順に ROLES の色を 6 桁ずつつなげたもの）----
   var ROLES = ["primary", "on-primary", "primary-container", "on-primary-container", "secondary-container", "on-secondary-container", "tertiary", "tertiary-container", "on-tertiary-container", "error", "error-container", "on-error-container", "surface", "on-surface", "on-surface-variant", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "outline", "outline-variant", "inverse-surface", "inverse-on-surface", "inverse-primary"];
   var PALETTES = {
     blue: ["004ac6ffffff2563ebeeefffacbfff394c84943700bc4800ffede6ba1a1affdad693000afaf8ff191b23434655f3f3feededf9e7e7f3e1e2ed737686c3c6d72e3039f0f0fbb4c5ff", "b4c5ff002a782563ebeeefff33467ea4b6f5ffb596bc4800ffede6ffb4ab93000affdad611131be1e2edc3c6d7191b231d1f27282a3232343d8d90a0434655e1e2ed2e30390053db"],
@@ -71,7 +71,7 @@
     sora: ["00647cffffff007f9dfafdffc3e8f8466977894e00a86516fffbffba1a1affdad693000af6fafd171c1e3e484df0f4f7eaeef1e5e9ebdfe3e66e797ebdc8ce2c3133edf1f46cd3f7", "6cd3f7003543269dbe00212b2a4e5a9abecdffb873c98031301800ffb4ab93000affdad60f1416dfe3e6bdc8ce171c1e1b2022262b2d3135388792983e484ddfe3e62c3133006780"],
     sumi: ["1d2b3effffff3341559eadc5dee2ee5f656e38270a503d1ec3a881ba1a1affdad693000afbf9fa1b1b1d44474cf5f3f5efedefeae7e9e4e2e475777dc5c6cd303032f2f0f2b9c7e0", "b9c7e02331443341559eadc5424750b0b5c0dfc299503d1ec3a881ffb4ab93000affdad6131315e4e2e4c5c6cd1b1b1d1f1f212a2a2b3435368e919744474ce4e2e4303032515f74"]
   };
-  // 名前と見本の色は SK's Brand（/brand/）と同じ（いちばん上が初期値）
+  // 名前と見本の色は Sky Gureum（/brand/）と同じ（いちばん上が初期値）
   var COLORS = [
     { key: "blue", name: "SK's Blue", note: t("いつもの青"), sw: "#2563eb" },
     { key: "sakura", name: "SK's Sakura", note: t("さくら"), sw: "#db2777" },
@@ -1034,7 +1034,7 @@
       function () { return settings.theme; }, function (v) { set({ theme: v }); });
     lookSec.appendChild(themeRow);
     var colorRow = el("div", "tbs-item tbs-item--col");
-    colorRow.appendChild(label(t("テーマカラー"), t("Toolbox とアプリのアイコン、Calc・Memo・Todo などのボタンや背景の色。SK's Brand の色から選べます。Clock の画面は空の色のままです")));
+    colorRow.appendChild(label(t("テーマカラー"), t("Toolbox とアプリのアイコン、Calc・Memo・Todo などのボタンや背景の色。Sky Gureum の色から選べます。Clock の画面は空の色のままです")));
     var sw = el("div", "tbs-swatches");
     sw.setAttribute("role", "radiogroup");
     sw.setAttribute("aria-label", t("テーマカラー"));
@@ -1415,7 +1415,7 @@
     set: set,
     onChange: function (fn) { listeners.push(fn); fn(settings); },
     vibrate: vibrate,
-    // テーマカラーの一覧（SK's Brand の色）。ホーム画面の「見た目」でも使う
+    // テーマカラーの一覧（Sky Gureum の色）。ホーム画面の「見た目」でも使う
     colors: COLORS,
     openSettings: openSettings,
     renderSettings: renderSettings,

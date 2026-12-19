@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 公開前の状態。検索エンジンに載せない（準備ができたら外す） -->
+  <meta name="robots" content="noindex, nofollow">
+  <script src="/assets/i18n.js"></script>
+  <title>ブランドのきまり — yeorm</title>
+  <meta name="description" content="yeorm の文字・配置・色のきまりです。">
+  <meta name="theme-color" content="#faf6ee">
+  <link rel="canonical" href="https://yeorm.sk-hub.jp/brand/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600&family=Google+Sans+Flex:wght@400;500&display=swap"></script>
+  <link rel="stylesheet" href="../header-yeorm.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="../notice-panel.css">
+  <link rel="stylesheet" href="../acct-menu.css">
+  <link rel="stylesheet" href="../yeorm.css">
+  <!-- ヘッダーのメニューを yeorm 向けにする（site.js より先に読み込む） -->
+  <script src="../yeorm.js"></script>
+<style>
+.b-hero{padding:15vh 0 10vh}.b-hero h1{margin:0;font-size:clamp(40px,6.4vw,92px);line-height:1.12;letter-spacing:-.02em}
+.b-hero h1 em{font-style:normal;color:var(--y-or)}
+.b-refs{list-style:none;padding:0;margin:0}.b-refs li{padding:16px 0;border-top:1px solid var(--y-line)}.b-refs li:last-child{border-bottom:1px solid var(--y-line)}
+.b-refs b{display:block}.b-refs span{color:var(--y-mute);font-size:14px}
+.b-t{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 28px}.b-t td,.b-t th{border-top:1px solid var(--y-line);padding:12px 12px 12px 0;text-align:left;vertical-align:top;font-weight:400}.b-t th{color:var(--y-mute);width:9em}
+.b-spec{border-top:1px solid var(--y-line);padding:26px 0}.b-spec small{display:block;color:var(--y-mute);font-size:12px;margin-bottom:8px}
+.b-s1{font-size:clamp(40px,6vw,72px);line-height:1.15;letter-spacing:-.02em}.b-s2{font-size:36px;line-height:1.4}.b-s3{font-size:22px;line-height:1.6;font-weight:500}.b-s5{font-size:13px;color:var(--y-mute)}
+.b-lay{display:grid;grid-template-columns:1fr 2fr;gap:24px;margin:20px 0;border:1px solid var(--y-line);padding:20px}.b-lay div{border-top:3px solid var(--y-ink);padding-top:8px;font-size:12px;color:var(--y-mute)}.b-lay .o{border-color:var(--y-or)}
+.b-sw{display:flex;margin:20px 0;height:72px}.b-sw span{display:flex;align-items:flex-end;padding:8px;font-size:12px}
+.b-block{background:var(--y-or);color:#fff;padding:48px 36px;margin:24px 0;font-size:30px;line-height:1.5}
+.b-list{padding-left:1.2em;max-width:34em}.b-list li{margin-bottom:.5em}
+.b-mark{display:flex;align-items:center;gap:6px;font:600 44px/1 "Fraunces",Georgia,serif;letter-spacing:-.01em;margin:8px 0 20px}.b-mark i{width:.42rem;height:.42rem;border-radius:50%;background:var(--y-or);margin-top:.9rem}
+</style>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <!-- ヘッダーは sk-hub.jp と同じもの（header.css・site.js）。ロゴ・色・メニューの中身だけ yeorm（メニューは yeorm.js の SK_HEADER） -->
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+      <a class="hd-parent" href="https://sk-hub.jp/" aria-label="An SK Hub brand。SK Hub のホームへ"><span>An SK Hub brand</span></a>
+    </div>
+    <a class="hd-logo" href="../" aria-label="yeorm ホーム">
+      <span class="hd-logo-image" aria-hidden="true"></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">yeorm</span>
+    </a>
+    <a class="hd-item" href="../#idea" data-menu="idea">考え方</a>
+    <a class="hd-item" href="../#make" data-menu="make">つくること</a>
+    <a class="hd-item" href="../#news" data-menu="news">お知らせ</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
+    <a class="hd-item hd-account" href="https://sk-hub.jp/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main">
+    <section class="b-hero"><div class="y-w">
+      <h1 class="y-serif">ブランドの<br><em>きまり</em>。</h1>
+      <p class="y-lead">yeorm の、文字・配置・色のきまりです。ページや画面を作るときは、ここに合わせます。SK Hub のサイトと並んでも、ちがうブランドだとわかるように決めています。</p>
+    </div></section>
+
+    <section class="y-sec"><div class="y-w y-row">
+      <h2 class="y-serif">名前としるし<span class="y-side-note">いま使っているもの</span></h2>
+      <div class="y-body">
+        <div class="b-mark">yeorm<i></i></div>
+        <p>名前は、韓国語で夏を意味する「여름（ヨルム）」からとりました。英字では、いつも小文字で書きます。しるしは、小文字の yeorm とオレンジの点です。</p>
+        <p>ロゴは、いま準備中です。できるまでは、この文字だけのしるしを使います。SK Hub の六角形は、yeorm では使いません。</p>
+        <p>どちらも SK Hub のブランドで、著作者は SK です。SK Hub の「安心で便利」に対して、yeorm は「たのしい・ためしてみる」を受けもちます。</p>
+      </div>
+    </div></section>
+
+    <section class="y-sec"><div class="y-w y-row">
+      <h2 class="y-serif">文字<span class="y-side-note">見出しは明朝、本文はゴシック</span></h2>
+      <div class="y-body">
+        <p>見出しだけ明朝にして、人の手で組んだ印刷物のような温度を出します。本文は読みやすいゴシックです。</p>
+        <table class="b-t">
+          <tr><th>見出し（日本語）</th><td>Shippori Mincho B1 ／ 700</td></tr>
+          <tr><th>本文（日本語）</th><td>Zen Kaku Gothic New ／ 400・500</td></tr>
+          <tr><th>英字（名前・数字）</th><td>Fraunces ／ 600。名前はいつも小文字</td></tr>
+          <tr><th>韓国語</th><td>見出し Noto Serif KR ／ 本文 Pretendard</td></tr>
+          <tr><th>行の間隔</th><td>本文 1.95。見出し 1.12〜1.4。つめすぎない</td></tr>
+        </table>
+        <div class="b-spec"><small>大見出し 72 / 1.15 / −0.02em。ページに 1 つだけ</small><div class="b-s1 y-serif">夏みたいに、<br>ためしてみる。</div></div>
+        <div class="b-spec"><small>見出し 36 / 1.4</small><div class="b-s2 y-serif">毎日つかう道具を、あたらしく。</div></div>
+        <div class="b-spec"><small>小見出し 22 / 1.6 / 500</small><div class="b-s3">ひとつの検索ボックスで、辞書がぜんぶ引けます。</div></div>
+        <div class="b-spec"><small>本文 16 / 1.95</small><p style="margin:0">毎日のネットを、もう少したのしく。思いついたことを、まず小さく形にして、さわってもらう。そこから育てていきます。</p></div>
+        <div class="b-spec"><small>補足 13 / 色はうすく</small><div class="b-s5">2026.12.20 ／ 開発中</div></div>
+      </div>
+    </div></section>
+
+    <section class="y-sec"><div class="y-w y-row">
+      <h2 class="y-serif">配置<span class="y-side-note">左そろえ、広い余白、細い線</span></h2>
+      <div class="y-body">
+        <div class="b-lay"><div>見出し（左の細い列）</div><div class="o">本文と中身（右の広い列）</div></div>
+        <ul class="b-list">
+          <li>文字は左そろえ。中央そろえにしません。</li>
+          <li>見出しは左の細い列、本文は右の広い列に分けます（このページと同じ）。</li>
+          <li>区切りは、細い線（1px）だけ。カード・影・グラデーションは使いません。</li>
+          <li>上下の余白は大きく。まとまりの中は 8px の倍数で、少しずつずらします。</li>
+          <li>一覧は、アイコンの四角ではなく、文字と線の行で並べます。</li>
+          <li>ボタンは丸いかたち（SK Hub とそろえます）。1 画面に主役は 1 つです。</li>
+        </ul>
+      </div>
+    </div></section>
+
+    <section class="y-sec"><div class="y-w y-row">
+      <h2 class="y-serif">色<span class="y-side-note">生成り、墨、オレンジ一色</span></h2>
+      <div class="y-body">
+        <div class="b-sw"><span style="flex:70;background:#faf6ee;box-shadow:inset 0 0 0 1px var(--y-line)">生成り #faf6ee</span><span style="flex:14;background:#efe8d8">#efe8d8</span><span style="flex:12;background:#241a14;color:#fff">墨 #241a14</span><span style="flex:4;background:#f06a12;color:#fff">#f06a12</span></div>
+        <p>オレンジは、ページに 3 か所まで。ボタン、強調したい 1 語、そして全面をオレンジにした面を 1 つだけです。</p>
+        <div class="b-block y-serif">この面だけ、全面をオレンジにする。</div>
+      </div>
+    </div></section>
+
+    <section class="y-sec"><div class="y-w y-row">
+      <h2 class="y-serif">やらないこと<span class="y-side-note">作りものっぽく見える原因</span></h2>
+      <div class="y-body">
+        <ul class="b-list">
+          <li>字間をあけた小さな英字のラベルを、見出しの上に置く。</li>
+          <li>同じ形のカードを 3〜4 枚、横に並べる。</li>
+          <li>紫やピンクのグラデーション、ぼかしたガラスのような面。</li>
+          <li>丸いアイコンの中に線画のアイコンを入れて、説明にする。</li>
+          <li>「〜をもっと、あなたに。」のような、どこにでも置ける言葉。</li>
+          <li>すべての面を、同じ角丸・同じ影・同じ間隔にそろえる。</li>
+        </ul>
+      </div>
+    </div></section>
+
+    <section class="y-sec"><div class="y-w y-row">
+      <h2 class="y-serif">参考にしたもの<span class="y-side-note">見た目ではなく、作り方</span></h2>
+      <div class="y-body">
+        <p>そっくり真似るのではなく、「どう作っているか」だけを取りました。</p>
+        <ul class="b-refs">
+          <li><b><a href="https://brand.carrot.com/typography">Carrot のブランドサイト</a></b><span>オレンジを主役にしつつ、使う場所を絞っている。→ 色を使う場所を決めておく。</span></li>
+          <li><b><a href="https://designcompass.org/en/2026/07/27/daangn-seed-design-system-rebranding/">Daangn の新しいブランド SEED</a></b><span>オレンジを守りながら、差し色を少しだけ足している。→ 差し色は 1 つまで。</span></li>
+          <li><b><a href="https://www.pentagram.com/work/frank">Frank（Pentagram）</a></b><span>文字と細い線だけで個性を作っている。→ 飾りを足さず、文字と線で見せる。</span></li>
+          <li><b><a href="https://www.pentagram.com/work/the-new-republic/story">The New Republic（Pentagram）</a></b><span>見出しと本文の書体を、役割ではっきり分けている。→ 見出しは明朝、本文はゴシック。</span></li>
+          <li><b><a href="https://github.com/orioncactus/pretendard">Pretendard</a></b><span>日本語・韓国語・英字が混ざる画面向けの書体。→ 韓国語版で使う。</span></li>
+        </ul>
+      </div>
+    </div></section>
+  </main>
+
+  <footer class="y-foot"><div class="y-w">
+    <div class="y-top">
+      <div><a class="y-mark" href="../">yeorm<i></i></a><p class="y-tag y-serif">ネットを、<br>もっと夏みたいに。</p></div>
+      <div class="y-cols">
+        <div><h3>yeorm</h3><ul><li><a href="../#idea">考え方</a></li><li><a href="../#about">yeorm とは</a></li><li><a href="./">ブランドのきまり</a></li><li><a href="../#make">つくること</a></li><li><a href="../#news">お知らせ</a></li></ul></div>
+        <div><h3>アカウント</h3><ul><li><a href="https://sk-hub.jp/account/">ログイン・アカウント</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://support.sk-hub.jp/">サポート（SK Hub）</a></li></ul></div>
+        <div><h3>決まり</h3><ul><li><a href="https://sk-hub.jp/">SK Hub のホーム</a></li><li><a href="https://sk-hub.jp/policies/">利用規約とプライバシーポリシー</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+      </div>
+    </div>
+    <div class="y-legal"><span>© 2026 SK</span><span>サーバー基盤・アカウント: SK Hub</span></div>
+  </div></footer>
+
+  <script>window.SKI18N && SKI18N.translatePage();</script>
+  <script src="/assets/site.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
+  <!-- ヘッダーのアカウントのメニュー（最新版。ログインしていないときも、このメニューが出る）と、言語のダイアログ -->
+  <script src="/assets/brand/acct-menu.js" defer></script>
+  <script src="../lang-dialog.js" defer></script>
+  <script src="/assets/maintenance.js" defer></script>
+</body>
+</html>

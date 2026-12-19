@@ -46,7 +46,8 @@ pages = [
     ("product-toolbox.html", "products/toolbox/index.html", "SK's Toolbox | SK", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計・電卓・メモ・Todo・カウントダウン・時間割・ルーレット。データはこの端末の中だけに保存され、ホーム画面に追加すればオフラインでも使えます。", False, True),
     ("malu.html", "products/malu/index.html", "MALU | SK", "国語・英語・韓国語・中国語などの辞書をひとつの検索ボックスから引ける辞書検索アプリ「MALU」。", False, True),
     ("products.html", "products/index.html", "プロダクト | SK", "SK がつくっているアプリ・ブラウザ拡張機能・サーバー基盤・小さな道具・実験中のツール（MALU・Nagi・Y-FILTER.・SK Hub Systems・SK's Toolbox・SK's Lab）の一覧。", False, True),
-    ("brand.html", "brand/index.html", "SK's Brand | SK", "SK のプロダクトに共通するデザインとことばのきまり。大切にしていること・ロゴ・色・文字・形と動き・使う人との約束。", False, True),
+    ("brands.html", "brand/index.html", "ブランド | SK", "SK Hub のブランドの一覧。Sky Gureum（青）と yeorm（オレンジ）。", False, True),
+    ("brand.html", "brand/sky-gureum/index.html", "Sky Gureum | SK", "SK のプロダクトに共通するデザインとことばのきまり「Sky Gureum」。大切にしていること・ロゴ・色・文字・形と動き・使う人との約束。", False, True),
     ("material.html", "brand/material/index.html", "SK Material | SK", "MALU・Nagi・SK's Toolbox で使っている部品と配色のきまり「SK Material」。Google の Material Design 3 をもとに、SK の色と文字に合わせて調整したもの。M3 のままのところ・SK で決めたところ・プロダクトごとの配色・出どころとライセンス。", False, True),
     ("nagi.html", "products/nagi/index.html", "Nagi | SK", "集中と休憩をくり返して、勉強や作業の時間を記録する集中タイマー「Nagi」。1 日の目標と連続日数、端末のあいだの同期。", False, True),
     ("office.html", "products/office/index.html", "SK Hub Office | SK", "文書の「Doc」・表計算の「Sheet」・スライドの「Slide」を、ブラウザだけで使える「SK Hub Office」（開発中）。Office の形式での書き出し、端末のあいだの同期。", False, True),
@@ -81,7 +82,7 @@ BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "product-toolbox.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
-    "404.html", "invites.html",
+    "404.html", "invites.html", "brands.html",
     "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
@@ -90,6 +91,7 @@ BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/acc
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
+    "brands.html": '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Google+Sans+Flex:wght@500&display=swap"></script>\n  <link rel="stylesheet" href="/brand/brands.css">\n',  # ブランド一覧（ロゴの欄）
     "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
     "invites.html": '  <script type="module" src="/account/invites/invites.js"></script>\n',  # 招待の状況を調べる
     "404.html": '  <script src="/assets/nf-secret.js" defer></script>\n',  # 404 のひみつ（5 回タップ・キー・ターミナル）
@@ -112,7 +114,7 @@ BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
         <div class="cols">
           <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
           <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
-          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">SK's Brand</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
       </div>
       <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
