@@ -1,0 +1,89 @@
+/* ヘッダーのアカウントのメニュー（assets/brand/brand.css の .am-… の部分の色を obang にしたもの。元が変わったら、同じ置き換えで作り直す） */
+/* ヘッダーのアカウントのメニュー（assets/brand/acct-menu.js）。ほかのメニューと同じ全幅の白い面 */
+/* アカウントのメニュー：ほかのメニューと同じ、全幅の白い面。その中にカードを並べる */
+.am-root{position:fixed;inset:0;z-index:999;pointer-events:none;visibility:hidden;transition:visibility 0s linear .38s}
+.am-root.on{pointer-events:auto;visibility:visible;transition:none}
+.am-back{position:absolute;inset:calc(var(--hd-h2,52px) - 1px) 0 0;background:rgba(232,232,232,.28);backdrop-filter:blur(14px) saturate(.9);opacity:0;transition:opacity .32s}
+.am-root.on .am-back{opacity:1}
+.am-panel{position:absolute;top:0;left:0;right:0;height:0;padding-top:var(--hd-h2,52px);box-sizing:content-box;background:#fff;overflow:hidden;color:#14110f;font-size:14px;opacity:0;transition:height .38s cubic-bezier(.22,1,.36,1),opacity .22s}
+.am-root.on .am-panel{opacity:1;height:var(--am-h,440px);transition:height .3s cubic-bezier(.5,.22,0,1),opacity .22s}
+.am-inner{width:min(1180px,calc(100% - 48px));margin:0 auto;padding:30px 0 34px}
+.am-head{display:flex;align-items:center;gap:16px;margin:0 0 22px;padding-bottom:20px;border-bottom:1px solid #e3dac8}
+.am-av{width:48px;height:48px;border-radius:22.4%;box-shadow:inset 0 0 0 1px #d6ccb8;display:grid;place-items:center;font-size:20px;font-weight:300}
+.am-name{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:400;color:#14110f;text-decoration:none}.am-name .am-ch{font-size:20px}
+.am-sub{display:block;font-size:12.5px;color:#6f675d}
+.am-body{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;align-items:start}
+.am-col{display:grid;gap:14px;align-content:start}
+.am-box{border:1px solid #d6ccb8;border-radius:14px;padding:4px 22px;background:#fff;color:#14110f;text-decoration:none;display:block}
+.am-box.grey{background:#ebe3d2;border-color:#ebe3d2;padding-top:12px;padding-bottom:12px}
+.am-art{display:flex;align-items:center;gap:14px;background:#ebe3d2;border-color:#ebe3d2;padding:16px 22px;cursor:default}
+.am-art img{width:34px;height:34px;flex:none}.am-art b{display:block;font-weight:500;font-size:15px}.am-art small{font-size:12px;color:#6f675d}
+.am-art em{margin-left:auto;font-style:normal;font-size:11.5px;border:1px solid #14110f;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.am-row{display:flex;align-items:center;gap:10px;padding:15px 0;color:#14110f;text-decoration:none}.am-row > span:not(.msr){flex:1}.am-row b{font-weight:500}.am-row:hover > span:not(.msr){text-decoration:underline;text-underline-offset:4px}
+.am-box.grey .am-row{padding:6px 0 12px}.am-line{border-top:1px solid #e3dac8}
+.am-kv{display:flex;justify-content:space-between;padding-top:12px}.am-kv span{color:#6f675d}
+.am-ch{font-size:16px;flex:none}
+.am-foot{display:flex;justify-content:flex-end;gap:24px;padding-top:22px}.am-foot a{color:#14110f;text-underline-offset:4px;font-size:14px}
+.site-header .hd-account[aria-expanded="true"]{font-weight:500}
+.am-who{flex:1}.am-av{width:52px;height:52px;font-size:22px;background:#fff}
+.am-on{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;border:1px solid #d6ccb8;border-radius:999px;padding:6px 14px}.am-on i{width:8px;height:8px;border-radius:50%;background:#b8402f}
+.am-ic{width:32px;height:32px;border-radius:10px;background:#efe0cb;display:grid;place-items:center;flex:none;font-style:normal}.am-ic .msr{font-size:18px}
+.am-box.grey .am-ic{background:#fff}.am-row{gap:14px}
+.am-cap{font-size:12px;color:#6f675d;padding:16px 0 0}
+.am-art b,.am-art small{white-space:nowrap}.am-art em{margin-left:auto}
+.am-art{padding:18px 22px;gap:14px}
+.am-out{display:inline-flex;align-items:center;gap:8px;text-decoration:none!important}.am-out .am-ic{width:28px;height:28px;background:#ebe3d2}
+.am-foot a:first-child{text-decoration:underline}
+/* Artichoke Account：Artichoke のブランド色（墨 #141C24・ティール #00BBBB・濃いティール #0A7776） */
+.am-art{background:rgba(0,187,187,.1)!important;border-color:rgba(0,187,187,.35)!important;color:#141C24;cursor:default}
+.am-art img{width:30px;height:30px}.am-art small{color:#0A7776!important}
+.am-art em{background:#00BBBB;color:#141C24;border:0!important;font-weight:500;padding:5px 14px;font-size:12px}
+
+.am-pills{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px}.am-pill{display:inline-flex;align-items:center;justify-content:center;padding:12px 30px;border-radius:999px;border:1px solid #14110f;color:#14110f;text-decoration:none;font-size:14px;background:#fff}.am-pill.solid{background:#14110f;color:#fff}
+.am-lead{margin:0 0 6px;font-size:14px;line-height:1.9;color:#6f675d;max-width:420px}
+.am-av img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.am-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#efe0cb;color:#14110f;font-size:11.5px;font-weight:500}
+@media(prefers-reduced-motion:reduce){.am-panel,.am-back{transition:none}}
+/* アカウントのカード（名前・アイコン。ログイン中のメニューの右上） */
+.am-mbar{display:none}
+.am-card{display:flex;flex-direction:column;justify-content:space-between;flex:0 0 268px;width:268px;aspect-ratio:1.586;padding:16px 18px;border-radius:20px;border:1px solid #d6ccb8;background:#e0cfb2 url(/assets/brand/img/bg-sky.webp) 60% 40%/cover;color:#14110f;text-decoration:none;box-sizing:border-box}
+.am-card-head{display:flex;align-items:center;gap:8px;font-family:"Google Sans","Google Sans Flex",Inter,"Noto Sans JP",sans-serif;font-weight:500;font-size:15px}
+.am-card-head img{width:22px;height:22px;flex:none}
+.am-card .am-card-av{width:28px;height:28px;margin-left:auto;font-size:13px;border-radius:50%;box-shadow:none;flex:none}
+.am-card-label{margin-top:auto;font-size:12px;font-weight:300}
+.am-card-name{margin-top:2px;font-size:19px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* PC: 名前の帯（淡い面）の右に、カードの上だけ顔を出す（下の半分は、帯の下の端で切る） */
+@media(min-width:681px){
+  .am-head{align-items:center;min-height:150px;margin:0 0 24px;padding:0 0 0 28px;border:0;border-radius:28px;background:#ebe3d2;overflow:hidden}
+  .am-head .am-av{background:#fff}
+  .am-head .am-card{align-self:flex-start;justify-content:flex-start;gap:12px;margin:24px 40px -90px 20px}
+  .am-head .am-card-label{margin-top:8px;font-size:20px;font-weight:300}
+  .am-head .am-card-name{display:none}
+  .am-name{font-size:26px;font-weight:300}
+}
+/* スマホ: 全画面の面（上から、すっと降りてくる） */
+@media(max-width:680px){
+  .am-root{z-index:1002}
+  .am-back{display:none}
+  .am-panel{position:absolute;inset:0;height:100vh!important;height:100dvh!important;padding-top:0;overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(-48px);transition:opacity .28s ease,transform .4s cubic-bezier(.22,1,.36,1)}
+  .am-root.on .am-panel{opacity:1;transform:none;transition:opacity .3s ease,transform .55s cubic-bezier(.16,1,.3,1)}
+  .am-inner{width:100%;padding:0 0 40px}
+  .am-mbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 12px 0 4px;background:#ebe3d2}
+  .am-home,.am-x{display:grid;place-items:center;width:44px;height:44px;color:#14110f;background:transparent;border:0;border-radius:50%;padding:0;cursor:pointer;text-decoration:none;font-weight:400;-webkit-appearance:none;appearance:none;transition:background-color .15s ease}
+  .am-home:hover,.am-x:hover,.am-home:active,.am-x:active{background:#efe0cb}
+  .am-home:focus-visible,.am-x:focus-visible{outline:2px solid #b8402f;outline-offset:2px}
+  .am-home .msr,.am-x .msr{display:inline-block;font-size:24px;line-height:1}
+  .am-head{flex-wrap:wrap;gap:12px 14px;margin:0;padding:6px 20px 28px;border:0;background:#ebe3d2}
+  .am-head > .am-av{display:none}
+  .am-who{flex:1 1 100%;min-width:0}
+  .am-name{font-size:24px;font-weight:300}
+  .am-on{display:none}
+  /* カードは、下の半分を面の下の端で切って、上だけ顔を出す（大韓航空のモバイルと同じ） */
+  .am-head{overflow:hidden;padding-bottom:0}
+  .am-head .am-card{flex:1 1 100%;width:100%;max-width:340px;justify-content:flex-start;gap:12px;margin-bottom:-84px;padding:16px 18px}
+  .am-head .am-card-label{margin-top:8px;font-size:20px;font-weight:300}
+  .am-head .am-card-name{display:none}
+  .am-body{grid-template-columns:1fr;gap:14px;padding:20px 20px 0}
+  .am-foot{padding:22px 20px 0;justify-content:flex-start;flex-wrap:wrap}
+}
+.am-card-head img[src=""]{display:none}
