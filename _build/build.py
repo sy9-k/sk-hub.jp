@@ -29,7 +29,7 @@ pages = [
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
-    ("press-group-labels.html", "press/group-labels/index.html", "yeorm と OBANG を、SK Hub Groupの「傘下レーベル」に迎えます | お知らせ | SK Hub", "SK Hub は、yeorm と OBANG を、SK Hub Groupの傘下レーベルとして迎えます。", False, True),
+    ("press-group-labels.html", "press/group-labels/index.html", "yeorm と OBANG を、SK Hub Group の「傘下レーベル」に迎えます | お知らせ | SK Hub", "SK Hub は、yeorm と OBANG を、SK Hub Group の傘下レーベルとして迎えます。", False, True),
     ("press-brand-renewal.html", "press/brand-renewal/index.html", "SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub", "SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub Account」に改めます。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
@@ -115,7 +115,7 @@ BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
           <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
         <div class="cols">
-          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/yeorm/products/">yeorm</a></li></ul></div>
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
           <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
           <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
@@ -468,6 +468,7 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
 translators = {code: Translator(code, load_table(I18N / f"{code}.json")) for code, *_ in LANGS if code != "ja"}
 sitemap = []
 checked = []
+search_index = []
 
 for src, dst, title, desc, no_redirect, indexable in pages:
     body = (privacy_body_brand() if src in BRAND_PAGES else privacy_body()) if src == "privacy.html" else (PAGES / PAGE_BODY.get(src, src)).read_text(encoding="utf-8")
@@ -477,6 +478,8 @@ for src, dst, title, desc, no_redirect, indexable in pages:
     write(out, text)
     if indexable:
         sitemap.append(page_url(dst))
+        if not dst.startswith(("login/", "account/", "lang/", "waiting/", "lab/", "404", "develop/", "support/")):
+            search_index.append({"t": title.split(" | ")[0], "d": desc, "u": "/" + dst.replace("index.html", "")})
     if src not in NOT_TRANSLATED:
         checked.append(text)
 print("wrote", len(pages), "pages")
@@ -527,6 +530,21 @@ for code, tr in translators.items():
         print(f"missing {code}: {len(tr.missing)}")
     elif path.exists():
         path.unlink()
+
+# サイト内検索の索引（ヘッダーの検索が読む。SK Hub・yeorm・OBANG のページ。yeorm / OBANG は、ここに手で足す）
+search_index += [
+    {"t": "yeorm", "d": "気軽な実験のレーベル。試作や、遊べるもの、思いつきを、夏のように軽く出します。", "u": "https://yeorm.sk-hub.jp/"},
+    {"t": "yeorm のプロダクト", "d": "QR Drop・スマートダッシュボード・Lyrics Flow。", "u": "https://yeorm.sk-hub.jp/products/"},
+    {"t": "QR Drop", "d": "QR コードの連続表示で、オフラインでファイルを受け渡すツール。yeorm のプロダクト。", "u": "https://yeorm.sk-hub.jp/products/#qr-prj"},
+    {"t": "スマートダッシュボード", "d": "時計・カレンダー・天気・ニュース・メモ・ToDo をひとつの画面に。yeorm のプロダクト。", "u": "https://yeorm.sk-hub.jp/products/#smart-dash"},
+    {"t": "Lyrics Flow", "d": "Spotify で再生中の曲の歌詞を、再生に合わせて流し続けるツール。yeorm のプロダクト。", "u": "https://yeorm.sk-hub.jp/products/#lyrics"},
+    {"t": "yeorm のブランドのきまり", "d": "yeorm の色・書体・ことばのきまり。", "u": "https://yeorm.sk-hub.jp/brand/"},
+    {"t": "OBANG", "d": "静かな作品集のレーベル。韓紙と、五つの色。", "u": "https://obang.sk-hub.jp/"},
+]
+for e in search_index:
+    e["u"] = e["u"].rstrip("/") + "/" if not e["u"].endswith("/") and "#" not in e["u"] else e["u"]
+write(REPO / "assets" / "search-index.json", json.dumps(search_index, ensure_ascii=False, separators=(",", ":")) + "\n")
+print("wrote search-index.json", len(search_index), "entries")
 
 # サイトマップ（このスクリプトで作るページ ＋ 別に作っているアプリ）
 sitemap += [ORIGIN + "/dictionary/", ORIGIN + "/nagi/", ORIGIN + "/y-filter/", ORIGIN + "/qr-prj/", ORIGIN + "/smart-dash/", ORIGIN + "/lyrics/", ORIGIN + "/toolbox/clock/", ORIGIN + "/toolbox/calc/", ORIGIN + "/toolbox/memo/", ORIGIN + "/toolbox/todo/", ORIGIN + "/toolbox/countdown/", ORIGIN + "/toolbox/timetable/", ORIGIN + "/toolbox/roulette/", ORIGIN + "/toolbox/install/", ORIGIN + "/toolbox/naming/"]
