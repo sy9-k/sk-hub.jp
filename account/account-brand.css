@@ -320,3 +320,13 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 /* 項目のカードの中身: どの項目も、アイコンと文字を、枠の中央にそろえる */
 .brand-shell .acct-sidebar .acct-nav a { grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: center; text-align: center; }
 .brand-shell .acct-sidebar .acct-nav-label { text-align: center; }
+
+/* ---- 来たサイトの帯（Search3958 など）: SK のヘッダーの下に、細く出す ---- */
+.brand-shell .acct-from { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 20px; background: color-mix(in srgb, var(--from, #2f9e63) 16%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--from, #2f9e63) 34%, #fff); font-size: 13px; line-height: 1.5; color: #051766; text-align: center; }
+.brand-shell .acct-from i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--from, #2f9e63); }
+
+/* ---- 別のウィンドウ（ポップアップ）で開いたログイン: 小さい窓に合わせて、ログインだけに絞る ---- */
+.acct-popup .site-footer, .acct-popup .acct-login-topics, .acct-popup .acct-login-aside { display: none !important; }
+.acct-popup.brand-shell .acct-login-band, .acct-popup .brand-shell .acct-login-band { padding-top: 28px; padding-bottom: 96px; font-size: 26px; }
+.acct-popup .brand-shell .acct-center[data-acct-view="signed-out"], .acct-popup body.brand-shell .acct-center[data-acct-view="signed-out"] { display: block; margin-top: -64px; width: calc(100% - 32px); padding: 24px 0; }
+.acct-popup .brand-shell .acct-login-r { padding: 0 22px !important; }
