@@ -81,7 +81,7 @@ export function inviteMail(email, products) {
 </style></head>
 <body class="sk-bg" style="margin:0;padding:0;background:#e1eff9;font-family:'Google Sans Flex','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;color:#051766">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px">${esc(names)} を使えるようになりました。</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="sk-bg" style="background:#e1eff9"><tr><td align="center" style="padding:32px 16px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="sk-bg" background="https://sk-hub.jp/assets/brand/img/bg-sky.webp" bgcolor="#e1eff9" style="background:#e1eff9 url(https://sk-hub.jp/assets/brand/img/bg-sky.webp) center / cover no-repeat"><tr><td align="center" background="https://sk-hub.jp/assets/brand/img/bg-sky.webp" style="padding:40px 16px 48px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px">
       <tr><td style="padding:0 4px 18px">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
@@ -94,12 +94,12 @@ export function inviteMail(email, products) {
         <p class="sk-muted" style="margin:0 0 8px;font-size:15px;line-height:1.75;color:#52618f">いまは、招待した人だけが使えます。下のボタンを開いて、ログインするとはじめられます。</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:12px 0 0">${items.map((_, i) => row(products[i], i === items.length - 1)).join("")}
         </table>
+        <div style="margin:8px 0 0;padding-top:22px;border-top:1px solid #d5deee">
+        <p class="sk-muted" style="margin:0 0 8px;font-size:13px;line-height:1.8;color:#52618f">ログインは、このメールアドレス（<strong class="sk-ink" style="color:#051766">${esc(email)}</strong>）の Google アカウントで行ってください。GitHub や LINE など、Google 以外のログインでは開けません。</p>
+        <p class="sk-muted" style="margin:0 0 24px;font-size:13px;line-height:1.8;color:#52618f">SK Hub Systems のアカウントがまだない場合も、ログインの画面から無料で作れます。</p>
+        </div>
       </td></tr>
-      <tr><td style="padding:24px 8px 0">
-        <p class="sk-muted" style="margin:0 0 10px;font-size:13px;line-height:1.8;color:#52618f">ログインは、このメールアドレス（<strong class="sk-ink" style="color:#051766">${esc(email)}</strong>）の Google アカウントで行ってください。GitHub や LINE など、Google 以外のログインでは開けません。</p>
-        <p class="sk-muted" style="margin:0;font-size:13px;line-height:1.8;color:#52618f">SK Hub Systems のアカウントがまだない場合も、ログインの画面から無料で作れます。</p>
-      </td></tr>
-      <tr><td class="sk-foot" style="padding:28px 8px 0;font-size:12px;line-height:1.8;color:#52618f">
+      <tr><td class="sk-foot" align="center" style="padding:24px 8px 0;text-align:center;font-size:12px;line-height:1.8;color:#52618f">
         心当たりがない場合は、このメールを破棄してください。<br>
         <a href="https://sk-hub.jp/" style="color:#52618f;text-decoration:underline">sk-hub.jp</a>
         <p lang="en" style="margin:14px 0 0;font-size:11px;line-height:1.7;color:#52618f">You have been invited to ${esc(names)}. Open a button above and sign in to your SK Hub Systems account with the Google account for ${esc(email)}.</p>
