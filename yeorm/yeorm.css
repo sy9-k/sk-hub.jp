@@ -80,3 +80,6 @@ body{margin:0;font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Not
 /* Artichoke Development Group のメンバー表示（SK のトップと同じ。ページのいちばん下の黒い帯） */
 .y-black{background:#000;padding:22px 0;text-align:center}.y-black a{display:inline-block;opacity:.92}.y-black a:hover{opacity:1}.y-black img{display:block;height:38px;width:auto}
 @media(max-width:820px){.y-black img{height:32px}}
+
+.y-list{margin:16px 0 24px;padding:0 0 0 1.2em;color:var(--y-mute)}.y-list li{margin:4px 0}
+.y-shot{margin:0 0 28px;border:1px solid var(--y-line);background:var(--y-deep);line-height:0}.y-shot img{width:100%;height:auto;display:block}

@@ -131,19 +131,27 @@
             [t("すべてのプロダクト"), lp("/products/")],
             [t("SK+（有料プラン）"), lp("/plus/")],
             ["SK Hub Systems", lp("/sk-hub-systems/")],
-            [t("早期アクセス（招待制）"), lp("/waiting/")]
+            [t("早期アクセス（招待制）"), lp("/waiting/")],
+            ["Group", lp("/group/")]
           ]
         },
         {
-          title: t("SK のプロダクト"), href: lp("/products/"),
+          title: "SK's Products", href: lp("/products/"),
           items: [
             ["Y-FILTER.", lp("/products/y-filter/")],
             ["MALU", lp("/products/malu/")],
             ["Nagi", lp("/products/nagi/")],
             ["SK Study", lp("/products/study/")],
             ["SK Hub Office", lp("/products/office/")],
-            ["SK's Toolbox", lp("/toolbox/")],
-            ["SK's Lab", lp("/lab/")]
+            ["SK's Toolbox", lp("/toolbox/")]
+          ]
+        },
+        {
+          title: "yeorm's Products", href: lp("/yeorm/products/"),
+          items: [
+            ["QR Drop", lp("/yeorm/products/#qr-prj")],
+            [t("スマートダッシュボード"), lp("/yeorm/products/#smart-dash")],
+            ["Lyrics Flow", lp("/yeorm/products/#lyrics")]
           ]
         },
         {
@@ -219,6 +227,7 @@
           items: [
             [t("私について"), lp("/about/")],
             ["Newsroom", lp("/newsroom/")],
+            ["Group", lp("/group/")],
             ["Brands", lp("/brand/")],
             ["Link & Credit", lp("/credits/")],
             [t("私のGitHub"), "https://github.com/sy9-k"]
@@ -304,9 +313,12 @@
           ]
         },
         {
-          title: t("実験中のツール"),
+          title: "yeorm's Products",
           items: [
-            { label: "SK's Lab", href: "/lab/" }
+            { label: "QR Drop", href: "/yeorm/products/#qr-prj" },
+            { label: t("スマートダッシュボード"), href: "/yeorm/products/#smart-dash" },
+            { label: "Lyrics Flow", href: "/yeorm/products/#lyrics" },
+            { label: "Group", href: "/group/" }
           ]
         },
         {
@@ -360,6 +372,7 @@
           items: [
             { label: "Newsroom", href: "/newsroom/" },
             { label: t("共同開発組織「Artichoke Development Group」を設立"), href: "/press/artichoke-development-group/" },
+            { label: t("yeorm と OBANG を、SK Hub Groupの「傘下レーベル」に迎えます"), href: "/press/group-labels/" },
             { label: t("SK Hub のデザインを、新しいブランドに刷新します"), href: "/press/brand-renewal/" },
             { label: t("0F8 アカウントを「SK Hub ID」として統合"), href: "/press/0f8-sk-hub-id/" }
           ]
@@ -382,6 +395,7 @@
             { label: t("私について"), href: "/about/" },
             { label: t("私のGitHub"), href: "https://github.com/sy9-k" },
             { label: "Link & Credit", href: "/credits/" },
+            { label: "Group", href: "/group/" },
             { label: "Brands", href: "/brand/" }
           ]
         },

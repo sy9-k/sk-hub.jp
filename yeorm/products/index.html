@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 公開前の状態。検索エンジンに載せない（準備ができたら外す） -->
+  <meta name="robots" content="noindex, nofollow">
+  <script src="/assets/i18n.js"></script>
+  <title>プロダクト | yeorm</title>
+  <meta name="description" content="yeorm のプロダクト。QR Drop、スマートダッシュボード、Lyrics Flow。">
+  <meta name="theme-color" content="#faf6ee">
+  <link rel="canonical" href="https://yeorm.sk-hub.jp/products/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600&family=Google+Sans+Flex:wght@400;500&display=swap"></script>
+  <link rel="stylesheet" href="../header-yeorm.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="../notice-panel.css">
+  <link rel="stylesheet" href="../acct-menu.css">
+  <link rel="stylesheet" href="../yeorm.css">
+  <!-- ヘッダーのメニューを yeorm 向けにする（site.js より先に読み込む） -->
+  <script src="../yeorm.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <!-- ヘッダーは sk-hub.jp と同じもの（header.css・site.js）。ロゴ・色・メニューの中身だけ yeorm（メニューは yeorm.js の SK_HEADER） -->
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+      <a class="hd-parent" href="https://sk-hub.jp/" aria-label="An SK Hub brand。SK Hub のホームへ"><span>An SK Hub brand</span></a>
+    </div>
+    <a class="hd-logo" href="../" aria-label="yeorm ホーム">
+      <span class="hd-logo-image" aria-hidden="true"></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">yeorm</span>
+    </a>
+    <a class="hd-item" href="../#idea" data-menu="idea">考え方</a>
+    <a class="hd-item" href="./" data-menu="products">プロダクト</a>
+    <a class="hd-item" href="../#news" data-menu="news">お知らせ</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
+    <a class="hd-item hd-account" href="https://sk-hub.jp/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main">
+    <section class="y-hero"><div class="y-w">
+      <h1 class="y-serif">プロダクト</h1>
+      <p class="y-lead">思いついたアイデアを、とりあえず形にしてみたものです。正式なものになる前の、実験的なツールも、ここに並べています。</p>
+    </div></section>
+
+    <section class="y-sec" id="qr-prj"><div class="y-w y-row">
+      <h2 class="y-serif">QR Drop</h2>
+      <div class="y-body">
+        <figure class="y-shot"><img src="/assets/screenshots/lab/lab-qr-drop.webp" alt="QR Drop の画面" loading="lazy"></figure>
+        <p>QR コードを次々に切り替えて表示し、もう一方の端末のカメラで読み取って、ファイルを受け渡すツールです。インターネットにつながっていなくても、画面とカメラだけで送れます。</p>
+        <ul class="y-list"><li>QR コードの連続表示で、オフラインでファイルを転送</li><li>接続用の QR を交換して、WebRTC で直接送る「QR Web Drop」</li><li>分割サイズや送信速度（FPS）を調整できる</li><li>転送履歴から再送信。ホーム画面に追加して、オフラインでも使える</li></ul>
+        <p><a class="y-pill fill" href="https://sk-hub.jp/qr-prj/">QR Drop を開く</a></p>
+      </div>
+    </div></section>
+
+    <section class="y-sec" id="smart-dash"><div class="y-w y-row">
+      <h2 class="y-serif">スマートダッシュボード</h2>
+      <div class="y-body">
+        <figure class="y-shot"><img src="/assets/screenshots/lab/lab-smart-dash.webp" alt="スマートダッシュボードの画面" loading="lazy"></figure>
+        <p>時計・カレンダー・天気・ニュース・メモ・ToDo などを、ひとつの画面にまとめて表示するダッシュボードです。使っていないタブレットやモニターに表示しておく使い方を想定しています。</p>
+        <ul class="y-list"><li>時計・カレンダー（iCal の読み込み）・天気予報</li><li>ニュース（RSS）・メモ・ToDo・タイマー・カウントダウン</li><li>ゴミ出しの予定や、Spotify の埋め込みも</li><li>天気は API キーを入れるまでデモ表示</li></ul>
+        <p><a class="y-pill fill" href="https://sk-hub.jp/smart-dash/">ダッシュボードを開く</a></p>
+      </div>
+    </div></section>
+
+    <section class="y-sec" id="lyrics"><div class="y-w y-row">
+      <h2 class="y-serif">Lyrics Flow</h2>
+      <div class="y-body">
+        <figure class="y-shot"><img src="/assets/screenshots/lab/lab-lyrics.webp" alt="Lyrics Flow の画面" loading="lazy"></figure>
+        <p>Spotify で再生中の曲の歌詞を、再生に合わせてひたすら流し続けるツールです。全画面にして、使っていないモニターやタブレットに表示しておく使い方を想定しています。</p>
+        <ul class="y-list"><li>再生位置に合わせて、いま歌っている行を中央に表示</li><li>曲が変わると、次の曲の歌詞に自動で切り替わる</li><li>見た目は Apple Music 風・Spotify 風・カラオケ（日本風・韓国のノレバン風）・シンプルから選べる</li><li>歌詞は LRCLIB から読み込むため、見つからない曲もある</li></ul>
+        <p><a class="y-pill fill" href="https://sk-hub.jp/lyrics/">Lyrics Flow を開く</a></p>
+      </div>
+    </div></section>
+
+    <section class="y-band" id="join"><div class="y-w">
+      <h2 class="y-serif">アイデアも募集中。</h2>
+      <p>「こんなツールがあったら便利」というアイデアがあれば、気軽に送ってください。yeorm で形にするかもしれません。</p>
+      <a class="y-pill" href="https://support.sk-hub.jp/contact/">お問い合わせ</a>
+    </div></section>
+  </main>
+
+  <footer class="y-foot"><div class="y-w">
+    <div class="y-top">
+      <div><a class="y-mark" href="../">yeorm<i></i></a><p class="y-tag y-serif">ネットを、<br>もっと夏みたいに。</p></div>
+      <div class="y-cols">
+        <div><h3>yeorm</h3><ul><li><a href="./">プロダクト</a></li><li><a href="../#idea">考え方</a></li><li><a href="../#about">yeorm とは</a></li><li><a href="../brand/">ブランドのきまり</a></li><li><a href="../#news">お知らせ</a></li></ul></div>
+        <div><h3>アカウント</h3><ul><li><a href="https://sk-hub.jp/account/">ログイン・アカウント</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://support.sk-hub.jp/">サポート（SK Hub）</a></li></ul></div>
+        <div><h3>決まり</h3><ul><li><a href="https://sk-hub.jp/">SK Hub のホーム</a></li><li><a href="https://sk-hub.jp/policies/">利用規約とプライバシーポリシー</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+      </div>
+    </div>
+    <div class="y-legal"><span>© 2026 SK</span><span>サーバー基盤・アカウント: SK Hub</span></div>
+  </div></footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト。SK のトップと同じ） -->
+  <div class="y-black"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div>
+
+  <script>window.SKI18N && SKI18N.translatePage();</script>
+  <script src="/assets/site.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
+  <!-- ヘッダーのアカウントのメニュー（最新版。ログインしていないときも、このメニューが出る）と、言語のダイアログ -->
+  <script src="/assets/brand/acct-menu.js" defer></script>
+  <script src="../lang-dialog.js" defer></script>
+  <script src="/assets/maintenance.js" defer></script>
+</body>
+</html>

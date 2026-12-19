@@ -16,6 +16,13 @@
       keywords: ["アカウント", "ログイン", "お問い合わせ", "招待", "利用規約"]
     },
     menus: {
+      products: {
+        title: "プロダクト",
+        groups: [
+          { title: "プロダクト", href: Y + "products/", items: [["QR Drop", Y + "products/#qr-prj"], ["スマートダッシュボード", Y + "products/#smart-dash"], ["Lyrics Flow", Y + "products/#lyrics"]] }
+        ],
+        cards: []
+      },
       idea: {
         title: "考え方",
         groups: [
@@ -42,6 +49,7 @@
     },
     // スマホのメニュー（左の列の大項目とその中身）。アイコンは site.js の M_ICON のキー
     mobile: [
+      { id: "products", label: "プロダクト", icon: "about", groups: [{ title: "プロダクト", items: [{ label: "すべてのプロダクト", href: Y + "products/" }, { label: "QR Drop", href: Y + "products/#qr-prj" }, { label: "スマートダッシュボード", href: Y + "products/#smart-dash" }, { label: "Lyrics Flow", href: Y + "products/#lyrics" }] }] },
       { id: "about", label: "考え方", icon: "about", groups: [{ title: "yeorm", items: [{ label: "考え方", href: Y + "#idea" }, { label: "yeorm とは", href: Y + "#about" }] }] },
       { id: "news", label: "お知らせ", icon: "news", groups: [{ title: "お知らせ", items: [{ label: "最近のこと", href: Y + "#news" }, { label: "知らせを受け取る", href: Y + "#join" }] }] },
       { id: "brand", label: "ブランド", icon: "about", groups: [{ title: "yeorm のブランド", items: [{ label: "ブランドのきまり", href: Y + "brand/" }, { label: "An SK Hub brand（SK Hub のホーム）", href: MAIN + "/" }] }] },

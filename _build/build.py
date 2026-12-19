@@ -29,13 +29,14 @@ pages = [
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
+    ("press-group-labels.html", "press/group-labels/index.html", "yeorm と OBANG を、SK Hub Groupの「傘下レーベル」に迎えます | お知らせ | SK Hub", "SK Hub は、yeorm と OBANG を、SK Hub Groupの傘下レーベルとして迎えます。", False, True),
     ("press-brand-renewal.html", "press/brand-renewal/index.html", "SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub", "SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub Account」に改めます。", False, False),
     ("updates.html", "updates/index.html", "アップデート | SK", "SK のサイトとプロダクト（Y-FILTER.・SK Hub Systems・SK's Lab）のアップデート情報。", True, True),
     ("toolbox.html", "toolbox/index.html", "SK's Toolbox", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計とアラームの「Clock」、関数電卓にもなる「Calc」、画像も入るメモ帳「Memo」、リマインダー「Todo」、あと何日を数える「Countdown」、時間割の「Timetable」、回して決める「Roulette」。", False, True),
     # SK Hub Develop（開くのは https://develop.sk-hub.jp/。_workers/develop/ の Worker が中継する）。訳さない（NOT_TRANSLATED）
     ("develop.html", "develop/index.html", "SK Hub Develop", "Conventions and notes for building and maintaining SK's services. A site for developers.", False, False),
     ("develop-docs.html", "develop/docs/index.html", "Document | SK Hub Develop", "SK Material, localization, building pages and subdomain Workers: how SK's sites are built (in Japanese).", False, False),
-    ("lab.html", "lab/index.html", "SK's Lab | SK", "SK の実験的なツールを置いている場所。QR Drop やスマートダッシュボードなど。", False, True),
+    ("lab.html", "lab/index.html", "yeorm のプロダクトへ | SK", "SK's Lab は yeorm のプロダクトになりました。", False, True),
     ("domain.html", "domain/index.html", "sk-hub.jp への引っ越しのお知らせ | SK", "SK のサイトとプロダクトのアドレスが、sy9-k.github.io から sk-hub.jp に変わります。変わること・新しくできるようになること・変わらないこと・切り替えのときにしてほしいこと。", True, True),
     ("credits.html", "credits/index.html", "Link & Credit | SK", "SK のサイトとプロダクトで使わせてもらっているもの（RedCheck など）と、つながりのあるサイト。", True, True),
     ("partner-sentaro.html", "partner/sentaro/index.html", "Sentaro（Search3958）との相互提携 | SK", "SK と Sentaro さん（Search3958）の相互提携の内容。お互いにしていること・共通の約束・同意内容の原本。", True, True),
@@ -46,7 +47,8 @@ pages = [
     ("product-toolbox.html", "products/toolbox/index.html", "SK's Toolbox | SK", "毎日ちょっと使う、小さなアプリを集めた SK の道具箱。時計・電卓・メモ・Todo・カウントダウン・時間割・ルーレット。データはこの端末の中だけに保存され、ホーム画面に追加すればオフラインでも使えます。", False, True),
     ("malu.html", "products/malu/index.html", "MALU | SK", "国語・英語・韓国語・中国語などの辞書をひとつの検索ボックスから引ける辞書検索アプリ「MALU」。", False, True),
     ("products.html", "products/index.html", "プロダクト | SK", "SK がつくっているアプリ・ブラウザ拡張機能・サーバー基盤・小さな道具・実験中のツール（MALU・Nagi・Y-FILTER.・SK Hub Systems・SK's Toolbox・SK's Lab）の一覧。", False, True),
-    ("brands.html", "brand/index.html", "ブランド | SK", "SK Hub のブランドの一覧。Sky Gureum（青）・yeorm（オレンジ）・obang（五つの色）。", False, True),
+    ("group.html", "group/index.html", "SK Hub Group | SK", "SK Hub と、yeorm・OBANG のレーベルの紹介。", False, True),
+    ("brands.html", "brand/index.html", "ブランド | SK", "SK Hub のブランドの一覧。Sky Gureum（青）・yeorm（オレンジ）・OBANG（五つの色）。", False, True),
     ("brand.html", "brand/sky-gureum/index.html", "Sky Gureum | SK", "SK のプロダクトに共通するデザインとことばのきまり「Sky Gureum」。大切にしていること・ロゴ・色・文字・形と動き・使う人との約束。", False, True),
     ("material.html", "brand/material/index.html", "SK Material | SK", "MALU・Nagi・SK's Toolbox で使っている部品と配色のきまり「SK Material」。Google の Material Design 3 をもとに、SK の色と文字に合わせて調整したもの。M3 のままのところ・SK で決めたところ・プロダクトごとの配色・出どころとライセンス。", False, True),
     ("nagi.html", "products/nagi/index.html", "Nagi | SK", "集中と休憩をくり返して、勉強や作業の時間を記録する集中タイマー「Nagi」。1 日の目標と連続日数、端末のあいだの同期。", False, True),
@@ -71,7 +73,7 @@ pages = [
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
 NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
-NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
 
 # ---- SK's Brand（作り直し）----------------------------------------------------------------
 # このページたちは、新しい見た目（assets/brand/）で出す。ヘッダーはそのまま、フッターは作り直したものに入れ替える。
@@ -82,8 +84,8 @@ BRAND_PAGES = {
     "home.html", "about.html", "credits.html", "domain.html", "korea.html", "lab.html", "partner-sentaro.html", "plans-study.html", "plans-yfilter.html",
     "plus.html", "products.html", "product-toolbox.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
-    "404.html", "invites.html", "brands.html",
-    "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html",
+    "404.html", "invites.html", "brands.html", "group.html",
+    "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
 BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
@@ -92,6 +94,7 @@ BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
     "brands.html": '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Cormorant+Garamond:wght@500&family=Google+Sans+Flex:wght@500&display=swap"></script>\n  <link rel="stylesheet" href="/brand/brands.css">\n',  # ブランド一覧（ロゴの欄）
+    "group.html": '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Cormorant+Garamond:wght@500&family=Google+Sans+Flex:wght@500&display=swap"></script>\n  <link rel="stylesheet" href="/brand/brands.css">\n',  # ブランド一覧（ロゴの欄）
     "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
     "invites.html": '  <script type="module" src="/account/invites/invites.js"></script>\n',  # 招待の状況を調べる
     "404.html": '  <script src="/assets/nf-secret.js" defer></script>\n',  # 404 のひみつ（5 回タップ・キー・ターミナル）
@@ -112,7 +115,7 @@ BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
           <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
         <div class="cols">
-          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="/yeorm/products/">yeorm</a></li></ul></div>
           <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
           <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>
@@ -143,6 +146,10 @@ EXTRA = {
     "press-artichoke-development-group.html": (
         '  <link rel="stylesheet" href="/press/press.css">\n'
         '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap"></script>\n',
+        "press-page",
+    ),
+    "press-group-labels.html": (
+        '  <link rel="stylesheet" href="/press/press.css">\n',
         "press-page",
     ),
     "press-brand-renewal.html": (
