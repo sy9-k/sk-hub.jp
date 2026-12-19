@@ -1,0 +1,92 @@
+/* お知らせパネル（assets/brand/notice-panel.css の色だけ obang にしたもの。元が変わったら、同じ置き換えで作り直す） */
+/* SK — サイト内のお知らせパネル（ヘッダーの「お知らせ」と、スマホのベル） SK's Brand
+   白・1px Line・角 24・影なし。未読は Signal #b8402f の 8px 点。SK から＝Wash ピル、サポート＝outline、重要＝Navy 塗り
+   色は 8 色だけ（Ink #14110f / 白 / Wash #efe0cb / Signal #b8402f / Link #b8402f / Mute #6f675d / Line #d6ccb8） */
+
+/* ---- ヘッダー上段の「お知らせ」（ボタンにしたとき） ---- */
+.np-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #b8402f; flex: none; }
+.np-dot[hidden] { display: none !important; }
+@media (min-width: 681px) {
+  html:not(.hd-compact) .hd-v2 .hd-util .hd-news {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent;
+    line-height: 1.4; color: var(--hd-text, #14110f); font-family: inherit; font-size: 14px; font-weight: 400; cursor: pointer; white-space: nowrap;
+  }
+  html:not(.hd-compact) .hd-v2 .hd-util .hd-news:hover { background: color-mix(in srgb, var(--hd-text, #14110f) 8%, transparent); }
+  html:not(.hd-compact) .hd-v2 .hd-util .hd-news svg { width: 17px; height: 17px; flex: none; }
+  html:not(.hd-compact) .hd-v2 .hd-util .hd-news .msr { font-size: 17px; }
+  .hd-news .np-dot { margin-left: 1px; }
+}
+
+/* ---- スマホのヘッダーのベル（検索とアカウントの間） ---- */
+.site-header > button.hd-mbell { display: none; }
+@media (max-width: 680px) {
+  html:not(.hd-compact) .site-header.hd-v2 > button.hd-mbell {
+    display: inline-flex; align-items: center; justify-content: center; position: relative; flex: none;
+    width: 42px; height: 44px; padding: 0; margin: 0; border: 0; background: none; color: var(--hd-text, #14110f); cursor: pointer;
+  }
+  .hd-mbell svg { width: 23px; height: 23px; }
+  .hd-mbell .msr { font-size: 23px; }
+  .hd-mbell .np-dot { position: absolute; top: 8px; right: 8px; outline: 2px solid var(--hd-bg, #fff); }
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-msearch { margin-left: auto; }
+  html:not(.hd-compact) .site-header.hd-v2 > button.hd-mbell + a.hd-account { margin-left: 0; }
+}
+@media (max-width: 680px) {
+  html:not(.hd-compact) .site-header.hd-v2 > a.hd-msearch { margin-left: auto; }
+}
+
+/* ---- パネル本体 ---- */
+.np {
+  position: fixed; z-index: 3000; width: 456px; max-width: calc(100vw - 20px); background: #fff; border: 1px solid #d6ccb8; border-radius: 24px; overflow: hidden;
+  font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; font-weight: 300; color: #14110f; line-height: 1.8; text-align: left;
+  -webkit-font-smoothing: antialiased; box-sizing: border-box;
+}
+.np[hidden] { display: none !important; }
+.np *, .np *::before, .np *::after { box-sizing: border-box; }
+.np-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid #d6ccb8; }
+.np-head-l { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.np-h { margin: 0; font-family: inherit; font-size: 20px; font-weight: 500; line-height: 1.4; letter-spacing: -.01em; color: #14110f; }
+.np-count { font-size: 12px; color: #6f675d; white-space: nowrap; }
+.np-count:empty { display: none; }
+.np-all { font-size: 12.5px; color: #b8402f; text-decoration: none; white-space: nowrap; }
+.np-all:hover { text-decoration: underline; text-underline-offset: 2px; }
+.np-list { display: block; }
+.np-it { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: 12px; padding: 15px 22px; text-decoration: none; color: #14110f; }
+.np-it + .np-it { border-top: 1px solid #d6ccb8; }
+.np-it:hover { background: #efe0cb; }
+.np-bdot { width: 8px; height: 8px; border-radius: 50%; background: #b8402f; margin-top: 7px; }
+.np-it:not(.unread) .np-bdot { background: transparent; }
+.np-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: #6f675d; line-height: 1.4; }
+.np-meta time { font-size: 11.5px; color: #6f675d; }
+.np-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; line-height: 1; font-weight: 400; white-space: nowrap; letter-spacing: 0; }
+.np-tag.is-sk { background: #efe0cb; color: #14110f; font-weight: 500; }
+.np-tag.is-sup { border: 1px solid #d6ccb8; color: #6f675d; background: #fff; }
+.np-tag.is-imp { background: #14110f; color: #fff; font-weight: 500; }
+.np-title { margin: 6px 0 0; font-family: inherit; font-size: 14.5px; font-weight: 400; line-height: 1.6; color: #14110f; letter-spacing: 0; overflow-wrap: anywhere; }
+.np-it.unread .np-title { font-weight: 500; }
+.np-text { margin: 3px 0 0; font-size: 12.5px; font-weight: 300; color: #6f675d; line-height: 1.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.np-text:empty { display: none; }
+.np-foot { display: block; padding: 12px 22px 14px; border-top: 1px solid #d6ccb8; text-align: center; font-size: 12.5px; color: #b8402f; text-decoration: none; }
+.np-foot:hover { background: #efe0cb; }
+
+/* 読み込み中・空・エラー */
+.np-state { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px 24px 32px; text-align: center; }
+.np-state__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 22.4%; background: #efe0cb; color: #14110f; margin-bottom: 6px; }
+.np-state__icon svg { width: 26px; height: 26px; }
+.np-state__icon .msr { font-size: 26px; }
+.np-state__title { margin: 0; font-size: 14.5px; font-weight: 500; line-height: 1.6; color: #14110f; }
+.np-state__text { margin: 0; font-size: 12.5px; font-weight: 300; color: #6f675d; line-height: 1.8; max-width: 300px; }
+.np-state__link { display: inline-flex; align-items: center; height: 36px; margin-top: 8px; padding: 0 18px; border: 1px solid #14110f; border-radius: 999px; background: #fff; color: #14110f; font-size: 12.5px; text-decoration: none; }
+.np-state__link:hover { background: #14110f; color: #fff; }
+.np-state--loading { padding: 40px 24px 44px; }
+.np-spin { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #d6ccb8; border-top-color: #14110f; animation: np-spin .8s linear infinite; }
+@keyframes np-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .np-spin { animation-duration: 2s; } }
+
+/* スマホ: ヘッダーの下から画面の下まで（ほぼ全画面のシート） */
+@media (max-width: 680px) {
+  .np.is-m { left: 10px; right: 10px; width: auto; bottom: 10px; max-width: none; overflow: auto; display: flex; flex-direction: column; }
+  .np.is-m .np-head { padding: 16px 18px 12px; }
+  .np.is-m .np-it { padding: 14px 18px; }
+  .np.is-m .np-foot { margin-top: auto; }
+  .np.is-m .np-state { flex: 1; justify-content: center; padding-bottom: 48px; }
+}

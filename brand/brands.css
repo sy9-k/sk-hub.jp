@@ -8,3 +8,5 @@
 .bp-link .mk.ye{background:#faf6ee url(/yeorm/img/yeorm-bg.webp) 100% 50%/cover no-repeat;box-shadow:inset 0 0 0 1px #d9cfba;color:#241a14}.bp-link .mk.ye em{font:600 clamp(26px,3.2vw,42px)/1.1 "Fraunces",Georgia,serif;letter-spacing:-.01em}
 .bp-link .tx{display:grid;gap:8px}.bp-link .tx b{font-size:clamp(22px,2.4vw,30px);font-weight:300}.bp-link .tx span{font-size:14px;line-height:1.9;color:var(--mute)}
 @media(max-width:680px){.bp-links.has-mark .bp-link{grid-template-columns:1fr 24px}.bp-link .mk{grid-column:1/3}.bp-link .tx{grid-column:1}.bp-link i{grid-column:2;grid-row:2}}
+.bp-link .mk.ob{background:#f5efe3 url(/obang/img/obang-bg.webp) center/100% 100% no-repeat;box-shadow:inset 0 0 0 1px #d6ccb8;color:#14110f}
+.bp-link .mk.ob em{font:500 clamp(20px,2.6vw,34px)/1.1 "Cormorant Garamond",Georgia,serif;letter-spacing:.34em;text-transform:uppercase;padding-left:.34em}

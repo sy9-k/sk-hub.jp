@@ -24,13 +24,6 @@
         ],
         cards: [{ label: "知らせを受け取る", href: Y + "#join", icon: "bell" }]
       },
-      make: {
-        title: "つくること",
-        groups: [
-          { title: "つくること", href: Y + "#make", items: [["いまの状況", Y + "#make"], ["候補", Y + "#make"]] }
-        ],
-        cards: [{ label: "知らせを受け取る", href: Y + "#join", icon: "bell" }]
-      },
       news: {
         title: "お知らせ",
         groups: [
@@ -50,7 +43,6 @@
     // スマホのメニュー（左の列の大項目とその中身）。アイコンは site.js の M_ICON のキー
     mobile: [
       { id: "about", label: "考え方", icon: "about", groups: [{ title: "yeorm", items: [{ label: "考え方", href: Y + "#idea" }, { label: "yeorm とは", href: Y + "#about" }] }] },
-      { id: "apps", label: "つくること", icon: "apps", groups: [{ title: "いまの状況", items: [{ label: "つくること", href: Y + "#make" }] }] },
       { id: "news", label: "お知らせ", icon: "news", groups: [{ title: "お知らせ", items: [{ label: "最近のこと", href: Y + "#news" }, { label: "知らせを受け取る", href: Y + "#join" }] }] },
       { id: "brand", label: "ブランド", icon: "about", groups: [{ title: "yeorm のブランド", items: [{ label: "ブランドのきまり", href: Y + "brand/" }, { label: "An SK Hub brand（SK Hub のホーム）", href: MAIN + "/" }] }] },
       { id: "contact", label: "お問い合わせ", icon: "contact", groups: [{ title: "お問い合わせ", items: [{ label: "お問い合わせフォーム", href: "https://support.sk-hub.jp/contact/" }] }] },
