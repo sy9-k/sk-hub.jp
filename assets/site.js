@@ -108,24 +108,24 @@
 
   // ---------- ヘッダーメニュー（search3958 の headerv2 と同じ動き） ----------
   // PC: 項目にマウスを乗せると白いパネルが下に開く。スマホ: 2 本線ボタン → 一覧 → 項目を選ぶとロゴが「戻る」になる。
+  // 大きなメニュー（PC）: 見出し（押すと、その一覧へ）と、その下の項目が、4 列で並ぶ。右には、小さなカード（cards）。スマホでは、縦に並べる
+  //   groups: [{ title, href（あると、見出しが「見出し >」のリンクになる）, items: [[名前, 行き先], …] }]
+  //   cards: [{ label, href, icon（pulse・book・bell・mail・spark・shield・download・user） }]
   const MENUS = {
-    // groups があると、見出しつきの列に分けて出す（スマホでは縦に並ぶ）
     products: {
       title: t("プロダクト"),
-      feature: { href: lp("/waiting/?product=yfilter"), lines: [t("Y-FILTER. 早期アクセス"), t("受付中")], cta: t("登録する") },
       groups: [
         {
-          title: t("プロダクト"),
+          title: t("プロダクト"), href: lp("/products/"),
           items: [
             [t("すべてのプロダクト"), lp("/products/")],
             [t("SK+（有料プラン）"), lp("/plus/")],
             ["SK Hub Systems", lp("/sk-hub-systems/")],
-            ["SK's Brand", lp("/brand/")],
             [t("早期アクセス（招待制）"), lp("/waiting/")]
           ]
         },
         {
-          title: t("SK のプロダクト"),
+          title: t("SK のプロダクト"), href: lp("/products/"),
           items: [
             ["Y-FILTER.", lp("/products/y-filter/")],
             ["MALU", lp("/products/malu/")],
@@ -135,39 +135,77 @@
             ["SK's Toolbox", lp("/toolbox/")],
             ["SK's Lab", lp("/lab/")]
           ]
+        },
+        {
+          title: t("つかい方"), href: "https://support.sk-hub.jp/",
+          items: [
+            [t("サポート記事"), lp("https://support.sk-hub.jp/")],
+            [t("システム稼働状況"), "https://status.sk-hub.jp/"]
+          ]
         }
+      ],
+      cards: [
+        { label: t("Y-FILTER. 早期アクセス"), href: lp("/waiting/?product=yfilter"), icon: "shield" },
+        { label: t("SK+ のご案内"), href: lp("/plus/"), icon: "spark" }
       ]
     },
     support: {
       title: t("サポートと情報"),
-      feature: { href: "https://support.sk-hub.jp/", lines: [t("使い方で迷ったら、"), t("まずサポート記事へ")], cta: t("記事を探す") },
       groups: [
         {
-          title: t("困ったとき"),
+          title: t("サポート記事"), href: lp("https://support.sk-hub.jp/"),
           items: [
-            [t("サポート記事"), lp("https://support.sk-hub.jp/")],
-            [t("お知らせ"), lp("https://support.sk-hub.jp/?type=news")],
-            [t("お問い合わせ"), lp("https://support.sk-hub.jp/contact/")],
-            [t("システム稼働状況"), "https://status.sk-hub.jp/"]
+            [t("すべての記事"), lp("https://support.sk-hub.jp/")],
+            [t("アカウント"), lp("https://support.sk-hub.jp/#account")],
+            [t("このサイト"), lp("https://support.sk-hub.jp/#site")],
+            [t("情報と規約"), lp("https://support.sk-hub.jp/#privacy")]
           ]
         },
         {
-          title: t("情報"),
+          title: t("プロダクトごと"), href: lp("https://support.sk-hub.jp/"),
           items: [
+            ["Y-FILTER.", lp("https://support.sk-hub.jp/#y-filter")],
+            ["MALU", lp("https://support.sk-hub.jp/#malu")],
+            ["Nagi", lp("https://support.sk-hub.jp/#nagi")],
+            ["SK Hub Systems", lp("https://support.sk-hub.jp/#hub")],
+            ["SK's Toolbox", lp("https://support.sk-hub.jp/#toolbox")],
+            ["SK Hub Office", lp("https://support.sk-hub.jp/#office")],
+            ["SK's Lab", lp("https://support.sk-hub.jp/#lab")]
+          ]
+        },
+        {
+          title: t("お知らせ"), href: lp("https://support.sk-hub.jp/?type=news"),
+          items: [
+            [t("すべてのお知らせ"), lp("https://support.sk-hub.jp/?type=news")],
             [t("アップデート"), lp("/updates/")],
-            [t("利用規約とプライバシーポリシー"), lp("/policies/")],
             ["Newsroom", lp("/newsroom/")]
           ]
+        },
+        {
+          title: t("お問い合わせ"), href: lp("https://support.sk-hub.jp/contact/"),
+          items: [
+            [t("お問い合わせフォーム"), lp("https://support.sk-hub.jp/contact/")],
+            [t("データの削除（アカウント）"), lp("/account/#privacy")]
+          ]
+        },
+        {
+          title: t("規約と方針"), href: lp("/policies/"),
+          items: [
+            [t("利用規約とプライバシーポリシー"), lp("/policies/")]
+          ]
         }
+      ],
+      cards: [
+        { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" },
+        { label: t("お知らせを見る"), href: lp("https://support.sk-hub.jp/?type=news"), icon: "bell" }
       ]
     },
     // SK と SK+ をひとつの項目にまとめる（SK+ は、ヘッダーの独立した項目をやめた）
     sk: {
       title: "SK",
-      feature: { href: lp("/plus/"), lines: [t("毎日をもっと便利に。"), t("SK+ のご案内")], cta: t("くわしく見る") },
       groups: [
         {
-          title: "SK",
+          title: "SK", href: lp("/about/"),
           items: [
             [t("私について"), lp("/about/")],
             ["Newsroom", lp("/newsroom/")],
@@ -177,12 +215,15 @@
           ]
         },
         {
-          title: "SK+",
+          title: "SK+", href: lp("/plus/"),
           items: [
             [t("SK+（有料プラン）"), lp("/plus/")],
             [t("プラン（SK+）"), lp("/account/#plan")]
           ]
         }
+      ],
+      cards: [
+        { label: t("SK+ のご案内"), href: lp("/plus/"), icon: "spark" }
       ]
     },
     account: accountMenu()
@@ -204,6 +245,101 @@
     MENUS.account = accountMenu();
     applyCustomMenus();
   });
+  // ---------- 検索（全画面のパネル）: 「検索」を押すと開く。最近の検索（この端末だけ）と、トップキーワード ----------
+  //   行き先は SK Hub Support の検索（?q=）
+  (function searchPanel() {
+    const SUPPORT_URL = "https://support.sk-hub.jp/";
+    const RECENT_KEY = "sk_recent_search";
+    const KEYWORDS = ["ログイン", "パスワード", "招待", "SK+", "データの削除", "Y-FILTER."];
+    const triggers = Array.from(document.querySelectorAll(".site-header .hd-util a:first-child, .site-header .hd-msearch"));
+    if (!triggers.length) return;
+    const readRecent = () => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string").slice(0, 5) : []; } catch (e) { return []; } };
+    const writeRecent = list => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5))); } catch (e) { /* 保存できないときは、残さない */ } };
+    const go = q => { const url = new URL(SUPPORT_URL); url.searchParams.set("q", q); location.href = url.href; };
+    let panel = null, lastFocus = null;
+
+    function build() {
+      panel = document.createElement("div");
+      panel.className = "hd-search";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-label", t("検索"));
+      panel.hidden = true;
+      panel.innerHTML =
+        '<div class="hd-search-bar"><a class="hd-search-logo" href="/" aria-label="' + t("ホーム") + '"><img src="/assets/logo.svg" alt="" width="36" height="36"><span>SK Hub</span></a>' +
+        '<button class="hd-search-close" type="button" aria-label="' + t("閉じる") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+        '<div class="hd-search-body"><h2>' + t("検索") + '</h2>' +
+        '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t("記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button></form>' +
+        '<div class="hd-search-cols"><section><h3>' + t("最近の検索") + '</h3><div class="hd-search-recent"></div></section>' +
+        '<section><h3>' + t("トップキーワード") + '</h3><div class="hd-search-chips"></div></section></div></div>';
+      document.body.appendChild(panel);
+      const input = panel.querySelector("input");
+      panel.querySelector(".hd-search-close").addEventListener("click", close);
+      panel.querySelector("form").addEventListener("submit", e => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) { input.focus(); return; }
+        writeRecent([q, ...readRecent().filter(x => x !== q)]);
+        go(q);
+      });
+      const chips = panel.querySelector(".hd-search-chips");
+      KEYWORDS.forEach(k => {
+        const a = document.createElement("a");
+        a.className = "hd-search-chip";
+        a.textContent = k;
+        a.href = SUPPORT_URL + "?q=" + encodeURIComponent(k);
+        a.addEventListener("click", () => writeRecent([k, ...readRecent().filter(x => x !== k)]));
+        chips.appendChild(a);
+      });
+      panel.addEventListener("keydown", e => {
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+        if (e.key === "Tab") { // パネルの中で、フォーカスを回す
+          const f = Array.from(panel.querySelectorAll("a[href], button, input")).filter(x => !x.hidden && x.offsetParent !== null);
+          if (!f.length) return;
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      });
+    }
+    function renderRecent() {
+      const box = panel.querySelector(".hd-search-recent");
+      const list = readRecent();
+      box.replaceChildren();
+      if (!list.length) { const p = document.createElement("p"); p.className = "hd-search-none"; p.textContent = t("最近の検索はありません。"); box.appendChild(p); return; }
+      list.forEach(q => {
+        const a = document.createElement("a");
+        a.className = "hd-search-rec";
+        a.href = SUPPORT_URL + "?q=" + encodeURIComponent(q);
+        a.textContent = q;
+        box.appendChild(a);
+      });
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "hd-search-clear";
+      clear.textContent = t("履歴を消す");
+      clear.addEventListener("click", () => { writeRecent([]); renderRecent(); });
+      box.appendChild(clear);
+    }
+    function open(e) {
+      if (e) e.preventDefault();
+      if (!panel) build();
+      lastFocus = document.activeElement;
+      renderRecent();
+      panel.hidden = false;
+      document.documentElement.classList.add("hd-search-open");
+      requestAnimationFrame(() => { panel.classList.add("is-open"); panel.querySelector("input").focus(); });
+    }
+    function close() {
+      if (!panel || panel.hidden) return;
+      panel.classList.remove("is-open");
+      document.documentElement.classList.remove("hd-search-open");
+      setTimeout(() => { panel.hidden = true; }, 200);
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    triggers.forEach(a => a.addEventListener("click", open));
+  })();
+
   const MOBILE_BREAKPOINT = 680;
 
   const header = document.querySelector(".site-header");
@@ -251,11 +387,28 @@
       return list;
     }
 
-    const menuTitle = text => {
-      const title = document.createElement("div");
+    const menuTitle = (text, href) => {
+      const title = document.createElement(href ? "a" : "div");
       title.className = "hd-menu-title";
       title.textContent = text;
+      if (href) {
+        title.href = link(href);
+        title.classList.add("is-link");
+        if (/^https?:/.test(title.href) && new URL(title.href).origin !== location.origin) { title.target = "_blank"; title.rel = "noopener"; }
+        title.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>');
+      }
       return title;
+    };
+    // 右側のカードの絵（線だけ）
+    const CARD_ICONS = {
+      pulse: "M3 12h4l3-8 4 16 3-8h4",
+      book: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 19v2H6",
+      bell: "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4",
+      mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+      spark: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z",
+      shield: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z",
+      download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+      user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4.5-6 8-6s7 2 8 6"
     };
     // 地域版（kr.sk-hub.jp など）で出さないもの。Worker が window.SK_BLOCKED（出さないページの正規表現の文字列）を入れる（_workers/kr/）
     const REGION_BLOCKED = (window.SK_BLOCKED || []).map(src => new RegExp(src));
@@ -272,26 +425,30 @@
       const data = MENUS[type];
       if (data.groups) {
         const groups = document.createElement("div");
-        groups.className = "hd-menu-groups";
+        groups.className = "hd-menu-groups hd-menu-mega" + (data.cards ? " has-cards" : "");
         let count = 0;
         data.groups.forEach(group => {
           const col = document.createElement("div");
           col.className = "hd-menu-group";
-          col.append(menuTitle(group.title), makeList(toEntries(group.items), count));
+          col.append(menuTitle(group.title, group.href), makeList(toEntries(group.items), count));
           count += group.items.length;
           groups.appendChild(col);
         });
-        // 右側の紹介カード（PC のみ。スマホでは CSS で隠す）
-        if (data.feature) {
-          const card = document.createElement("a");
-          card.className = "hd-menu-feat";
-          card.href = data.feature.href;
-          const b = document.createElement("b");
-          data.feature.lines.forEach((line, i) => { if (i) b.appendChild(document.createElement("br")); b.append(line); });
-          const cta = document.createElement("span");
-          cta.textContent = data.feature.cta + " →";
-          card.append(b, cta);
-          groups.appendChild(card);
+        // 右側の小さなカード（PC のみ。スマホでは、一覧のあとに並ぶ）
+        const cards = (data.cards || []).filter(inRegion);
+        if (cards.length) {
+          const box = document.createElement("div");
+          box.className = "hd-menu-cards";
+          cards.forEach(c => {
+            const a = document.createElement("a");
+            a.className = "hd-menu-card";
+            a.href = link(c.href);
+            if (/^https?:/.test(a.href) && new URL(a.href).origin !== location.origin) { a.target = "_blank"; a.rel = "noopener"; }
+            a.innerHTML = '<svg class="hd-menu-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (CARD_ICONS[c.icon] || CARD_ICONS.book) + '"/></svg><span></span><svg class="hd-menu-card-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+            a.querySelector("span").textContent = c.label;
+            box.appendChild(a);
+          });
+          groups.appendChild(box);
         }
         content.replaceChildren(groups);
         return;
