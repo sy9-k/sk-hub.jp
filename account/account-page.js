@@ -116,8 +116,8 @@ function cancelRp() {
 const I18N = window.SKI18N;
 const t = I18N.t;
 
-// 来たサイトの帯: 「Search3958 からアクセスしています」。色は、そのサイトの色（Search3958 は #185af2）
-const FROM_SITES = { "https://search3958.github.io": { name: "Search3958", color: "#185af2" } };
+// 来たサイトの帯: 「Search3958 からアクセスしています」。色は、そのサイトの色（Search3958 は緑 #2f9e63）
+const FROM_SITES = { "https://search3958.github.io": { name: "Search3958", color: "#2f9e63" } };
 {
   const site = FROM_SITES[fromSiteOrigin()];
   if (site) {
