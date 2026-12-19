@@ -123,6 +123,9 @@
     ".skm small{display:block;font-size:12.5px;color:#52618f}" +
     ".skm button{flex:none;width:32px;height:32px;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:none;color:#051766;font:300 20px/1 " + FONT + ";cursor:pointer}" +
     ".skm button:hover{background:rgba(5,23,102,.08)}.skm button:focus-visible,.skm-closed a:focus-visible,.skm-closed button:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}" +
+    // 共通ヘッダーのページでは、閉じるを他のパネルと同じ統一仕様に（モバイルだけ。44×44・円・Navy・hover で Wash・Material Symbols の close）
+    ".skm button .msr{display:none}" +
+    "@media (max-width:680px){.skm button.sk-close{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-6px -4px -6px 0;padding:0;border:0;border-radius:50%;background:transparent;color:#051766;cursor:pointer;-webkit-appearance:none;appearance:none;transition:background-color .15s ease}.skm button.sk-close .skm-x-mark{display:none}.skm button.sk-close .msr{display:inline-block}.skm button.sk-close:hover,.skm button.sk-close:active{background:#e1eff9}}" +
     // 閉じた画面（空の背景に、白いカード）
     ".skm-closed{position:fixed;z-index:2147483000;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#e1eff9 url(\"" + ORIGIN + "/assets/brand/img/bg-sky.webp\") center / cover no-repeat;color:#051766;color-scheme:light;font:300 15px/1.8 " + FONT + ";text-align:center;-webkit-font-smoothing:antialiased}" +
     ".skm-closed__card{width:100%;max-width:480px;padding:40px 32px 32px;border:1px solid #d5deee;border-radius:28px;background:#fff;animation:skm-rise .5s cubic-bezier(.2,0,0,1) both}" +
@@ -178,7 +181,12 @@
     box.appendChild(svgIcon(level));
     box.appendChild(p);
     if (closable) {
-      var close = el("button", null, "×");
+      // 共通ヘッダー（#hd-menu）があるページだけ、閉じるボタンを統一仕様（Material Symbols の close）にする。
+      // ヘッダーを持たないアプリのページ（header.css を読まない）は、これまでどおり「×」の文字
+      var siteChrome = !!document.getElementById("hd-menu");
+      var close = el("button", siteChrome ? "sk-close" : null);
+      if (siteChrome) close.innerHTML = '<span class="skm-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span>';
+      else close.textContent = "×";
       close.type = "button";
       close.setAttribute("aria-label", t("閉じる"));
       close.addEventListener("click", function () {

@@ -19,10 +19,10 @@
   var ch = '<svg class="am-ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
   var row = function (i, label, href, v) { return '<a class="am-row" href="' + esc(lp(href)) + '">' + ic(i) + "<span>" + esc(label) + "</span>" + (v != null ? "<b>" + v + "</b>" : "") + ch + "</a>"; };
   var line = '<div class="am-line"></div>';
-  var X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-  var HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>';
-  // スマホの上の帯（ホーム・閉じる）
-  var mbar = '<div class="am-mbar"><a class="am-home" href="' + esc(lp("/")) + '" aria-label="' + esc(t("ホーム")) + '">' + HOME + '</a><button type="button" class="am-x" data-am-x aria-label="' + esc(t("閉じる")) + '">' + X + "</button></div>";
+  var X = '<span class="msr" aria-hidden="true">close</span>';
+  var HOME = '<span class="msr" aria-hidden="true">home</span>';
+  // スマホの上の帯（ホーム・閉じる。見た目は他のパネルと同じ統一仕様。assets/header.css の .sk-close / .sk-home と assets/brand/brand.css）
+  var mbar = '<div class="am-mbar"><a class="am-home sk-home" href="' + esc(lp("/")) + '" aria-label="' + esc(t("ホーム")) + '">' + HOME + '</a><button type="button" class="am-x sk-close" data-am-x aria-label="' + esc(t("閉じる")) + '">' + X + "</button></div>";
   // アカウントのカード（名前・アイコン。空の画像の背景）
   function card(h, name) {
     var logo = (document.querySelector(".hd-logo-image img") || {}).src || "";
