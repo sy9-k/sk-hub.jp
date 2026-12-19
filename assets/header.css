@@ -445,3 +445,13 @@ html.hd-search-open, html.hd-search-open body { overflow: hidden; }
   .sk-close:hover, .sk-close:active, .sk-home:hover, .sk-home:active { background: #e1eff9; }
   .sk-close:focus-visible, .sk-home:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
 }
+
+/* サイト内の検索の結果 */
+.hd-search-results { margin: 8px 0 28px; }
+.hd-search-results h3 { margin: 0 0 12px; }
+.hd-search-hit { display: block; padding: 12px 0; border-bottom: 1px solid rgba(0,0,0,.1); color: var(--hd-text, #000); text-decoration: none; }
+.hd-search-hit b { display: block; font-size: 16px; font-weight: 500; }
+.hd-search-hit span { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 300; opacity: .7; line-height: 1.6; }
+.hd-search-hit:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.hd-search-results .hd-search-rec { display: block; margin-top: 12px; }
+.hd-search-cols[hidden], .hd-search-results[hidden] { display: none; }

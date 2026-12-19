@@ -12,8 +12,8 @@
       recentKey: "yeorm_recent_search",
       logoText: "yeorm",
       logoHref: Y,
-      placeholder: "探したいことば（例: アカウント、お問い合わせ）",
-      keywords: ["アカウント", "ログイン", "お問い合わせ", "招待", "利用規約"]
+      placeholder: "探したいことば（例: プロダクト、QR Drop）",
+      keywords: ["プロダクト", "QR Drop", "Lyrics Flow", "スマートダッシュボード", "ブランド", "アカウント"]
     },
     menus: {
       products: {

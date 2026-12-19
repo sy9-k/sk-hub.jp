@@ -147,11 +147,11 @@
           ]
         },
         {
-          title: "yeorm's Products", href: lp("/yeorm/products/"),
+          title: "yeorm's Products", href: lp("https://yeorm.sk-hub.jp/products/"),
           items: [
-            ["QR Drop", lp("/yeorm/products/#qr-prj")],
-            [t("スマートダッシュボード"), lp("/yeorm/products/#smart-dash")],
-            ["Lyrics Flow", lp("/yeorm/products/#lyrics")]
+            ["QR Drop", lp("https://yeorm.sk-hub.jp/products/#qr-prj")],
+            [t("スマートダッシュボード"), lp("https://yeorm.sk-hub.jp/products/#smart-dash")],
+            ["Lyrics Flow", lp("https://yeorm.sk-hub.jp/products/#lyrics")]
           ]
         },
         {
@@ -315,9 +315,9 @@
         {
           title: "yeorm's Products",
           items: [
-            { label: "QR Drop", href: "/yeorm/products/#qr-prj" },
-            { label: t("スマートダッシュボード"), href: "/yeorm/products/#smart-dash" },
-            { label: "Lyrics Flow", href: "/yeorm/products/#lyrics" },
+            { label: "QR Drop", href: "https://yeorm.sk-hub.jp/products/#qr-prj" },
+            { label: t("スマートダッシュボード"), href: "https://yeorm.sk-hub.jp/products/#smart-dash" },
+            { label: "Lyrics Flow", href: "https://yeorm.sk-hub.jp/products/#lyrics" },
             { label: "Group", href: "/group/" }
           ]
         },
@@ -372,7 +372,7 @@
           items: [
             { label: "Newsroom", href: "/newsroom/" },
             { label: t("共同開発組織「Artichoke Development Group」を設立"), href: "/press/artichoke-development-group/" },
-            { label: t("yeorm と OBANG を、SK Hub Groupの「傘下レーベル」に迎えます"), href: "/press/group-labels/" },
+            { label: t("yeorm と OBANG を、SK Hub Group の「傘下レーベル」に迎えます"), href: "/press/group-labels/" },
             { label: t("SK Hub のデザインを、新しいブランドに刷新します"), href: "/press/brand-renewal/" },
             { label: t("0F8 アカウントを「SK Hub ID」として統合"), href: "/press/0f8-sk-hub-id/" }
           ]
@@ -532,6 +532,44 @@
     const writeRecent = list => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5))); } catch (e) { /* 保存できないときは、残さない */ } };
     const go = q => { const url = new URL(SUPPORT_URL); url.searchParams.set("q", q); location.href = url.href; };
     let panel = null, lastFocus = null;
+    // サイト内の検索（SK Hub・yeorm・OBANG のページ）。索引は /assets/search-index.json。なければ、サポートの検索へ
+    const MAIN_ORIGIN = location.hostname.endsWith("sk-hub.jp") && location.hostname !== "sk-hub.jp" ? "https://sk-hub.jp" : "";
+    let indexP = null;
+    const loadIndex = () => indexP || (indexP = fetch("/assets/search-index.json").then(r => r.ok ? r.json() : []).catch(() => []));
+    const norm = x => String(x || "").toLowerCase().replace(/[\s　]+/g, "");
+    const find = (list, q) => {
+      const words = q.toLowerCase().split(/[\s　]+/).filter(Boolean);
+      return list.map(e => {
+        const title = norm(e.t), all = norm(e.t + e.d);
+        let sc = 0;
+        for (const w of words) { const n = norm(w); if (!all.includes(n)) return null; sc += title.includes(n) ? 3 : 1; }
+        return { e, sc };
+      }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 8).map(x => x.e);
+    };
+    const showResults = async q => {
+      const box = panel.querySelector(".hd-search-results");
+      const list = find(await loadIndex(), q);
+      box.replaceChildren();
+      const h = document.createElement("h3"); h.textContent = t("検索結果"); box.appendChild(h);
+      if (!list.length) { const p = document.createElement("p"); p.className = "hd-search-none"; p.textContent = t("このサイトには、見つかりませんでした。"); box.appendChild(p); }
+      list.forEach(e => {
+        const a = document.createElement("a");
+        a.className = "hd-search-hit";
+        a.href = /^https?:/.test(e.u) ? e.u : MAIN_ORIGIN + e.u;
+        const b = document.createElement("b"); b.textContent = e.t;
+        const s = document.createElement("span"); s.textContent = e.d;
+        a.append(b, s);
+        box.appendChild(a);
+      });
+      const sup = document.createElement("a");
+      sup.className = "hd-search-rec";
+      const u = new URL(SUPPORT_URL); u.searchParams.set("q", q);
+      sup.href = u.href;
+      sup.textContent = t("サポート記事で「") + q + t("」を探す");
+      box.appendChild(sup);
+      box.hidden = false;
+      panel.querySelector(".hd-search-cols").hidden = true;
+    };
 
     function build() {
       panel = document.createElement("div");
@@ -545,7 +583,7 @@
         '<button class="hd-search-close sk-close" type="button" aria-label="' + t("閉じる") + '"><span class="msr" aria-hidden="true">close</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
         '<div class="hd-search-body"><h2>' + t("検索") + '</h2>' +
         '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t(SC.placeholder || "記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><span class="msr" aria-hidden="true">search</span></button></form>' +
-        '<div class="hd-search-cols"><section><h3>' + t("最近の検索") + '</h3><div class="hd-search-recent"></div></section>' +
+        '<div class="hd-search-results" hidden></div><div class="hd-search-cols"><section><h3>' + t("最近の検索") + '</h3><div class="hd-search-recent"></div></section>' +
         '<section><h3>' + t("トップキーワード") + '</h3><div class="hd-search-chips"></div></section></div></div>';
       document.body.appendChild(panel);
       const input = panel.querySelector("input");
@@ -555,7 +593,7 @@
         const q = input.value.trim();
         if (!q) { input.focus(); return; }
         writeRecent([q, ...readRecent().filter(x => x !== q)]);
-        go(q);
+        showResults(q);
       });
       const chips = panel.querySelector(".hd-search-chips");
       KEYWORDS.forEach(k => {
@@ -563,7 +601,7 @@
         a.className = "hd-search-chip";
         a.textContent = k;
         a.href = SUPPORT_URL + "?q=" + encodeURIComponent(k);
-        a.addEventListener("click", () => writeRecent([k, ...readRecent().filter(x => x !== k)]));
+        a.addEventListener("click", e => { e.preventDefault(); input.value = k; writeRecent([k, ...readRecent().filter(x => x !== k)]); showResults(k); });
         chips.appendChild(a);
       });
       panel.addEventListener("keydown", e => {
@@ -587,6 +625,7 @@
         a.className = "hd-search-rec";
         a.href = SUPPORT_URL + "?q=" + encodeURIComponent(q);
         a.textContent = q;
+        a.addEventListener("click", e => { e.preventDefault(); panel.querySelector("input").value = q; showResults(q); });
         box.appendChild(a);
       });
       const clear = document.createElement("button");
@@ -601,6 +640,8 @@
       if (!panel) build();
       lastFocus = document.activeElement;
       renderRecent();
+      panel.querySelector(".hd-search-results").hidden = true;
+      panel.querySelector(".hd-search-cols").hidden = false;
       panel.hidden = false;
       document.documentElement.classList.add("hd-search-open");
       requestAnimationFrame(() => { panel.classList.add("is-open"); panel.querySelector("input").focus(); });

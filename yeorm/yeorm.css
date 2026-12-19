@@ -11,7 +11,7 @@ body{margin:0;font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Not
 .y-w{max-width:1120px;margin:0 auto;padding:0 40px}
 /* ヘッダー（ロゴは文字） */
 .hd-logo-image{display:none!important}
-.hd-logo-text{font-size:0!important;display:inline-flex;align-items:center}
+.hd-logo-text{font-size:0!important;display:inline-flex!important;align-items:center}
 .hd-logo-text::after{order:1;content:"yeorm";font:600 24px/1 "Fraunces",Georgia,serif;letter-spacing:-.01em;color:var(--y-ink)}
 .hd-logo-text::before{order:2;content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--y-or);margin:.5rem 0 0 3px}
 .site-header .hd-item.hd-account{border-color:var(--y-ink)!important;color:var(--y-ink)!important}
