@@ -799,6 +799,18 @@
                         font-size:18px;line-height:1;cursor:pointer;transition:filter .15s;
                     }
                     .RedCheckOSS-set__x:hover{filter:brightness(.94)}
+                    .RedCheckOSS-set__x .msr{display:none}
+                    @media(max-width:680px){
+                        .RedCheckOSS-set__head{padding-right:6px}
+                        .RedCheckOSS-set__x.sk-close{
+                            display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;
+                            background:transparent;color:#051766;font-size:24px;line-height:1;cursor:pointer;
+                            -webkit-appearance:none;appearance:none;transition:background-color .15s ease;
+                        }
+                        .RedCheckOSS-set__x.sk-close .rcset-x-mark{display:none}
+                        .RedCheckOSS-set__x.sk-close .msr{display:inline-block}
+                        .RedCheckOSS-set__x.sk-close:hover,.RedCheckOSS-set__x.sk-close:active{background:#e1eff9;filter:none}
+                    }
                     .RedCheckOSS-set__lead{margin:0;padding:0 18px 12px;color:var(--sub);font-size:12.5px}
                     .RedCheckOSS-set__group{margin:0 10px;border-radius:18px;background:var(--soft);overflow:hidden}
                     .RedCheckOSS-set__row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px}
@@ -857,7 +869,10 @@
             const onKey = (e) => { if (e.key === "Escape") close(); };
 
             const head = el("div", "__head");
-            const x = el("button", "__x", "×");
+            // 共通ヘッダー（#hd-menu）があるページだけ、閉じるを他のパネルと同じ統一仕様（Material Symbols の close。モバイル）に
+            const siteChrome = !!document.getElementById("hd-menu");
+            const x = el("button", siteChrome ? "__x sk-close" : "__x", siteChrome ? undefined : "×");
+            if (siteChrome) x.innerHTML = '<span class="rcset-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span>';
             x.type = "button";
             x.setAttribute("aria-label", tw("閉じる"));
             x.addEventListener("click", close);

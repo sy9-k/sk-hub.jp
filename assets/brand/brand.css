@@ -834,9 +834,11 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
   .am-panel{position:absolute;inset:0;height:100vh!important;height:100dvh!important;padding-top:0;overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(-48px);transition:opacity .28s ease,transform .4s cubic-bezier(.22,1,.36,1)}
   .am-root.on .am-panel{opacity:1;transform:none;transition:opacity .3s ease,transform .55s cubic-bezier(.16,1,.3,1)}
   .am-inner{width:100%;padding:0 0 40px}
-  .am-mbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 10px 0 4px;background:#f3f7fb}
-  .am-home,.am-x{display:grid;place-items:center;width:44px;height:44px;color:#051766;background:none;border:0;padding:0;cursor:pointer}
-  .am-home .msr,.am-x .msr{font-size:24px}
+  .am-mbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 12px 0 4px;background:#f3f7fb}
+  .am-home,.am-x{display:grid;place-items:center;width:44px;height:44px;color:#051766;background:transparent;border:0;border-radius:50%;padding:0;cursor:pointer;text-decoration:none;font-weight:400;-webkit-appearance:none;appearance:none;transition:background-color .15s ease}
+  .am-home:hover,.am-x:hover,.am-home:active,.am-x:active{background:#e1eff9}
+  .am-home:focus-visible,.am-x:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}
+  .am-home .msr,.am-x .msr{display:inline-block;font-size:24px;line-height:1}
   .am-head{flex-wrap:wrap;gap:12px 14px;margin:0;padding:6px 20px 28px;border:0;background:#f3f7fb}
   .am-head > .am-av{display:none}
   .am-who{flex:1 1 100%;min-width:0}

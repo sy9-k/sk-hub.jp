@@ -526,7 +526,7 @@
       panel.hidden = true;
       panel.innerHTML =
         '<div class="hd-search-bar"><a class="hd-search-logo" href="/" aria-label="' + t("ホーム") + '"><img src="/assets/logo.svg" alt="" width="36" height="36"><span>SK Hub</span></a>' +
-        '<button class="hd-search-close" type="button" aria-label="' + t("閉じる") + '"><span class="msr" aria-hidden="true">close</span></button></div>' +
+        '<button class="hd-search-close sk-close" type="button" aria-label="' + t("閉じる") + '"><span class="msr" aria-hidden="true">close</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
         '<div class="hd-search-body"><h2>' + t("検索") + '</h2>' +
         '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t("記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><span class="msr" aria-hidden="true">search</span></button></form>' +
         '<div class="hd-search-cols"><section><h3>' + t("最近の検索") + '</h3><div class="hd-search-recent"></div></section>' +
@@ -637,7 +637,7 @@
     const mhead = document.createElement("div");
     mhead.className = "hd-menu-mhead";
     const mhome = document.createElement("a");
-    mhome.className = "hd-mhome";
+    mhome.className = "hd-mhome sk-home";
     mhome.href = (logo && logo.getAttribute("href")) || "/";
     mhome.setAttribute("aria-label", t("ホーム"));
     mhome.innerHTML = '<span class="msr" aria-hidden="true">home</span>';
@@ -663,9 +663,9 @@
     mtools.appendChild(mlang);
     const mclose = document.createElement("button");
     mclose.type = "button";
-    mclose.className = "hd-mclose";
+    mclose.className = "hd-mclose sk-close";
     mclose.setAttribute("aria-label", t("閉じる"));
-    mclose.innerHTML = '<span></span><span></span>'; // 開くと、2 本線が × に変わる（assets/header.css）
+    mclose.innerHTML = '<span class="msr" aria-hidden="true">close</span>';
     mclose.addEventListener("click", () => closeMenu());
     mtools.appendChild(mclose);
     mhead.append(mhome, mtools);

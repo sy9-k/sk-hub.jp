@@ -49,12 +49,15 @@
       ".lg-pop input{width:100%;margin-bottom:8px;padding:12px 14px;border:2px solid #051766;border-radius:12px;color:#051766;font:inherit;font-size:15px;box-sizing:border-box}" +
       ".lg-list{max-height:200px;overflow:auto}.lg-opt{display:block;width:100%;padding:12px 14px;border:0;border-radius:8px;background:none;color:#051766;font:inherit;font-size:15px;text-align:left;cursor:pointer}.lg-opt:hover,.lg-opt.cur{background:#e1eff9}.lg-opt.cur{font-weight:500}" +
       ".lg-ok{display:block;margin:30px 0 0 auto;padding:14px 46px;border:0;border-radius:999px;background:#051766;color:#fff;font:inherit;font-size:16px;cursor:pointer}.lg-ok:disabled{background:#9db4d6;cursor:default}" +
-      ".lg-x:focus-visible,.lg-btn:focus-visible,.lg-opt:focus-visible,.lg-ok:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}";
+      ".lg-x:focus-visible,.lg-btn:focus-visible,.lg-opt:focus-visible,.lg-ok:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}" +
+      ".lg-x .msr{display:none}" +
+      // モバイル: 閉じるを他のパネルと同じ統一仕様に（44×44・円・Navy・hover で Wash・Material Symbols の close）
+      "@media (max-width:680px){.lg-box{padding:52px 36px 32px}.lg-x{top:6px;right:12px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#051766;font-size:24px;line-height:1;cursor:pointer;-webkit-appearance:none;appearance:none;transition:background-color .15s ease}.lg-x .lg-x-mark{display:none}.lg-x .msr{display:inline-block;font-size:24px;line-height:1}.lg-x:hover,.lg-x:active{background:#e1eff9}}";
     document.head.appendChild(css);
     back = document.createElement("div");
     back.className = "lg-back";
     back.innerHTML =
-      '<div class="lg-box" role="dialog" aria-modal="true" aria-labelledby="lg-t" data-i18n-skip><button type="button" class="lg-x" aria-label="' + esc(tx[5]) + '"><span class="msr" aria-hidden="true">close</span></button><h2 id="lg-t">' + esc(tx[0]) + "</h2><p>" + esc(tx[1]) + "</p>" +
+      '<div class="lg-box" role="dialog" aria-modal="true" aria-labelledby="lg-t" data-i18n-skip><button type="button" class="lg-x sk-close" aria-label="' + esc(tx[5]) + '"><span class="lg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button><h2 id="lg-t">' + esc(tx[0]) + "</h2><p>" + esc(tx[1]) + "</p>" +
       "<label>" + esc(tx[2]) + '</label><div class="lg-sel" data-k="r"><button type="button" class="lg-btn"></button><div class="lg-pop"><input type="search" aria-label="' + esc(tx[6]) + '"><div class="lg-list"></div></div></div>' +
       "<label>" + esc(tx[3]) + '</label><div class="lg-sel" data-k="l"><button type="button" class="lg-btn"></button><div class="lg-pop"><div class="lg-list"></div></div></div>' +
       '<button type="button" class="lg-ok" disabled>' + esc(tx[4]) + "</button></div>";

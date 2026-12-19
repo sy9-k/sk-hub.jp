@@ -22,8 +22,8 @@
   var line = '<div class="am-line"></div>';
   var X = '<span class="msr" aria-hidden="true">close</span>';
   var HOME = '<span class="msr" aria-hidden="true">home</span>';
-  // スマホの上の帯（ホーム・閉じる）
-  var mbar = '<div class="am-mbar"><a class="am-home" href="' + esc(lp("/")) + '" aria-label="' + esc(t("ホーム")) + '">' + HOME + '</a><button type="button" class="am-x" data-am-x aria-label="' + esc(t("閉じる")) + '">' + X + "</button></div>";
+  // スマホの上の帯（ホーム・閉じる。見た目は他のパネルと同じ統一仕様。assets/header.css の .sk-close / .sk-home と assets/brand/brand.css）
+  var mbar = '<div class="am-mbar"><a class="am-home sk-home" href="' + esc(lp("/")) + '" aria-label="' + esc(t("ホーム")) + '">' + HOME + '</a><button type="button" class="am-x sk-close" data-am-x aria-label="' + esc(t("閉じる")) + '">' + X + "</button></div>";
   // アカウントのカード（名前・アイコン。空の画像の背景）
   function card(h, name) {
     var logo = (document.querySelector(".hd-logo-image img") || {}).src || "";
