@@ -16,8 +16,7 @@
 <meta name="description" content="SK から受け取ったパスワードで、限定公開の動画や文書を見るページです。">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#faf8ff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#11131b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff">
 <title>SK Share</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SK">
@@ -26,8 +25,8 @@
 <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
 <!-- 多言語: /lang/ で選んだ言語で表示する（/assets/i18n.js。body の最後で translatePage()） -->
 <script src="/assets/i18n.js"></script>
-<!-- 文字は M PLUS 1、アイコンは Material Symbols（Google のマテリアルデザイン） -->
-<script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;800&display=swap" data-icons="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"></script>
+<!-- 文字は Google Sans Flex＋Noto Sans JP（300 基調）、アイコンは Material Symbols Rounded（wght 300） -->
+<script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" data-icons="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,300,0..1,0&display=block"></script>
 <link rel="stylesheet" href="/toolbox/shared/m3.css">
 <link rel="stylesheet" href="/view/view.css">
 <script src="/toolbox/shared/m3.js" defer></script>
@@ -46,6 +45,7 @@
     <main id="main">
       <!-- パスワードの入力 -->
       <section class="vw-gate" data-vw-view="gate">
+        <div class="vw-gate__band" aria-hidden="true"></div>
         <form class="vw-gate__card" data-vw-form novalidate>
           <span class="vw-gate__icon" aria-hidden="true"><span class="msr msr--fill">lock</span></span>
           <h1 class="vw-gate__title">パスワードを入力</h1>
@@ -67,16 +67,22 @@
 
       <!-- 中身 -->
       <section class="vw-content" data-vw-view="content" hidden>
-        <header class="vw-head">
-          <p class="vw-head__kicker"><span class="msr msr--fill" aria-hidden="true">verified</span><span>限定公開</span></p>
-          <h1 class="vw-head__title" data-vw-title data-i18n-skip></h1>
-          <p class="vw-head__note" data-vw-note data-i18n-skip></p>
-          <p class="vw-head__expires" data-vw-expires hidden></p>
-        </header>
-        <nav class="vw-chips" data-vw-chips aria-label="目次" hidden></nav>
-        <div class="vw-items" data-vw-items></div>
-        <p class="vw-foot">このページの URL やパスワードを、関係のない人に教えないでください。</p>
-        <p class="vw-foot vw-foot--tight">SK Hub Systems で配信しています · <a href="/policies/">利用規約・プライバシーポリシー</a></p>
+        <div class="vw-band">
+          <div class="vw-band__in">
+            <header class="vw-head">
+              <p class="vw-head__kicker"><span class="msr msr--fill" aria-hidden="true">verified</span><span>限定公開</span></p>
+              <h1 class="vw-head__title" data-vw-title data-i18n-skip></h1>
+              <p class="vw-head__note" data-vw-note data-i18n-skip></p>
+              <p class="vw-head__expires" data-vw-expires hidden></p>
+            </header>
+          </div>
+        </div>
+        <div class="vw-sheet">
+          <nav class="vw-chips" data-vw-chips aria-label="目次" hidden></nav>
+          <div class="vw-items" data-vw-items></div>
+          <p class="vw-foot">このページの URL やパスワードを、関係のない人に教えないでください。</p>
+          <p class="vw-foot vw-foot--tight">SK Hub Systems で配信しています · <a href="/policies/">利用規約・プライバシーポリシー</a></p>
+        </div>
       </section>
     </main>
   </div>

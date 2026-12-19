@@ -808,7 +808,7 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-pills{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px}.am-pill{display:inline-flex;align-items:center;justify-content:center;padding:12px 30px;border-radius:999px;border:1px solid #051766;color:#051766;text-decoration:none;font-size:14px;background:#fff}.am-pill.solid{background:#051766;color:#fff}
 .am-lead{margin:0 0 6px;font-size:14px;line-height:1.9;color:#5b6896;max-width:420px}
 .am-av img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
-.am-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font-size:11.5px;font-weight:500}
+.am-cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e1eff9;color:#051766;font-size:11.5px;font-weight:500}
 @media(prefers-reduced-motion:reduce){.am-panel,.am-back{transition:none}}
 /* アカウントのカード（名前・アイコン。ログイン中のメニューの右上） */
 .am-mbar{display:none}
