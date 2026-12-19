@@ -112,6 +112,7 @@
     // groups があると、見出しつきの列に分けて出す（スマホでは縦に並ぶ）
     products: {
       title: t("プロダクト"),
+      feature: { href: lp("/waiting/?product=yfilter"), lines: [t("Y-FILTER. 早期アクセス"), t("受付中")], cta: t("登録する") },
       groups: [
         {
           title: t("プロダクト"),
@@ -139,6 +140,7 @@
     },
     support: {
       title: t("サポートと情報"),
+      feature: { href: "https://support.sk-hub.jp/", lines: [t("使い方で迷ったら、"), t("まずサポート記事へ")], cta: t("記事を探す") },
       groups: [
         {
           title: t("困ったとき"),
@@ -162,6 +164,7 @@
     // SK と SK+ をひとつの項目にまとめる（SK+ は、ヘッダーの独立した項目をやめた）
     sk: {
       title: "SK",
+      feature: { href: lp("/plus/"), lines: [t("毎日をもっと便利に。"), t("SK+ のご案内")], cta: t("くわしく見る") },
       groups: [
         {
           title: "SK",
@@ -278,6 +281,18 @@
           count += group.items.length;
           groups.appendChild(col);
         });
+        // 右側の紹介カード（PC のみ。スマホでは CSS で隠す）
+        if (data.feature) {
+          const card = document.createElement("a");
+          card.className = "hd-menu-feat";
+          card.href = data.feature.href;
+          const b = document.createElement("b");
+          data.feature.lines.forEach((line, i) => { if (i) b.appendChild(document.createElement("br")); b.append(line); });
+          const cta = document.createElement("span");
+          cta.textContent = data.feature.cta + " →";
+          card.append(b, cta);
+          groups.appendChild(card);
+        }
         content.replaceChildren(groups);
         return;
       }
