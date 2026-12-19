@@ -42,11 +42,13 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-sns:hover { border-color: #051766; }
 .brand-shell .acct-sns i { font-style: normal; display: grid; place-items: center; flex: none; }
 .brand-shell .acct-sns i svg { width: 22px; height: 22px; }
+.brand-shell .acct-sns i .msr { font-size: 22px; }
 .brand-shell .acct-sep { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #52618f; margin: 26px 0 16px; }
 .brand-shell .acct-sep::before, .brand-shell .acct-sep::after { content: ""; flex: 1; border-top: 1px solid #d5deee; }
 .brand-shell .acct-alts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px; }
 .brand-shell .acct-sns.alt { flex-direction: column; gap: 8px; border-radius: 18px; padding: 16px 8px; font-size: 12px; text-align: center; margin: 0; }
 .brand-shell .acct-sns.alt i svg { width: 26px; height: 26px; }
+.brand-shell .acct-sns.alt i .msr { font-size: 26px; }
 .brand-shell .acct-lmore:not(:has(.acct-sns:not([hidden]))) { display: none; }
 .brand-shell .acct-small { font-size: 12.5px; color: #52618f; line-height: 1.8; margin: 18px 0 0; }
 .brand-shell .acct-small.warn { color: #b3261e; }
@@ -95,7 +97,7 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-sidebar .acct-nav a[aria-current="page"] { background: #e1eff9; color: #051766; font-weight: 500; }
 .brand-shell .acct-nav-ico { width: 40px; height: 40px; border-radius: 12px; background: #f3f7fb; color: #051766; }
 .brand-shell .acct-nav a[aria-current="page"] .acct-nav-ico { background: #fff; }
-.brand-shell .acct-nav-ico svg { width: 20px; height: 20px; }
+.brand-shell .acct-nav-ico .msr { font-size: 20px; }
 .brand-shell .acct-nav-label { flex: none; }
 .brand-shell .acct-main { max-width: 1180px; margin: 0 auto; padding: 56px clamp(20px, 3vw, 56px) 0; width: 100%; box-sizing: border-box; }
 .brand-shell .acct-section-title { font-weight: 300; letter-spacing: 0; font-size: clamp(28px, 3.4vw, 44px); }
@@ -154,10 +156,10 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-main .lnk-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; cursor: pointer; }
 .brand-shell .acct-main .small { font-size: 12.5px; color: var(--mute); line-height: 1.8; margin: 18px 0 0; }
 .brand-shell .acct-main .ai { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--wash); color: var(--ink); }
-.brand-shell .acct-main .ai svg { width: 22px; height: 22px; }
+.brand-shell .acct-main .ai .msr { font-size: 22px; }
 .brand-shell .acct-main .ai.big { width: 64px; height: 64px; border-radius: 50%; }
-.brand-shell .acct-main .ai.big svg { width: 30px; height: 30px; }
-.brand-shell .acct-main .chev { width: 22px; height: 22px; flex: none; }
+.brand-shell .acct-main .ai.big .msr { font-size: 30px; }
+.brand-shell .acct-main .chev { font-size: 22px; flex: none; }
 
 /* 概要 */
 .brand-shell .ov { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px; margin-top: 30px; }
@@ -176,13 +178,14 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .stack img.yf { object-fit: contain; object-view-box: inset(-22%); }
 .brand-shell .chips { display: flex; gap: 8px; }
 .brand-shell .chips i { font-style: normal; width: 44px; height: 44px; margin: 0; border-radius: 50%; background-color: #fff; background-repeat: no-repeat; background-position: center; background-size: 24px 24px; box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell .chips i.acct-login-logo--passkey { background-image: none; display: grid; place-items: center; font-size: 24px; }
 .brand-shell .tl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); max-width: 760px; }
 .brand-shell .tl li { display: grid; grid-template-columns: 30px 1fr auto; gap: 16px; align-items: center; padding: 18px 4px; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 400; color: var(--mute); }
 .brand-shell .tl li i { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; color: #fff; box-sizing: border-box; }
-.brand-shell .tl li i svg { width: 16px; height: 16px; display: block; opacity: 0; }
+.brand-shell .tl li i .msr { font-size: 16px; display: block; opacity: 0; }
 .brand-shell .tl li.ok { color: var(--ink); }
 .brand-shell .tl li.ok i { background: var(--ink); border-color: var(--ink); }
-.brand-shell .tl li.ok i svg { opacity: 1; }
+.brand-shell .tl li.ok i .msr { opacity: 1; }
 .brand-shell .tl .tl-tag { font-style: normal; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-left: 6px; color: var(--mute); }
 
 /* 一覧の行（個人情報・設定・プライバシー） */
@@ -217,6 +220,7 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .pv.on { background: var(--card); border-color: var(--card); }
 .brand-shell .pv-i { font-style: normal; width: 48px; height: 48px; margin: 0 0 6px; border-radius: 50%; background-color: #fff; background-repeat: no-repeat; background-position: center; background-size: 26px 26px; box-shadow: inset 0 0 0 1px var(--line); display: block; }
 .brand-shell .pv.on .pv-i { box-shadow: none; }
+.brand-shell .pv-i.acct-login-logo--passkey { background-image: none; display: grid; place-items: center; font-size: 26px; }
 .brand-shell .pv b { font-weight: 500; font-size: 17px; }
 .brand-shell .pv em { font-style: normal; font-size: 12.5px; color: var(--mute); margin-bottom: 10px; }
 .brand-shell .pv em.on { color: var(--ink); }

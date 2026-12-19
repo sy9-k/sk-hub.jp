@@ -5,7 +5,7 @@
         <div class="wrap">
           <span class="acct-localnav-title">SK Hub アカウント</span>
           <div class="acct-search" data-acct-search-box>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <span class="msr" aria-hidden="true">search</span>
             <input type="search" data-acct-search placeholder="アカウントの項目を検索" aria-label="アカウントの項目を検索" autocomplete="off">
             <ul class="acct-search-results" data-acct-search-results role="listbox" hidden></ul>
           </div>
@@ -48,7 +48,7 @@
               <button class="acct-sns" type="button" data-acct-signin="github" hidden><i><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></i><span>GitHub で続ける</span></button>
               <button class="acct-sns" type="button" data-acct-signin="microsoft" hidden><i><svg viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M12 1h10v10H12z"/><path fill="#00a4ef" d="M1 12h10v10H1z"/><path fill="#ffb900" d="M12 12h10v10H12z"/></svg></i><span>Microsoft で続ける</span></button>
               <div class="acct-lmore"><div class="acct-sep"><span>そのほかの方法</span></div>
-              <div class="acct-alts"><button class="acct-sns alt" type="button" data-acct-signin="line" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#06c755"/><path fill="#fff" d="M12 4.6c-4.4 0-8 2.9-8 6.5 0 3.2 2.9 5.9 6.7 6.4.3.1.6.2.7.4.1.2.1.5 0 .7l-.1.7c0 .2-.2.8.7.4.9-.4 4.8-2.8 6.5-4.8 1.2-1.3 1.5-2.6 1.5-3.8 0-3.6-3.6-6.5-8-6.5z"/><path fill="#06c755" d="M7.3 9.3h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2H7.5V9.5c0-.1-.1-.2-.2-.2zm2.6 0h-.5c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.8 0h-.5c-.1 0-.2.1-.2.2v2l-1.6-2.1-.1-.1h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2v-2l1.6 2.1.1.1h.6c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.3.7v-.5c0-.1-.1-.2-.2-.2h-2.2c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2z"/></svg></i><span>LINE</span></button><button class="acct-sns alt" type="button" data-acct-signin="kakao" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#fee500"/><path fill="#191919" d="M12 5.2c-4.3 0-7.8 2.7-7.8 6.1 0 2.2 1.5 4.1 3.7 5.2l-.9 3.3c-.1.3.3.5.5.3l3.9-2.6c.2 0 .4.1.6.1 4.3 0 7.8-2.7 7.8-6.1S16.3 5.2 12 5.2z"/></svg></i><span>Kakao</span></button><button class="acct-sns alt" type="button" data-acct-signin="passkey" data-acct-for="login" hidden><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9"/><circle cx="18" cy="13" r="2.5"/><path d="M18 15.5V21m0-2h2m-2-1.5h1.5"/></svg></i><span>パスキー</span></button></div></div>
+              <div class="acct-alts"><button class="acct-sns alt" type="button" data-acct-signin="line" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#06c755"/><path fill="#fff" d="M12 4.6c-4.4 0-8 2.9-8 6.5 0 3.2 2.9 5.9 6.7 6.4.3.1.6.2.7.4.1.2.1.5 0 .7l-.1.7c0 .2-.2.8.7.4.9-.4 4.8-2.8 6.5-4.8 1.2-1.3 1.5-2.6 1.5-3.8 0-3.6-3.6-6.5-8-6.5z"/><path fill="#06c755" d="M7.3 9.3h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2H7.5V9.5c0-.1-.1-.2-.2-.2zm2.6 0h-.5c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.8 0h-.5c-.1 0-.2.1-.2.2v2l-1.6-2.1-.1-.1h-.6c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h.5c.1 0 .2-.1.2-.2v-2l1.6 2.1.1.1h.6c.1 0 .2-.1.2-.2V9.5c0-.1-.1-.2-.2-.2zm3.3.7v-.5c0-.1-.1-.2-.2-.2h-2.2c-.1 0-.2.1-.2.2v3.5c0 .1.1.2.2.2h2.2c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2v-.5c0-.1-.1-.2-.2-.2h-1.5v-.6h1.5c.1 0 .2-.1.2-.2z"/></svg></i><span>LINE</span></button><button class="acct-sns alt" type="button" data-acct-signin="kakao" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#fee500"/><path fill="#191919" d="M12 5.2c-4.3 0-7.8 2.7-7.8 6.1 0 2.2 1.5 4.1 3.7 5.2l-.9 3.3c-.1.3.3.5.5.3l3.9-2.6c.2 0 .4.1.6.1 4.3 0 7.8-2.7 7.8-6.1S16.3 5.2 12 5.2z"/></svg></i><span>Kakao</span></button><button class="acct-sns alt" type="button" data-acct-signin="passkey" data-acct-for="login" hidden><i><span class="msr" aria-hidden="true">passkey</span></i><span>パスキー</span></button></div></div>
               <p class="acct-regional-note" data-acct-regional-note hidden>LINE・Kakao・パスキー・SK Hub IDでのログインは、<a href="https://sk-hub.jp/account/" data-acct-regional-link>sk-hub.jp</a> で行ってください。</p>
             </div>
             <div class="acct-lpane" data-acct-lpane="b" hidden>
@@ -189,15 +189,15 @@
           </header>
           <aside class="acct-sidebar">
             <nav class="acct-nav" aria-label="アカウントの項目">
-              <a href="#overview" data-acct-nav="overview"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="acct-nav-label">概要</span></a>
-              <a href="#profile" data-acct-nav="profile"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="acct-nav-label">個人情報</span></a>
-              <a href="#security" data-acct-nav="security"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="acct-nav-label">サインインとセキュリティ</span></a>
-              <a href="#notices" data-acct-nav="notices"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></span><span class="acct-nav-label">お知らせ</span><span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
-              <a href="#services" data-acct-nav="services"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span><span class="acct-nav-label">サービス</span></a>
-              <a href="#plan" data-acct-nav="plan"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span class="acct-nav-label">プラン</span></a>
-              <a href="#settings" data-acct-nav="settings"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="acct-nav-label">設定</span></a>
-              <a href="#privacy" data-acct-nav="privacy"><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.500 7-4.500 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="acct-nav-label">プライバシー</span></a>
-              <a href="#developer" data-acct-nav="developer" data-acct-dev hidden><span class="acct-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span><span class="acct-nav-label">開発者</span></a>
+              <a href="#overview" data-acct-nav="overview"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">home</span></span><span class="acct-nav-label">概要</span></a>
+              <a href="#profile" data-acct-nav="profile"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">person</span></span><span class="acct-nav-label">個人情報</span></a>
+              <a href="#security" data-acct-nav="security"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">lock</span></span><span class="acct-nav-label">サインインとセキュリティ</span></a>
+              <a href="#notices" data-acct-nav="notices"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">notifications</span></span><span class="acct-nav-label">お知らせ</span><span class="acct-nav-count" data-acct-nav-unread hidden></span></a>
+              <a href="#services" data-acct-nav="services"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">apps</span></span><span class="acct-nav-label">サービス</span></a>
+              <a href="#plan" data-acct-nav="plan"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">star</span></span><span class="acct-nav-label">プラン</span></a>
+              <a href="#settings" data-acct-nav="settings"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">tune</span></span><span class="acct-nav-label">設定</span></a>
+              <a href="#privacy" data-acct-nav="privacy"><span class="acct-nav-ico"><span class="msr" aria-hidden="true">shield</span></span><span class="acct-nav-label">プライバシー</span></a>
+              <a href="#developer" data-acct-nav="developer" data-acct-dev hidden><span class="acct-nav-ico"><span class="msr" aria-hidden="true">code</span></span><span class="acct-nav-label">開発者</span></a>
             </nav>
           </aside>
 
@@ -267,11 +267,11 @@
             <section class="acct-section" data-acct-section="security" aria-labelledby="acct-h-security" hidden>
               <h2 class="acct-section-title" id="acct-h-security">サインインとセキュリティ</h2>
               <p class="acct-section-lead" data-acct-security-lead>このアカウントには、Google か GitHub のアカウントでログインします。SK がパスワードを発行・保存することはありません。2 段階認証などは、それぞれのアカウントで設定します。</p>
-              <div class="notebox"><span class="ai"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span><p>SK はパスワードを持ちません。ログインに使うアカウントを、いつでも足したり外したりできます。最後の 1 つは外せません。</p></div>
+              <div class="notebox"><span class="ai"><span class="msr msr--fill" aria-hidden="true">lock</span></span><p>SK はパスワードを持ちません。ログインに使うアカウントを、いつでも足したり外したりできます。最後の 1 つは外せません。</p></div>
               <h3 class="acct-subtitle gap">ログインの方法</h3>
               <div class="pvs acct-logins" data-acct-logins data-i18n-skip></div>
               <div class="cards two">
-                <button class="card" type="button" data-acct-signout><span class="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg></span><span><b>ログアウト</b><small>このブラウザからログアウトします</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 5 7 7-7 7"/></svg></button>
+                <button class="card" type="button" data-acct-signout><span class="ai"><span class="msr" aria-hidden="true">logout</span></span><span><b>ログアウト</b><small>このブラウザからログアウトします</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></button>
               </div>
             </section>
 
@@ -418,7 +418,7 @@
                 <p class="acct-plan-name">SK+ メンバーシップ</p>
                 <p class="acct-plan-note" data-acct-plan-plus-note></p>
                 <div class="acct-plan-actions" data-acct-plan-plus-actions></div>
-                <a class="acct-plan-link" href="/plus/">SK+ について見る<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+                <a class="acct-plan-link" href="/plus/">SK+ について見る<span class="msr" aria-hidden="true">chevron_right</span></a>
               </div>
 
               <!-- For Teachers（白のカード） -->
@@ -456,8 +456,8 @@
                 <div class="box no"><h3>保存しない情報</h3><ul><li>Google・GitHub・LINE・Kakao のアカウントのパスワード</li><li>閲覧履歴・検索語</li><li>Gmail・Google ドライブ・GitHub のリポジトリなどの中身</li></ul></div>
               </div>
               <div class="cards two">
-                <button class="card" type="button" data-acct-export><span class="ai"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span><span><b>データをダウンロード</b><small>保存されている情報を、ファイル（JSON）で受け取れます。</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 5 7 7-7 7"/></svg></button>
-                <button class="card danger" type="button" data-acct-delete><span class="ai"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></span><span><b data-acct-delete-label>アカウントを削除</b><small>アカウントと、サービスのデータをまとめて削除します。元に戻せません。</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 5 7 7-7 7"/></svg></button>
+                <button class="card" type="button" data-acct-export><span class="ai"><span class="msr msr--fill" aria-hidden="true">download</span></span><span><b>データをダウンロード</b><small>保存されている情報を、ファイル（JSON）で受け取れます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></button>
+                <button class="card danger" type="button" data-acct-delete><span class="ai"><span class="msr msr--fill" aria-hidden="true">delete</span></span><span><b data-acct-delete-label>アカウントを削除</b><small>アカウントと、サービスのデータをまとめて削除します。元に戻せません。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></button>
               </div>
               <h3 class="acct-subtitle gap">このブラウザと規約</h3>
               <div class="dl">
@@ -473,7 +473,7 @@
               <h2 class="acct-section-title" id="acct-h-developer">開発者</h2>
               <p class="acct-section-lead">開発者として登録されているアカウントだけに表示しています。</p>
               <div class="cards two">
-                <a class="card" href="https://admin.sk-hub.jp/"><span class="ai"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span><span><b>管理画面</b><small>お問い合わせ・お知らせ・記事・SK Share・アクセスの制限・メンテナンスの告知などをまとめて扱えます。</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 5 7 7-7 7"/></svg></a>
+                <a class="card" href="https://admin.sk-hub.jp/"><span class="ai"><span class="msr msr--fill" aria-hidden="true">lock</span></span><span><b>管理画面</b><small>お問い合わせ・お知らせ・記事・SK Share・アクセスの制限・メンテナンスの告知などをまとめて扱えます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></a>
               </div>
             </section>
             <p class="acct-msg acct-msg--toast" data-acct-msg role="alert"></p>

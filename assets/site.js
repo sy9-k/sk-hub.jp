@@ -249,15 +249,16 @@
   //           groups: [{ title, href（見出しをリンクにできる）, items: [{ label, href }] }],
   //           footer: { links: [[文字, URL, "lang"]] }（省略時は SK のサイト共通） }
   //   サポートのサイト（support/support.js）は、同じ形の一覧を window.SK_HEADER.mobile で渡す。
+  // スマホの左の列の大項目のアイコン（Material Symbols の名前）
   const M_ICON = {
-    apps: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-    ext: "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
-    plans: "M12 2.5 21 9l-9 12.5L3 9zM3 9h18",
-    news: "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4",
-    about: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4.5-6 8-6s7 2 8 6",
-    guides: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 19v2H6",
-    contact: "M3 6h18v12H3zM3 7l9 7 9-7",
-    policies: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"
+    apps: "apps",
+    ext: "extension",
+    plans: "workspace_premium",
+    news: "notifications",
+    about: "person",
+    guides: "menu_book",
+    contact: "mail",
+    policies: "description"
   };
   const MOBILE_NAV = [
     {
@@ -525,9 +526,9 @@
       panel.hidden = true;
       panel.innerHTML =
         '<div class="hd-search-bar"><a class="hd-search-logo" href="/" aria-label="' + t("ホーム") + '"><img src="/assets/logo.svg" alt="" width="36" height="36"><span>SK Hub</span></a>' +
-        '<button class="hd-search-close" type="button" aria-label="' + t("閉じる") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+        '<button class="hd-search-close" type="button" aria-label="' + t("閉じる") + '"><span class="msr" aria-hidden="true">close</span></button></div>' +
         '<div class="hd-search-body"><h2>' + t("検索") + '</h2>' +
-        '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t("記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button></form>' +
+        '<form class="hd-search-form" role="search"><input type="search" name="q" autocomplete="off" maxlength="100" aria-label="' + t("検索") + '" placeholder="' + t("記事を検索（例: ログイン、招待）") + '"><button type="submit" aria-label="' + t("検索") + '"><span class="msr" aria-hidden="true">search</span></button></form>' +
         '<div class="hd-search-cols"><section><h3>' + t("最近の検索") + '</h3><div class="hd-search-recent"></div></section>' +
         '<section><h3>' + t("トップキーワード") + '</h3><div class="hd-search-chips"></div></section></div></div>';
       document.body.appendChild(panel);
@@ -639,7 +640,7 @@
     mhome.className = "hd-mhome";
     mhome.href = (logo && logo.getAttribute("href")) || "/";
     mhome.setAttribute("aria-label", t("ホーム"));
-    mhome.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>';
+    mhome.innerHTML = '<span class="msr" aria-hidden="true">home</span>';
     const mtools = document.createElement("div");
     mtools.className = "hd-mtools";
     const newsSrc = utilLinks.find(a => a !== langSrc && a !== utilLinks[0]) || null;
@@ -648,17 +649,17 @@
       a.className = "hd-mnews";
       a.href = newsSrc.getAttribute("href");
       if (newsSrc.target) { a.target = newsSrc.target; a.rel = newsSrc.rel || "noopener"; }
-      a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><span></span>';
-      a.querySelector("span").textContent = t("お知らせ");
+      a.innerHTML = '<span class="msr" aria-hidden="true">notifications</span><span></span>';
+      a.querySelector("span:not(.msr)").textContent = t("お知らせ");
       mtools.appendChild(a);
     }
     const mlang = document.createElement("a");
     mlang.className = "hd-mlang";
     mlang.setAttribute("data-lang-link", "");
     mlang.href = (langSrc && langSrc.getAttribute("href")) || "/lang/";
-    mlang.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span></span>';
+    mlang.innerHTML = '<span class="msr" aria-hidden="true">language</span><span></span>';
     const LANG_NAMES = { ja: "日本語", en: "English", ko: "한국어", "zh-CN": "简体中文", "zh-TW": "繁體中文" };
-    mlang.querySelector("span").textContent = LANG_NAMES[I18N.lang] || "日本語";
+    mlang.querySelector("span:not(.msr)").textContent = LANG_NAMES[I18N.lang] || "日本語";
     mtools.appendChild(mlang);
     const mclose = document.createElement("button");
     mclose.type = "button";
@@ -704,20 +705,20 @@
         title.href = link(href);
         title.classList.add("is-link");
         if (/^https?:/.test(title.href) && new URL(title.href).origin !== location.origin) { title.target = "_blank"; title.rel = "noopener"; }
-        title.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>');
+        title.insertAdjacentHTML("beforeend", '<span class="msr" aria-hidden="true">chevron_right</span>');
       }
       return title;
     };
-    // 右側のカードの絵（線だけ）
+    // 右側のカードの絵（Material Symbols の名前）
     const CARD_ICONS = {
-      pulse: "M3 12h4l3-8 4 16 3-8h4",
-      book: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 19v2H6",
-      bell: "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4",
-      mail: "M3 6h18v12H3zM3 7l9 7 9-7",
-      spark: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z",
-      shield: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z",
-      download: "M12 4v11M7 11l5 5 5-5M5 20h14",
-      user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4.5-6 8-6s7 2 8 6"
+      pulse: "monitoring",
+      book: "menu_book",
+      bell: "notifications",
+      mail: "mail",
+      spark: "auto_awesome",
+      shield: "shield",
+      download: "download",
+      user: "person"
     };
     // 地域版（kr.sk-hub.jp など）で出さないもの。Worker が window.SK_BLOCKED（出さないページの正規表現の文字列）を入れる（_workers/kr/）
     const REGION_BLOCKED = (window.SK_BLOCKED || []).map(src => new RegExp(src));
@@ -754,8 +755,8 @@
             a.className = "hd-menu-card";
             a.href = link(c.href);
             if (/^https?:/.test(a.href) && new URL(a.href).origin !== location.origin) { a.target = "_blank"; a.rel = "noopener"; }
-            a.innerHTML = '<svg class="hd-menu-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (CARD_ICONS[c.icon] || CARD_ICONS.book) + '"/></svg><span></span><svg class="hd-menu-card-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-            a.querySelector("span").textContent = c.label;
+            a.innerHTML = '<span class="msr hd-menu-card-ico" aria-hidden="true">' + (CARD_ICONS[c.icon] || CARD_ICONS.book) + '</span><span></span><span class="msr hd-menu-card-go" aria-hidden="true">chevron_right</span>';
+            a.querySelector("span:not(.msr)").textContent = c.label;
             box.appendChild(a);
           });
           groups.appendChild(box);
@@ -787,21 +788,12 @@
     // ---------- スマホのメニューの右の面（モバイル表示のときだけ） ----------
     // MOBILE_NAV（またはサポートのサイトの window.SK_HEADER.mobile）の 1 項目を、右の面に描く。
     //   見た目は assets/header.css の .hd-menu.hd-mobile-mode の .hd-mhero / .hd-mgroup〜。PC のメニューには使わない
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    function mSvg(pathD, cls) {
-      const svg = document.createElementNS(SVG_NS, "svg");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "1.7");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      if (cls) svg.setAttribute("class", cls);
-      const p = document.createElementNS(SVG_NS, "path");
-      p.setAttribute("d", pathD);
-      svg.appendChild(p);
-      return svg;
+    function mIcon(name, cls) {
+      const span = document.createElement("span");
+      span.className = "msr" + (cls ? " " + cls : "");
+      span.setAttribute("aria-hidden", "true");
+      span.textContent = name;
+      return span;
     }
     function mOpenTab(a, href) {
       const sameTab = /(?:^|[?&])signout=1(?:&|$)/.test(href);
@@ -857,7 +849,7 @@
       hero.className = "hd-mhero";
       const ico = document.createElement("span");
       ico.className = "hd-mhero-ico";
-      ico.appendChild(mSvg(M_ICON[cat.icon] || M_ICON.apps));
+      ico.appendChild(mIcon(M_ICON[cat.icon] || M_ICON.apps));
       const title = document.createElement("h2");
       title.className = "hd-mhero-title";
       title.textContent = cat.title || cat.label || "";

@@ -27,6 +27,8 @@
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
   <script src="/assets/brand/lock.js"></script>
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
   <link rel="stylesheet" href="/assets/brand/brand.css">
@@ -37,28 +39,28 @@
   <a class="skip" href="#main">本文へ移動</a>
   <header class="site-header hd-v2">
     <div class="hd-util">
-      <a href="https://support.sk-hub.jp/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>検索</a>
-      <a href="https://support.sk-hub.jp/?type=news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>お知らせ</a>
-      <a href="/lang/" data-lang-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg>言語</a>
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news"><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
     </div>
     <a class="hd-logo" href="/" aria-label="ホーム">
       <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
-      <span class="hd-logo-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
       <span class="hd-logo-text" aria-hidden="true">SK Hub</span>
     </a>
     <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
     <a class="hd-item" href="/about/" data-menu="sk">SK</a>
     <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
-    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
     <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
-    <a class="hd-item hd-lang" href="/lang/" data-lang-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span class="hd-lang-label">言語</span></a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
     <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
   </header>
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
   <main id="main" class="bp">
-<section class="bp-info-head"><div class="bp-wrap"><div class="bp-badges"><span class="bp-badge">← Newsroom</span><span class="bp-badge">SK Hub</span><span class="bp-badge">お知らせ</span><span class="bp-badge">2026年12月18日</span></div><h1>SK Hub のデザインを、新しいブランドに刷新します</h1><p class="bp-sub">サイト・サポート・アカウントを、ひとつの見た目に</p><div class="bp-banner"><div class="pic"><img src="/assets/logo.svg" alt="" style="width:96px;height:96px"></div><div class="txt"><p>SK Hub は、サイト全体のデザインを「SK's Brand」の新しい考え方にそろえて、作り直します。</p><p>サイトのすべてのページに加え、サポート（support.sk-hub.jp）、ログイン、アカウントのページも、新しいデザインにします。2026年12月19日から、段階的に切り替えていきます。</p><p>あわせて、アカウントの名前を「SK Hub Systems アカウント」から「SK Hub アカウント」に改めます。「SK Hub ID」の名前と、これまでのログイン方法は変わりません。</p></div></div></div></section><div class="bp-wrap bp-info"><nav class="bp-side" aria-label="このページの内容"><b>このページの内容</b><a href="#s1">変わること</a><a href="#s2">アカウントの名前を変えます</a><a href="#s3">変わらないこと</a><a href="#s4">公開の予定</a><a href="#s5">各所コメント</a><a href="#s6">本件に関するお問い合わせ先</a><a href="#s7">概要</a></nav><div class="bp-main"><section class="bp-sec"><div class="bp-wrap"><div class="bp-prose"><p>SK Hub は、サイト・サポート・アカウントの見た目を、新しいブランドにそろえて刷新します。目指したのは、使う人が迷わずに、使いたいものへたどり着けること。余計な飾りを減らし、白い背景と深い紺の文字を軸に、読みやすさと分かりやすさを優先しました。</p></div></div></section><section class="bp-sec" id="s1"><div class="bp-wrap"><h2>変わること</h2><div class="bp-prose"><ol>
+<section class="bp-info-head"><div class="bp-wrap"><div class="bp-badges"><span class="bp-badge"><span class="msr" aria-hidden="true">arrow_back</span>Newsroom</span><span class="bp-badge">SK Hub</span><span class="bp-badge">お知らせ</span><span class="bp-badge">2026年12月18日</span></div><h1>SK Hub のデザインを、新しいブランドに刷新します</h1><p class="bp-sub">サイト・サポート・アカウントを、ひとつの見た目に</p><div class="bp-banner"><div class="pic"><img src="/assets/logo.svg" alt="" style="width:96px;height:96px"></div><div class="txt"><p>SK Hub は、サイト全体のデザインを「SK's Brand」の新しい考え方にそろえて、作り直します。</p><p>サイトのすべてのページに加え、サポート（support.sk-hub.jp）、ログイン、アカウントのページも、新しいデザインにします。2026年12月19日から、段階的に切り替えていきます。</p><p>あわせて、アカウントの名前を「SK Hub Systems アカウント」から「SK Hub アカウント」に改めます。「SK Hub ID」の名前と、これまでのログイン方法は変わりません。</p></div></div></div></section><div class="bp-wrap bp-info"><nav class="bp-side" aria-label="このページの内容"><b>このページの内容</b><a href="#s1">変わること</a><a href="#s2">アカウントの名前を変えます</a><a href="#s3">変わらないこと</a><a href="#s4">公開の予定</a><a href="#s5">各所コメント</a><a href="#s6">本件に関するお問い合わせ先</a><a href="#s7">概要</a></nav><div class="bp-main"><section class="bp-sec"><div class="bp-wrap"><div class="bp-prose"><p>SK Hub は、サイト・サポート・アカウントの見た目を、新しいブランドにそろえて刷新します。目指したのは、使う人が迷わずに、使いたいものへたどり着けること。余計な飾りを減らし、白い背景と深い紺の文字を軸に、読みやすさと分かりやすさを優先しました。</p></div></div></section><section class="bp-sec" id="s1"><div class="bp-wrap"><h2>変わること</h2><div class="bp-prose"><ol>
         <li><b>サイト全体のデザイン</b>　ホーム、プロダクトの紹介、SK+、SK's Lab、Newsroom、アップデートなど、サイトのすべてのページを新しいデザインにします。プロダクトの紹介では、画面の写真のかわりに、図形で描いた画面で使い方を伝えます。</li>
         <li><b>サポート</b>　support.sk-hub.jp の記事一覧と記事のページを、探しやすく、読みやすい作りに改めます。トピックごとのアイコンで探せて、記事の中の手順も、番号つきで追いやすくなります。</li>
         <li><b>ログインとアカウント</b>　ログインのページを新しくします。アカウントのページは、個人情報・セキュリティ・サービス・プランなど、項目ごとに独立したページになります。ヘッダーの「アカウント」から、すぐに開けるメニューも加わります。</li>

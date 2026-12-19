@@ -497,3 +497,6 @@ html.sk-theme-ready .bx-swatch[aria-pressed="true"] i { animation: sk-swatch-pop
   .bx-js [data-reveal] { opacity: 1; transform: none; transition: none; }
   .bx-face, .bx-mark--hero .bx-face, .bx-corner-shape, .bx-dialog-body, .bx-seg::before { transition: none !important; }
 }
+
+/* Material Symbols（assets/icons.css の .msr）: 「使うときの素材」の矢印 */
+.bx-resource > i.msr { font-size: 18px; font-weight: 400; }

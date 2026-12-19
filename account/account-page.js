@@ -764,7 +764,7 @@ function paintNotices() {
   if (!shown.length) {
     const li = el("li", "acct-notice-empty");
     const icon = el("span", "ai big");
-    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>';
+    icon.innerHTML = '<span class="msr msr--fill" aria-hidden="true">notifications</span>';
     const link = el("a", "pill sm", t("お問い合わせ"));
     link.href = "https://support.sk-hub.jp/contact/";
     li.append(icon, el("b", null, t("新しいお知らせはありません")), el("small", null, t("お問い合わせへの返事などが届くと、ここに表示されます。")), link);
@@ -1066,7 +1066,7 @@ function renderSafety(user, account) {
     li.className = i.done ? "ok" : "";
     const mark = document.createElement("i");
     mark.setAttribute("aria-hidden", "true");
-    mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 12.5 4.2 4.2L18.5 7.5"/></svg>';
+    mark.innerHTML = '<span class="msr" aria-hidden="true">check</span>';
     const text = document.createElement("span");
     text.textContent = i.label;
     li.append(mark, text);

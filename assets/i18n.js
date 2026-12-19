@@ -144,8 +144,8 @@
     if (hasText && hasElement && inlineOnly(el)) {
       // 文の中にリンクなどがある: タグごと 1 つの文として訳す
       var tr = lookup(keyOf(el));
-      if (tr) el.innerHTML = tr;
-      return;
+      if (tr) { el.innerHTML = tr; return; }
+      // アイコン（<span class="msr">）が混ざって 1 つの文として当たらないときは、子ごとに訳す
     }
     Array.prototype.slice.call(el.childNodes).forEach(function (c) {
       if (c.nodeType === 3) translateText(c);

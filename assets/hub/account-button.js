@@ -43,19 +43,13 @@
     try { return JSON.parse(localStorage.getItem(HINT_KEY) || "null"); } catch (e) { return null; }
   }
 
-  // 文字のかたち（モックの account-panel.html と同じ。塗りのアイコン）
-  var PATH = {
-    user: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
-    bell: "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
-    shield: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z",
-    out: "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z",
-    dl: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"
-  };
-  var fill = function (k) { return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + PATH[k] + '"/></svg>'; };
+  // アイコンの名前（Material Symbols Rounded。サイトの /assets/icons.css の .msr。Shadow DOM でも @font-face は使える）
+  var PATH = { user: "person", bell: "notifications", shield: "verified_user", out: "logout", dl: "download" };
+  var fill = function (k) { return '<span class="msr msr--fill" aria-hidden="true">' + PATH[k] + '</span>'; };
   var ICON = {
     person: fill("user"), bell: fill("bell"), shield: fill("shield"), out: fill("out"), move: fill("dl"),
-    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>'
+    close: '<span class="msr" aria-hidden="true">close</span>',
+    chev: '<span class="msr" aria-hidden="true">chevron_right</span>'
   };
 
   var CSS = [
@@ -68,12 +62,14 @@
     ".btn:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }",
     ".btn .av { width: var(--ska-size); height: var(--ska-size); font-size: calc(var(--ska-size) * .44); border-radius: 50%; }",
     ".btn .av.is-empty { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.8px currentColor; opacity: .8; }",
-    ".btn .av.is-empty svg { width: 58%; height: 58%; }",
+    ".btn .av.is-empty .msr { font-size: calc(var(--ska-size) * .58); }",
     ".dot { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #1d6fb8; color: #fff; font: 500 10px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--ska-ring, #fff); }",
     // アイコン（写真か、頭文字）。ボタンの上は丸、パネルの中は角の丸い四角（アプリのアイコンと同じ 22.4%）
     ".av { display: grid; place-items: center; overflow: hidden; background: var(--c, #051766); color: #fff; font-weight: 500; line-height: 1; flex: none; }",
     ".av img { width: 100%; height: 100%; object-fit: cover; }",
-    ".av svg { width: 55%; height: 55%; }",
+    ".av .msr { font-size: calc(var(--ska-size, 36px) * .55); }",
+    ".msr { font-family: 'SK Material Symbols', 'Material Symbols Rounded'; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; flex: none; -webkit-font-smoothing: antialiased; }",
+    ".msr--fill { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }",
     // 画面
     ".scrim { position: fixed; inset: 0; z-index: 2147482000; background: transparent; }",
     ".panel { position: fixed; z-index: 2147482001; width: min(392px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; padding-bottom: 4px; border-radius: 30px; background: var(--g); -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5); color: var(--ink); font-size: 14px; font-weight: 400; line-height: 1.6; box-shadow: 0 0 0 1px rgba(255, 255, 255, .6) inset, 0 40px 90px -30px rgba(5, 23, 102, .5); transform-origin: top right; animation: in .5s cubic-bezier(.22, 1, .36, 1); scrollbar-width: none; }",
@@ -101,11 +97,12 @@
     ".hd img { width: 20px; height: 20px; }",
     ".hd b { flex: 1; font-weight: 400; font-size: 13px; }",
     ".x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--chip); color: inherit; cursor: pointer; }",
-    ".x svg { width: 15px; height: 15px; }",
+    ".x .msr { font-size: 15px; }",
     // プロフィール
     ".me { display: flex; align-items: center; gap: 14px; padding: 12px 20px 4px; }",
     ".me .av { width: 60px; height: 60px; border-radius: 22.4%; background: var(--tile); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-size: 26px; font-weight: 400; }",
     ".me .av.is-empty { opacity: 1; }",
+    ".me .av.is-empty .msr { font-size: 33px; }",
     ".me b { display: block; font-weight: 500; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }",
     ".me small { display: block; color: var(--mute); font-size: 12.5px; overflow-wrap: anywhere; }",
     ".me.out { display: block; padding: 8px 20px 4px; }",
@@ -119,7 +116,7 @@
     ".q { position: relative; display: grid; justify-items: center; gap: 8px; background: var(--card); border: 0; border-radius: 20px; padding: 14px 4px 12px; font: inherit; font-size: 12px; color: inherit; text-decoration: none; cursor: pointer; transition: transform .2s; }",
     ".q:hover { transform: translateY(-2px); } .q:active { transform: scale(.97); }",
     ".q .c { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--btn); color: var(--btnt); }",
-    ".q .c svg { width: 19px; height: 19px; }",
+    ".q .c .msr { font-size: 19px; }",
     ".q:nth-child(n+2) .c { background: var(--hl); color: var(--ink); }",
     ".q em { position: absolute; top: 8px; right: 22px; min-width: 16px; padding: 0 6px; border-radius: 999px; background: var(--tag); color: #fff; font-style: normal; font-size: 10px; text-align: center; }",
     // ログインしていないとき
@@ -149,7 +146,7 @@
     ".panel.dark .mig { background: #c3e1f5; color: #051766; }",
     ".mig .c { position: relative; display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, .16); }",
     ".panel.dark .mig .c { background: rgba(5, 23, 102, .12); }",
-    ".mig .c svg { width: 20px; height: 20px; }",
+    ".mig .c .msr { font-size: 20px; }",
     ".mig div { position: relative; flex: 1; min-width: 0; }",
     ".mig b { display: block; font-weight: 500; font-size: 14px; line-height: 1.35; }",
     ".mig small { font-size: 12px; opacity: .8; }",
@@ -159,9 +156,9 @@
     ".list { margin: 12px 16px 0; padding: 2px 16px; border-radius: 22px; background: var(--card); }",
     ".li { display: flex; align-items: center; gap: 14px; padding: 14px 0; color: var(--ink); text-decoration: none; }",
     ".li .ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--hl); }",
-    ".li .ic svg { width: 17px; height: 17px; }",
+    ".li .ic .msr { font-size: 17px; }",
     ".li > span:nth-child(2) { flex: 1; min-width: 0; }",
-    ".li .ch { width: 16px; height: 16px; color: var(--mute); flex: none; }",
+    ".li .ch { font-size: 16px; color: var(--mute); flex: none; }",
     ".q:focus-visible, .app:focus-visible, .pill:focus-visible, .x:focus-visible, .li:focus-visible, .mig:focus-visible, .tabs button:focus-visible, .ft a:focus-visible { outline: 2px solid var(--tag); outline-offset: 2px; }",
     // 下の段
     ".ft { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; padding: 16px; font-size: 12px; }",
@@ -289,7 +286,7 @@
       var mig = hint && this.base && this.hasAttribute("migrate") && !migrated ?
         '<a class="mig" href="#" data-act="migrate"><span class="c">' + ICON.move + "</span><div><b>" + esc(t("0F8 のデータを移行")) + "</b><small>" + esc(t("いまのデータを、SK Hub アカウントへ")) + '</small></div><span class="go">' + esc(t("移行する")) + "</span></a>" : "";
       var list = hint ?
-        '<div class="list"><a class="li" href="' + this.url("/account/#privacy") + '"><span class="ic">' + ICON.shield + "</span><span>" + esc(t("データのダウンロード・削除")) + "</span>" + ICON.chev.replace("<svg ", '<svg class="ch" ') + "</a></div>" : "";
+        '<div class="list"><a class="li" href="' + this.url("/account/#privacy") + '"><span class="ic">' + ICON.shield + "</span><span>" + esc(t("データのダウンロード・削除")) + "</span>" + ICON.chev.replace('class="msr"', 'class="msr ch"') + "</a></div>" : "";
 
       return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub アカウント")) + '" tabindex="-1" style="--navy:url(' + esc(this.abs("/assets/brand/img/bg-navy.webp")) + ')">' +
         '<div class="hd"><img src="' + esc(this.abs("/assets/logo.svg")) + '" alt=""><b>' + esc(t("SK Hub アカウント")) + "</b>" +
