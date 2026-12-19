@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Y-FILTER. 管理コンソール</title>
   <link rel="icon" type="image/png" sizes="32x32" href="shared/icon-32.png">
-  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" data-icons="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="shared/admin.css">
   <link rel="stylesheet" href="console.css">
@@ -162,7 +162,7 @@
 
   <!-- 端末を追加（ペアリングコード） -->
   <dialog id="dlg-pair" class="dlg">
-    <div class="dlg-head"><h2>端末を追加</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>端末を追加</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <p class="hint">管理したい端末の Y-FILTER. で「設定 → セキュリティ → SK Hub Systems」（または最初の welcome 画面）を開き、このコードを入力してください。有効期限内なら何台でも登録できます。自分のブラウザをつなぐときは、コードではなく、そのブラウザの Y-FILTER. の設定画面の「自分の端末としてつなぐ」を使ってください（自分の端末は、あなたにだけ見えます）。</p>
       <div class="pair-code" id="pair-code">----</div>
@@ -179,7 +179,7 @@
 
   <!-- 設定を変更 -->
   <dialog id="dlg-edit" class="dlg dlg-wide">
-    <div class="dlg-head"><h2 id="edit-title">設定を変更</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2 id="edit-title">設定を変更</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <div class="notice" id="edit-note"></div>
       <div id="edit-form"></div>
@@ -193,7 +193,7 @@
 
   <!-- ほかの端末の設定をコピー -->
   <dialog id="dlg-copy" class="dlg">
-    <div class="dlg-head"><h2>ほかの端末の設定をコピー</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>ほかの端末の設定をコピー</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <label class="field-label" for="copy-source">コピー元の端末</label>
       <select id="copy-source"></select>
@@ -210,7 +210,7 @@
 
   <!-- 端末の詳細 -->
   <dialog id="dlg-detail" class="dlg">
-    <div class="dlg-head"><h2>端末の詳細</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>端末の詳細</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <label class="field-label" for="detail-name">端末名</label>
       <div class="inline">
@@ -231,7 +231,7 @@
 
   <!-- 管理者（共同管理者） -->
   <dialog id="dlg-team" class="dlg">
-    <div class="dlg-head"><h2>管理者</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>管理者</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <p class="hint" id="team-lead"></p>
       <div id="team-members" class="member-list"></div>
@@ -262,7 +262,7 @@
 
   <!-- 利用レポート -->
   <dialog id="dlg-report" class="dlg dlg-wide">
-    <div class="dlg-head"><h2>利用レポート（直近 7 日）</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>利用レポート（直近 7 日）</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <p class="hint">各端末が Web ページを見ていた時間です（操作がなく音も出ていない時間は含みません）。どのサイトを見たかは記録していません。赤い数字はその日の上限に達した日です。</p>
       <div class="table-wrap"><table class="data report" id="report-table"></table></div>
