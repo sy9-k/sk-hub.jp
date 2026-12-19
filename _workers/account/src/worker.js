@@ -17,7 +17,7 @@ const SHARED = [
   /^\/(dictionary\/ico|nagi\/ico|toolbox\/icon|study\/ico|study\/icon)/
 ];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
-const FRAME_ALLOW = "frame-ancestors https://sk-hub.jp"; // assets/hub/sso.js の ALLOWED_ORIGINS と同じにする
+const FRAME_ALLOW = "frame-ancestors https://sk-hub.jp https://yeorm.sk-hub.jp https://obang.sk-hub.jp"; // assets/hub/sso.js の ALLOWED_ORIGINS と同じにする
 const isHtml = (res) => (res.headers.get("Content-Type") || "").includes("text/html");
 
 export default {
