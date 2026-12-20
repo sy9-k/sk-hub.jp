@@ -1,7 +1,7 @@
 // POST /v1/artichoke/data
-// ① token_id + user_id で token_hashes を検索 → revoked / active 以外 / 期限切れ / ハッシュ不一致を検証
+// ① token_id + user_id で artichoke_tokens を検索 → revoked / active 以外 / 期限切れ / ハッシュ不一致を検証
 // ② /v1/storage/* は SK 所有 ID（shadow_accounts に存在）だけ許可（storage-guard.js）
-// ③ request_dedup で request_id の重複排除（同じ request_id の再送は最小メタだけ返す）
+// ③ artichoke_request_dedup で request_id の重複排除（同じ request_id の再送は最小メタだけ返す）
 // ④ 論理パス実行（/v1/storage/list|get|put|delete、/v1/migrate は no-op）
 // 成功は HTTP 200 のエンベロープ { ok:true, request_id, status, data:{…} }。
 // 認証・トークン・ガードのエラーだけ HTTP 4xx のエラーエンベロープ。
@@ -35,13 +35,13 @@ export async function handleData(env, body) {
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(requestId)) throw new HttpError(400, "invalid_request_id", "Invalid request_id.");
   if (!tokenId || !rawToken) throw new HttpError(400, "invalid_token_payload", "token_id and token are required.");
 
-  const rec = await env.DB.prepare("SELECT * FROM token_hashes WHERE token_id = ? AND user_id = ? LIMIT 1").bind(tokenId, id).first();
+  const rec = await env.DB.prepare("SELECT * FROM artichoke_tokens WHERE token_id = ? AND user_id = ? LIMIT 1").bind(tokenId, id).first();
   if (!rec) throw new HttpError(401, "token_invalid", "Token is unknown.");
   if (rec.status === "revoked") throw new HttpError(401, "token_revoked", "Token has been revoked.");
   if (rec.status !== "active") throw new HttpError(401, "token_invalid", "Token is not active.");
   const now = Date.now();
   if (Number(rec.expires_at) <= now) {
-    await env.DB.prepare("UPDATE token_hashes SET status='expired' WHERE token_id = ? AND status = 'active'").bind(tokenId).run();
+    await env.DB.prepare("UPDATE artichoke_tokens SET status='expired' WHERE token_id = ? AND status = 'active'").bind(tokenId).run();
     throw new HttpError(401, "token_expired", "Token has expired.");
   }
   if (!timingSafeEqual(await sha256Hex(rawToken), rec.token_hash)) {

@@ -4,12 +4,19 @@ import { json } from "../http.js";
 import { seriesSecret } from "../hmac.js";
 
 const hasStorageKey = (env) => typeof env.STORAGE_MASTER_KEY === "string" && env.STORAGE_MASTER_KEY.length >= 32;
+const has = (value) => typeof value === "string" && value.length > 0;
 
 export function handleHealth(_request, env, path) {
   const db = !!env.DB;
   const secretsConfigured = {
     seriesAuthSecret: !!seriesSecret(env),
     storageMasterKey: hasStorageKey(env),
+    saPrivateKey: has(env.SA_PRIVATE_KEY),
+  };
+  const firebaseConfigured = {
+    apiKey: has(env.FIREBASE_API_KEY),
+    project: has(env.FIREBASE_PROJECT),
+    saEmail: has(env.SA_EMAIL),
   };
   if (path === "/v1/artichoke/health") {
     return json({
@@ -18,6 +25,7 @@ export function handleHealth(_request, env, path) {
       series_id: "sk",
       bindings: { db },
       secretsConfigured,
+      firebaseConfigured,
     });
   }
   return json({
@@ -26,5 +34,6 @@ export function handleHealth(_request, env, path) {
     series_id: "sk",
     bindings: { db },
     secretsConfigured,
+    firebaseConfigured,
   });
 }

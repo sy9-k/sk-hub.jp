@@ -1,4 +1,4 @@
--- SK 系列アダプタ（sk-artichoke）— D1 スキーマ（ローカル下書き）
+-- SK 系列アダプタ（sk-artichoke）— D1 スキーマ
 -- 正キーは SK Hub Account の sk_uid。Artichoke の user_id = 'sk_' + lowercase(sk_uid)。
 
 -- SK 所有のアカウント（Artichoke から見た shadow）。SK に存在するアカウントだけをここに置く。
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS shadow_firebase_links (
 CREATE INDEX IF NOT EXISTS idx_shadow_firebase_links_shadow ON shadow_firebase_links(shadow_id);
 
 -- トークンは SHA-256 ハッシュだけを保存する（生トークン・decrypt_key は保存しない）
-CREATE TABLE IF NOT EXISTS token_hashes (
+CREATE TABLE IF NOT EXISTS artichoke_tokens (
   token_id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
   series_id TEXT NOT NULL DEFAULT 'sk',
@@ -34,10 +34,10 @@ CREATE TABLE IF NOT EXISTS token_hashes (
   created_at INTEGER NOT NULL,
   revoked_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_token_hashes_user ON token_hashes(user_id);
+CREATE INDEX IF NOT EXISTS idx_artichoke_tokens_user ON artichoke_tokens(user_id);
 
 -- /v1/artichoke/data の request_id 重複排除（最小メタのみ・24 時間 TTL）
-CREATE TABLE IF NOT EXISTS request_dedup (
+CREATE TABLE IF NOT EXISTS artichoke_request_dedup (
   request_id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
   token_id TEXT,
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS request_dedup (
   response_status INTEGER,
   created_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_request_dedup_created ON request_dedup(created_at);
+CREATE INDEX IF NOT EXISTS idx_artichoke_request_dedup_created ON artichoke_request_dedup(created_at);
 
 -- /v1/storage/* の値（パスは平文、値のみ AES-256-GCM。AAD に user_id と path を束縛）
 -- SK の既存データは Firestore accounts/{sk_uid} にあり、ここへ移さない（PLAN.md §7④）。

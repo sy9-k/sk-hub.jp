@@ -1,8 +1,8 @@
 // POST /v1/artichoke/verify
 // 手順（SK_SERIES_SPEC.md §3.1 / PLAN.md §3.2）:
 //   1. id 正規化
-//   2. token_hashes に token_id が無ければ pending で仮登録（409 token_conflict / token_revoked）
-//   3. mode ごとの資格情報検証（verify-modes.js。今は passkey のみ実動、password/both は仮実装）
+//   2. artichoke_tokens に token_id が無ければ pending で仮登録（409 token_conflict / token_revoked）
+//   3. mode ごとの資格情報検証（verify-modes.js。passkey / password（Firebase REST）/ both）
 //   4. 失敗 → pending 行を削除して 401 invalid_credentials
 //   5. 成功 → active に更新し { ok:true, verified:true, user:{id,name}, token_id }
 import { HttpError, json, normalizeId, timestampOr } from "../http.js";
@@ -23,7 +23,7 @@ export async function handleVerify(env, body, options = {}) {
   const expiresAt = timestampOr(body.expires_at, now + TOKEN_TTL_DEFAULT_MS);
 
   const existing = await env.DB.prepare(
-    "SELECT token_id, user_id, token_hash, status FROM token_hashes WHERE token_id = ? LIMIT 1"
+    "SELECT token_id, user_id, token_hash, status FROM artichoke_tokens WHERE token_id = ? LIMIT 1"
   ).bind(tokenId).first();
   if (existing) {
     if (existing.user_id !== id || existing.token_hash !== tokenHash) {
@@ -32,7 +32,7 @@ export async function handleVerify(env, body, options = {}) {
     if (existing.status === "revoked") throw new HttpError(409, "token_revoked", "Token has been revoked.");
   } else {
     await env.DB.prepare(
-      "INSERT INTO token_hashes (token_id, user_id, series_id, token_hash, issued_at, expires_at, status, created_at) VALUES (?,?,?,?,?,?,'pending',?)"
+      "INSERT INTO artichoke_tokens (token_id, user_id, series_id, token_hash, issued_at, expires_at, status, created_at) VALUES (?,?,?,?,?,?,'pending',?)"
     ).bind(tokenId, id, "sk", tokenHash, issuedAt, expiresAt, now).run();
   }
 
@@ -62,7 +62,7 @@ export async function handleVerify(env, body, options = {}) {
     throw new HttpError(401, "invalid_credentials", "ID or credentials are incorrect.");
   }
 
-  await env.DB.prepare("UPDATE token_hashes SET status = 'active' WHERE token_id = ? AND status = 'pending'").bind(tokenId).run();
+  await env.DB.prepare("UPDATE artichoke_tokens SET status = 'active' WHERE token_id = ? AND status = 'pending'").bind(tokenId).run();
   return json({
     ok: true,
     verified: true,
@@ -72,5 +72,5 @@ export async function handleVerify(env, body, options = {}) {
 }
 
 function dropPending(env, tokenId) {
-  return env.DB.prepare("DELETE FROM token_hashes WHERE token_id = ? AND status = 'pending'").bind(tokenId).run();
+  return env.DB.prepare("DELETE FROM artichoke_tokens WHERE token_id = ? AND status = 'pending'").bind(tokenId).run();
 }

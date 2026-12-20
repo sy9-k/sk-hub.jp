@@ -1,59 +1,98 @@
-# Artichoke SK 系列アダプタ（`_workers/artichoke-adapter`）— ローカル実装の下書き
+# Artichoke SK 系列アダプタ（`_workers/artichoke-adapter`）
 
-Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダプタの **ローカル実装** です。
+Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダプタ（`sk-artichoke` / `https://artichoke.sk-hub.jp`）です。
 契約は artichoke-account の `docs/SK_SERIES_SPEC.md`、設計は `work/artichoke-sk-connect/PLAN.md`（ワークスペース）に合わせています。
 
-> **状態: ローカル実装・ローカルテストのみ。**
-> 本番デプロイ・本番 D1 作成・`wrangler secret put`・中央への系列登録・Firestore ルール変更はまだ行っていません（すべて SK の承認後）。
-> このリポジトリに入っている秘密値はゼロです（テストもダミー定数のみ）。
+- 正キーは SK Hub Account の `sk_uid`。Artichoke の `user_id` = `sk_` + lowercase(`sk_uid`)
+- 秘密値はこのリポジトリに無い（`wrangler secret put` で入れる。テストはダミー定数のみ）
 
 ## ファイル
 
 | ファイル | 内容 |
 |---|---|
-| `src/index.js` | ルーティング・署名検証の入口・エラーハンドリング（`createWorker({ verifyModes })` で verify の mode を差し替え可能） |
+| `src/index.js` | ルーティング・CORS（許可 Origin の完全一致のみ反射）・IP レート制限・署名検証の入口・エラーハンドリング（`createWorker({ verifyModes })` で verify の mode を差し替え可能） |
 | `src/hmac.js` | HMAC-SHA256 署名検証（`timingSafeEqual`・±5 分）、署名生成 `signRequest`、ハッシュ等の小道具 |
-| `src/dedup.js` | `request_dedup` の最小メタ保存・24 時間 TTL・replay / conflict / in-progress 判定 |
-| `src/storage-guard.js` | `/v1/storage/*` を `shadow_accounts` に存在する SK 所有 ID だけに許可するガード |
-| `src/verify-modes.js` | `verify` の mode ごとの検証（プラガブル。いまは `passkey` のみ実動、`password`/`both` は仮実装） |
-| `src/http.js` | `HttpError`・JSON 応答・`normalizeId` などの共通処理 |
+| `src/dedup.js` | `artichoke_request_dedup` の最小メタ保存・24 時間 TTL・replay / conflict / in-progress 判定 |
+| `src/storage-guard.js` | `/v1/storage/*` を `shadow_accounts` に存在する SK 所有 ID だけに許可するガード（403 `series_account_mismatch`） |
+| `src/verify-modes.js` | `verify` の mode ごとの検証（`passkey` / `password`（Firebase REST）/ `both`） |
+| `src/firebase.js` | Firebase Identity Toolkit の `accounts:lookup`・`accounts:signInWithPassword` と Firestore REST の読み取り（`SA_PRIVATE_KEY` を `_workers/sso` と同じく再利用） |
+| `src/http.js` | `HttpError`・JSON 応答・`normalizeId`・CORS ヘルパー |
 | `src/handlers/verify.js` | `POST /v1/artichoke/verify` |
 | `src/handlers/store-token-hash.js` | `POST /v1/artichoke/store-token-hash`（冪等） |
 | `src/handlers/data.js` | `POST /v1/artichoke/data`（トークン検証・重複排除・`/v1/storage/*`・`/v1/migrate` no-op） |
 | `src/handlers/revoke.js` | `POST /v1/artichoke/revoke`（冪等） |
 | `src/handlers/migrate.js` | `POST /v1/artichoke/migrate`（no-op。何も読まない・書かない・消さない） |
+| `src/handlers/shadow.js` | `POST /v1/shadow/from-firebase`（Firebase ID トークン → `shadow_id`） |
 | `src/handlers/health.js` | `GET /health`・`GET /v1/artichoke/health`（設定の有無だけ返す） |
-| `schema.sql` | D1 スキーマ（`shadow_accounts`・`shadow_firebase_links`・`token_hashes`・`request_dedup`・`artichoke_storage`） |
+| `schema.sql` | D1 スキーマ（`shadow_accounts`・`shadow_firebase_links`・`artichoke_tokens`・`artichoke_request_dedup`・`artichoke_storage`） |
 | `test.mjs` | ローカルテスト（`node:sqlite` のインメモリ D1 シム＋ダミー秘密値。外部通信なし） |
-| `wrangler.jsonc` | Worker 設定の下書き（`database_id` は `TO_BE_FILLED_BY_SK`、`ALLOWED_ORIGINS` は空） |
+| `wrangler.jsonc` | Worker 設定（D1 `sk-artichoke`・変数・レート制限 2005） |
 
 ## エンドポイント
 
 | パス | 扱い | 内容 |
 |---|---|---|
-| `POST /v1/artichoke/verify` | 必須 | ログイン情報の検証と pending トークンの active 昇格。mode は `src/verify-modes.js` で分岐 |
+| `POST /v1/artichoke/verify` | 必須 | ログイン情報の検証と pending トークンの active 昇格。mode は `passkey` / `password` / `both` |
 | `POST /v1/artichoke/store-token-hash` | 必須 | トークン（SHA-256 ハッシュ）の保管。同じ payload の再送は冪等、revoked は 409 で復活させない |
 | `POST /v1/artichoke/data` | 必須 | トークン検証 → SK 所有ガード → `request_id` 重複排除 → 論理パス実行。成功は HTTP 200 エンベロープ |
 | `POST /v1/artichoke/revoke` | 必須 | `user_id = id` の一致行を revoked に（冪等） |
 | `GET /health`・`GET /v1/artichoke/health` | 任意 | 設定の有無（boolean）だけ返す。秘密値の値は返さない |
-| `POST /v1/artichoke/migrate` | 任意 | **no-op**（SK に旧 0F8 暗号化データは無い。`{ok:true, migrated:false, empty:true, ...}`） |
+| `POST /v1/artichoke/migrate` | 任意 | **no-op**（SK に旧 0F8 暗号化データは無い。Firestore には読み書きしない） |
 | `POST /v1/artichoke/register` | なし | 404。SK のアカウント作成は SK 側の Firebase で行い、中央の `/v1/auth/register` は使わない |
+| `POST /v1/shadow/from-firebase` | 追加口 | ブラウザから Firebase ID トークンを送り `shadow_id` を受け取る（下記） |
 
-`/v1/artichoke/*`（POST）はすべて `X-Artichoke-Timestamp`＋`X-Artichoke-Signature`（HMAC-SHA256）が必要です。
-署名対象は `{timestamp}\n{METHOD}\n{pathname}{search}\n{rawBody}`（本文は再シリアライズしない）。
+### 署名検証（`/v1/artichoke/*` の POST）
+
+`X-Artichoke-Timestamp`＋`X-Artichoke-Signature`（HMAC-SHA256）が必要です。
+署名対象は `{timestamp}\n{METHOD}\n{pathname}{search}\n{rawBody}`（`await request.text()` をそのまま、再シリアライズしない）。
 タイムスタンプは ±5 分（`SERIES_TIMESTAMP_TOLERANCE_MS` で変更可）、署名比較は `timingSafeEqual`。
+共有秘密は `SERIES_SECRET_SK` 優先、無ければ `SERIES_AUTH_SECRET`（32 文字以上）。
 失敗は `401 series_auth_required` / `series_auth_expired` / `series_auth_invalid`、シークレット未設定は `503 series_auth_unavailable`。
+本文が 400,000 文字を超えると `413 request_too_large`。
+
+### CORS
+
+`ALLOWED_ORIGINS`（カンマ区切り）と**完全一致**する Origin だけ反射します（`Access-Control-Allow-Origin` ＋ `Access-Control-Allow-Credentials: true` ＋ `Vary: Origin`）。
+許可外の Origin は `403 origin_not_allowed`（CORS ヘッダーなし）。Origin なし（サーバー間・curl）は CORS ヘッダーなしで通します。
+現在の許可 Origin: `https://sk-hub.jp`・`https://account.sk-hub.jp`・`https://yeorm.sk-hub.jp`・`https://obang.sk-hub.jp`。
+
+### `verify` の mode
+
+| mode | 検証内容 |
+|---|---|
+| `passkey` | `shadow_accounts` に `id` があり、中央で WebAuthn 検証済みの `passkey.verified === true` を HMAC チャネル上で信用する（参照実装どおり） |
+| `password` | `shadow_accounts.email`（小文字）＋ `password` を Firebase Identity Toolkit `accounts:signInWithPassword?key=FIREBASE_API_KEY` に照合。返った `localId`（`identity_uid`）が `shadow_firebase_links` 経由でその `id` に属することを確認する。パスワード・ID トークンは読まない・保存しない・ログに出さない |
+| `both` | `password` と `passkey.verified === true` の両方 |
+
+成功は `{ ok:true, verified:true, user:{id,name}, token_id }` で pending → active。失敗は pending 行を削除して `401 invalid_credentials`（設定不備は 5xx）。
 
 ### `data` の扱い
 
 - 認証・トークン・ガードの失敗だけ HTTP 4xx のエラーエンベロープ。論理パスの結果（未検出 404・大きすぎ 413 など）は HTTP 200 の `{ ok:true, request_id, status, data }` に入れる。
-- `request_id` は 8〜80 文字の `[A-Za-z0-9_-]`。**同じ `request_id` の再送（最大 3 回リトライ）は処理をやり直さず**、`request_dedup` の最小メタ `{"dedup":true,"status":…,"ok":true}` から `{ ok, request_id, dedup:true, replayed:true, status }` だけを返す（本文・復号データは返さない・保存しない）。他ユーザーの `request_id` は 409 `request_id_conflict`、処理中は 409 `request_in_progress`。
-- `request_dedup` は 24 時間を超えた行を次の要求時に掃除する（ベストエフォート）。
-- 論理パス: `/v1/storage/list`・`/v1/storage/get`・`/v1/storage/put`（値 ≤ 100,000 文字、超えると `data.status: 413`）・`/v1/storage/delete`・`/v1/migrate`（no-op）。
+- `request_id` は 8〜80 文字の `[A-Za-z0-9_-]`。**同じ `request_id` の再送（最大 3 回リトライ）は処理をやり直さず**、`artichoke_request_dedup` の最小メタ `{"dedup":true,"status":…,"ok":true}` から `{ ok, request_id, dedup:true, replayed:true, status }` だけを返す（本文・復号データは返さない・保存しない）。他ユーザーの `request_id` は 409 `request_id_conflict`、処理中は 409 `request_in_progress`、5xx・例外では行を DELETE して再送可能にする。
+- `artichoke_request_dedup` は 24 時間を超えた行を次の要求時に掃除する（ベストエフォート）。
+- 論理パス: `/v1/storage/list`・`/v1/storage/get`・`/v1/storage/put`（値 ≤ 100,000 文字、超えると `data.status: 413` `value_too_large`）・`/v1/storage/delete`・`/v1/migrate`（no-op）。
 - ストレージの値は `STORAGE_MASTER_KEY` 由来の AES-256-GCM（AAD に `artichoke-storage\0{user_id}\0{path}`）、保存形式 `v1.` + base64url(iv12 || ct)。パスは平文。
 - **SK 所有ガード**: `/v1/storage/*` は `shadow_accounts` に存在する SK 所有 `user_id` だけ。それ以外は HTTP 403 `series_account_mismatch`。
-  中央はログイン時に全系列へ同じトークンハッシュを同期し、`data` は `body.series_id` で他系列へも転送できるため、`token_hashes` には他系列ユーザーの行も入りうる。ストレージ消費を防ぐためのガード。
+  中央はログイン時に全系列へ同じトークンハッシュを同期し、`data` は `body.series_id` で他系列へも転送できるため、`artichoke_tokens` には他系列ユーザーの行も入りうる。ストレージ消費を防ぐためのガード。
 - **`migrate` は no-op 固定**。Firestore への読み書きも、旧データを空化する処理も入れていない（`/v1/artichoke/migrate` と data 内 `/v1/migrate` の両方）。
+
+### `POST /v1/shadow/from-firebase`（ブラウザ公開口）
+
+リクエスト: `{ "idToken": "<Firebase ID トークン>" }`
+
+1. Firebase ID トークンを `accounts:lookup`（`FIREBASE_API_KEY`）で検証（期限・失効・無効化も見る）。不正は `401 invalid_token`、無効化は `403 account_disabled`。
+2. uid 解決:
+   - (a) Firestore `accounts/{uid}` が実在 → その uid が `sk_uid`
+   - (b) `sign_in_provider == "password"`（SK Hub ID の別 UID）→ Firestore `hub_identities/{uid}.accountUid` を読み、`accounts/{accountUid}` の実在を確認
+   - どちらも無ければ `409 account_not_linked`（shadow は作らない）
+3. `shadow_id = "sk_" + lowercase(sk_uid)` を `shadow_accounts` に upsert（`account_uid` は元の大文字小文字、`email` は小文字、`name` は displayName）。`shadow_firebase_links` に `firebase_uid → shadow_id` を張る。
+   - lowercase 衝突（同じ `shadow_id` に別 `sk_uid`）は `409 shadow_id_conflict`
+   - 同じメールの別 `shadow_id` は `409 shadow_email_conflict`
+   - 既存 shadow は `created:false`（200）、新規は `created:true`（201）
+4. 応答: `{ ok:true, shadow_id, created, login_option:"firebase", next:"sign_out_firebase_and_use_shadow_id" }`
+- 乱数パスワードは作らない（パスワードは Firebase 側にある）。ID トークンは保存しない・ログに出さない。
+- Firestore は**読むだけ**（`accounts/{uid}` の存在と `hub_identities/{uid}.accountUid`）。`SA_PRIVATE_KEY` は `_workers/sso` と同じサービスアカウントの鍵（OAuth アクセストークンで Firestore REST を読む）。
 
 ## 正キーと ID
 
@@ -63,14 +102,6 @@ Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダ�
 - 複数の Firebase UID（Google の `sk_uid` と SK Hub ID の `identity_uid` など）は `shadow_firebase_links` で 1 つの shadow_id に束ねる。
 - `normalizeId` は中央と同じ「小文字 1–64 文字」。`sk_` + `sk_uid` が 64 文字を超える UID 形式の場合は要対処（sk-api の UID 形式の確認待ち）。
 
-## ブートストラップ（`verify` の mode 分岐はプラガブル）
-
-最初の Artichoke ログイン手段（PLAN.md §6①）は先方と協議中です。そのため `verify` の mode 検証は `src/verify-modes.js` のレジストリに分離してあります。
-
-- `passkey`: 参照実装どおり、中央で WebAuthn 検証済みの印（`passkey.verified === true`）を HMAC チャネル上で信用する（実動）。
-- `password` / `both`: **仮実装**。いまは常に `{ verified: false }` → 401 `invalid_credentials`。秘密値もパスワードも読みません。
-- 差し替え方: `VERIFY_MODES` に verifier を 1 つ足す（`async ({ env, body, id, account, mode }) => ({ verified, name? })`）、または外から `createWorker({ verifyModes: { … } })` で注入する。テストに `mode: "ticket"` を注入して動く例があります。
-
 ## 環境変数・シークレット（名前だけ。値は書かない）
 
 | 種別 | 名前 | 用途 |
@@ -79,60 +110,60 @@ Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダ�
 | Secret（優先） | `SERIES_SECRET_SK` | 系列専用の共有シークレット（32 文字以上）。あれば `SERIES_AUTH_SECRET` より優先 |
 | Secret | `SERIES_AUTH_SECRET` | 共有シークレット（32 文字以上。`SERIES_SECRET_SK` が無いとき） |
 | Secret | `STORAGE_MASTER_KEY` | ストレージ暗号化鍵（32 バイト base64url か 32 文字以上） |
+| Secret | `SA_PRIVATE_KEY` | サービスアカウントの秘密鍵（Firestore REST の読み取り用。`_workers/sso` と同じ） |
 | Var | `ARTICHOKE_SERIES_ID` | `sk`（固定） |
 | Var | `SERIES_TIMESTAMP_TOLERANCE_MS` | タイムスタンプ許容幅（既定 300000 = ±5 分） |
-| Var | `ALLOWED_ORIGINS` | ブラウザ公開口（Phase 2）用。**先方の (c) 返答待ちで未確定。いまは空** |
+| Var | `ALLOWED_ORIGINS` | 反射する許可 Origin（完全一致・カンマ区切り） |
+| Var | `FIREBASE_API_KEY`・`FIREBASE_PROJECT`・`SA_EMAIL` | `_workers/sso` と同じ値 |
 
-将来（Phase 2・未実装）: `/v1/shadow/from-firebase` で `FIREBASE_PROJECT_ID` 等、パスワード検証を入れる場合は `FIREBASE_API_KEY` など。いずれもこの下書きでは使いません。
-
-`wrangler.jsonc` の `ratelimits.namespace_id` は仮に `2003`（`sso`=2001、`billing`=2002 と重ならない番号）。deploy 前に確認すること。
+`wrangler.jsonc` の `ratelimits.namespace_id` は `2005`（`sso`=2001・`billing`=2002・`hub-id`=2004 と重ならない番号）。1 分に 30 回（IP ごと、POST のみ）。
 
 ## ローカルでの確かめ方
 
-### テスト（検証済み）
+### テスト
 
 ```sh
 cd _workers/artichoke-adapter
 node test.mjs     # Node 22（node:sqlite）。外部通信なし・ダミー秘密値のみ
 ```
 
-29 ケース: 正常署名 / 時刻ずれ拒否 / 改ざん拒否 / 同一 `request_id` 3 回リトライで 1 回だけ処理 / dedup TTL 期限切れと掃除 / storage ガード拒否 / migrate が no-op / verify のモード差し替え / 各 401・409・413 / health が秘密値を含まない、など。
+40 ケース: 署名検証（欠落・形式・±5分・1バイト改ざん・search 込み）／verify（passkey・password・both・409・段階的 pending 削除）／store-token-hash 冪等・revoked 復活なし／data の各 401・409・413 と dedup（最小メタ再生・24h 掃除・他ユーザー conflict・processing）／storage ガードと暗号化／migrate no-op／revoke 冪等／health／CORS（4 Origin 反射・他 Origin 403・プリフライト）／レート制限 429／shadow/from-firebase（Origin 403・トークン不正 401・未連携 409・created false/true・hub_identities 解決・lowercase 衝突・email 衝突・disabled）。
 
-### `wrangler dev`（手順のみ・この下書きでは未実行）
+### `wrangler dev`
 
 ```sh
 cd _workers/artichoke-adapter
-# 1. D1 を作る（本番 D1 の作成は SK の承認後。ローカルだけなら --local で実行）
-#    npx wrangler d1 create sk-artichoke   → 返った database_id を wrangler.jsonc に入れる（いまは TO_BE_FILLED_BY_SK）
 npx wrangler d1 execute sk-artichoke --local --file=schema.sql
-# 2. ローカル用のシークレット（.dev.vars は .gitignore 済み。ダミー値だけを書く）
-#    SERIES_SECRET_SK=…（32 文字以上のダミー）
-#    STORAGE_MASTER_KEY=…（32 文字以上のダミー）
+# ローカル用のシークレット（.dev.vars は .gitignore 済み。ダミー値だけを書く）
+#   SERIES_SECRET_SK=… / STORAGE_MASTER_KEY=…
 npx wrangler dev
-# 3. 例: GET http://localhost:8787/v1/artichoke/health
 ```
 
-`wrangler` が入っていない環境でも `node test.mjs` が fetch ハンドラを直接叩いて 4 本の必須エンドポイントの疎通を確認します。
+## デプロイ（実施済み）
 
-## 本番へ進む前に必要な作業（すべて SK の承認後）
+- Worker: `sk-artichoke`（`https://artichoke.sk-hub.jp`、custom domain）
+- D1: `sk-artichoke`（database_id `5ceb4a83-686b-495c-92cc-8fc49379fd5f`、`schema.sql` 適用済み）
+- シークレット `SERIES_SECRET_SK`・`STORAGE_MASTER_KEY`・`SA_PRIVATE_KEY` は**未設定**。未設定のあいだ `/v1/artichoke/*` は 503 `series_auth_unavailable`、`/health` は設定有無 false を返す。中央からの疎通には `SERIES_SECRET_SK` の受け渡しと `wrangler secret put` が必要。
+- 中央側（Artichoke）への依頼: `ALLOWED_ORIGINS` に `https://sk-hub.jp`・`https://account.sk-hub.jp` を追加してもらうこと、系列 `sk` の登録（`base_url: https://artichoke.sk-hub.jp`、`secret_env: SERIES_SECRET_SK`）。
 
-1. D1 データベース `sk-artichoke` を作成し、`schema.sql` を適用（`--remote`）。
-2. `wrangler.jsonc` の `database_id` と `ALLOWED_ORIGINS`（先方の (c) の答え合わせ後）を埋める。
-3. シークレットを投入: `SERIES_SECRET_SK`（または `SERIES_AUTH_SECRET`）、`STORAGE_MASTER_KEY`。受け渡しはチャット以外の安全な経路で先方と決める。
-4. 中央に系列 `sk` を登録（`POST /v1/admin/series`、`base_url: https://artichoke.sk-hub.jp`、`secret_env: SERIES_SECRET_SK`）。
-5. `wrangler deploy`。
-6. Phase 2（別作業）: `/v1/shadow/from-firebase`（Firebase ID トークン検証 → `sk_uid` 解決 → `shadow_accounts` / `shadow_firebase_links` 登録）、フロント統合（SK ログイン完了後に Artichoke セッションを取得）、ログアウト時の失効。
+## 再デプロイ手順
 
-## 先方（せんたろうさん側）の返答待ちで残る穴
+```sh
+cd _workers/artichoke-adapter
+node test.mjs
+npx wrangler deploy
+```
 
-- **(a) ブートストラップ方式**（協議中）: `verify` は `passkey` のみ実動。`password` / `both` は仮実装で常に失敗する。短命ログンチケットなどの方式が決まったら `src/verify-modes.js` に足して差し替える。
-- **(c) `ALLOWED_ORIGINS`**（確認中）: 中央の `/login` の `frame-ancestors`・CORS・`/v1/sso/check` の `return_to` に `https://sk-hub.jp` / `https://account.sk-hub.jp` を追加してもらう必要がある。アダプタ側の `ALLOWED_ORIGINS`（いまは空）もそれに合わせて決める。**ブラウザ公開口はまだ実装していないので、いまは値が必要ない**。
-- **パスキー RP / 関連オリジン（(d) の共有済み事実）**: `https://artichoke-d-g.github.io/.well-known/webauthn` は**ファイル配置済み**だが、GitHub Pages が `Content-Type: application/octet-stream` で返す仕様のため、Chrome の Related Origin Requests（`application/json` 必須）が成立しないことが実測で判明している。そのため現在は `passkey.html` 中継 iframe 方式で運用中。→ SK のオリジン（`https://sk-hub.jp` 等）から SDK の直接 `login({ mode: "passkey" })` を呼ぶ経路は当分使えない前提で、ログイン UI は中継 iframe（Artichoke `/login` の popup）経由を基本にする。
-- **(b) `sk_` 接頭辞の `user_id` 読み替え**（確認中）: `sk_` + lowercase(`sk_uid`) と `shadow_accounts` の形で進める前提。承認前に `hub_identities` 読み取り（identity_uid → sk_uid）は入れていない。
-- **(e) 細かい確認・(f) 位置づけの認識合わせ・秘密値の受け渡し方法**（確認中）。
+secret の投入（値はチャットに書かず、安全な経路で受け取ってから）:
 
-## この下書きでやっていないこと
+```sh
+npx wrangler secret put SERIES_SECRET_SK      # 系列専用（推奨）
+npx wrangler secret put STORAGE_MASTER_KEY
+npx wrangler secret put SA_PRIVATE_KEY        # _workers/sso と同じサービスアカウントの鍵
+```
 
-- deploy / `wrangler secret put` / 本番 D1・Firestore・Worker の作成や変更 / Firestore ルール変更 / `main` へのマージ / 実在の秘密値の生成・保存。
-- `/v1/shadow/from-firebase`（Firebase ID トークンの検証と `sk_uid` 解決）・フロント統合（Step 2）。
-- `sk-api`・`_workers/sso`・既存 Worker への変更。
+## この下書き（Phase 0–1）でやっていないこと
+
+- フロント統合（Step 2: SK ログイン完了後に `/v1/shadow/from-firebase` → Artichoke SDK `seriesId:"sk"` でセッション確立、ログアウト時の失効）。
+- 中央への系列登録・`ALLOWED_ORIGINS` 追加（先方の設定変更なので SK 側では触らない）。
+- `sk-api`・`_workers/sso`・Firestore ルール・先方リポジトリへの変更。

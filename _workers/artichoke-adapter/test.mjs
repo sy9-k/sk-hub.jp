@@ -11,8 +11,52 @@ import { signRequest, sha256Hex } from "./src/hmac.js";
 const TEST_SECRET_SK = "test-only-dummy-series-secret-sk-0123456789abcdef";
 const TEST_SECRET_SHARED = "test-only-dummy-shared-secret-0123456789abcdef";
 const TEST_STORAGE_KEY = "test-only-dummy-storage-master-key-0123456789abcdef";
+const TEST_FIREBASE_API_KEY = "test-only-dummy-firebase-api-key";
+const TEST_SA_EMAIL = "test-sa@y-filter-systems.iam.gserviceaccount.com";
+const TEST_FIREBASE_PROJECT = "y-filter-systems";
+const ALLOWED_ORIGIN_LIST = "https://sk-hub.jp,https://account.sk-hub.jp,https://yeorm.sk-hub.jp,https://obang.sk-hub.jp";
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
+
+// テスト用の使い捨て RSA 鍵（SA_PRIVATE_KEY の形を試すためだけ。実在の鍵ではない・外にも出さない）
+async function makeDummySaKeyPem() {
+  const { privateKey } = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"]
+  );
+  const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", privateKey));
+  let bin = "";
+  for (const b of der) bin += String.fromCharCode(b);
+  const b64 = btoa(bin).replace(/(.{64})/g, "$1\n");
+  return `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----\n`;
+}
+const TEST_SA_PRIVATE_KEY = await makeDummySaKeyPem();
+
+// 署名検証は accounts:lookup に任せるので、テストの ID トークンは payload が読めればよい（署名はダミー）
+function fakeIdToken(payload) {
+  const part = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+  return `${part({ alg: "RS256", kid: "dummy" })}.${part(payload)}.dummy-signature`;
+}
+
+// globalThis.fetch を差し替えて、外部通信なしで Firebase / Firestore の応答を再現する
+async function withFetch(mock, fn) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : input.url;
+    const res = await mock(url, init);
+    if (res instanceof Response) return res;
+    return new Response(JSON.stringify(res.body === undefined ? {} : res.body), {
+      status: res.status || 200,
+      headers: { "Content-Type": "application/json", ...(res.headers || {}) },
+    });
+  };
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
 
 // ---------- 最小の D1 シム（参照実装の tests/helpers/d1.mjs と同じ方式） ----------
 function norm(v) {
@@ -70,7 +114,11 @@ function makeEnv(db, overrides = {}) {
     SERIES_AUTH_SECRET: TEST_SECRET_SHARED,
     STORAGE_MASTER_KEY: TEST_STORAGE_KEY,
     SERIES_TIMESTAMP_TOLERANCE_MS: "300000",
-    ALLOWED_ORIGINS: "https://sk-hub.jp",
+    ALLOWED_ORIGINS: ALLOWED_ORIGIN_LIST,
+    FIREBASE_API_KEY: TEST_FIREBASE_API_KEY,
+    FIREBASE_PROJECT: TEST_FIREBASE_PROJECT,
+    SA_EMAIL: TEST_SA_EMAIL,
+    SA_PRIVATE_KEY: TEST_SA_PRIVATE_KEY,
     ...overrides,
   };
 }
@@ -83,7 +131,7 @@ function setup(overrides = {}) {
 }
 
 // ---------- リクエストの補助 ----------
-async function signed(path, payload, { env, ts = Date.now(), secret, signature, rawBody, method = "POST", workerImpl = worker } = {}) {
+async function signed(path, payload, { env, ts = Date.now(), secret, signature, rawBody, method = "POST", workerImpl = worker, origin } = {}) {
   const body = rawBody !== undefined ? rawBody : JSON.stringify(payload ?? {});
   const timestamp = String(ts);
   const usedSecret = secret ?? env.SERIES_SECRET_SK ?? env.SERIES_AUTH_SECRET;
@@ -91,8 +139,14 @@ async function signed(path, payload, { env, ts = Date.now(), secret, signature, 
   const headers = { "Content-Type": "application/json", "X-Artichoke-Series": "artichoke-account" };
   if (timestamp !== "none") headers["X-Artichoke-Timestamp"] = timestamp;
   if (sig !== "none") headers["X-Artichoke-Signature"] = sig;
+  if (origin) headers.Origin = origin;
   const request = new Request("https://artichoke.sk-hub.jp" + path, { method, headers, body: method === "GET" ? undefined : body });
   return workerImpl.fetch(request, env);
+}
+
+function plainRequest(path, { method = "GET", origin, headers } = {}) {
+  const h = { ...(origin ? { Origin: origin } : {}), ...(headers || {}) };
+  return new Request("https://artichoke.sk-hub.jp" + path, { method, headers: h });
 }
 
 const callGet = (path, env) =>
@@ -273,14 +327,14 @@ await t("verify: 存在する shadow + passkey.verified → active になり use
   const { status, body } = await jsonOf(res);
   assert.equal(status, 200);
   assert.deepEqual(body, { ok: true, verified: true, user: { id: "sk_uid1", name: "咲榮" }, token_id: "tok_verify_1" });
-  const row = await db.prepare("SELECT status FROM token_hashes WHERE token_id = ?").bind("tok_verify_1").first();
+  const row = await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_verify_1").first();
   assert.equal(row.status, "active");
 });
 
-await t("verify: パスキー未検証・未登録 ID・仮実装の password はいずれも 401 で pending 行を残さない", async () => {
+await t("verify: パスキー未検証・未登録 ID は 401 invalid_credentials で pending 行を残さない", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1" });
-  const countPending = async () => (await db.prepare("SELECT COUNT(*) AS n FROM token_hashes").first()).n;
+  const countPending = async () => (await db.prepare("SELECT COUNT(*) AS n FROM artichoke_tokens").first()).n;
 
   // passkey.verified === false
   let res = await signed("/v1/artichoke/verify", {
@@ -299,21 +353,101 @@ await t("verify: パスキー未検証・未登録 ID・仮実装の password �
   assert.equal(res.status, 401);
   assert.equal(await countPending(), 0);
 
-  // mode password（ブートストラップは協議中の仮実装なので失敗）
-  res = await signed("/v1/artichoke/verify", {
-    id: "sk_uid1", mode: "password", password: "whatever",
-    token_id: "tok_v_fail_3", token_hash: "3".repeat(64),
-  }, { env });
-  assert.equal(res.status, 401);
-  assert.equal(await countPending(), 0);
+});
 
-  // mode both も同じく失敗
-  res = await signed("/v1/artichoke/verify", {
-    id: "sk_uid1", mode: "both", password: "whatever", passkey: { verified: true },
-    token_id: "tok_v_fail_4", token_hash: "4".repeat(64),
-  }, { env });
+// Firebase Identity Toolkit（accounts:signInWithPassword）と Firestore の応答を差し替えるモック
+function identityToolkitMock({ email, password, localId }) {
+  let called = 0;
+  let lastBody = null;
+  const handler = async (url, init) => {
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=")) {
+      called += 1;
+      lastBody = JSON.parse(init.body || "{}");
+      if (lastBody.email === email && lastBody.password === password) {
+        return { status: 200, body: { localId, idToken: "dummy-should-not-be-stored", refreshToken: "dummy-refresh" } };
+      }
+      return { status: 400, body: { error: { message: "INVALID_LOGIN_CREDENTIALS" } } };
+    }
+    throw new Error("unexpected fetch in test: " + url);
+  };
+  return { handler, stats: () => ({ called, lastBody }) };
+}
+
+await t("verify: password は Firebase REST で localId を出し shadow_firebase_links 経由で一致すれば active（パスワードは保存しない）", async () => {
+  const { db, env } = setup();
+  await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
+  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_uid1", Date.now()).run();
+  const mock = identityToolkitMock({ email: "sk1@example.com", password: "correct-horse-battery", localId: "identity_uid_1" });
+  const { status, body } = await withFetch(mock.handler, async () => jsonOf(await signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "correct-horse-battery",
+    token_id: "tok_pw_1", token_hash: "a".repeat(64), issued_at: Date.now(), expires_at: Date.now() + HOUR,
+  }, { env })));
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.verified, true);
+  assert.equal(body.user.id, "sk_uid1");
+  assert.equal(body.token_id, "tok_pw_1");
+  assert.equal(mock.stats().called, 1);
+  assert.equal(mock.stats().lastBody.email, "sk1@example.com");
+  assert.equal(mock.stats().lastBody.returnSecureToken, true);
+  const row = await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_pw_1").first();
+  assert.equal(row.status, "active");
+  // パスワード・ID トークンはどこにも残さない
+  const dump = JSON.stringify(db.dumpAll());
+  assert.equal(dump.includes("correct-horse-battery"), false);
+  assert.equal(dump.includes("dummy-should-not-be-stored"), false);
+});
+
+await t("verify: password が誤り・リンクが別 shadow・FIREBASE_API_KEY 未設定は昇格しない（pending を残さない）", async () => {
+  const { db, env } = setup();
+  await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
+  await seedAccount(db, { id: "sk_other", accountUid: "OTHERUID", email: "other@example.com" });
+  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_other", Date.now()).run();
+  const countAll = async () => (await db.prepare("SELECT COUNT(*) AS n FROM artichoke_tokens").first()).n;
+
+  // 誤ったパスワード（Identity Toolkit 400）
+  const wrong = identityToolkitMock({ email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" });
+  let res = await withFetch(wrong.handler, () => signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "wrong-password",
+    token_id: "tok_pw_2", token_hash: "b".repeat(64),
+  }, { env }));
   assert.equal(res.status, 401);
-  assert.equal(await countPending(), 0);
+  assert.equal((await res.json()).error.code, "invalid_credentials");
+  assert.equal(await countAll(), 0);
+
+  // パスワードは合うが firebase_uid が別の shadow_id に属している
+  const other = identityToolkitMock({ email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" });
+  res = await withFetch(other.handler, () => signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "right-password",
+    token_id: "tok_pw_3", token_hash: "c".repeat(64),
+  }, { env }));
+  assert.equal(res.status, 401);
+  assert.equal(await countAll(), 0);
+
+  // FIREBASE_API_KEY 未設定 → 503（設定不備。資格情報の誤りとして扱わない）
+  const bare = { ...env, FIREBASE_API_KEY: undefined };
+  res = await signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "right-password",
+    token_id: "tok_pw_4", token_hash: "d".repeat(64),
+  }, { env: bare });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error.code, "firebase_not_configured");
+  assert.equal(await countAll(), 0);
+});
+
+await t("verify: both は password と passkey.verified の両方が揃ったときだけ成功する", async () => {
+  const { db, env } = setup();
+  await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
+  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_uid1", Date.now()).run();
+  const mock = identityToolkitMock({ email: "sk1@example.com", password: "both-password", localId: "identity_uid_1" });
+  const both = (tokenId, passkeyVerified) => withFetch(mock.handler, () => signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "both", password: "both-password", passkey: { credential_id: "cred-1", verified: passkeyVerified },
+    token_id: tokenId, token_hash: "e".repeat(64),
+  }, { env }));
+  assert.equal((await both("tok_both_1", false)).status, 401);
+  const ok = await both("tok_both_2", true);
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).verified, true);
 });
 
 await t("verify: revoked の token_id は 409 token_revoked、token_hash 不一致は 409 token_conflict", async () => {
@@ -341,7 +475,7 @@ await t("verify: revoked の token_id は 409 token_revoked、token_hash 不一�
   }, { env });
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "token_revoked");
-  const row = await db.prepare("SELECT status FROM token_hashes WHERE token_id = ?").bind("tok_v_conflict").first();
+  const row = await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_v_conflict").first();
   assert.equal(row.status, "revoked");
 });
 
@@ -373,7 +507,7 @@ await t("verify: mode 分岐はプラガブル（createWorker({ verifyModes }) �
     id: "sk_boot", mode: "ticket", ticket: "dummy-ticket-abc", token_id: "tok_pl_4", token_hash: "d".repeat(64),
   }, { env });
   assert.equal(defaultNg.status, 401);
-  const pending = await db.prepare("SELECT COUNT(*) AS n FROM token_hashes WHERE status = 'pending'").first();
+  const pending = await db.prepare("SELECT COUNT(*) AS n FROM artichoke_tokens WHERE status = 'pending'").first();
   assert.equal(pending.n, 0);
 });
 
@@ -390,7 +524,7 @@ await t("store-token-hash: 同じリクエストを 3 回（リトライ相当�
     assert.equal(status, 200);
     assert.deepEqual(body, { ok: true, stored: true, token_id: "tok_retry_1", status: "active" });
   }
-  const rows = (await db.prepare("SELECT * FROM token_hashes WHERE token_id = ?").bind("tok_retry_1").all()).results;
+  const rows = (await db.prepare("SELECT * FROM artichoke_tokens WHERE token_id = ?").bind("tok_retry_1").all()).results;
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, "active");
   assert.equal(rows[0].token_hash, tokenHash);
@@ -407,7 +541,7 @@ await t("store-token-hash: revoked の token_id は 409 token_revoked で復活�
   const { status, body } = await jsonOf(res);
   assert.equal(status, 409);
   assert.equal(body.error.code, "token_revoked");
-  const row = await db.prepare("SELECT status FROM token_hashes WHERE token_id = ?").bind("tok_revive").first();
+  const row = await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_revive").first();
   assert.equal(row.status, "revoked");
 });
 
@@ -431,7 +565,7 @@ await t("store-token-hash: 同じ token_id に違う payload は 409 token_confl
 await t("store-token-hash: 他系列ユーザーの id もそのまま入る（shadow_accounts には作らない）", async () => {
   const { db, env } = setup();
   await storeToken(env, { id: "sentaro_user", tokenId: "tok_other_series" });
-  const row = await db.prepare("SELECT user_id, status FROM token_hashes WHERE token_id = ?").bind("tok_other_series").first();
+  const row = await db.prepare("SELECT user_id, status FROM artichoke_tokens WHERE token_id = ?").bind("tok_other_series").first();
   assert.equal(row.user_id, "sentaro_user");
   assert.equal(row.status, "active");
   const shadow = await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first();
@@ -446,7 +580,7 @@ await t("data: 未知の token_id・pending のトークンは 401 token_invalid
   const { db, env } = setup();
   let { body } = await dataCall(env, { tokenId: "tok_absent", rawToken: "raw", requestId: "req_unknown_01", request: { path: "/v1/storage/list" } });
   assert.equal(body.error.code, "token_invalid");
-  await db.prepare("INSERT INTO token_hashes (token_id, user_id, series_id, token_hash, issued_at, expires_at, status, created_at) VALUES (?,?,?,?,?,?,'pending',?)")
+  await db.prepare("INSERT INTO artichoke_tokens (token_id, user_id, series_id, token_hash, issued_at, expires_at, status, created_at) VALUES (?,?,?,?,?,?,'pending',?)")
     .bind("tok_pending_1", "sk_uid1", "sk", await sha256Hex("raw"), Date.now(), Date.now() + HOUR, Date.now()).run();
   ({ body } = await dataCall(env, { tokenId: "tok_pending_1", rawToken: "raw", requestId: "req_unknown_02", request: { path: "/v1/storage/list" } }));
   assert.equal(body.error.code, "token_invalid");
@@ -465,7 +599,7 @@ await t("data: revoked は 401 token_revoked、期限切れは expired に更新
   r = await dataCall(env, { tokenId: expired.tokenId, rawToken: expired.rawToken, requestId: "req_expired_01", request: { path: "/v1/storage/list" } });
   assert.equal(r.status, 401);
   assert.equal(r.body.error.code, "token_expired");
-  const row = await db.prepare("SELECT status FROM token_hashes WHERE token_id = ?").bind("tok_d_expired").first();
+  const row = await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_d_expired").first();
   assert.equal(row.status, "expired");
   // 2 回目は active ではないので token_invalid
   r = await dataCall(env, { tokenId: expired.tokenId, rawToken: expired.rawToken, requestId: "req_expired_02", request: { path: "/v1/storage/list" } });
@@ -512,8 +646,8 @@ await t("data: 同一 request_id の 3 回リトライで処理は 1 回だけ�
   assert.equal(after.updated_at, 111, "再実行されていない（updated_at が変わらない）");
   assert.equal(after.value_ciphertext, cipherBefore);
 
-  // request_dedup に残るのは最小メタだけ（本文・値・生トークンを含まない）
-  const dedupRow = await db.prepare("SELECT status, response_json, response_status FROM request_dedup WHERE request_id = ?").bind("req_retry_0001").first();
+  // artichoke_request_dedup に残るのは最小メタだけ（本文・値・生トークンを含まない）
+  const dedupRow = await db.prepare("SELECT status, response_json, response_status FROM artichoke_request_dedup WHERE request_id = ?").bind("req_retry_0001").first();
   assert.equal(dedupRow.status, "done");
   assert.equal(dedupRow.response_status, 200);
   const meta = JSON.parse(dedupRow.response_json);
@@ -536,7 +670,7 @@ await t("data: 他ユーザーの request_id は 409 request_id_conflict、処�
   assert.equal(conflict.status, 409);
   assert.equal(conflict.body.error.code, "request_id_conflict");
 
-  await db.prepare("INSERT INTO request_dedup (request_id, user_id, token_id, status, created_at) VALUES (?,?,?,'processing',?)")
+  await db.prepare("INSERT INTO artichoke_request_dedup (request_id, user_id, token_id, status, created_at) VALUES (?,?,?,'processing',?)")
     .bind("req_processing_01", "sk_uid1", tok1.tokenId, Date.now()).run();
   const inProgress = await dataCall(env, { id: "sk_uid1", tokenId: tok1.tokenId, rawToken: tok1.rawToken, requestId: "req_processing_01", request: { path: "/v1/storage/list" } });
   assert.equal(inProgress.status, 409);
@@ -553,12 +687,12 @@ await t("data: 24 時間を超えた dedup 行は次の要求時に掃除され�
 
   // 25 時間前の done 行に付け替える（本来は窓を待つところを直接いじる）
   const oldCreated = Date.now() - 25 * HOUR;
-  await db.prepare("UPDATE request_dedup SET created_at = ? WHERE request_id = ?").bind(oldCreated, "req_old_00001").run();
-  await db.prepare("INSERT INTO request_dedup (request_id, user_id, token_id, status, response_json, response_status, created_at) VALUES (?,?,?,'done',?,?,?)")
+  await db.prepare("UPDATE artichoke_request_dedup SET created_at = ? WHERE request_id = ?").bind(oldCreated, "req_old_00001").run();
+  await db.prepare("INSERT INTO artichoke_request_dedup (request_id, user_id, token_id, status, response_json, response_status, created_at) VALUES (?,?,?,'done',?,?,?)")
     .bind("req_stale_0001", "sk_uid1", tok.tokenId, JSON.stringify({ dedup: true, status: 200, ok: true }), 200, oldCreated).run();
   // 23 時間前の done 行は残る（再送なので replay）
   const recentCreated = Date.now() - 23 * HOUR;
-  await db.prepare("INSERT INTO request_dedup (request_id, user_id, token_id, status, response_json, response_status, created_at) VALUES (?,?,?,'done',?,?,?)")
+  await db.prepare("INSERT INTO artichoke_request_dedup (request_id, user_id, token_id, status, response_json, response_status, created_at) VALUES (?,?,?,'done',?,?,?)")
     .bind("req_recent_0001", "sk_uid1", tok.tokenId, JSON.stringify({ dedup: true, status: 200, ok: true }), 200, recentCreated).run();
 
   // 同じ request_id で再送 → 古い行は掃除され、処理し直される（replay ではない）
@@ -567,13 +701,13 @@ await t("data: 24 時間を超えた dedup 行は次の要求時に掃除され�
   assert.equal(again.body.ok, true);
   assert.equal("replayed" in again.body, false);
   assert.equal(again.body.data && again.body.data.stored, true);
-  const rowAfter = await db.prepare("SELECT created_at FROM request_dedup WHERE request_id = ?").bind("req_old_00001").first();
+  const rowAfter = await db.prepare("SELECT created_at FROM artichoke_request_dedup WHERE request_id = ?").bind("req_old_00001").first();
   assert.ok(rowAfter.created_at > oldCreated, "新しい行に置き換わっている");
 
   // 古い行は掃除されている / 23 時間前の行は残っている
-  const stale = await db.prepare("SELECT COUNT(*) AS n FROM request_dedup WHERE request_id = ?").bind("req_stale_0001").first();
+  const stale = await db.prepare("SELECT COUNT(*) AS n FROM artichoke_request_dedup WHERE request_id = ?").bind("req_stale_0001").first();
   assert.equal(stale.n, 0);
-  const recent = await db.prepare("SELECT COUNT(*) AS n FROM request_dedup WHERE request_id = ?").bind("req_recent_0001").first();
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM artichoke_request_dedup WHERE request_id = ?").bind("req_recent_0001").first();
   assert.equal(recent.n, 1);
 
   // 23 時間前の done 行は replay になる
@@ -670,7 +804,7 @@ await t("migrate: data の /v1/migrate も /v1/artichoke/migrate も no-op（何
 
   const snapshot = () => {
     const d = db.dumpAll();
-    return JSON.stringify({ shadow_accounts: d.shadow_accounts, shadow_firebase_links: d.shadow_firebase_links, token_hashes: d.token_hashes, artichoke_storage: d.artichoke_storage });
+    return JSON.stringify({ shadow_accounts: d.shadow_accounts, shadow_firebase_links: d.shadow_firebase_links, artichoke_tokens: d.artichoke_tokens, artichoke_storage: d.artichoke_storage });
   };
   const before = snapshot();
 
@@ -719,7 +853,7 @@ await t("revoke: 2 回目は revoked 0（冪等）・token_hash 指定・他ユ�
   // 2 回目は 0
   r = await jsonOf(await signed("/v1/artichoke/revoke", { id: "sk_uid1", token_id: "tok_rev_1", token_hash: tok.tokenHash }, { env }));
   assert.equal(r.body.revoked, 0);
-  const row = await db.prepare("SELECT status, revoked_at FROM token_hashes WHERE token_id = ?").bind("tok_rev_1").first();
+  const row = await db.prepare("SELECT status, revoked_at FROM artichoke_tokens WHERE token_id = ?").bind("tok_rev_1").first();
   assert.equal(row.status, "revoked");
   assert.ok(row.revoked_at > 0);
   // 失効後は data が 401 token_revoked
@@ -746,7 +880,8 @@ await t("health: /health と /v1/artichoke/health は設定の有無だけを返
   assert.equal(h1.service, "sk-artichoke");
   assert.equal(h1.series_id, "sk");
   assert.deepEqual(h1.bindings, { db: true });
-  assert.deepEqual(h1.secretsConfigured, { seriesAuthSecret: true, storageMasterKey: true });
+  assert.deepEqual(h1.secretsConfigured, { seriesAuthSecret: true, storageMasterKey: true, saPrivateKey: true });
+  assert.deepEqual(h1.firebaseConfigured, { apiKey: true, project: true, saEmail: true });
 
   const res2 = await callGet("/v1/artichoke/health", env);
   const text2 = await res2.text();
@@ -758,12 +893,266 @@ await t("health: /health と /v1/artichoke/health は設定の有無だけを返
     assert.equal(text1.includes(secret), false);
     assert.equal(text2.includes(secret), false);
   }
+  assert.equal(text1.includes("PRIVATE KEY"), false);
+  assert.equal(text2.includes("PRIVATE KEY"), false);
 
   // シークレット未設定なら /v1/artichoke/health は ok:false（値は返さない）
-  const { env: bare } = setup({ SERIES_SECRET_SK: undefined, SERIES_AUTH_SECRET: undefined, STORAGE_MASTER_KEY: undefined });
+  const { env: bare } = setup({
+    SERIES_SECRET_SK: undefined, SERIES_AUTH_SECRET: undefined, STORAGE_MASTER_KEY: undefined,
+    SA_PRIVATE_KEY: undefined, FIREBASE_API_KEY: undefined,
+  });
   const h3 = await (await callGet("/v1/artichoke/health", bare)).json();
   assert.equal(h3.ok, false);
-  assert.deepEqual(h3.secretsConfigured, { seriesAuthSecret: false, storageMasterKey: false });
+  assert.deepEqual(h3.secretsConfigured, { seriesAuthSecret: false, storageMasterKey: false, saPrivateKey: false });
+  assert.deepEqual(h3.firebaseConfigured, { apiKey: false, project: true, saEmail: true });
+});
+
+// ===========================================================================
+// 7. CORS・レート制限・/shadow/from-firebase
+// ===========================================================================
+
+await t("CORS: 許可 Origin（4つ）は完全一致で反射＋credentials、それ以外の Origin は 403", async () => {
+  const { db, env } = setup();
+  await seedAccount(db, { id: "sk_uid1" });
+  // 許可 Origin の GET /health は反射（credentials 付き）
+  for (const origin of ["https://sk-hub.jp", "https://account.sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]) {
+    const res = await worker.fetch(plainRequest("/health", { origin }), env);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("access-control-allow-origin"), origin);
+    assert.equal(res.headers.get("access-control-allow-credentials"), "true");
+  }
+  // 許可外・部分一致・http・別ホストは 403 origin_not_allowed（CORS ヘッダーなし）
+  for (const origin of ["https://evil.example", "https://sk-hub.jp.evil.com", "http://sk-hub.jp", "https://sub.account.sk-hub.jp"]) {
+    const res = await worker.fetch(plainRequest("/health", { origin }), env);
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error.code, "origin_not_allowed");
+    assert.equal(res.headers.get("access-control-allow-origin"), null);
+  }
+  // プリフライト（許可 Origin）は 204 でヘッダーを返す
+  const pre = await worker.fetch(plainRequest("/v1/shadow/from-firebase", { method: "OPTIONS", origin: "https://account.sk-hub.jp" }), env);
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get("access-control-allow-origin"), "https://account.sk-hub.jp");
+  assert.equal(pre.headers.get("access-control-allow-credentials"), "true");
+  assert.match(pre.headers.get("access-control-allow-headers") || "", /X-Artichoke-Signature/);
+  // プリフライト（不許可 Origin）は 403
+  const badPre = await worker.fetch(plainRequest("/v1/shadow/from-firebase", { method: "OPTIONS", origin: "https://evil.example" }), env);
+  assert.equal(badPre.status, 403);
+  // Origin なしのプリフライトは 204
+  const noOriginPre = await worker.fetch(plainRequest("/v1/shadow/from-firebase", { method: "OPTIONS" }), env);
+  assert.equal(noOriginPre.status, 204);
+  // HMAC エンドポイントにも許可 Origin なら CORS ヘッダーが付き、不許可 Origin は 403
+  const tokenHash = await sha256Hex("raw-token-cors");
+  const ok = await signed("/v1/artichoke/store-token-hash", { id: "sk_uid1", token_id: "tok_cors_1", token_hash: tokenHash }, { env, origin: "https://sk-hub.jp" });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
+  assert.equal(ok.headers.get("access-control-allow-credentials"), "true");
+  const blocked = await signed("/v1/artichoke/store-token-hash", { id: "sk_uid1", token_id: "tok_cors_2", token_hash: tokenHash }, { env, origin: "https://evil.example" });
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).error.code, "origin_not_allowed");
+});
+
+await t("レート制限: RATE_LIMIT バインディングが false を返したら 429 rate_limited", async () => {
+  const { env } = setup();
+  const seen = [];
+  const limited = { ...env, RATE_LIMIT: { limit: async ({ key }) => { seen.push(key); return { success: false }; } } };
+  const res = await worker.fetch(plainRequest("/v1/shadow/from-firebase", {
+    method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.9" },
+  }), limited);
+  assert.equal(res.status, 429);
+  assert.equal((await res.json()).error.code, "rate_limited");
+  assert.deepEqual(seen, ["203.0.113.9"]);
+});
+
+// Firebase（accounts:lookup）と Firestore REST のモック
+function firebaseBackend({ tokens = {}, accounts = [], identities = {} } = {}) {
+  const calls = { lookup: 0, firestore: 0, oauth: 0 };
+  const handler = async (url, init) => {
+    if (url.startsWith("https://oauth2.googleapis.com/token")) {
+      calls.oauth += 1;
+      return { status: 200, body: { access_token: "dummy-access-token", expires_in: 3600 } };
+    }
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")) {
+      calls.lookup += 1;
+      const parsed = JSON.parse(init.body || "{}");
+      const user = tokens[parsed.idToken];
+      if (!user) return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
+      return { status: 200, body: { users: [user] } };
+    }
+    if (url.startsWith("https://firestore.googleapis.com/v1/projects/")) {
+      calls.firestore += 1;
+      const docPath = url.split("/documents/")[1] || "";
+      if (docPath.startsWith("accounts/")) {
+        const uid = decodeURIComponent(docPath.slice("accounts/".length));
+        return accounts.includes(uid) ? { status: 200, body: { name: docPath } } : { status: 404, body: {} };
+      }
+      if (docPath.startsWith("hub_identities/")) {
+        const uid = decodeURIComponent(docPath.slice("hub_identities/".length));
+        const accountUid = identities[uid];
+        if (!accountUid) return { status: 404, body: {} };
+        return { status: 200, body: { fields: { accountUid: { stringValue: accountUid } } } };
+      }
+      return { status: 404, body: {} };
+    }
+    throw new Error("unexpected fetch in test: " + url);
+  };
+  return { handler, calls };
+}
+
+function firebaseUser({ uid, email, displayName, providers = ["google.com"], disabled = false }) {
+  return {
+    localId: uid,
+    email,
+    displayName,
+    disabled,
+    providerUserInfo: providers.map((providerId) => ({ providerId })),
+  };
+}
+
+const shadowPost = (env, { idToken, origin, ip } = {}) =>
+  worker.fetch(new Request("https://artichoke.sk-hub.jp/v1/shadow/from-firebase", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(origin ? { Origin: origin } : {}), ...(ip ? { "CF-Connecting-IP": ip } : {}) },
+    body: JSON.stringify({ idToken }),
+  }), env);
+
+await t("shadow/from-firebase: Origin 不許可は 403、Firebase トークン不正は 401 invalid_token", async () => {
+  const { db, env } = setup();
+  const bad = await shadowPost(env, { idToken: "whatever", origin: "https://evil.example" });
+  assert.equal(bad.status, 403);
+  assert.equal((await bad.json()).error.code, "origin_not_allowed");
+
+  const backend = firebaseBackend({});
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: "not-a-valid-token", origin: "https://account.sk-hub.jp" }));
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error.code, "invalid_token");
+  assert.equal(res.headers.get("access-control-allow-origin"), "https://account.sk-hub.jp");
+  assert.equal(res.headers.get("access-control-allow-credentials"), "true");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
+});
+
+await t("shadow/from-firebase: 未連携の identity は 409 account_not_linked、disabled は 403", async () => {
+  const { db, env } = setup();
+  const token = fakeIdToken({ sub: "identity_uid_9", firebase: { sign_in_provider: "password" } });
+  const backend = firebaseBackend({
+    tokens: { [token]: firebaseUser({ uid: "identity_uid_9", email: "id9@example.com", providers: ["password"] }) },
+  });
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, "account_not_linked");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
+
+  const disabledToken = fakeIdToken({ sub: "uid_disabled", firebase: { sign_in_provider: "google.com" } });
+  const backend2 = firebaseBackend({
+    tokens: { [disabledToken]: firebaseUser({ uid: "uid_disabled", email: "d@example.com", disabled: true }) },
+  });
+  const dis = await withFetch(backend2.handler, () => shadowPost(env, { idToken: disabledToken }));
+  assert.equal(dis.status, 403);
+  assert.equal((await dis.json()).error.code, "account_disabled");
+});
+
+await t("shadow/from-firebase: accounts/{uid} 実在 → shadow_id = sk_ + lowercase(uid)、2回目は created:false", async () => {
+  const { db, env } = setup();
+  const token = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
+  const backend = firebaseBackend({
+    tokens: { [token]: firebaseUser({ uid: "AbC123", email: "Sakuei@Example.com", displayName: "咲榮" }) },
+    accounts: ["AbC123"],
+  });
+  const first = await withFetch(backend.handler, () => shadowPost(env, { idToken: token, origin: "https://sk-hub.jp" }));
+  const firstBody = await first.json();
+  assert.equal(first.status, 201);
+  assert.deepEqual(firstBody, {
+    ok: true, shadow_id: "sk_abc123", created: true, login_option: "firebase", next: "sign_out_firebase_and_use_shadow_id",
+  });
+  const row = await db.prepare("SELECT * FROM shadow_accounts WHERE id = ?").bind("sk_abc123").first();
+  assert.equal(row.account_uid, "AbC123");
+  assert.equal(row.email, "sakuei@example.com");
+  assert.equal(row.name, "咲榮");
+  assert.ok(row.last_login_at > 0);
+  const link = await db.prepare("SELECT * FROM shadow_firebase_links WHERE firebase_uid = ?").bind("AbC123").first();
+  assert.equal(link.shadow_id, "sk_abc123");
+  // 乱数パスワードの列・値を作っていない（スキーマに pw_hash が無い）
+  const cols = (await db.prepare("PRAGMA table_info(shadow_accounts)").all()).results.map((c) => c.name);
+  assert.equal(cols.includes("pw_hash"), false);
+
+  // 2 回目は既存を返す（created:false, 200）。行は増えない
+  const second = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  const secondBody = await second.json();
+  assert.equal(second.status, 200);
+  assert.equal(secondBody.created, false);
+  assert.equal(secondBody.shadow_id, "sk_abc123");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_firebase_links").first()).n, 1);
+});
+
+await t("shadow/from-firebase: sign_in_provider=password は hub_identities の accountUid に解決して link を張る", async () => {
+  const { db, env } = setup();
+  const token = fakeIdToken({ sub: "identity_uid_7", firebase: { sign_in_provider: "password" } });
+  const backend = firebaseBackend({
+    tokens: { [token]: firebaseUser({ uid: "identity_uid_7", email: "id7@example.com", providers: ["password"] }) },
+    accounts: ["SkUid_7"],
+    identities: { identity_uid_7: "SkUid_7" },
+  });
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  const body = await res.json();
+  assert.equal(res.status, 201);
+  assert.equal(body.shadow_id, "sk_skuid_7");
+  assert.equal(body.created, true);
+  const row = await db.prepare("SELECT account_uid FROM shadow_accounts WHERE id = ?").bind("sk_skuid_7").first();
+  assert.equal(row.account_uid, "SkUid_7");
+  const link = await db.prepare("SELECT shadow_id FROM shadow_firebase_links WHERE firebase_uid = ?").bind("identity_uid_7").first();
+  assert.equal(link.shadow_id, "sk_skuid_7");
+  // 同じ identity で再実行しても created:false
+  const again = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).created, false);
+});
+
+await t("shadow/from-firebase: lowercase 衝突は 409 shadow_id_conflict、同じメールの別 shadow は 409 shadow_email_conflict", async () => {
+  // lowercase 衝突: 既存 sk_abc123（account_uid AbC123）に、別の uid aBc123 が同じ shadow_id へ来る
+  {
+    const { db, env } = setup();
+    await seedAccount(db, { id: "sk_abc123", accountUid: "AbC123", email: "first@example.com" });
+    const token = fakeIdToken({ sub: "aBc123", firebase: { sign_in_provider: "google.com" } });
+    const backend = firebaseBackend({
+      tokens: { [token]: firebaseUser({ uid: "aBc123", email: "second@example.com" }) },
+      accounts: ["aBc123"],
+    });
+    const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error.code, "shadow_id_conflict");
+    const row = await db.prepare("SELECT account_uid FROM shadow_accounts WHERE id = ?").bind("sk_abc123").first();
+    assert.equal(row.account_uid, "AbC123", "既存アカウントが乗っ取られていない");
+  }
+  // email 衝突: 同じメールが別の shadow_id に既にある
+  {
+    const { db, env } = setup();
+    await seedAccount(db, { id: "sk_other", accountUid: "OtherUid", email: "same@example.com" });
+    const token = fakeIdToken({ sub: "NewUid", firebase: { sign_in_provider: "google.com" } });
+    const backend = firebaseBackend({
+      tokens: { [token]: firebaseUser({ uid: "NewUid", email: "Same@Example.com" }) },
+      accounts: ["NewUid"],
+    });
+    const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error.code, "shadow_email_conflict");
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 1);
+  }
+});
+
+await t("shadow/from-firebase: hub_identities の accountUid 先が存在しない場合も 409、GET は 405", async () => {
+  const { env } = setup();
+  const token = fakeIdToken({ sub: "identity_uid_8", firebase: { sign_in_provider: "password" } });
+  const backend = firebaseBackend({
+    tokens: { [token]: firebaseUser({ uid: "identity_uid_8", email: "id8@example.com", providers: ["password"] }) },
+    accounts: [],
+    identities: { identity_uid_8: "MissingUid" },
+  });
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, "account_not_linked");
+
+  const wrongMethod = await worker.fetch(plainRequest("/v1/shadow/from-firebase", { method: "GET" }), env);
+  assert.equal(wrongMethod.status, 405);
 });
 
 // ===========================================================================
