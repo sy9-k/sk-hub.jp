@@ -24,6 +24,10 @@ import { ArtichokeClient } from "./artichoke-client.js";
 export const ARTICHOKE_CENTRAL = "https://artichoke-account.artichoke-dg.workers.dev";
 export const ARTICHOKE_ADAPTER = "https://artichoke.sk-hub.jp";
 export const ARTICHOKE_SERIES_ID = "sk";
+// 接続できたあとに移る Artichoke のアカウント画面（GitHub Pages の正規 URL。アプリの canonical と同じ）
+export const ARTICHOKE_ACCOUNT_URL = "https://artichoke-d-g.github.io/artichoke-account/";
+// 中央のトップレベルフォーム版 bootstrap（Safari / iOS ITP で Cookie が保存されないときの経路）
+export const ARTICHOKE_BOOTSTRAP_FORM_PATH = "/v1/sso/bootstrap-form";
 // SDK（ArtichokeClient）が使う localStorage / sessionStorage のキーと同じ
 export const ARTICHOKE_CREDENTIALS_KEY = `artichoke.v1.${ARTICHOKE_SERIES_ID}.credentials`;
 export const ARTICHOKE_SSO_REDIRECT_KEY = "artichoke.sso.redirect.v1";
@@ -48,12 +52,16 @@ export async function centralSsoSession(fetchImpl = (...args) => fetch(...args))
     const res = await fetchImpl(ARTICHOKE_CENTRAL + "/v1/sso/session", {
       method: "GET", credentials: "include", cache: "no-store"
     });
-    if (!res || !res.ok) return { reachable: false, authenticated: false };
+    if (!res || !res.ok) return { reachable: false, authenticated: false, formBootstrap: false };
     const body = await res.json().catch(() => null);
-    if (!body || body.ok !== true) return { reachable: false, authenticated: false };
-    return { reachable: true, authenticated: body.authenticated === true };
+    if (!body || body.ok !== true) return { reachable: false, authenticated: false, formBootstrap: false };
+    return {
+      reachable: true, authenticated: body.authenticated === true,
+      // 中央がトップレベルフォーム版 bootstrap に対応しているかの目印（未対応の Worker では undefined）
+      formBootstrap: body.form_bootstrap === true,
+    };
   } catch (e) {
-    return { reachable: false, authenticated: false };
+    return { reachable: false, authenticated: false, formBootstrap: false };
   }
 }
 
@@ -178,6 +186,54 @@ export function resetArtichokeGrantState() {
   grantState.clear();
 }
 
+// SK のログイン中ユーザーから、Artichoke 中央への短寿命 grant を受け取る（POST /v1/shadow/sso-grant）。
+// grant は 60 秒・単回消費。保存しない・ログに出さない（その場で bootstrap に使うだけ）。
+export async function requestArtichokeGrant(user, {
+  fetchImpl = (...args) => fetch(...args),
+  adapterOrigin = ARTICHOKE_ADAPTER,
+} = {}) {
+  if (!user || typeof user.uid !== "string" || typeof user.getIdToken !== "function") return { ok: false, step: "user" };
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetchImpl(adapterOrigin + "/v1/shadow/sso-grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+      credentials: "omit",
+      cache: "no-store",
+      body: "{}",
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.ok !== true || typeof data.id !== "string" || typeof data.grant !== "string") {
+      return { ok: false, step: "grant", status: res.status };
+    }
+    return { ok: true, id: data.id, grant: data.grant };
+  } catch (e) {
+    return { ok: false, step: "network" };
+  }
+}
+
+// grant を中央 POST /v1/sso/bootstrap に送り、Cookie SSO セッションを作る（credentials: include）。
+// 応答本文の token_id / decrypt_key は使わない・保存しない・URL に載せない
+// （着地した Artichoke のページが Cookie か /v1/sso/check の単回コードで受け取る）。
+export async function bootstrapArtichokeSession(id, grant, {
+  fetchImpl = (...args) => fetch(...args),
+  centralOrigin = ARTICHOKE_CENTRAL,
+} = {}) {
+  try {
+    const boot = await fetchImpl(centralOrigin + "/v1/sso/bootstrap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify({ series_id: ARTICHOKE_SERIES_ID, id, grant }),
+    });
+    const data = await boot.json().catch(() => null);
+    return { ok: !!(boot && boot.ok && data && data.ok === true), step: "bootstrap", status: boot ? boot.status : 0 };
+  } catch (e) {
+    return { ok: false, step: "network" };
+  }
+}
+
 export async function syncArtichokeGrant(user, {
   fetchImpl = (...args) => fetch(...args),
   now = () => Date.now(),
@@ -193,37 +249,53 @@ export async function syncArtichokeGrant(user, {
 
   const work = (async () => {
     const at = now();
-    try {
-      const idToken = await user.getIdToken();
-      const res = await fetchImpl(adapterOrigin + "/v1/shadow/sso-grant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        credentials: "omit",
-        cache: "no-store",
-        body: "{}",
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data || data.ok !== true || typeof data.id !== "string" || typeof data.grant !== "string") {
-        grantState.set(uid, { at, ok: false, inflight: null });
-        return { ok: false, step: "grant", status: res.status };
-      }
-      const boot = await fetchImpl(centralOrigin + "/v1/sso/bootstrap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        cache: "no-store",
-        body: JSON.stringify({ series_id: ARTICHOKE_SERIES_ID, id: data.id, grant: data.grant }),
-      });
-      const ok = !!(boot && boot.ok);
-      grantState.set(uid, { at, ok, inflight: null });
-      return { ok, step: ok ? "done" : "bootstrap", status: boot ? boot.status : 0 };
-    } catch (e) {
+    const g = await requestArtichokeGrant(user, { fetchImpl, adapterOrigin });
+    if (!g.ok) {
       grantState.set(uid, { at, ok: false, inflight: null });
-      return { ok: false, step: "network" };
+      if (g.step === "network") return { ok: false, step: "network" };
+      return { ok: false, step: "grant", status: g.status || 0 };
     }
+    const boot = await bootstrapArtichokeSession(g.id, g.grant, { fetchImpl, centralOrigin });
+    const ok = boot.ok;
+    grantState.set(uid, { at, ok, inflight: null });
+    if (ok) return { ok: true, step: "done" };
+    if (boot.step === "network") return { ok: false, step: "network" };
+    return { ok: false, step: "bootstrap", status: boot.status || 0 };
   })();
   grantState.set(uid, { at: prev ? prev.at : 0, ok: false, inflight: work });
   return work;
+}
+
+// 接続の同意（?connect=artichoke の「許可する」）のあと、Artichoke のアカウント画面へ移る前の準備。
+//   1. sso-grant → /v1/sso/bootstrap（credentials: include）で中央の SSO Cookie を作る
+//   2. /v1/sso/session で、このブラウザに Cookie が実際に保存されたかを確かめる
+//   3. authenticated: true → そのままアカウント画面へ（着地先が trySilentSSO でログインし、系列バッジが出る）
+//      Cookie が保存されない（Safari / iOS ITP は第三者 Cookie を拒否する）→ 中央がフォーム版に
+//      対応していれば、新しい grant を添えて Worker へトップレベル遷移のフォーム POST をしてよい（mode: "form"）。
+//      Worker オリジンで Cookie が保存され、着地先の /v1/sso/check → #artichoke_sso_code → /v1/sso/exchange でログインする。
+//      未対応なら mode: "navigate"（そのままアカウント画面へ。着地先でゲートと案内が出る）。
+// 応答に token_id や decrypt_key は含めない。
+export async function startArtichokeConnect(user, {
+  fetchImpl = (...args) => fetch(...args),
+  adapterOrigin = ARTICHOKE_ADAPTER,
+  centralOrigin = ARTICHOKE_CENTRAL,
+} = {}) {
+  const first = await requestArtichokeGrant(user, { fetchImpl, adapterOrigin });
+  if (!first.ok) return { ok: false, step: first.step, status: first.status || 0 };
+  const boot = await bootstrapArtichokeSession(first.id, first.grant, { fetchImpl, centralOrigin });
+  if (!boot.ok) return { ok: false, step: boot.step, status: boot.status || 0 };
+  const session = await centralSsoSession(fetchImpl);
+  if (session.authenticated) return { ok: true, mode: "cookie" };
+  if (!session.reachable || !session.formBootstrap) return { ok: true, mode: "navigate" };
+  // Cookie が保存されないブラウザ: フォーム POST 用に新しい grant を 1 回だけ取り直す（1 回目は bootstrap で消費済み）。
+  const second = await requestArtichokeGrant(user, { fetchImpl, adapterOrigin });
+  if (!second.ok) return { ok: false, step: second.step, status: second.status || 0 };
+  return {
+    ok: true,
+    mode: "form",
+    action: centralOrigin + ARTICHOKE_BOOTSTRAP_FORM_PATH,
+    fields: { series_id: ARTICHOKE_SERIES_ID, id: second.id, grant: second.grant, return_to: ARTICHOKE_ACCOUNT_URL },
+  };
 }
 
 // ---------- SK ログアウト時の同期 ----------

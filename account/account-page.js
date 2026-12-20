@@ -9,7 +9,7 @@ import {
   signInWithHubId, currentUser, signInWithSkCustomToken
 } from "/assets/hub/account.js";
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
-import { bootArtichokeSso, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
+import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
   writeBatch
@@ -1447,6 +1447,24 @@ async function renderMalu(user, account) {
   }
 }
 
+// Artichoke 中央のフォーム版 bootstrap（Safari / iOS ITP 向け）へ、隠しフォームでトップレベル遷移する。
+// grant は POST の本文にだけ載せ、URL には出さない（CSP の form-action で中央 Worker を許可している）。
+function submitConnectForm(action, fields) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = action;
+  form.style.display = "none";
+  for (const [name, value] of Object.entries(fields || {})) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = String(value ?? "");
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
 // 接続の確認: 続ける → 接続してサービスに戻る / キャンセル → アカウントのページ（サービス）
 $("[data-acct-connect]").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
@@ -1457,14 +1475,22 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
     const key = connectKey;
     const result = await connectService(user, key);
     if (rpOrigin) { await finishRp(user); return; }
-    // Artichoke Account（local）は、このページの「サービス」に接続中の状態を出して終わる（next があるときはそこへ移る）
+    // Artichoke Account（local）は、接続できたら Artichoke のアカウント画面へ移り、
+    // そのままログイン済み（接続中）で着地させる（next があるときは、これまでどおりそこへ移る）。
     if (SERVICES[key].local) {
       if (next) { location.replace(next); return; }
-      connectKey = "";
-      history.replaceState(null, "", `${I18N.path("/account/")}#services`);
-      render(current);
-      message(t("Artichoke Account と接続しました。"));
-      setBusy(false, btn);
+      const opened = await startArtichokeConnect(user);
+      if (!opened.ok) {
+        connectKey = "";
+        history.replaceState(null, "", `${I18N.path("/account/")}#services`);
+        render(current);
+        message(t("Artichoke Account と接続しました。Artichoke の画面を開けませんでした。時間をおいて、もう一度お試しください。"));
+        setBusy(false, btn);
+        return;
+      }
+      // Cookie が保存されないブラウザ（Safari / iOS ITP）は、中央のフォーム版 bootstrap へ
+      if (opened.mode === "form") { submitConnectForm(opened.action, opened.fields); return; }
+      location.assign(ARTICHOKE_ACCOUNT_URL);
       return;
     }
     location.replace(next || SERVICES[key].url);
