@@ -22,6 +22,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 // 管理コンソールと同じ設定を使う（同じ設定なら initializeApp は同じアプリを返す）
 import { firebaseConfig } from "/y-filter/firebase-config.js";
+// Artichoke Account（Artichoke Development Group の共通アカウント）への接続。SK 系列アダプタ https://artichoke.sk-hub.jp を呼ぶ
+import {
+  artichokeRequest, clearArtichokeConnection, parseArtichokeResult, readArtichokeConnection, saveArtichokeConnection
+} from "./artichoke-core.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -131,7 +135,12 @@ export const SERVICES = {
   // Search3958 のアプリ。別のサイト（search3958.github.io）のアプリが、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）。アプリごとに接続する（rp: true）
   saetab: { name: "SaeTab 7", url: "https://search3958.github.io/newtab/", icon: "/assets/search3958/saetab.svg", terms: "https://search3958.github.io/policies/", rp: true },
   zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/namu/zhibox/sight/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/namu/zhibox/summary/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true }
+  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/namu/zhibox/summary/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  // Artichoke Development Group（SK と Sentaro の共同開発組織）の共通アカウント。SK 系列アダプタ（artichoke.sk-hub.jp）の
+  //   /v1/shadow/from-firebase に Firebase ID トークンを送り、SK Hub Account から作った Artichoke 用の ID の裏アカウントを用意する。
+  //   local: true … Firestore の accounts/{UID}.services には書かない（ルールの services は決められたサービスだけ）。
+  //   接続の印はこの端末の localStorage（skhub_artichoke）に保存し、ログアウトで消す。
+  artichoke: { name: "Artichoke Account", url: "https://artichoke-d-g.github.io/", icon: "/assets/artichoke/artichoke-logo.svg", terms: "/policies/#sk-terms", local: true }
 };
 
 // アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
@@ -139,16 +148,49 @@ export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
 // 上のうち、外部のサイトが使うもの（?rp=…&connect=<key> のポップアップで接続を確かめる。_workers/sso の RP_SERVICES と同じ）
 export const RP_SERVICE_KEYS = Object.keys(SERVICES).filter((key) => SERVICES[key].rp);
 
-export function isConnected(account, key) {
+export function isConnected(account, key, uid = "") {
+  // Artichoke Account はサーバー側（SK 系列アダプタの D1）に裏アカウントがあり、接続の印はこの端末に保存している
+  if (SERVICES[key] && SERVICES[key].local) return !!artichokeConnection(uid);
   return !!(account && account.services && account.services[key]);
 }
 
+// Artichoke Account に接続したか（この端末の localStorage。uid を渡すと別のアカウントの印は null）
+export function artichokeConnection(uid = "") {
+  try { return readArtichokeConnection(localStorage, uid); } catch (e) { return null; }
+}
+
+// Artichoke Account に接続する: アダプタの /v1/shadow/from-firebase に Firebase ID トークンを送る。
+//   成功すると { shadowId, created, connectedAt } を返し、この端末に印を保存する。
+export async function connectArtichoke(user) {
+  if (!user || typeof user.getIdToken !== "function") {
+    const e = new Error("signed-out"); e.code = "sk/signed-out"; throw e;
+  }
+  const idToken = await user.getIdToken();
+  const { url, init } = artichokeRequest(idToken);
+  let res;
+  try {
+    res = await fetch(url, init);
+  } catch (e) {
+    const error = new Error("artichoke unreachable"); error.code = "sk/artichoke-unavailable"; throw error;
+  }
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* JSON でない応答 */ }
+  const result = parseArtichokeResult(res.status, body, Date.now());
+  const state = { ...result, uid: user.uid };
+  try { saveArtichokeConnection(localStorage, state); } catch (e) { /* 保存できなくても動く */ }
+  return state;
+}
+
 export async function connectService(user, key) {
-  if (!SERVICES[key]) return;
+  if (!SERVICES[key]) return null;
+  if (SERVICES[key].local) return await connectArtichoke(user);
   await updateDoc(accountRef(user.uid), { [`services.${key}`]: { connectedAt: serverTimestamp() } });
+  return null;
 }
 
 export async function disconnectService(user, key) {
+  if (!SERVICES[key]) return;
+  if (SERVICES[key].local) { clearArtichokeConnection(localStorage); return; }
   await updateDoc(accountRef(user.uid), { [`services.${key}`]: deleteField() });
 }
 
@@ -706,7 +748,7 @@ export async function signOutAccount() {
   const viaAccount = ssoActive();
   if (viaAccount) ssoPause();
   clearHint();
-  try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
+  try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); clearArtichokeConnection(localStorage); } catch (e) { /* 同上 */ }
   await signOut(auth);
   // ログイン引き継ぎが有効なサイトでは、account.sk-hub.jp のログインも消してから戻ってくる（そうしないと、次に開いたときに引き継ぎで戻ってしまう）
   if (viaAccount) {
