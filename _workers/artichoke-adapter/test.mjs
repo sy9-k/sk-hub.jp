@@ -6,6 +6,13 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import worker, { createWorker } from "./src/index.js";
 import { signRequest, sha256Hex } from "./src/hmac.js";
+import {
+  generateShadowPassword,
+  hashShadowPassword,
+  verifyShadowPassword,
+  SHADOW_PASSWORD_SCHEME,
+  SHADOW_PASSWORD_ITERATIONS,
+} from "./src/shadow-password.js";
 
 // ---------- ローカル定数のダミー秘密値（テストのためだけ。実在の値ではない） ----------
 const TEST_SECRET_SK = "test-only-dummy-series-secret-sk-0123456789abcdef";
@@ -305,11 +312,177 @@ await t("共通: 本文が 400,000 文字を超えると 413、GET は 405、未
   assert.equal((await missing.json()).error.code, "not_found");
 });
 
-await t("register: SK では実装しないので 404", async () => {
+await t("register: 署名なしは 401 series_auth_required、期限切れは expired、本文改ざんは invalid、秘密未設定は 503（404 にならない）", async () => {
   const { env } = setup();
-  const res = await signed("/v1/artichoke/register", { id: "sk_uid1", password: "x" }, { env });
-  assert.equal(res.status, 404);
-  assert.equal((await res.json()).error.code, "not_found");
+  const payload = { id: "sk_abc123", password: "password-12345" };
+  let r = await signed("/v1/artichoke/register", payload, { env, signature: "none" });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error.code, "series_auth_required");
+  r = await signed("/v1/artichoke/register", payload, { env, ts: Date.now() - 6 * MINUTE });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error.code, "series_auth_expired");
+  // 1 バイト改ざん
+  const original = JSON.stringify(payload);
+  const ts = String(Date.now());
+  const sig = await signRequest(TEST_SECRET_SK, ts, "POST", "/v1/artichoke/register", original);
+  r = await signed("/v1/artichoke/register", null, { env, ts: Number(ts), signature: sig, rawBody: original.replace("abc123", "abc124") });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error.code, "series_auth_invalid");
+  // 秘密未設定
+  const { env: bare } = setup({ SERIES_SECRET_SK: undefined, SERIES_AUTH_SECRET: undefined });
+  r = await signed("/v1/artichoke/register", payload, { env: bare, secret: "irrelevant-secret-for-the-test-0123456789" });
+  assert.equal(r.status, 503);
+  assert.equal((await r.json()).error.code, "series_auth_unavailable");
+});
+
+await t("register: GET は 405、JSON 不正は 400 invalid_json、不許可 Origin は 403（許可 Origin は反射して通る）", async () => {
+  const { env } = setup();
+  const getRes = await callGet("/v1/artichoke/register", env);
+  assert.equal(getRes.status, 405);
+  assert.equal((await getRes.json()).error.code, "method_not_allowed");
+  let res = await signed("/v1/artichoke/register", null, { env, rawBody: "{not-json" });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error.code, "invalid_json");
+  res = await signed("/v1/artichoke/register", { id: "sk_abc123", password: "password-12345" }, { env, origin: "https://evil.example" });
+  assert.equal(res.status, 403);
+  assert.equal((await res.json()).error.code, "origin_not_allowed");
+  res = await signed("/v1/artichoke/register", { id: "sk_origin_ok", password: "password-12345" }, { env, origin: "https://sk-hub.jp" });
+  assert.equal(res.status, 201);
+  assert.equal(res.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
+});
+
+const REGISTER_PASSWORD = "Central-User-Password-1234";
+const LONG_SHADOW_UID = "abcdefghijklmnopqrstuvwxy"; // 25 文字 → shadow_id は 28 文字（中央 /v1/auth/register の 20 文字上限超え）
+
+await t("register: 正常登録は 201 registered:true・28 文字の shadow_id を受付・shadow_credentials に PBKDF2 ハッシュを保存し平文・salt・ハッシュを返さない", async () => {
+  const { db, env } = setup();
+  const id = `sk_${LONG_SHADOW_UID}`;
+  assert.equal(id.length, 28);
+  const res = await signed("/v1/artichoke/register", { id, password: REGISTER_PASSWORD, name: "  咲榮  " }, { env });
+  const rawText = await res.clone().text();
+  const { status, body } = await jsonOf(res);
+  assert.equal(status, 201);
+  assert.deepEqual(body, { ok: true, registered: true, user: { id, name: "咲榮" } });
+
+  const account = await db.prepare("SELECT * FROM shadow_accounts WHERE id = ?").bind(id).first();
+  assert.equal(account.account_uid, LONG_SHADOW_UID); // 小文字 uid の仮置き
+  assert.equal(account.email, null);
+  assert.equal(account.name, "咲榮");
+  assert.ok(account.created_at > 0);
+  assert.equal(account.last_login_at, null);
+
+  const cred = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind(id).first();
+  assert.equal(cred.scheme, "pbkdf2-sha256");
+  assert.equal(cred.iterations, 100000);
+  assert.match(cred.salt, /^[A-Za-z0-9_-]{22}$/);        // base64url(16 バイト)
+  assert.match(cred.password_hash, /^[A-Za-z0-9_-]{43}$/); // base64url(32 バイト)
+  assert.notEqual(cred.password_hash, REGISTER_PASSWORD);
+  assert.ok(cred.created_at > 0);
+
+  // 応答・DB のどこにもリクエストの平文パスワード・salt・ハッシュを出さない（リクエストの password は保存しない）
+  const dump = JSON.stringify(db.dumpAll());
+  assert.equal(rawText.includes(REGISTER_PASSWORD), false);
+  assert.equal(dump.includes(REGISTER_PASSWORD), false);
+  assert.equal(rawText.includes(cred.salt), false);
+  assert.equal(rawText.includes(cred.password_hash), false);
+  assert.equal(rawText.includes("password"), false);
+  assert.equal(dump.includes("pw_hash"), false);
+});
+
+await t("register: 重複登録は 409 id_exists で既存の行・資格情報（salt/hash）を書き換えない", async () => {
+  const { db, env } = setup();
+  const id = "sk_duplicate_1";
+  const first = await signed("/v1/artichoke/register", { id, password: "first-password-1", name: "最初" }, { env });
+  assert.equal(first.status, 201);
+  const credBefore = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind(id).first();
+
+  const again = await signed("/v1/artichoke/register", { id, password: "second-password-2", name: "上書き" }, { env });
+  assert.equal(again.status, 409);
+  assert.equal((await again.json()).error.code, "id_exists");
+  const credAfter = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind(id).first();
+  assert.deepEqual(credAfter, credBefore);
+  assert.equal((await db.prepare("SELECT name FROM shadow_accounts WHERE id = ?").bind(id).first()).name, "最初");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_credentials").first()).n, 1);
+
+  // /v1/shadow/from-firebase で先に作られた shadow への register も 409 id_exists
+  await seedAccount(db, { id: "sk_firebaselinked", accountUid: "FirebaseLinked", email: "f@example.com", name: "F" });
+  const res = await signed("/v1/artichoke/register", { id: "sk_firebaselinked", password: "password-12345" }, { env });
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, "id_exists");
+});
+
+await t("register: 不正入力は 400 invalid_id / invalid_password（欠落・非文字列・sk_ なし・不正文字・65 文字・password 7/129 文字・配列/null 本文）", async () => {
+  const { db, env } = setup();
+  const bad = async (payload, code, rawBody) => {
+    const res = await signed("/v1/artichoke/register", payload, { env, ...(rawBody !== undefined ? { rawBody } : {}) });
+    const body = await res.json();
+    assert.equal(res.status, 400, `${JSON.stringify(payload ?? rawBody)} → ${res.status} ${JSON.stringify(body)}`);
+    assert.equal(body.error.code, code);
+  };
+  await bad({}, "invalid_id");
+  await bad({ id: 123, password: "password-12345" }, "invalid_id");
+  await bad({ id: "sk_", password: "password-12345" }, "invalid_id");           // 接頭辞の後ろが空
+  await bad({ id: "no_prefix", password: "password-12345" }, "invalid_id");     // sk_ で始まらない
+  await bad({ id: "sk_bad id", password: "password-12345" }, "invalid_id");     // 許可外文字
+  await bad({ id: "sk_" + "a".repeat(62), password: "password-12345" }, "invalid_id"); // 65 文字
+  await bad({ id: "sk_ok1", password: "short7!" }, "invalid_password");         // 7 文字
+  await bad({ id: "sk_ok1", password: "p".repeat(129) }, "invalid_password");  // 129 文字
+  await bad({ id: "sk_ok1", password: 12345678 }, "invalid_password");         // 非文字列
+  await bad({ id: "sk_ok1", password: "" }, "invalid_password");
+  await bad(null, "invalid_id", "[]");   // JSON 配列
+  await bad(null, "invalid_id", "null"); // JSON null
+  // 400 になった入力では 1 行も作られない
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_credentials").first()).n, 0);
+});
+
+await t("register: 64 文字ちょうどの id・8 文字ちょうどの password・password 省略は受け付ける（name は trim し 80 文字で切り詰め・空白のみは null）", async () => {
+  const { db, env } = setup();
+  const id64 = "sk_" + "a".repeat(61);
+  assert.equal(id64.length, 64);
+  let res = await signed("/v1/artichoke/register", { id: id64, password: "12345678" }, { env });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).user.name, null);
+
+  // password 省略でも登録できる（SK は Firebase 認証なのでリクエストの password は資格情報にしない）
+  res = await signed("/v1/artichoke/register", { id: "sk_no_password" }, { env });
+  assert.equal(res.status, 201);
+  const cred = await db.prepare("SELECT scheme FROM shadow_credentials WHERE shadow_id = ?").bind("sk_no_password").first();
+  assert.equal(cred.scheme, "pbkdf2-sha256");
+
+  // name: 前後空白を trim し 80 文字で切り詰め
+  res = await signed("/v1/artichoke/register", { id: "sk_long_name", password: "password-12345", name: "  " + "あ".repeat(100) + "  " }, { env });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).user.name, "あ".repeat(80));
+  assert.equal((await db.prepare("SELECT name FROM shadow_accounts WHERE id = ?").bind("sk_long_name").first()).name, "あ".repeat(80));
+
+  // 空白だけの name は null
+  res = await signed("/v1/artichoke/register", { id: "sk_blank_name", password: "password-12345", name: "   " }, { env });
+  assert.equal((await res.json()).user.name, null);
+});
+
+await t("shadow-password: 乱数パスワードは毎回異なる 256 bit・PBKDF2 は salt 付きで照合でき、salt が違えば同じパスワードでも別ハッシュ", async () => {
+  const p1 = generateShadowPassword();
+  const p2 = generateShadowPassword();
+  assert.match(p1, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(p2, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(p1, p2);
+
+  const rec1 = await hashShadowPassword("dummy-pass-123");
+  const rec2 = await hashShadowPassword("dummy-pass-123");
+  assert.equal(rec1.scheme, SHADOW_PASSWORD_SCHEME);
+  assert.equal(rec1.iterations, SHADOW_PASSWORD_ITERATIONS);
+  assert.equal(rec1.iterations, 100000);
+  assert.notEqual(rec1.salt, rec2.salt);
+  assert.notEqual(rec1.passwordHash, rec2.passwordHash);
+  assert.equal(await verifyShadowPassword("dummy-pass-123", rec1), true);
+  assert.equal(await verifyShadowPassword("dummy-pass-123", rec2), true);
+  assert.equal(await verifyShadowPassword("dummy-pass-124", rec1), false);
+  assert.equal(await verifyShadowPassword("dummy-pass-123", { ...rec1, scheme: "plain" }), false);
+  assert.equal(await verifyShadowPassword("dummy-pass-123", { ...rec1, salt: "!!!" }), false);
+  assert.equal(await verifyShadowPassword("dummy-pass-123", { ...rec1, passwordHash: rec1.passwordHash.slice(0, 10) }), false);
+  assert.equal(JSON.stringify(rec1).includes("dummy-pass-123"), false);
 });
 
 // ===========================================================================
@@ -1070,7 +1243,7 @@ await t("shadow/from-firebase: accounts/{uid} 実在 → shadow_id = sk_ + lower
   assert.ok(row.last_login_at > 0);
   const link = await db.prepare("SELECT * FROM shadow_firebase_links WHERE firebase_uid = ?").bind("AbC123").first();
   assert.equal(link.shadow_id, "sk_abc123");
-  // 乱数パスワードの列・値を作っていない（スキーマに pw_hash が無い）
+  // パスワード列は shadow_accounts には持たない（別テーブル shadow_credentials に PBKDF2 ハッシュだけを保存する）
   const cols = (await db.prepare("PRAGMA table_info(shadow_accounts)").all()).results.map((c) => c.name);
   assert.equal(cols.includes("pw_hash"), false);
 
@@ -1153,6 +1326,74 @@ await t("shadow/from-firebase: hub_identities の accountUid 先が存在しな�
 
   const wrongMethod = await worker.fetch(plainRequest("/v1/shadow/from-firebase", { method: "GET" }), env);
   assert.equal(wrongMethod.status, 405);
+});
+
+await t("shadow/from-firebase: 新規作成時も裏アカウントのランダムパスワードを PBKDF2 でハッシュ保存し、2 回目は作り直さない", async () => {
+  const { db, env } = setup();
+  const token = fakeIdToken({ sub: "NewUid9", firebase: { sign_in_provider: "google.com" } });
+  const backend = firebaseBackend({
+    tokens: { [token]: firebaseUser({ uid: "NewUid9", email: "new9@example.com", displayName: "New" }) },
+    accounts: ["NewUid9"],
+  });
+  const first = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  assert.equal(first.status, 201);
+  const cred = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind("sk_newuid9").first();
+  assert.equal(cred.scheme, "pbkdf2-sha256");
+  assert.equal(cred.iterations, 100000);
+  assert.match(cred.salt, /^[A-Za-z0-9_-]{22}$/);
+  assert.match(cred.password_hash, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(cred.created_at > 0);
+  // 2 回目は資格情報を作り直さない（1 行のまま・salt/hash 不変）
+  const second = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).created, false);
+  assert.deepEqual(await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind("sk_newuid9").first(), cred);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_credentials").first()).n, 1);
+});
+
+await t("register: 登録した shadow は verify（passkey）・storage ガード・/shadow/from-firebase（本来の UID 表記に解決）と整合する", async () => {
+  const { db, env } = setup();
+  const id = "sk_abc123";
+  const created = await signed("/v1/artichoke/register", { id, password: "password-12345", name: "咲榮" }, { env });
+  assert.equal(created.status, 201);
+  const credBefore = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind(id).first();
+
+  // verify mode:"passkey"（中央で WebAuthn 検証済みの印）が通る
+  const verifyRes = await signed("/v1/artichoke/verify", {
+    id, mode: "passkey", passkey: { verified: true },
+    token_id: "tok_reg_verify_1", token_hash: "a".repeat(64),
+  }, { env });
+  assert.equal(verifyRes.status, 200);
+  assert.equal((await verifyRes.json()).verified, true);
+
+  // /v1/shadow/from-firebase が本物の UID（元の大文字小文字 AbC123）で来たら同じ shadow に解決し、
+  // account_uid を本来の表記へ直して link を張る（資格情報は作り直さない）
+  const token = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
+  const backend = firebaseBackend({
+    tokens: { [token]: firebaseUser({ uid: "AbC123", email: "Sakuei@Example.com", displayName: "別の表示名" }) },
+    accounts: ["AbC123"],
+  });
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(body.shadow_id, id);
+  assert.equal(body.created, false);
+  const row = await db.prepare("SELECT account_uid, email, name FROM shadow_accounts WHERE id = ?").bind(id).first();
+  assert.equal(row.account_uid, "AbC123");
+  assert.equal(row.email, "sakuei@example.com");
+  assert.equal(row.name, "咲榮");
+  const link = await db.prepare("SELECT shadow_id FROM shadow_firebase_links WHERE firebase_uid = ?").bind("AbC123").first();
+  assert.equal(link.shadow_id, id);
+  assert.deepEqual(await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind(id).first(), credBefore);
+  const again = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).created, false);
+
+  // storage ガード（shadow_accounts に居る SK 所有 ID）を通る
+  const tok = await storeToken(env, { id, tokenId: "tok_reg_store_1" });
+  const put = await dataCall(env, { id, tokenId: tok.tokenId, rawToken: tok.rawToken, requestId: "req_reg_store_01", request: { method: "PUT", path: "/v1/storage/put", body: { path: "reg.txt", value: "ok" } } });
+  assert.equal(put.status, 200);
+  assert.equal(put.body.data.stored, true);
 });
 
 // ===========================================================================

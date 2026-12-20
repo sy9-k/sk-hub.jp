@@ -9,9 +9,12 @@
 //
 // - lowercase 衝突（sk_ + lowercase が同じで別 sk_uid）は 409 shadow_id_conflict で止める（PLAN §6⑩）
 // - 同じメールの別 shadow_id は 409 shadow_email_conflict（PLAN §7①）
-// - 乱数パスワードは作らない（パスワードは Firebase 側にある）。ID トークンは保存しない・ログに出さない
+// - 表のパスワードは Firebase 側にある。裏アカウント用に、アカウント作成時に完全ランダムなパスワードを
+//   PBKDF2 でハッシュ化して shadow_credentials に保存する（設計ドキュメント「SK系列」・誰も知らない・返さない）
+// - ID トークンは保存しない・ログに出さない
 import { HttpError, json, normalizeId } from "../http.js";
 import { firestoreDocExists, jwtPayload, lookupIdToken, readHubIdentityAccountUid } from "../firebase.js";
+import { ensureShadowCredential } from "../shadow-password.js";
 
 const NEXT = "sign_out_firebase_and_use_shadow_id";
 
@@ -83,12 +86,7 @@ async function touchShadow(env, { shadowId, email, name, now }) {
 async function upsertShadowAccount(env, { shadowId, skUid, email, name, now }) {
   const existing = await findShadow(env, shadowId);
   if (existing) {
-    // lowercase 衝突: 同じ id に別の sk_uid（大文字小文字だけ違う別人）を入れない
-    if (existing.account_uid !== skUid) {
-      throw new HttpError(409, "shadow_id_conflict", "shadow_id is already used by another account.");
-    }
-    await touchShadow(env, { shadowId, email, name, now });
-    return { created: false };
+    return await reuseShadowAccount(env, existing, { shadowId, skUid, email, name, now });
   }
   if (email) {
     const sameEmail = await findShadowByEmail(env, email);
@@ -100,25 +98,53 @@ async function upsertShadowAccount(env, { shadowId, skUid, email, name, now }) {
     await env.DB.prepare(
       "INSERT INTO shadow_accounts (id, account_uid, email, name, created_at, last_login_at) VALUES (?,?,?,?,?,?)"
     ).bind(shadowId, skUid, email || null, name, now, now).run();
-    return { created: true };
   } catch (error) {
     // 同時実行で入った行・UNIQUE 制約（account_uid / email）を読み直して判定する
     const again = await findShadow(env, shadowId);
-    if (again) {
-      if (again.account_uid !== skUid) {
+    if (!again) {
+      if (email) {
+        const sameEmail = await findShadowByEmail(env, email);
+        if (sameEmail && sameEmail.id !== shadowId) {
+          throw new HttpError(409, "shadow_email_conflict", "This email is already mapped to another account.");
+        }
+      }
+      throw error;
+    }
+    return await reuseShadowAccount(env, again, { shadowId, skUid, email, name, now });
+  }
+  // 新規作成時: 設計ドキュメント「SK系列」に基づき、裏アカウントのパスワード（完全ランダム）を
+  // PBKDF2 でハッシュ化して shadow_credentials に保存する（平文は保存しない・返さない）
+  await ensureShadowCredential(env, shadowId, now);
+  return { created: true };
+}
+
+// 既存の shadow を同じ SK アカウントとして再利用する。
+// - 同じ id に別の sk_uid（大文字小文字だけ違う別人）は入れない（409 shadow_id_conflict）
+// - ただし /v1/artichoke/register が作った行は、元の UID の大文字小文字が分からないため
+//   account_uid に小文字の uid（shadow_id から sk_ を除いたもの）を仮置きしている。
+//   本物の UID で来たとき、仮置きと大文字小文字だけの違いなら同じアカウントとみなし、account_uid を本来の表記に直す。
+async function reuseShadowAccount(env, existing, { shadowId, skUid, email, name, now }) {
+  if (existing.account_uid !== skUid) {
+    const registerPlaceholder =
+      existing.account_uid === shadowId.slice(3) &&
+      String(existing.account_uid).toLowerCase() === String(skUid).toLowerCase();
+    if (!registerPlaceholder) {
+      throw new HttpError(409, "shadow_id_conflict", "shadow_id is already used by another account.");
+    }
+    try {
+      await env.DB.prepare("UPDATE shadow_accounts SET account_uid = ? WHERE id = ? AND account_uid = ?")
+        .bind(skUid, shadowId, existing.account_uid).run();
+    } catch (error) {
+      const again = await findShadow(env, shadowId);
+      if (!again || again.account_uid !== skUid) {
         throw new HttpError(409, "shadow_id_conflict", "shadow_id is already used by another account.");
       }
-      await touchShadow(env, { shadowId, email, name, now });
-      return { created: false };
     }
-    if (email) {
-      const sameEmail = await findShadowByEmail(env, email);
-      if (sameEmail && sameEmail.id !== shadowId) {
-        throw new HttpError(409, "shadow_email_conflict", "This email is already mapped to another account.");
-      }
-    }
-    throw error;
   }
+  await touchShadow(env, { shadowId, email, name, now });
+  // 登録前に作られた既存アカウントにも、まだ無ければ裏アカウントの資格情報を用意する（上書きはしない）
+  await ensureShadowCredential(env, shadowId, now);
+  return { created: false };
 }
 
 async function upsertFirebaseLink(env, { firebaseUid, shadowId, now }) {
