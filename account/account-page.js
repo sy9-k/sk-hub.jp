@@ -3,9 +3,10 @@
 // サービスのページから ?next=/y-filter/ のように来たときは、使えるようになったら戻す。
 import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
-  connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loadOf8, checkOf8, loginsOf, markNoticesSeen,
+  connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
-  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
+  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
+  signInWithHubId, sendHubIdPasswordReset
 } from "/assets/hub/account.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
@@ -60,6 +61,7 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
   document.querySelectorAll('a[href^="/account/"]').forEach((a) => {
     const href = a.getAttribute("href") || "";
     if (href.indexOf("/account/invites") === 0) return; // 招待の状況のページは /login/ にない（account.sk-hub.jp のまま）
+    if (href.indexOf("/account/id") === 0) return; // SK Hub ID のページも /login/ にない（sk-hub.jp の /account/id/ にそのまま行く）
     a.setAttribute("href", home + href.slice("/account/".length));
   });
 })();
@@ -165,15 +167,20 @@ const errText = (err) => {
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-not-ready") return t("SK Hub IDのログインの準備がまだです。少し待ってから、もう一度お試しください。");
-  if (code === "sk/of8-failed") return t("SK Hub IDのログインを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-invalid") return t("SK Hub IDのログインを確かめられませんでした。もう一度ログインしてください。");
-  if (code === "sk/of8-upstream") return t("SK Hub IDのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
-  if (code === "sk/of8-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
-  if (code === "sk/of8-in-use") return t("その SK Hub IDのアカウントは、ほかの SK Hub Account につながっています。");
-  if (code === "sk/of8-already-linked") return t("このアカウントには、別の SK Hub IDのアカウントがつながっています。先に SK Hub IDを外してください。");
-  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている SK Hub IDのアカウントで、もう一度ログインしてください。");
-  if (code === "sk/of8-unknown-account") return t("SK Hub IDのアカウントを確かめられませんでした。");
+  if (code === "sk/hub-id-invalid") return t("メールアドレスかパスワードが違います。");
+  if (code === "sk/hub-id-email-invalid") return t("メールアドレスの形が正しくありません。");
+  if (code === "sk/hub-id-email-required") return t("メールアドレスを入力してから、もう一度お試しください。");
+  if (code === "sk/hub-id-password-required") return t("パスワードを入力してください。");
+  if (code === "sk/hub-id-unverified") return t("メールアドレスの確認がまだです。確認メールのリンクを開いてから、もう一度ログインしてください。");
+  if (code === "sk/hub-id-not-enabled") return t("SK Hub ID のログイン（メール＋パスワード）は、まだ使える状態になっていません。時間をおいてお試しください。");
+  if (code === "sk/hub-id-disabled") return t("この SK Hub ID は、いま使えない状態になっています。");
+  if (code === "sk/hub-id-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
+  if (code === "sk/hub-id-unavailable") return t("SK Hub ID でのログインは、いま準備中です。時間をおいて、もう一度お試しください。");
+  if (code === "sk/hub-id-failed") return t("SK Hub ID でログインできませんでした。もう一度お試しください。");
+  if (code === "sk/hub-id-email-in-use") return t("このメールアドレスは、すでに SK Hub ID として登録されています。ログインするか、パスワードを再設定してください。");
+  if (code === "sk/hub-id-weak-password") return t("パスワードは 8 文字以上にしてください。");
+  if (code === "sk/hub-id-password-too-long") return t("パスワードは 128 文字以下にしてください。");
+  if (code === "sk/hub-id-password-same-as-email") return t("パスワードはメールアドレスと同じにしないでください。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   if (code === "TypeError" || err instanceof TypeError) return t("通信できませんでした。インターネットの接続を確認してください。");
   return t("うまくいきませんでした（{code}）", { code: code || err?.message || err });
@@ -248,7 +255,7 @@ window.addEventListener("hashchange", () => {
 const SEARCH_INDEX = [
   ["overview", "概要", "ホーム 安全度 おすすめ"],
   ["profile", "個人情報", "名前 アイコン プロフィール メールアドレス アカウント ID 作成日"],
-  ["security", "サインインとセキュリティ", "ログイン パスキー Google GitHub LINE Kakao 0F8 ID パスワード ログアウト 安全"],
+  ["security", "サインインとセキュリティ", "ログイン パスキー Google GitHub LINE Kakao SK Hub ID パスワード ログアウト 安全"],
   ["notices", "お知らせ", "通知 返事 お問い合わせ 未読"],
   ["services", "サービス", "接続 解除 Y-FILTER MALU Nagi Toolbox Study"],
   ["plan", "プラン", "SK+ For Teachers 無料 会員"],
@@ -481,11 +488,11 @@ function renderView(state) {
   renderOverview(user, account);
   renderPrivacyTiles();
   renderLogins(user);
+  renderHubIdSecurity(user);
   // LINE・Kakao は api.sk-hub.jp に問い合わせてから、もう一度並べる
   loadExternalLogins(user).then(() => {
     if (current.user !== user) return;
     renderLogins(user);
-    checkOf8Link(user);
     linkFromLine(user);
     $("[data-acct-email-tile]").textContent = user.email || t("なし（{name} でログイン）", { name: loginsOf(user).map((k) => LOGIN_PROVIDERS[k].name).join("・") || "-" });
   });
@@ -500,25 +507,27 @@ function renderView(state) {
 
 // ---------- ログインの方法（サインインとセキュリティ） ----------
 // つないでいる方法を並べ、つなぐ・外す。最後の 1 つは外せない
-// 0F8 の連携が、まだ有効か確かめる（ページを開いたとき・30 分ごと）。切れていたら、つなぎ直してもらう（「つなぐ」を押す）
-let of8Timer = null;
-function checkOf8Link(user) {
-  if (!externalLoginsOf(user).some((l) => l.provider === "of8")) return;
-  const run = async () => {
-    if (current.user !== user) return;
-    try {
-      const r = await checkOf8(user);
-      if (r.valid || current.user !== user) return;
-      await loadExternalLogins(user);
-      renderLogins(user);
-      message(t("SK Hub IDの連携が切れました。「サインインとセキュリティ」の SK Hub IDの「つなぐ」から、もう一度つないでください。"));
-    } catch (err) {
-      // 通信できなかったときは、次の確認で
-    }
-  };
-  clearInterval(of8Timer);
-  of8Timer = setInterval(run, 30 * 60 * 1000);
-  run();
+// 0F8 の連携確認（checkOf8Link・「連携が切れました」の警告）は 2026-12-20 に削除した（0F8 とのログイン連携を切り離したため）
+// SK Hub ID のセキュリティ（設計 3.3）: SK Hub ID の設定画面（/account/id/settings/）への導線
+//   SK Hub ID でログインした人のセッションは hub_id: true のクレームを持つので、そのメールアドレスを出す。
+//   それ以外のログイン（Google など）では、連携の有無はサーバー（broker）でしか分からないので、SK Hub ID の画面を案内するだけにする
+async function renderHubIdSecurity(user) {
+  const desc = $("[data-acct-hubid-desc]");
+  const note = $("[data-acct-hubid-note]");
+  if (!desc) return;
+  let claims = {};
+  try { claims = (await user.getIdTokenResult()).claims || {}; } catch (e) { claims = {}; }
+  if (current.user !== user) return;
+  if (claims && claims.hub_id === true) {
+    const mail = String(claims.email || user.email || "");
+    desc.textContent = mail
+      ? t("{email} · 連携中（SK Hub Account にログインできます）", { email: mail })
+      : t("連携中（SK Hub Account にログインできます）");
+    if (note) note.hidden = true;
+  } else {
+    desc.textContent = t("SK Hub ID の連携の状態は、SK Hub ID の画面で確認できます。連携済みのときに SK Hub ID でログインすると、ここにメールアドレスが表示されます。");
+    if (note) note.hidden = false;
+  }
 }
 
 function renderLogins(user) {
@@ -1505,8 +1514,51 @@ async function renderConsole(user) {
 if (REGIONAL_HOST) $("[data-acct-regional-note]").hidden = false;
 const logins = availableLogins();
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => { btn.hidden = !logins.includes(btn.dataset.acctSignin || "google"); });
-// 0F8 のポップアップは、ボタンを押した瞬間に開く必要があるので、SDK は先に読んでおく（このページだけ）
-if (logins.includes("of8")) { loadOf8().catch(() => {}); const of8Note = root.querySelector("[data-acct-of8-note]"); if (of8Note) of8Note.hidden = false; }
+// SK Hub ID（メール＋パスワード。Firebase Authentication）でログインする。0F8 の SDK の先読みは 2026-12-20 に削除した
+const hubIdForm = $("[data-acct-hubid-form]");
+if (hubIdForm) {
+  const emailInput = hubIdForm.querySelector("[data-acct-hubid-email]");
+  const passInput = hubIdForm.querySelector("[data-acct-hubid-password]");
+  hubIdForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+    const btn = hubIdForm.querySelector("[data-acct-hubid-submit]");
+    if (!email) { message(t("メールアドレスを入力してください。")); emailInput.focus(); return; }
+    if (!password) { message(t("パスワードを入力してください。")); passInput.focus(); return; }
+    setBusy(true, btn);
+    $("[data-acct-link]").hidden = true;
+    try {
+      const res = await signInWithHubId(email, password);
+      if (res && res.destination === "hub-id") {
+        // 未連携: SK Hub ID の画面（連携の案内）へ
+        location.assign("/account/id/");
+        return;
+      }
+      // 連携済み: SK Hub Account のセッションに切り替わった（watchAccount が SK Hub Account の画面を出す）
+    } catch (err) {
+      message(errText(err));
+    } finally {
+      setBusy(false, btn);
+    }
+  });
+  const forgot = hubIdForm.querySelector("[data-acct-hubid-forgot]");
+  if (forgot) forgot.addEventListener("click", async () => {
+    if (busy) return;
+    const email = emailInput.value.trim();
+    if (!email) { message(t("メールアドレスを入力してから、「お忘れですか？」を押してください。")); emailInput.focus(); return; }
+    setBusy(true, forgot);
+    try {
+      await sendHubIdPasswordReset(email);
+      message(t("パスワード再設定のメールを送りました（{email}）。メールに書かれたリンクから、新しいパスワードを設定してください。", { email }));
+    } catch (err) {
+      message(errText(err));
+    } finally {
+      setBusy(false, forgot);
+    }
+  });
+}
 // ---------- ログインと新規登録 ----------
 // 画面は分けるが、どちらから入っても同じ流れ（はじめての人は「アカウントを作成」、前からある人はそのまま使える）。
 // 新規登録ではパスキー（アカウントを作ったあとに登録するもの）と準備中のボタンを出さない。?signup で新規登録から開く
@@ -1532,7 +1584,7 @@ function setSigninMode(mode, updateUrl) {
       : t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。パスキーは、アカウントを作ったあとに登録できます。"))
     : (REGIONAL_HOST
       ? t("{names} のアカウントでログインします。", { names: accountList })
-      : t("{names} のアカウントか、登録したパスキーでログインします。", { names: accountList }));
+      : t("Google・GitHub のアカウント、LINE・Kakao、登録したパスキーでログインします。はじめての方も、この画面からアカウントを作成できます。"));
   $("[data-acct-link]").hidden = true;
   message("");
   if (updateUrl) {
@@ -1550,7 +1602,7 @@ signedOutView.querySelectorAll("[data-acct-mode-tab]").forEach((btn) => btn.addE
 setSigninMode(signinMode, false);
 $("[data-acct-security-lead]").textContent = accountNames.length <= 1 && (accountNames[0] || "Google") === "Google"
   ? t("このアカウントには Google アカウントでログインします。SK がパスワードを発行・保存することはありません。")
-  : t("このアカウントには、{names} のアカウントでログインします。SK がパスワードを発行・保存することはありません。2 段階認証などは、それぞれのアカウントで設定します。", { names: accountList });
+  : t("このアカウントには、{names} のアカウントでログインします。SK Hub ID（メール＋パスワード）でもログインでき、そのパスワードは Firebase Authentication が管理します。SK がパスワードを保存することはありません。", { names: accountList });
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => btn.addEventListener("click", async () => {
   if (busy) return;
   // アプリの中の小さなウィンドウでは、ポップアップのログインを使わず、いつものブラウザに切りかえてもらう
@@ -1724,7 +1776,6 @@ dialog.addEventListener("close", async () => {
   try {
     // 途中で止まらないように、データを消す前に本人を確認する（つないでいるログインの方法で）
     // LINE・Kakao だけの人は、LINE・Kakao の画面に移動して、このページに戻ってくる（showReturned がもう一度この確認を出す）
-    // 0F8 でもう一度ログインした場合は、そのユーザー（新しいログイン）を使う
     const confirmed = (await confirmIdentity(user, location.origin + location.pathname))?.user || user;
     await deleteServiceData(confirmed.uid);
     await deleteDoc(doc(db, "accounts", confirmed.uid));

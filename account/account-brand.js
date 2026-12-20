@@ -1,31 +1,37 @@
-// ログイン前の「SNS・パスキー」「SK Hub ID」の切り替え。ログインの仕組みは account-page.js・assets/hub/account.js
-// SK Hub ID のタブを開いたら、Search3958 のログイン画面を iframe（埋め込み）で出し、SK Hub ID のボタンと同じ流れ（signIn("of8")）で結果を待つ
-let embedStarted = false;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function startEmbed(box) {
-  const pane = box.querySelector('[data-acct-lpane="b"]');
-  const frame = pane.querySelector("[data-acct-of8-frame]");
-  const btn = pane.querySelector('[data-acct-signin="of8"]');
-  for (let i = 0; i < 60 && !window.OF8Account; i++) await sleep(100);
-  if (!window.OF8Account || typeof window.OF8Account.loginEmbedded !== "function") { pane.classList.add("no-embed"); return; }
-  embedStarted = true;
-  pane.classList.add("is-embed");
-  frame.hidden = false;
-  btn.click();
-}
-document.addEventListener("click", (e) => {
-  const tab = e.target.closest("[data-acct-ltab]");
-  if (!tab) return;
-  const box = tab.closest(".acct-login-r");
-  if (tab.dataset.acctLtab === "a" && embedStarted) { location.reload(); return; } // 待っているログインをやめる（ほかの方法をすぐ使えるように）
-  box.querySelectorAll("[data-acct-ltab]").forEach((t) => { const on = t === tab; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); });
-  box.querySelectorAll("[data-acct-lpane]").forEach((p) => { p.hidden = p.dataset.acctLpane !== tab.dataset.acctLtab; });
-  if (tab.dataset.acctLtab === "b" && !embedStarted) startEmbed(box);
-});
-// iframe の高さ（Search3958 のログイン画面から届く。送り元と窓を確かめる）
-window.addEventListener("message", (e) => {
-  if (e.origin !== "https://search3958.github.io" || !e.data || e.data.type !== "OF8_EMBED_HEIGHT") return;
-  const frame = document.querySelector("[data-acct-of8-frame]");
-  if (!frame || e.source !== frame.contentWindow || !(e.data.height > 0)) return;
-  frame.style.height = Math.min(Math.ceil(e.data.height), 900) + "px";
-});
+// ログイン前の「SNS・パスキー」「SK Hub ID」のタブの切り替え（画面は account/index.html・login/index.html）。
+// ログインの仕組みは account-page.js・assets/hub/account.js。
+// 0F8 の埋め込みログイン（Search3958 の iframe・OF8Account.loginEmbedded）は 2026-12-20 に切り離した。
+// SK Hub ID のタブは、Firebase Authentication のメール＋パスワードのフォーム（account-page.js が動かす）。
+(function () {
+  "use strict";
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-acct-ltab]"));
+  if (!tabs.length) return;
+
+  function select(name, moveFocus) {
+    var box = tabs[0].closest(".acct-login-r") || document;
+    tabs.forEach(function (t) {
+      var on = t.dataset.acctLtab === name;
+      t.classList.toggle("on", on);
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && moveFocus) t.focus();
+    });
+    box.querySelectorAll("[data-acct-lpane]").forEach(function (p) { p.hidden = p.dataset.acctLpane !== name; });
+  }
+
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener("click", function () { select(tab.dataset.acctLtab); });
+    tab.addEventListener("keydown", function (e) {
+      var next = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = tabs[(i + 1) % tabs.length];
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (e.key === "Home") next = tabs[0];
+      else if (e.key === "End") next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); select(next.dataset.acctLtab, true); }
+    });
+  });
+
+  // #sk-hub-id で開いたときは SK Hub ID のタブを開いた状態にする
+  if (location.hash === "#sk-hub-id") select("b");
+  else if (location.hash === "#sns-passkey") select("a");
+})();

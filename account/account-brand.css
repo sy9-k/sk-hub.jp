@@ -118,10 +118,31 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
 @media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-.brand-shell .acct-of8-frame { display: block; width: 100%; height: 360px; border: 0; background: transparent; color-scheme: light; }
-.brand-shell .acct-of8-frame[hidden] { display: none; }
-.brand-shell .acct-lpane.is-embed .acct-of8-fallback { display: none; }
-.brand-shell .acct-lpane.is-embed [data-acct-of8-note] { display: none !important; }
+/* ---- 統合ログイン・タブ2「SK Hub ID」（メール＋パスワード。Firebase Authentication。2026-12-20 に 0F8 の埋め込みから切り替え） ---- */
+.brand-shell .acct-lpane [hidden] { display: none !important; }
+.brand-shell .acct-idform { margin: 0; }
+.brand-shell .acct-idfield { margin: 0 0 14px; }
+.brand-shell .acct-idfield .lb { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: #051766; margin-bottom: 8px; font-weight: 400; line-height: 1.5; }
+.brand-shell .acct-idforgot { border: 0; background: none; padding: 0 0 1px; font: inherit; font-size: 12px; font-weight: 300; color: #1d6fb8; border-bottom: 1px solid currentColor; cursor: pointer; line-height: 1.5; }
+.brand-shell .acct-idfield input { display: block; width: 100%; height: 48px; border: 1px solid #d5deee; border-radius: 14px; padding: 0 16px; color: #051766; background: #fff; outline: none; font: inherit; font-weight: 300; box-sizing: border-box; }
+.brand-shell .acct-idfield input::placeholder { color: #8d99b8; }
+.brand-shell .acct-idfield input:focus { border-color: #051766; }
+.brand-shell .acct-lpane .acct-pill-l.solid.full { width: 100%; margin-top: 4px; padding: 14px 26px; }
+.brand-shell .acct-routing { margin-top: 12px; color: #051766; }
+.brand-shell .acct-idnew { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px; padding-top: 18px; border-top: 1px solid #d5deee; font-size: 14px; }
+.brand-shell .acct-idnew .acct-pill-l { padding: 11px 24px; font-size: 13px; line-height: 1.2; }
+.brand-shell .acct-idlink { color: #1d6fb8; border-bottom: 1px solid currentColor; }
+
+/* ---- サインインとセキュリティ: 「SK Hub ID のセキュリティ」（作成 2026-12-20・設計 3.3） ---- */
+.brand-shell .acct-hubid-lead { margin: 0 0 12px; font-size: 12.5px; color: #52618f; line-height: 1.8; max-width: 760px; }
+.brand-shell .acct-hubid-box { flex-wrap: wrap; }
+.brand-shell .acct-hubid-info { flex: 1; min-width: 200px; }
+.brand-shell .acct-hubid-info b { display: block; font-weight: 500; font-size: 14px; line-height: 1.5; }
+.brand-shell .acct-hubid-info p { font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
+.brand-shell .acct-hubid-open { flex: none; padding: 8px 20px; font-size: 13px; }
+.brand-shell .acct-hubid-note { margin: 10px 0 0; font-size: 12.5px; color: #52618f; line-height: 1.8; max-width: 760px; }
+.brand-shell .acct-ended { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; font-size: 12.5px; color: #52618f; line-height: 1.8; }
+.brand-shell .acct-ended::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #d5deee; display: inline-block; flex: none; }
 
 /* =====================================================================
    ログイン後の各項目: モック（_mockups/brand-renewal/new/account/*）と同じ見た目

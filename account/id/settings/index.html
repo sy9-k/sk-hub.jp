@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SK Hub ID の設定 | SK</title>
+<!-- SK Hub ID の設定画面（本番は account.sk-hub.jp/id/settings/）。設計: /_sk-hub-id-design.md
+     メールアドレス・パスワード・パスキー・連携している SK Hub Account・セッション・削除だけを扱う（SK Hub Account のプロフィール・プラン・サービスは出さない）。
+     ヘッダーのすぐ下に全幅の帯「SK Hub Account のページです」。動きは /account/id/id-page.js -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://hub-id.sk-hub.jp https://sso.sk-hub.jp https://api.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; form-action 'self'; base-uri 'self'; object-src 'none'">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script src="/assets/brand/lock.js"></script>
+<script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+<link rel="stylesheet" href="/account/id/id.css">
+</head>
+<body data-id-page="settings">
+<header class="id-hd">
+  <div class="wrap">
+    <a class="id-brand" href="/account/id/">
+      <img src="/assets/logo.svg" alt="SK Hub">
+      <b>SK Hub</b><span class="sep"></span><span class="idname">SK Hub ID</span>
+    </a>
+    <nav class="id-nav" aria-label="SK Hub">
+      <a href="/products/">プロダクト</a><a href="/about/">SK</a><a href="https://support.sk-hub.jp/">サポートと情報</a>
+    </nav>
+    <div class="id-hd-actions">
+      <button type="button" data-id-signout hidden>ログアウト</button>
+      <a class="hd-pill" href="/account/">SK Hub Account を開く</a>
+    </div>
+  </div>
+</header>
+<p class="acct-band"><strong>SK Hub Account</strong> のページです</p>
+
+<div data-id>
+<section class="id-hero">
+  <div class="wrap">
+    <span class="badge">SK Hub ID</span>
+    <h1>SK Hub ID の設定</h1>
+    <p class="lead">メールアドレス・パスワード・パスキーと、連携している SK Hub Account を管理します。</p>
+  </div>
+</section>
+
+<main class="id-card wide" id="main">
+  <p class="id-msg" data-id-msg role="alert"></p>
+
+  <!-- SK Hub ID のセッションも、SK Hub ID のクレームがある SK Hub Account のセッションもない -->
+  <div data-id-show="none">
+    <div class="kicker">SK HUB ID</div>
+    <h2>SK Hub ID でのログインが必要です</h2>
+    <p class="sub">SK Hub ID の設定は、SK Hub ID（メール＋パスワード）でログインすると開けます。SK Hub Account にログインしているときは、統合ログイン画面の「SK Hub ID」タブからログインすると、SK Hub Account の「サインインとセキュリティ」→「SK Hub ID のセキュリティ」にこの画面への入口が表示されます。</p>
+    <a class="btn primary" href="/account/#sk-hub-id">統合ログイン画面を開く（SK Hub ID）</a>
+    <div class="alt-link">
+      <span>はじめての方は</span>
+      <a class="pill-link" href="/account/id/signup/">SK Hub ID を新規作成</a>
+    </div>
+  </div>
+
+  <!-- SK Hub ID でログインしている（メール＋パスワードのセッション） -->
+  <div data-id-show="identity">
+    <div class="id-me">
+      <div class="id-avatar" aria-hidden="true" data-id-avatar>S</div>
+      <div>
+        <b>SK Hub ID</b>
+        <span class="mail" data-id-email></span>
+        <span class="ok" data-id-verified hidden>✓ メール確認済み</span>
+        <span class="ok pending" data-id-unverified hidden>メール確認待ち</span>
+      </div>
+    </div>
+    <div data-id-unverified hidden style="margin-top:12px">
+      <button class="pill-sm solid" type="button" data-id-resend>確認メールをもう一度送る</button>
+    </div>
+
+    <section class="id-sec">
+      <h3>サインイン</h3>
+      <p class="sec-sub">SK Hub ID へのログインに使う方法です。メールアドレスとパスワードは Firebase Authentication で管理します。</p>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+          <div class="r-t"><b>メールアドレス</b><span data-id-email></span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" data-id-email-open>変更する</button></div>
+      </div>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 3 3-3 3-2-2-2 2"/></svg></span>
+          <div class="r-t"><b>パスワード</b><span>いまのパスワードを確かめてから新しくします</span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" data-id-pass-open>変更する</button></div>
+      </div>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+          <div class="r-t"><b>パスキー</b><span>未登録（Phase 2 で対応予定）</span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" disabled>追加する（Phase 2）</button></div>
+      </div>
+    </section>
+
+    <section class="id-sec">
+      <h3>連携している SK Hub Account</h3>
+      <p class="sec-sub">SK Hub ID でログインすると、連携している SK Hub Account に入ります。</p>
+      <div class="account-box">
+        <div class="who">
+          <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:14px;font-size:17px">S</div>
+          <div>
+            <b>SK Hub Account</b>
+            <span>このメールアドレスの SK Hub Account と連携するには、既存の方法（Google など）でログインしてから連携します。</span>
+          </div>
+        </div>
+        <a class="link-pill" href="/account/">SK Hub Account を開く</a>
+      </div>
+      <p class="note">SK Hub Account のプロフィール・表示言語・アプリの設定・プラン・権限・サービスとの接続は、SK Hub Account のページで管理します。この画面には表示しません。</p>
+    </section>
+
+    <section class="id-sec">
+      <h3>セッション</h3>
+      <p class="sec-sub">SK Hub ID にログインしているこの端末のセッションです。</p>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="11" rx="2"/><path d="M7 19h6"/><rect x="17" y="9" width="4" height="10" rx="1"/></svg></span>
+          <div class="r-t"><b>この端末</b><span>このブラウザ · いま使用中</span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" data-id-signout>サインアウト</button></div>
+      </div>
+      <p class="note">ほかの端末のセッションの確認・サインアウトは、Phase 2（認証の強化）で対応します。</p>
+    </section>
+
+    <div class="danger">
+      <div class="t">
+        <b>SK Hub ID を削除する</b>
+        <span>SK Hub Account と連携している場合は、先に連携を解除してください。SK Hub Account のデータは削除されません。</span>
+      </div>
+      <button class="pill-danger" type="button" data-id-delete-open>SK Hub ID を削除</button>
+    </div>
+  </div>
+
+  <!-- SK Hub ID でログインして連携済みの SK Hub Account のセッション（hub_id: true のクレーム） -->
+  <div data-id-show="linked">
+    <div class="id-me">
+      <div class="id-avatar" aria-hidden="true" data-id-avatar>S</div>
+      <div>
+        <b>SK Hub ID</b>
+        <span class="mail" data-id-email></span>
+        <span class="ok">✓ メール確認済み</span>
+      </div>
+    </div>
+    <p class="note">連携済みの SK Hub Account に入っています。SK Hub ID でログインしたときは、<a href="/account/id/">SK Hub ID の画面</a> は通らず、SK Hub Account の画面を表示します。</p>
+
+    <section class="id-sec">
+      <h3>サインイン</h3>
+      <p class="sec-sub">SK Hub ID へのログインに使う方法です。</p>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+          <div class="r-t"><b>メールアドレス</b><span data-id-email></span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" data-id-reenter-open>確認して変更する</button></div>
+      </div>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 3 3-3 3-2-2-2 2"/></svg></span>
+          <div class="r-t"><b>パスワード</b><span>パスワード再設定のメールを送れます</span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" data-id-reset-sent>再設定メールを送る</button></div>
+      </div>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+          <div class="r-t"><b>パスキー</b><span>未登録（Phase 2 で対応予定）</span></div>
+        </div>
+        <div class="r-r"><button class="pill-sm" type="button" disabled>追加する（Phase 2）</button></div>
+      </div>
+    </section>
+
+    <!-- メールアドレスの変更・SK Hub ID の削除は、SK Hub ID にもう一度ログインしてから -->
+    <section class="id-sec" data-id-reenter>
+      <h3>SK Hub ID にもう一度ログイン</h3>
+      <p class="sec-sub">メールアドレスの変更や SK Hub ID の削除は、SK Hub ID にログインし直してから行います。</p>
+      <form data-id-reenter-form novalidate>
+        <label class="field">
+          <span class="lb">メールアドレス</span>
+          <input type="email" name="email" autocomplete="username" data-id-reenter-email aria-label="SK Hub ID のメールアドレス">
+        </label>
+        <label class="field">
+          <span class="lb">パスワード</span>
+          <input type="password" name="password" autocomplete="current-password" placeholder="8 文字以上" data-id-reenter-pass aria-label="SK Hub ID のパスワード">
+        </label>
+        <button class="btn primary" type="submit" data-id-reenter-submit>SK Hub ID でログイン</button>
+      </form>
+    </section>
+
+    <section class="id-sec">
+      <h3>連携している SK Hub Account</h3>
+      <p class="sec-sub">SK Hub ID でログインすると、この SK Hub Account に入ります。</p>
+      <div class="account-box">
+        <div class="who">
+          <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:14px;font-size:17px">S</div>
+          <div>
+            <b data-id-account-name>SK Hub Account</b>
+            <span>SK Hub Account · 連携中</span>
+          </div>
+        </div>
+        <a class="link-pill" href="/account/">SK Hub Account を開く</a>
+      </div>
+      <p class="note">SK Hub Account のプロフィール・表示言語・アプリの設定・プラン・権限・サービスとの接続は、SK Hub Account のページで管理します。この画面には表示しません。</p>
+    </section>
+
+    <section class="id-sec">
+      <h3>セッション</h3>
+      <p class="sec-sub">SK Hub Account のセッションは SK Hub Account のページで管理します。</p>
+      <div class="row">
+        <div class="r-l">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="11" rx="2"/><path d="M7 19h6"/><rect x="17" y="9" width="4" height="10" rx="1"/></svg></span>
+          <div class="r-t"><b>この端末</b><span>このブラウザ · SK Hub Account にログイン中</span></div>
+        </div>
+        <div class="r-r"><a class="pill-sm" href="/account/#security">サインインとセキュリティ</a></div>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+
+<!-- メールアドレスの変更 -->
+<dialog class="id-dialog" data-id-email-dialog>
+  <form method="dialog" data-id-email-form novalidate>
+    <h2>メールアドレスを変更する</h2>
+    <p>新しいメールアドレスに確認メールを送ります。メールに書かれたリンクを開くと、メールアドレスが変わります。</p>
+    <label class="field">
+      <span class="lb">新しいメールアドレス</span>
+      <input type="email" name="new-email" autocomplete="email" placeholder="name@example.com" data-id-new-email aria-label="新しいメールアドレス">
+    </label>
+    <p class="id-msg" data-id-dialog-msg role="alert"></p>
+    <div class="dialog-actions">
+      <button class="pill-sm" type="button" data-id-dialog-cancel>キャンセル</button>
+      <button class="pill-sm solid" type="button" data-id-email-save>確認メールを送る</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- パスワードの変更 -->
+<dialog class="id-dialog" data-id-pass-dialog>
+  <form method="dialog" data-id-pass-form novalidate>
+    <h2>パスワードを変更する</h2>
+    <p>いまのパスワードで本人を確認してから、新しいパスワードに変えます。</p>
+    <label class="field">
+      <span class="lb">いまのパスワード</span>
+      <input type="password" name="current-password" autocomplete="current-password" data-id-cur-pass aria-label="いまのパスワード">
+    </label>
+    <label class="field">
+      <span class="lb">新しいパスワード（8 文字以上・128 文字以下）</span>
+      <input type="password" name="new-password" autocomplete="new-password" data-id-new-pass aria-label="新しいパスワード">
+    </label>
+    <label class="field">
+      <span class="lb">新しいパスワード（確認）</span>
+      <input type="password" name="new-password2" autocomplete="new-password" data-id-new-pass2 aria-label="新しいパスワード（確認）">
+    </label>
+    <p class="id-msg" data-id-dialog-msg role="alert"></p>
+    <div class="dialog-actions">
+      <button class="pill-sm" type="button" data-id-dialog-cancel>キャンセル</button>
+      <button class="pill-sm solid" type="button" data-id-pass-save>変更する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- SK Hub ID の削除 -->
+<dialog class="id-dialog" data-id-delete-dialog>
+  <form method="dialog">
+    <h2>SK Hub ID を削除しますか？</h2>
+    <p>この SK Hub ID（メールアドレスとパスワード）を削除します。元に戻せません。SK Hub Account とデータは削除されません。SK Hub Account と連携している場合は、先に連携を解除してください。</p>
+    <p class="id-msg" data-id-dialog-msg role="alert"></p>
+    <div class="dialog-actions">
+      <button class="pill-sm" type="button" data-id-dialog-cancel>キャンセル</button>
+      <button class="pill-sm" type="button" data-id-delete-confirm style="border-color:#b3261e;color:#b3261e">SK Hub ID を削除</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="id-ft">
+  <div class="wrap">
+    <span>© 2026 SK · SK Hub ID</span>
+    <nav><a href="https://support.sk-hub.jp/">サポート</a><a href="/policies/privacy/">プライバシーポリシー</a><a href="/policies/#sk-hub-account">SK Hub Account 規約</a><a href="/account/">ログイン画面（統合）</a></nav>
+  </div>
+</footer>
+<script type="module" src="/account/id/id-page.js"></script>
+</body>
+</html>

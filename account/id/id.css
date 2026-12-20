@@ -1,0 +1,164 @@
+/* SK Hub ID（認証レイヤー）の画面（/account/id/・/account/id/settings/・/account/id/signup/）。
+   SK's Brand（/brand/）の色・文字・形を踏襲し、SK Hub Account と同じ、雲のイメージの空色のバナー
+   （assets/brand/img/bg-sky.webp）＋重ねる白いシートの構成（モックアップ _mockups/sk-hub-id/styles.css と同じ見た目）。
+   ヘッダーのすぐ下に、全幅・フラット・角丸なしの帯（.acct-band「SK Hub Account のページです」）を置く。 */
+:root{
+  --ink:#051766; --wash:#e1eff9; --sky:#c3e1f5; --btn:#3a9fe0; --link:#1d6fb8; --mute:#52618f; --line:#d5deee;
+  --danger:#b3261e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff;color:var(--ink)}
+body{font-family:"Google Sans Flex","Noto Sans JP","Noto Sans KR",system-ui,sans-serif;font-weight:300;line-height:1.8;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+h1,h2,h3{margin:0;font-weight:300;letter-spacing:0;line-height:1.3;word-break:auto-phrase;text-wrap:balance}
+p{margin:0}
+button,input,select{font:inherit}
+[hidden]{display:none !important}
+.wrap{max-width:1180px;margin:0 auto;padding:0 56px}
+
+/* ヘッダー（SK Hub のブランドの右に SK Hub ID を添える） */
+.id-hd{background:#fff;border-bottom:1px solid var(--line)}
+.id-hd .wrap{display:flex;align-items:center;justify-content:space-between;gap:28px;height:64px}
+.id-brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;letter-spacing:.01em;flex:none}
+.id-brand img{width:28px;height:28px}
+.id-brand b{font-weight:500;letter-spacing:.01em}
+.id-brand .sep{width:1px;height:18px;background:var(--line)}
+.id-brand .idname{font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0}
+.id-hd nav{display:flex;align-items:center;gap:22px;font-size:14px;color:var(--mute)}
+.id-hd nav a:hover{color:var(--ink)}
+.id-hd .id-nav{flex:1;justify-content:center;gap:44px;font-size:15px;color:var(--ink)}
+.id-hd .id-nav a:hover{opacity:.7;color:var(--ink)}
+.id-hd .id-hd-actions{display:flex;align-items:center;gap:20px;font-size:14px;flex:none}
+.id-hd .id-hd-actions > a:not(.hd-pill), .id-hd .id-hd-actions > button:not(.hd-pill){border:0;background:none;padding:0;color:var(--ink);cursor:pointer;font:inherit}
+.id-hd .id-hd-actions > a:not(.hd-pill):hover, .id-hd .id-hd-actions > button:not(.hd-pill):hover{opacity:.7}
+.id-hd .hd-pill{display:inline-flex;align-items:center;padding:9px 24px;border:1px solid var(--ink);border-radius:999px;font-size:13px;color:var(--ink);line-height:1.2}
+.id-hd .hd-pill:hover{background:var(--ink);color:#fff}
+
+/* ヒーロー（SK Hub Account と同じ雲のイメージの空色のバナー） */
+.id-hero{background:#c3e1f5 url(/assets/brand/img/bg-sky.webp) center/cover no-repeat;color:var(--ink);padding:58px 0 136px}
+.id-hero .badge{display:inline-block;font-size:12px;border:1px solid rgba(5,23,102,.55);border-radius:999px;padding:3px 14px;line-height:1.6;margin-bottom:20px;color:var(--ink);background:rgba(255,255,255,.6)}
+.id-hero h1{font-size:clamp(28px,3.4vw,44px);line-height:1.25;max-width:760px}
+.id-hero .lead{margin-top:18px;max-width:640px;font-size:15px;line-height:2;color:var(--ink)}
+.id-hero .lead b{font-weight:500;color:var(--ink)}
+/* ヘッダー直下の全幅の帯: SK Hub ID の画面が「SK Hub Account のページ」だと示す（角丸なし・フラット） */
+.acct-band{background:#eef2f8;color:var(--ink);text-align:center;padding:11px 20px;font-size:13px;line-height:1.7;letter-spacing:.01em}
+.acct-band strong{font-weight:500}
+
+/* 重ねる白いシート */
+.id-card{background:#fff;border-radius:28px;max-width:600px;margin:-76px auto 72px;padding:clamp(28px,4vw,48px) clamp(22px,4vw,56px);position:relative;box-shadow:0 30px 70px -40px rgba(5,23,102,.35)}
+.id-card.wide{max-width:760px}
+.id-card .kicker{font-size:12px;letter-spacing:.12em;color:var(--mute)}
+.id-card h2{font-size:clamp(24px,3vw,30px);margin-top:6px;margin-bottom:8px}
+.id-card .sub{font-size:14px;color:var(--mute);line-height:1.9;margin-bottom:28px}
+
+/* フォーム */
+.field{display:block;margin-bottom:18px}
+.field .lb{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink);margin-bottom:8px;font-weight:400}
+.field .lb a{color:var(--link);font-size:12px;font-weight:300;border-bottom:1px solid currentColor;padding-bottom:1px}
+.field input{width:100%;height:48px;border:1px solid var(--line);border-radius:14px;padding:0 16px;color:var(--ink);background:#fff;outline:none;font-weight:300}
+.field input::placeholder{color:#8d99b8}
+.field input:focus{border-color:var(--ink)}
+.hint{font-size:12px;color:var(--mute);line-height:1.8;margin:-6px 0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1px solid var(--ink);border-radius:999px;padding:14px 26px;font-size:15px;line-height:1.2;cursor:pointer;background:#fff;color:var(--ink);text-align:center}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.soft{border-color:var(--line);color:var(--ink)}
+.btn:hover{opacity:.85}
+.btn:disabled{opacity:.45;cursor:default}
+.sep-line{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--mute);margin:22px 0 16px}
+.sep-line::before,.sep-line::after{content:"";flex:1;border-top:1px solid var(--line)}
+.alt-link{margin-top:22px;padding-top:22px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:14px}
+.alt-link .pill-link{display:inline-flex;align-items:center;padding:11px 24px;border:1px solid var(--ink);border-radius:999px;font-size:13px;line-height:1.2}
+.alt-link .pill-link:hover{background:var(--ink);color:#fff}
+.note{font-size:12px;color:var(--mute);line-height:1.9;margin-top:22px}
+.note a{color:var(--link);border-bottom:1px solid currentColor}
+.steps{list-style:none;margin:0 0 24px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line)}
+.steps li{padding:14px 12px 0 0;font-size:12px;color:var(--mute);line-height:1.6}
+.steps li b{display:block;font-size:11px;letter-spacing:.14em;color:var(--link);font-weight:500}
+.steps li.on{color:var(--ink)}
+.steps li.on b{color:var(--ink)}
+.steps li.done b{color:var(--ink)}
+.req{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:6px;font-size:12px;color:var(--mute)}
+.req li::before{content:"✓ ";color:var(--link)}
+
+/* メッセージ（エラー・お知らせ） */
+.id-msg{margin:16px 0 0;font-size:13px;line-height:1.8;color:var(--ink);background:var(--wash);border-radius:14px;padding:12px 16px;word-break:auto-phrase}
+.id-msg:empty{display:none}
+.id-msg.is-error{color:var(--danger);background:#fdecea}
+
+/* 管理画面（設定） */
+.id-card .id-me{display:flex;align-items:center;gap:16px;padding-bottom:24px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.id-avatar{width:56px;height:56px;border-radius:18px;background:var(--wash);display:grid;place-items:center;font-size:22px;font-weight:500;color:var(--ink);flex:none}
+.id-me b{display:block;font-weight:500;font-size:18px}
+.id-me .mail{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.id-me .ok{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--ink);line-height:1.6}
+.id-me .ok.pending{color:var(--danger);border-color:#e8b4ae}
+.id-card .id-me > div{min-width:0}
+.id-sec{margin-top:28px}
+.id-sec h3{font-size:14px;font-weight:500;margin-bottom:4px}
+.id-sec .sec-sub{font-size:12px;color:var(--mute);margin-bottom:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row .r-l{display:flex;align-items:center;gap:14px;min-width:0}
+.row .ico{width:36px;height:36px;border-radius:12px;background:#f3f7fb;display:grid;place-items:center;flex:none;color:var(--ink);font-size:18px}
+.row .ico svg{width:19px;height:19px}
+.row .r-t{min-width:0}
+.row .r-t b{display:block;font-weight:500;font-size:14px}
+.row .r-t span{display:block;font-size:12px;color:var(--mute);line-height:1.7;overflow-wrap:anywhere}
+.row .r-r{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.pill-sm{display:inline-flex;align-items:center;padding:8px 16px;border:1px solid var(--line);border-radius:999px;font-size:12px;line-height:1.2;background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+.pill-sm.solid{border-color:var(--ink);background:var(--ink);color:#fff}
+.pill-sm:hover{opacity:.85}
+.pill-sm:disabled{opacity:.45;cursor:default}
+.link-pill{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border:1px solid var(--ink);border-radius:999px;font-size:13px;line-height:1.2;color:var(--ink);text-align:center}
+.link-pill:hover{background:var(--ink);color:#fff}
+.account-box{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-top:10px;flex-wrap:wrap}
+.account-box .who{display:flex;align-items:center;gap:14px;min-width:0}
+.account-box .who > div{min-width:0}
+.account-box .who b{display:block;font-weight:500;font-size:15px}
+.account-box .who span{display:block;font-size:12px;color:var(--mute);line-height:1.7}
+.account-box .pill-sm, .account-box .link-pill{flex:none}
+.danger{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:22px;margin-top:32px;border-top:1px solid var(--line);flex-wrap:wrap}
+.danger .t b{display:block;font-weight:500;font-size:13px}
+.danger .t span{display:block;font-size:12px;color:var(--mute);line-height:1.8}
+.danger .pill-danger{display:inline-flex;align-items:center;padding:9px 18px;border:1px solid var(--danger);border-radius:999px;font-size:12px;color:var(--danger);line-height:1.2;cursor:pointer;background:#fff}
+.danger .pill-danger:hover{background:var(--danger);color:#fff}
+.danger .pill-danger:disabled{opacity:.45;cursor:default}
+
+/* ダイアログ（メール・パスワードの変更・削除の確認） */
+.id-dialog{border:0;border-radius:24px;padding:28px 26px;max-width:min(440px,calc(100vw - 32px));width:100%;box-shadow:0 30px 70px -40px rgba(5,23,102,.45);color:var(--ink);background:#fff}
+.id-dialog::backdrop{background:rgba(5,23,102,.45)}
+.id-dialog h2{font-size:20px;margin-bottom:8px;font-weight:400}
+.id-dialog p{font-size:13px;color:var(--mute);line-height:1.8}
+.id-dialog .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;flex-wrap:wrap}
+.id-dialog .field{margin-top:14px;margin-bottom:0}
+
+/* フッター（最小） */
+.id-ft{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-size:12px}
+.id-ft .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.id-ft nav{display:flex;gap:18px;flex-wrap:wrap}
+.id-ft a:hover{color:var(--ink)}
+
+@media(max-width:820px){
+  .wrap{padding:0 20px}
+  .id-hd .wrap{height:56px;gap:12px}
+  .id-hd .id-nav{display:none}
+  .id-hd .id-hd-actions > a:not(.hd-pill), .id-hd .id-hd-actions > button:not(.hd-pill){display:none}
+  .id-hd nav a:not(.hd-pill){display:none}
+  .id-brand .sep,.id-brand .idname{display:none}
+  .id-hero{padding:36px 0 104px}
+  .id-hero .lead{font-size:14px}
+  .acct-band{padding:10px 16px;font-size:12.5px}
+  .id-card{margin:-64px 16px 48px;border-radius:24px;padding:24px 20px}
+  .steps{grid-template-columns:1fr;border-top:0;border-left:1px solid var(--line);margin-left:4px}
+  .steps li{padding:0 0 12px 14px}
+  .row{align-items:flex-start;flex-direction:column;gap:10px}
+  .row .r-r{justify-content:flex-start}
+  .row .r-l{width:100%}
+  .account-box{align-items:flex-start;flex-direction:column}
+  .id-card .id-me{gap:12px}
+}
+@media(max-width:420px){
+  .id-hd .hd-pill{padding:8px 14px;font-size:12px}
+  .id-card{padding:22px 16px}
+}

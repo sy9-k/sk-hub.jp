@@ -1,5 +1,7 @@
-// SK Hub Systems アカウント（ログインは Google・GitHub・Microsoft・LINE・Kakao・パスキー・0F8。GitHub は GITHUB_LOGIN、Microsoft は MICROSOFT_LOGIN、
-// LINE は LINE_LOGIN、Kakao は KAKAO_LOGIN、パスキーは PASSKEY_LOGIN、0F8 は OF8_LOGIN が true のときだけ出す）
+// SK Hub Systems アカウント（ログインは Google・GitHub・Microsoft・LINE・Kakao・パスキー・SK Hub ID。GitHub は GITHUB_LOGIN、Microsoft は MICROSOFT_LOGIN、
+// LINE は LINE_LOGIN、Kakao は KAKAO_LOGIN、パスキーは PASSKEY_LOGIN が true のときだけ出す）
+// SK Hub ID（メール＋パスワード）は Firebase Authentication の別アプリ（"hub-id"）で扱う。設計は /_sk-hub-id-design.md
+//   （0F8 アカウントでのログインは 2026-12-20 に切り離した。Sentaro 系の連携・/grant・sk-store.js はそのまま）
 // sk-hub.jp のページ（管理コンソール・これからのサービス）で共通に使うモジュール。
 //   ・ログイン状態は同じサイトの中で共有される（Firebase Authentication がブラウザに保存する）
 //   ・アカウントの登録 = accounts/{UID} に規約への同意を記録すること。Google の名前・メールアドレスは Firebase Authentication にだけある
@@ -11,8 +13,9 @@
 //   watchAccount(({ status, user }) => { if (status !== "ready") location.href = accountPageUrl(); ... });
 import { getApp, getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  GithubAuthProvider, GoogleAuthProvider, OAuthProvider, deleteUser, getAuth, getRedirectResult, linkWithCredential, linkWithPopup, onAuthStateChanged, reauthenticateWithPopup,
-  signInWithCustomToken, signInWithPopup, signInWithRedirect, signOut, unlink, updateProfile
+  EmailAuthProvider, GithubAuthProvider, GoogleAuthProvider, OAuthProvider, createUserWithEmailAndPassword, deleteUser, getAuth, getRedirectResult, linkWithCredential, linkWithPopup,
+  onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, reload, sendEmailVerification, sendPasswordResetEmail, signInWithCustomToken, signInWithEmailAndPassword,
+  signInWithPopup, signInWithRedirect, signOut, unlink, updatePassword, updateProfile, verifyBeforeUpdateEmail
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, deleteField, doc, getCountFromServer, getDoc, getFirestore, query, serverTimestamp, setDoc, updateDoc, where
@@ -198,9 +201,8 @@ export const LINE_LOGIN = true;
 export const KAKAO_LOGIN = true;
 // パスキーも api.sk-hub.jp で確かめる（公開鍵だけを保存）。ほかの方法でログインしたあと「つなぐ」で登録し、次からパスキーだけで入れる
 export const PASSKEY_LOGIN = true;
-// 0F8（Search3958 の 0F8 アカウント）でもログインできる。0F8 の画面はポップアップで開き（SDK は /frameworks/client-service.js）、
-// 0F8 のアクセストークンは api.sk-hub.jp が 0F8 に問い合わせて確かめ、暗号化して保存する（sk-api の src/of8.js）
-export const OF8_LOGIN = true;
+// 0F8 アカウント（Search3958）でのログインは 2026-12-20 に切り離した（OF8_LOGIN・LOGIN_PROVIDERS.of8・OF8 SDK の読み込みは削除）。
+//   すでに 0F8 だけでログインしている人のセッション（カスタムトークン skLogin: of8）は、Firestore ルール側で止めるまでそのまま使える
 // 手元（http://localhost）で開いたページも本番の Worker を使う（api.sk-hub.jp は localhost から戻ることを許している）。
 // 手元の Worker（sk-api で npm run dev）を試すときだけ、localStorage の skhub_api に "http://localhost:8788" を入れる
 export const API_ORIGIN = (() => {
@@ -216,16 +218,15 @@ export const LOGIN_PROVIDERS = {
   microsoft: { id: "microsoft.com", name: "Microsoft", security: "https://account.microsoft.com/security" },
   line: { id: "line", name: "LINE", security: "https://account.line.me/", external: true },
   kakao: { id: "kakao", name: "Kakao", security: "https://accounts.kakao.com/weblogin/account/info", external: true },
-  passkey: { id: "passkey", name: "パスキー", security: "", external: true, passkey: true },
-  of8: { id: "of8", name: "SK Hub ID", security: "https://search3958.github.io/accounts/index.html", external: true, of8: true } // 中身は Search3958 の 0F8 アカウント。表では「SK Hub ID」と呼ぶ
+  passkey: { id: "passkey", name: "パスキー", security: "", external: true, passkey: true }
 };
-const LOGIN_FLAGS = { github: GITHUB_LOGIN, microsoft: MICROSOFT_LOGIN, line: LINE_LOGIN, kakao: KAKAO_LOGIN, passkey: PASSKEY_LOGIN, of8: OF8_LOGIN };
+const LOGIN_FLAGS = { github: GITHUB_LOGIN, microsoft: MICROSOFT_LOGIN, line: LINE_LOGIN, kakao: KAKAO_LOGIN, passkey: PASSKEY_LOGIN };
 // パスキーは、ブラウザが対応しているときだけ
 const passkeySupported = () => typeof window !== "undefined" && !!window.PublicKeyCredential && !!navigator.credentials;
 // LINE の中のブラウザ（ミニアプリ・トークで開いたリンク）では、LINE だけ（Google などのログインの画面は LINE の中では開けない）
 export const inLineApp = () => typeof navigator !== "undefined" && /\bLine\/\d/.test(navigator.userAgent);
 // 地域のサイト（kr.sk-hub.jp など）では、api.sk-hub.jp（sk-api）を呼べる場所に入っていないので、Firebase だけで済むログイン（Google・GitHub）に絞る。
-//   LINE・Kakao・パスキー・0F8 は、sk-api が地域のサイトを許したら、ここの REGIONAL_LOGINS に足す
+//   LINE・Kakao・パスキー・SK Hub ID は、sk-api が地域のサイトを許したら、ここの REGIONAL_LOGINS に足す
 export const REGIONAL_HOST = /^(kr|cn|tw|eu|global)\.sk-hub\.jp$/.test(typeof location !== "undefined" ? location.hostname : "");
 const REGIONAL_LOGINS = ["google", "github", "microsoft"];
 export const availableLogins = () => Object.keys(LOGIN_PROVIDERS).filter((k) => LOGIN_FLAGS[k] !== false && (!REGIONAL_HOST || REGIONAL_LOGINS.includes(k)) && (k !== "passkey" || passkeySupported()) && (!inLineApp() || k === "line") && (!inKakaoApp() || k === "kakao"));
@@ -328,83 +329,186 @@ export async function signInWithLiff(accessToken, create = false) {
 export const lineStatus = (user) => api("/line/status", { user });
 export const setLineNotify = (user, on) => api("/line/notify", { method: "POST", user, body: { on: !!on } });
 
-// ---------- 0F8（Search3958 の 0F8 アカウント） ----------
-// ログイン・連携の画面は 0F8 のポップアップ（SDK: /frameworks/client-service.js。アカウントのページだけで読み込む）。
-// SDK がくれたアクセストークンと signature を api.sk-hub.jp に送り、api.sk-hub.jp が 0F8 に問い合わせて本人を確かめる。
-// データ鍵（dataAccessKey）は api.sk-hub.jp に送らない（SDK が、この端末の localStorage に保存する）。
-const OF8_SDK_URL = "https://search3958.github.io/frameworks/client-service.js";
-let of8Loading = null;
-// SDK を読み込む。ポップアップはボタンを押した瞬間に開く必要があるので、アカウントのページを開いたときに先に読んでおく
-export function loadOf8() {
-  if (!OF8_LOGIN) return Promise.reject(new Error("0f8-off"));
-  if (window.OF8Account) return Promise.resolve(window.OF8Account);
-  if (!of8Loading) {
-    of8Loading = new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = OF8_SDK_URL;
-      s.onload = () => (window.OF8Account ? resolve(window.OF8Account) : reject(new Error("0f8-sdk")));
-      s.onerror = () => { of8Loading = null; s.remove(); reject(new Error("0f8-sdk")); };
-      document.head.append(s);
-    });
+// ---------- SK Hub ID（メール＋パスワード。Firebase Authentication） ----------
+// 設計: /_sk-hub-id-design.md。SK Hub ID は SK Hub Account とは別の Firebase Authentication ユーザー（identity_uid）。
+//   ・SK Hub ID の入力とセッションは、別の Firebase アプリ（名前 "hub-id"）で扱う。SK Hub Account のセッション（auth）と混ざらない
+//   ・ログイン → Firebase が ID トークン（sign_in_provider: password）→ broker（POST /exchange）→ sk_uid のカスタムトークン → signInWithCustomToken(auth, token)
+//   ・broker はまだデプロイしていない（仮の URL。決まったら HUB_ID_API の1か所を変える）。届かないときは sk/hub-id-unavailable を返す
+//   ・Firestore のルールは sign_in_provider == "password" を直接は通さない（isAdmin() は google/github/microsoft・custom の line/kakao/passkey・sso だけ）。
+//     そのため SK Hub ID のセッションのままでは accounts/{uid} を読めない。broker が sso: true, hub_id: true のカスタムトークンを出して通す
+export const HUB_ID_API = "https://hub-id.sk-hub.jp";
+export const HUB_ID_PASSWORD_MIN = 8;
+export const HUB_ID_PASSWORD_MAX = 128;
+let hubIdApp = null;
+// SK Hub ID 用の Firebase アプリ（名前 "hub-id"）。ログインの状態は SK Hub Account（デフォルトのアプリ）とは別に保存される
+export function hubIdAuth() {
+  hubIdApp = hubIdApp || getApps().find((a) => a.name === "hub-id") || initializeApp(firebaseConfig, "hub-id");
+  return getAuth(hubIdApp);
+}
+// SK Hub ID のログイン・作成の状態（id-page.js が使う）
+export function watchHubId(callback) { return onAuthStateChanged(hubIdAuth(), callback); }
+export function watchMainAuth(callback) { return onAuthStateChanged(auth, callback); }
+// パスワードの条件（_workers/hub-id/src/identity-core.js の passwordPolicyProblem と同じ: 8〜128 文字・メールアドレスと同じにしない）
+export function hubIdPasswordProblem(password, email = "") {
+  if (typeof password !== "string" || password.length === 0) return "required";
+  if (password.length < HUB_ID_PASSWORD_MIN) return "too-short";
+  if (password.length > HUB_ID_PASSWORD_MAX) return "too-long";
+  if (email && String(password).trim().toLowerCase() === String(email).trim().toLowerCase()) return "same-as-email";
+  return "";
+}
+export function normalizeHubIdEmail(email) { return String(email || "").trim().toLowerCase(); }
+// Firebase Authentication のエラーを、画面で分かるコード（sk/hub-id-…）にそろえる
+function hubIdError(err, context = "signin") {
+  const raw = err && err.code ? String(err.code) : "";
+  const map = {
+    "auth/invalid-credential": "sk/hub-id-invalid", "auth/wrong-password": "sk/hub-id-invalid", "auth/user-not-found": "sk/hub-id-invalid",
+    "auth/invalid-login-credentials": "sk/hub-id-invalid", "auth/invalid-email": "sk/hub-id-email-invalid", "auth/missing-email": "sk/hub-id-email-required",
+    "auth/user-disabled": "sk/hub-id-disabled", "auth/too-many-requests": "sk/hub-id-too-many", "auth/operation-not-allowed": "sk/hub-id-not-enabled",
+    "auth/email-already-in-use": "sk/hub-id-email-in-use", "auth/weak-password": "sk/hub-id-weak-password", "auth/requires-recent-login": "auth/requires-recent-login",
+    "auth/network-request-failed": "auth/network-request-failed"
+  };
+  let code = raw ? map[raw] || (raw.startsWith("auth/") ? raw : "sk/hub-id-failed") : "sk/hub-id-failed";
+  if (raw === "auth/operation-not-allowed" && context === "reset") code = "sk/hub-id-not-enabled";
+  if (raw === "auth/email-already-in-use" && context !== "signup") code = "sk/hub-id-email-in-use";
+  const e = new Error(err?.message || raw || "hub-id");
+  e.code = code;
+  e.originalCode = raw;
+  return e;
+}
+function hubIdCoded(code, message) { const e = new Error(message || code); e.code = code; return e; }
+// SK Hub ID（メール＋パスワード）でログインする
+//   戻り値: { destination: "account" }（連携済み。SK Hub Account のセッションに切り替わった）
+//           { destination: "hub-id", reason }（未連携。SK Hub ID のセッションのまま。SK Hub ID の画面へ）
+export async function signInWithHubId(email, password) {
+  const idAuth = hubIdAuth();
+  const mail = normalizeHubIdEmail(email);
+  if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  if (!password) throw hubIdCoded("sk/hub-id-password-required", "password-required");
+  let cred;
+  try {
+    cred = await signInWithEmailAndPassword(idAuth, mail, password);
+  } catch (err) {
+    throw hubIdError(err, "signin");
   }
-  return of8Loading;
+  const user = cred.user;
+  try { await user.reload(); } catch (e) { /* 確かめられなければ、いまの値のまま */ }
+  if (!user.emailVerified) {
+    // 確認メールのリンクをまだ開いていない。セッションは残さず、理由を返す（ログイン画面で確認メールの案内を出す）
+    await signOut(idAuth).catch(() => {});
+    throw hubIdCoded("sk/hub-id-unverified", "email-unverified");
+  }
+  let reply;
+  try {
+    reply = await fetch(HUB_ID_API + "/exchange", { method: "POST", headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+  } catch (err) {
+    await signOut(idAuth).catch(() => {});
+    throw hubIdCoded("sk/hub-id-unavailable", "broker-unreachable");
+  }
+  const data = await reply.json().catch(() => ({}));
+  if (!reply.ok) {
+    await signOut(idAuth).catch(() => {});
+    if (reply.status === 404 || reply.status === 405 || reply.status === 503) throw hubIdCoded("sk/hub-id-unavailable", `broker-${reply.status}`);
+    const code = data && data.error ? "sk/hub-id-" + String(data.error) : "sk/hub-id-failed";
+    throw hubIdCoded(code, (data && data.error) || `exchange-${reply.status}`);
+  }
+  if (data.token) {
+    // 連携済み: SK Hub ID のセッションは残さず、SK Hub Account（sk_uid）のセッションに切り替える
+    await signOut(idAuth).catch(() => {});
+    await signInWithCustomToken(auth, data.token);
+    return { destination: "account" };
+  }
+  if (data.destination === "hub-id") {
+    return { destination: "hub-id", reason: String(data.reason || "") };
+  }
+  await signOut(idAuth).catch(() => {});
+  throw hubIdCoded("sk/hub-id-failed", "exchange");
 }
-// 0F8 の画面をポップアップで開き、アクセストークンと signature をもらう。ボタンのクリックの中で、すぐ呼ぶこと（ポップアップが止められないように）
-function of8Popup() {
-  const sdk = window.OF8Account;
-  if (!sdk) { const e = new Error("0f8-not-ready"); e.code = "sk/of8-not-ready"; return Promise.reject(e); }
-  // SK Hub のログインのページでは、iframe（埋め込み）の中でログインする（SDK が loginEmbedded を持っているとき）
-  const frame = document.querySelector("[data-acct-of8-frame]");
-  const run = frame && frame.isConnected && !frame.hidden && typeof sdk.loginEmbedded === "function" ? sdk.loginEmbedded(frame) : sdk.login();
-  return run.then(
-    (res) => ({ token: res.accessToken, signature: res.signature }),
-    (err) => {
-      const msg = String(err?.message || "");
-      const e = new Error(msg || "0f8");
-      e.code = /blocked/i.test(msg) ? "auth/popup-blocked" : /閉じられました/.test(msg) ? "auth/popup-closed-by-user" : /タイムアウト/.test(msg) ? "sk/timeout" : "sk/of8-failed";
-      throw e;
-    }
-  );
+// パスワード再設定のメールを送る（Firebase Authentication。ログインしていなくてもメールアドレスだけで送れる）
+export async function sendHubIdPasswordReset(email, idAuth = null) {
+  const mail = normalizeHubIdEmail(email);
+  if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  try {
+    await sendPasswordResetEmail(idAuth || hubIdAuth(), mail);
+  } catch (err) {
+    throw hubIdError(err, "reset");
+  }
 }
-// 0F8 でログインする（はじめての人は、api.sk-hub.jp が新しく作る。アカウントを作るのは、規約に同意したあと）
-export async function signInWithOf8() {
-  const creds = await of8Popup();
-  const res = await api("/auth/0f8/signin", { method: "POST", body: creds });
-  const { user } = await signInWithCustomToken(auth, res.token);
-  if (!user.displayName && res.name) await updateProfile(user, { displayName: res.name }).catch(() => {});
-  return { user, isNew: !!res.isNew };
+// SK Hub ID を新しく作る（メール＋パスワード）。確認メールを送るところまで
+export async function createHubId(email, password) {
+  const idAuth = hubIdAuth();
+  const mail = normalizeHubIdEmail(email);
+  if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  const problem = hubIdPasswordProblem(password, mail);
+  if (problem) throw hubIdCoded(problem === "same-as-email" ? "sk/hub-id-password-same-as-email" : problem === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password", problem);
+  let cred;
+  try {
+    cred = await createUserWithEmailAndPassword(idAuth, mail, password);
+  } catch (err) {
+    throw hubIdError(err, "signup");
+  }
+  try {
+    await sendEmailVerification(cred.user);
+  } catch (err) {
+    throw hubIdError(err, "verify");
+  }
+  return cred.user;
 }
-// いまのアカウントに 0F8 をつなぐ（つなぎ直しも同じ。ほかの 0F8 のアカウントがつながっていれば、先に外してもらう）
-export async function linkOf8(user) {
-  const creds = await of8Popup();
-  await api("/auth/0f8/link", { method: "POST", user, body: creds });
-  await loadExternalLogins(user);
+// 確認メールをもう一度送る（1 分に 1 回ほど。Firebase 側の制限に従う）
+export async function resendHubIdVerification(user) {
+  try {
+    await sendEmailVerification(user);
+  } catch (err) {
+    throw hubIdError(err, "verify");
+  }
 }
-// 本人の確認（アカウントの削除の前）: 0F8 でもう一度ログインして、同じアカウントか確かめる（ログインし直したユーザーを返す）
-async function reauthOf8(user) {
-  const creds = await of8Popup();
-  const res = await api("/auth/0f8/signin", { method: "POST", body: { ...creds, expectUid: user.uid } });
-  return signInWithCustomToken(auth, res.token);
+// SK Hub ID のセッションからサインアウトする（SK Hub Account のセッションには触らない）
+export async function signOutHubId() {
+  await signOut(hubIdAuth()).catch(() => {});
 }
-// 保存している 0F8 のトークンが、まだ有効か確かめる（ページを開いたとき・定期的に、ブラウザから呼ぶ）
-//   戻り値: { valid: true } か { valid: false, reason: "not-linked" | "expired" | "revoked" }（false なら、つなぎ直してもらう）
-export async function checkOf8(user) {
-  const r = await api("/auth/0f8/check", { method: "POST", user });
-  if (r.valid && r.rotated) setOf8Cookies(r.rotated);
-  return r;
+// SK Hub ID のセッションだけを作る（broker は呼ばない。SK Hub ID の設定画面で、linked の人がメール・パスワードを変えるときにもう一度確認する用）
+export async function signInHubIdSession(email, password) {
+  try {
+    const cred = await signInWithEmailAndPassword(hubIdAuth(), normalizeHubIdEmail(email), password);
+    return cred.user;
+  } catch (err) {
+    throw hubIdError(err, "signin");
+  }
 }
-// ローテーションされた値で、SDK の Cookie を書き直す（SDK と同じ属性）
-function setOf8Cookies({ token, signature }) {
-  const c = window.OF8Account?.constants;
-  if (!c) return;
-  const attrs = "Max-Age=259200; Path=/; Secure; SameSite=Strict";
-  document.cookie = `${encodeURIComponent(c.cookieToken)}=${encodeURIComponent(token)}; ${attrs}`;
-  document.cookie = `${encodeURIComponent(c.cookieSignature)}=${encodeURIComponent(signature)}; ${attrs}`;
+// ログイン中の SK Hub ID（別アプリ）のユーザーを取り直す（メール確認の状態を見直す）
+export async function refreshHubIdUser(user) {
+  if (!user) return null;
+  try { await reload(user); } catch (e) { /* 取り直せなければそのまま */ }
+  return user;
 }
-// この端末の 0F8 の情報（Cookie・データ鍵）を消す。0F8 側の失効は、api.sk-hub.jp（/logins/of8）が済ませている
-export async function of8LocalLogout() {
-  const sdk = window.OF8Account;
-  if (sdk) await sdk.logout().catch(() => {});
+// パスワードを変える（いまのパスワードで本人を確認してから）
+export async function changeHubIdPassword(user, currentPassword, newPassword) {
+  const mail = normalizeHubIdEmail(user && user.email);
+  const problem = hubIdPasswordProblem(newPassword, mail);
+  if (problem) throw hubIdCoded(problem === "same-as-email" ? "sk/hub-id-password-same-as-email" : problem === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password", problem);
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(mail, currentPassword));
+    await updatePassword(user, newPassword);
+  } catch (err) {
+    throw hubIdError(err, "change");
+  }
+}
+// メールアドレスを変える（新しいアドレスに確認メールを送り、確認できてから変わる: verifyBeforeUpdateEmail）
+export async function changeHubIdEmail(user, newEmail) {
+  const mail = normalizeHubIdEmail(newEmail);
+  if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  try {
+    await verifyBeforeUpdateEmail(user, mail);
+  } catch (err) {
+    throw hubIdError(err, "email");
+  }
+}
+// SK Hub ID を削除する（Firebase Authentication のユーザー。SK Hub Account のデータは消えない）
+export async function deleteHubId(user) {
+  try {
+    await deleteUser(user);
+  } catch (err) {
+    throw hubIdError(err, "delete");
+  }
 }
 
 // ---------- パスキー（WebAuthn） ----------
@@ -510,7 +614,6 @@ export function currentUser() {
 }
 
 export async function signIn(key = "google") {
-  if (key === "of8") return signInWithOf8();
   if (key === "passkey") return signInWithCustomToken(auth, await passkeyToken());
   if (isExternal(key)) return goExternal(key, "signin");
   // iPhone・iPad の PWA（ホーム画面のアプリ）では、window.open が開かないので、ポップアップでのログインができない
@@ -556,7 +659,6 @@ export async function signInAndLinkPending(existingKey) {
 //   LINE・Kakao をつなぐときは、LINE・Kakao の画面に移動する（戻ってきたら externalResult が { mode: "link" }）
 //   パスキーは、この端末で作って登録する（ページは移動しない）
 export function linkLogin(user, key) {
-  if (key === "of8") return linkOf8(user);
   if (key === "passkey") return registerPasskey(user);
   if (isExternal(key)) return goExternal(key, "link", location.href, user);
   return linkWithPopup(user, provider(key));
@@ -566,8 +668,6 @@ export async function unlinkLogin(user, key) {
   if (isExternal(key)) {
     await api(`/logins/${key}`, { method: "DELETE", user });
     externalLogins.list = externalLogins.list.filter((l) => l.provider !== key);
-    // 0F8 は、この端末の Cookie とデータ鍵も消す
-    if (key === "of8") await of8LocalLogout();
     return;
   }
   return unlink(user, LOGIN_PROVIDERS[key].id);
@@ -604,8 +704,6 @@ export async function confirmIdentity(user, returnTo = location.href) {
   if (!logins.length) { const e = new Error("signed-out"); e.code = "sk/signed-out"; throw e; }
   // パスキーがあれば、ページを移動せずにその場で確かめる（同じアカウントでログインし直す）
   if (logins.includes("passkey")) return signInWithCustomToken(auth, await passkeyToken(user.uid));
-  // 0F8 だけ（LINE・Kakao はない）: 0F8 でもう一度ログインして確かめる（ページは移動しない）
-  if (logins.includes("of8") && !logins.some((k) => k === "line" || k === "kakao")) return reauthOf8(user);
   return goExternal(logins[0], "reauth", returnTo, user);
 }
 export const confirmWithGoogle = confirmIdentity; // 前の名前（互換）
@@ -626,8 +724,6 @@ export async function deleteLogin(user) {
     if (loginsOf(user).some(isExternal)) await unlinkAll;
     else await unlinkAll.catch(() => {});
   }
-  // 0F8 のつながりとトークンは、api.sk-hub.jp が消して 0F8 側でも失効させた。この端末の Cookie とデータ鍵も消す
-  await of8LocalLogout();
   await deleteUser(user);
   clearHint();
   try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); } catch (e) { /* 同上 */ }
