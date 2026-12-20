@@ -474,6 +474,42 @@ export async function signInWithHubId(email, password) {
   await signOut(idAuth).catch(() => {});
   throw hubIdCoded("sk/hub-id-failed", "exchange");
 }
+// SK Hub ID 単体（メール＋パスワード）で新しい SK Hub Account を作り、そのまま SK Hub Account のセッションに切り替える（broker POST /create-account）
+//   戻り値: { destination: "account" }（SK Hub Account のセッションに切り替わった。規約への同意と accounts/{sk_uid} の作成は /account/ で続ける）
+//   同じメールアドレスの別の SK Hub Account があるときは作らずに sk/hub-id-link-needed（既存の方法でログインして連携してもらう）
+export async function createAccountWithHubId() {
+  const idAuth = hubIdAuth();
+  const user = idAuth.currentUser;
+  if (!user) throw hubIdCoded("sk/hub-id-no-session", "no-session");
+  try { await reload(user); } catch (e) { /* 確かめられなければ、いまの値のまま */ }
+  if (!user.emailVerified) throw hubIdCoded("sk/hub-id-unverified", "email-unverified");
+  let reply;
+  try {
+    reply = await fetch(HUB_ID_API + "/create-account", { method: "POST", headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+  } catch (err) {
+    throw hubIdCoded("sk/hub-id-unavailable", "broker-unreachable");
+  }
+  const data = await reply.json().catch(() => ({}));
+  if (!reply.ok) {
+    if (reply.status === 429) throw hubIdCoded("sk/hub-id-too-many", "rate-limited");
+    if (reply.status === 404 || reply.status === 405 || reply.status === 503) throw hubIdCoded("sk/hub-id-unavailable", `broker-${reply.status}`);
+    if (reply.status === 401) throw hubIdCoded("sk/hub-id-no-session", "invalid-token");
+    const raw = data && data.error ? String(data.error) : "";
+    if (raw === "link-needed") throw hubIdCoded("sk/hub-id-link-needed", "link-needed");
+    if (raw === "disabled") throw hubIdCoded("sk/hub-id-disabled", "disabled");
+    if (raw === "relink") throw hubIdCoded("sk/hub-id-relink", "relink");
+    throw hubIdCoded(raw ? "sk/hub-id-" + raw : "sk/hub-id-failed", raw || `create-account-${reply.status}`);
+  }
+  if (!data.token) throw hubIdCoded("sk/hub-id-failed", "create-account");
+  // /exchange で連携済みのときと同じく、SK Hub ID のセッションは残さず SK Hub Account（sk_uid）のセッションに切り替える
+  await signOut(idAuth).catch(() => {});
+  try {
+    await signInWithCustomToken(auth, data.token);
+  } catch (err) {
+    throw hubIdError(err, "create-account");
+  }
+  return { destination: "account" };
+}
 // パスワード再設定のメールを送る（Firebase Authentication。ログインしていなくてもメールアドレスだけで送れる）
 export async function sendHubIdPasswordReset(email, idAuth = null) {
   const mail = normalizeHubIdEmail(email);
