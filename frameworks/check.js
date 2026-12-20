@@ -94,7 +94,7 @@
                 "/policies/",
             // 右下に出すアイコン（暗い背景のボタンなので、白〜水色の SK アイコン。64px を 22px で表示）
             ICON_URL:
-                "/assets/sk-dark.png",
+                window.SK_CHECK_ICON || "/assets/sk-dark.png", // ブランドごとに変えるときは、読み込む前に window.SK_CHECK_ICON を入れる（yeorm・OBANG）
             UUID_KEY:
                 "skhub_uuid",
             TERMS_ACCEPTED_KEY:
