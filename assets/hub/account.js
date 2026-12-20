@@ -228,7 +228,9 @@ export const inLineApp = () => typeof navigator !== "undefined" && /\bLine\/\d/.
 //   LINE・Kakao・パスキー・0F8 は、sk-api が地域のサイトを許したら、ここの REGIONAL_LOGINS に足す
 export const REGIONAL_HOST = /^(kr|cn|tw|eu|global)\.sk-hub\.jp$/.test(typeof location !== "undefined" ? location.hostname : "");
 const REGIONAL_LOGINS = ["google", "github", "microsoft"];
-export const availableLogins = () => Object.keys(LOGIN_PROVIDERS).filter((k) => LOGIN_FLAGS[k] !== false && (!REGIONAL_HOST || REGIONAL_LOGINS.includes(k)) && (k !== "passkey" || passkeySupported()) && (!inLineApp() || k === "line"));
+export const availableLogins = () => Object.keys(LOGIN_PROVIDERS).filter((k) => LOGIN_FLAGS[k] !== false && (!REGIONAL_HOST || REGIONAL_LOGINS.includes(k)) && (k !== "passkey" || passkeySupported()) && (!inLineApp() || k === "line") && (!inKakaoApp() || k === "kakao"));
+// KakaoTalk の中のブラウザ（トークで開いたリンク・KakaoTalk in SK's Toolbox）では、Kakao だけ（Google のログインの画面は開けず、パスキーも使えないことが多い）
+export const inKakaoApp = () => typeof navigator !== "undefined" && /KAKAOTALK/i.test(navigator.userAgent);
 const isExternal = (key) => !!LOGIN_PROVIDERS[key]?.external;
 function provider(key = "google") {
   if (key === "github") {

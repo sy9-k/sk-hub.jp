@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-countdown-v23';
+const CACHE_NAME = 'sk-countdown-v24';
 const ASSETS = [
   '/toolbox/countdown/',
   '/toolbox/countdown/index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   '/toolbox/shared/remind.js',
   '/toolbox/shared/search.js',
   '/toolbox/shared/line.js',
+  '/toolbox/shared/kakao.js',
   '/toolbox/shared/sync.js',
   '/toolbox/shared/sync-merge.js',
   '/toolbox/shared/sync-crypto.js',
