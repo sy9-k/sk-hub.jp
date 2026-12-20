@@ -2,8 +2,8 @@
 // ログインの実体は /assets/hub/account.js（Firebase Authentication のメール＋パスワード。SK Hub Account とは別のアプリ "hub-id"）。
 // 設計: /_sk-hub-id-design.md。SK Hub Account のセッション（デフォルトのアプリ）とは混ぜない。
 import {
-  hubIdAuth, watchHubId, watchMainAuth, signInHubIdSession, sendHubIdPasswordReset, createHubId, resendHubIdVerification,
-  signOutHubId, refreshHubIdUser, changeHubIdPassword, changeHubIdEmail, deleteHubId, hubIdPasswordProblem, normalizeHubIdEmail
+  hubIdAuth, watchHubId, watchMainAuth, currentUser, signInHubIdSession, sendHubIdPasswordReset, createHubId, resendHubIdVerification,
+  signOutHubId, refreshHubIdUser, changeHubIdPassword, setHubIdPassword, hasPasswordProvider, changeHubIdEmail, deleteHubId, hubIdPasswordProblem, normalizeHubIdEmail
 } from "/assets/hub/account.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -22,7 +22,9 @@ const ID_ERRORS = {
   "sk/hub-id-too-many": "試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。",
   "sk/hub-id-unavailable": "SK Hub ID のログインは、いま準備中です。時間をおいて、もう一度お試しください。",
   "sk/hub-id-failed": "うまくいきませんでした。もう一度お試しください。",
-  "sk/hub-id-email-in-use": "このメールアドレスは、すでに SK Hub ID として登録されています。ログインするか、パスワードを再設定してください。",
+  "sk/hub-id-email-in-use": "このメールアドレスは、すでに SK Hub Account で使われています。Google など、いまお使いの方法でログインしてから、SK Hub ID の設定でパスワードを追加してください。",
+  "sk/hub-id-link-email-in-use": "このメールアドレスは、すでにほかのアカウントで使われています。別のメールアドレスを入力してください。",
+  "sk/hub-id-link-already": "このアカウントには、すでにパスワードが設定されています。「変更する」からパスワードを変えられます。",
   "sk/hub-id-weak-password": "パスワードは 8 文字以上にしてください。",
   "sk/hub-id-password-too-long": "パスワードは 128 文字以下にしてください。",
   "sk/hub-id-password-same-as-email": "パスワードはメールアドレスと同じにしないでください。",
@@ -40,14 +42,16 @@ const setMsg = (el, text, isError) => { if (!el) return; el.textContent = text |
 const initial = (mail) => ((mail || "S").trim().charAt(0) || "S").toUpperCase();
 
 // ボタンを押したときの共通の流れ（連打を止める・メッセージを出す）
-async function act(btn, msgEl, fn) {
+//   opts.errors … エラーコードごとに文言を差し替える; opts.errorText … エラーごとに文言を決める関数; opts.onError … エラーのときの後処理（リンクを出すなど）
+async function act(btn, msgEl, fn, opts = {}) {
   if (btn && btn.disabled) return;
   if (btn) btn.disabled = true;
   setMsg(msgEl, "");
   try {
     await fn();
   } catch (err) {
-    setMsg(msgEl, errorText(err), true);
+    setMsg(msgEl, (opts.errorText && opts.errorText(err)) || (opts.errors && opts.errors[err.code]) || errorText(err), true);
+    if (opts.onError) opts.onError(err);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -99,6 +103,42 @@ function initUnlinked(root) {
     await resendHubIdVerification(user);
     setMsg(m, "確認メールを送りました。メールに書かれたリンクを開いてください。");
   })));
+
+  // SK Hub Account にログインしているとき（SK Hub ID のセッションはない）の案内。
+  //   Google などで作った SK Hub Account には SK Hub ID のパスワードが無いので、パスワードを追加する導線を出す
+  const paintMain = (user, claims) => {
+    const box = $("[data-id-main-box]", root);
+    if (!box) return;
+    if (!user) { box.hidden = true; return; }
+    const mail = user.email || "";
+    const linked = !!(claims && claims.hub_id === true);
+    const hasPw = hasPasswordProvider(user);
+    $$("[data-id-main-avatar]", root).forEach((el) => { el.textContent = initial(mail); });
+    const title = $("[data-id-main-title]", root);
+    const desc = $("[data-id-main-desc]", root);
+    const link = $("[data-id-main-link]", root);
+    if (linked) {
+      if (title) title.textContent = "SK Hub ID と連携しています";
+      if (desc) desc.textContent = `${mail ? mail + " · " : ""}SK Hub ID と連携済みの SK Hub Account にログインしています。`;
+      if (link) link.textContent = "SK Hub ID の設定を開く";
+    } else if (hasPw) {
+      if (title) title.textContent = "SK Hub Account にログインしています";
+      if (desc) desc.textContent = `${mail ? mail + " · " : ""}SK Hub ID のパスワードは設定済みです。メールアドレスやパスワードは SK Hub ID の設定で変えられます。`;
+      if (link) link.textContent = "SK Hub ID の設定を開く";
+    } else {
+      if (title) title.textContent = "SK Hub Account にログインしています";
+      if (desc) desc.textContent = `${mail ? mail + " · " : ""}パスワードを追加すると、次から SK Hub ID でもログインできます。`;
+      if (link) link.textContent = "SK Hub ID の設定でパスワードを追加";
+    }
+    box.hidden = false;
+  };
+  watchMainAuth(async (user) => {
+    let claims = {};
+    if (user) { try { claims = (await user.getIdTokenResult()).claims || {}; } catch (e) { claims = {}; } }
+    paintMain(user || null, claims);
+  });
+  // ログイン引き継ぎ（account.sk-hub.jp）があるサイトでは、本物のログインに先にそろえてから watchMainAuth に知らせる
+  currentUser().catch(() => {});
 }
 
 // ---------- /account/id/settings/（SK Hub ID の設定） ----------
@@ -109,6 +149,8 @@ function initSettings(root) {
   let idUser = hubIdAuth().currentUser || null;
   let mainUser = null;
   let mainClaims = {};
+  // パスワードの「変更する」の対象（SK Hub ID のセッションか、SK Hub Account のセッションか）
+  let passUser = null;
 
   const paint = () => {
     if (idUser) {
@@ -122,6 +164,15 @@ function initSettings(root) {
       const reEmail = $("[data-id-reenter-email]", root);
       if (reEmail && !reEmail.value) reEmail.value = mail;
       show("linked");
+    } else if (mainUser) {
+      // SK Hub Account にログインしている（SK Hub ID のセッションはない）: password プロバイダの有無で「設定する」「変更する」を分ける
+      fillMe(root, mainUser.email || "");
+      $$("[data-id-account-mail]", root).forEach((el) => { el.textContent = mainUser.email ? mainUser.email + " · ログイン中" : "ログイン中"; });
+      const hasPw = hasPasswordProvider(mainUser);
+      $$("[data-id-pass-unset]", root).forEach((el) => { el.hidden = hasPw; });
+      $$("[data-id-pass-set]", root).forEach((el) => { el.hidden = !hasPw; });
+      $$("[data-id-pass-account-open]", root).forEach((el) => { el.textContent = hasPw ? "変更する" : "設定する"; });
+      show("account");
     } else {
       show("none");
     }
@@ -136,6 +187,8 @@ function initSettings(root) {
     }
     paint();
   });
+  // ログイン引き継ぎ（account.sk-hub.jp）があるサイトでは、本物のログインに先にそろえてから watchMainAuth に知らせる
+  currentUser().catch(() => {});
 
   // 確認メールの再送
   $$("[data-id-resend]", root).forEach((b) => b.addEventListener("click", () => act(b, m, async () => {
@@ -172,20 +225,58 @@ function initSettings(root) {
   const passDMsg = $("[data-id-dialog-msg]", passDialog);
   $("[data-id-pass-open]", root)?.addEventListener("click", () => {
     if (!idUser) return;
+    passUser = idUser;
     curPass.value = ""; newPass.value = ""; newPass2.value = "";
     setMsg(passDMsg, "");
     passDialog.showModal();
   });
   $("[data-id-pass-save]", passDialog).addEventListener("click", (e) => act(e.currentTarget, passDMsg, async () => {
-    if (!idUser) throw coded("sk/hub-id-no-session");
+    const user = passUser || idUser;
+    if (!user) throw coded("sk/hub-id-no-session");
     if (!curPass.value) throw coded("sk/hub-id-password-required");
-    const prob = hubIdPasswordProblem(newPass.value, idUser.email || "");
+    const prob = hubIdPasswordProblem(newPass.value, user.email || "");
     if (prob) throw coded(prob === "same-as-email" ? "sk/hub-id-password-same-as-email" : prob === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password");
     if (newPass.value !== newPass2.value) throw coded("sk/hub-id-password-mismatch");
-    await changeHubIdPassword(idUser, curPass.value, newPass.value);
+    await changeHubIdPassword(user, curPass.value, newPass.value);
     passDialog.close();
+    paint();
     setMsg(m, "パスワードを変えました。");
+  }, { errorText: (err) => (passUser && passUser !== idUser && err.code === "auth/requires-recent-login") ? "安全のため、もう一度ログインしてから、もう一度お試しください。" : errorText(err) }));
+
+  // パスワードの設定（SK Hub Account に、あとから SK Hub ID のパスワードを追加する: linkWithCredential）
+  const linkDialog = $("[data-id-link-dialog]");
+  const linkEmail = $("[data-id-link-email]", linkDialog);
+  const linkPass = $("[data-id-link-pass]", linkDialog);
+  const linkPass2 = $("[data-id-link-pass2]", linkDialog);
+  const linkDMsg = $("[data-id-dialog-msg]", linkDialog);
+  // SK Hub Account のパスワード欄のボタン（未設定なら「設定する」、設定済みなら「変更する」）
+  $$("[data-id-pass-account-open]", root).forEach((b) => b.addEventListener("click", () => {
+    if (!mainUser) return;
+    if (hasPasswordProvider(mainUser)) {
+      passUser = mainUser;
+      curPass.value = ""; newPass.value = ""; newPass2.value = "";
+      setMsg(passDMsg, "");
+      passDialog.showModal();
+      return;
+    }
+    linkEmail.value = mainUser.email || "";
+    linkPass.value = ""; linkPass2.value = "";
+    setMsg(linkDMsg, "");
+    linkDialog.showModal();
   }));
+  $("[data-id-link-save]", linkDialog)?.addEventListener("click", (e) => act(e.currentTarget, linkDMsg, async () => {
+    if (!mainUser) throw coded("sk/hub-id-no-session");
+    const email = normalizeHubIdEmail(linkEmail.value);
+    if (!EMAIL_RE.test(email)) throw coded("sk/hub-id-email-invalid");
+    const prob = hubIdPasswordProblem(linkPass.value, email);
+    if (prob) throw coded(prob === "same-as-email" ? "sk/hub-id-password-same-as-email" : prob === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password");
+    if (linkPass.value !== linkPass2.value) throw coded("sk/hub-id-password-mismatch");
+    await setHubIdPassword(mainUser, email, linkPass.value);
+    linkDialog.close();
+    await mainUser.reload().catch(() => {});
+    paint();
+    setMsg(m, "パスワードを設定しました。次からは、このメールアドレスとパスワードでもログインできます。");
+  }, { errors: { "auth/requires-recent-login": "安全のため、もう一度ログインしてから、もう一度お試しください。" } }));
 
   // SK Hub ID の削除
   const deleteDialog = $("[data-id-delete-dialog]");
@@ -287,6 +378,8 @@ function initSignup(root) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const btn = $("[data-id-signup-submit]", root);
+    const links = $("[data-id-inuse-links]", root);
+    if (links) links.hidden = true;
     act(btn, m, async () => {
       const email = normalizeHubIdEmail($("[data-id-email-input]", root).value);
       const pw = $("[data-id-pass-input]", root).value;
@@ -297,6 +390,9 @@ function initSignup(root) {
       if (pw !== pw2) throw coded("sk/hub-id-password-mismatch");
       const user = await createHubId(email, pw);
       paint(user);
+    }, {
+      // そのメールアドレスがすでに SK Hub Account で使われているときは、ログインと SK Hub ID の設定（パスワードの追加）へのリンクを出す
+      onError: (err) => { if (links) links.hidden = !(err && err.code === "sk/hub-id-email-in-use"); }
     });
   });
 

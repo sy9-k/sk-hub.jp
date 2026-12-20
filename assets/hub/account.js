@@ -365,11 +365,13 @@ function hubIdError(err, context = "signin") {
     "auth/invalid-login-credentials": "sk/hub-id-invalid", "auth/invalid-email": "sk/hub-id-email-invalid", "auth/missing-email": "sk/hub-id-email-required",
     "auth/user-disabled": "sk/hub-id-disabled", "auth/too-many-requests": "sk/hub-id-too-many", "auth/operation-not-allowed": "sk/hub-id-not-enabled",
     "auth/email-already-in-use": "sk/hub-id-email-in-use", "auth/weak-password": "sk/hub-id-weak-password", "auth/requires-recent-login": "auth/requires-recent-login",
+    "auth/credential-already-in-use": "sk/hub-id-link-email-in-use", "auth/provider-already-linked": "sk/hub-id-link-already",
     "auth/network-request-failed": "auth/network-request-failed"
   };
   let code = raw ? map[raw] || (raw.startsWith("auth/") ? raw : "sk/hub-id-failed") : "sk/hub-id-failed";
   if (raw === "auth/operation-not-allowed" && context === "reset") code = "sk/hub-id-not-enabled";
-  if (raw === "auth/email-already-in-use" && context !== "signup") code = "sk/hub-id-email-in-use";
+  // パスワードの追加（linkWithCredential）でメールアドレスが使われていたときは、新規作成とは別の案内にする
+  if (raw === "auth/email-already-in-use" && context === "link") code = "sk/hub-id-link-email-in-use";
   const e = new Error(err?.message || raw || "hub-id");
   e.code = code;
   e.originalCode = raw;
@@ -477,6 +479,28 @@ export async function signInHubIdSession(email, password) {
 // ログイン中の SK Hub ID（別アプリ）のユーザーを取り直す（メール確認の状態を見直す）
 export async function refreshHubIdUser(user) {
   if (!user) return null;
+  try { await reload(user); } catch (e) { /* 取り直せなければそのまま */ }
+  return user;
+}
+// そのユーザーに、メール＋パスワード（password プロバイダ）が設定されているか
+//   Google などで作った既存の SK Hub Account には無い（providerData に password が入らない）。SK Hub ID で作ったユーザーにはある
+export function hasPasswordProvider(user) {
+  return (user?.providerData || []).some((p) => p.providerId === "password");
+}
+// SK Hub Account に、あとから SK Hub ID のパスワード（メール＋パスワード）を追加する（同じ uid に password プロバイダをつなぐ）
+//   Google などで作った既存の SK Hub Account にはパスワードが無いので、SK Hub ID でもログインできるように足せるようにする。
+//   同じ Firebase プロジェクトなので、そのメールアドレスがすでにほかのアカウントで使われていると auth/email-already-in-use などで断られる
+export async function setHubIdPassword(user, email, newPassword) {
+  if (!user) throw hubIdCoded("sk/hub-id-no-session", "no-session");
+  const mail = normalizeHubIdEmail(email || user.email || "");
+  if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  const problem = hubIdPasswordProblem(newPassword, mail);
+  if (problem) throw hubIdCoded(problem === "same-as-email" ? "sk/hub-id-password-same-as-email" : problem === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password", problem);
+  try {
+    await linkWithCredential(user, EmailAuthProvider.credential(mail, newPassword));
+  } catch (err) {
+    throw hubIdError(err, "link");
+  }
   try { await reload(user); } catch (e) { /* 取り直せなければそのまま */ }
   return user;
 }
