@@ -840,6 +840,16 @@
             document.head.appendChild(style);
             document.body.appendChild(widget);
 
+            // 明るい背景のマーク（SK Hub のブランドのページなど）では、白いアイコンが薄く見えるので、色つきのアイコンにする
+            if (!window.SK_CHECK_ICON) {
+                const m = (getComputedStyle(widget).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+                const light = m.length >= 3 && (m[3] === undefined || m[3] > 0.5) && (m[0] * 299 + m[1] * 587 + m[2] * 114) / 1000 > 160;
+                if (light) {
+                    toggleIcon.src = "/assets/sk-64.png";
+                    headIcon.src = "/assets/sk-64.png";
+                }
+            }
+
             this.setupLogoDiagnostic();
             return true;
         },
