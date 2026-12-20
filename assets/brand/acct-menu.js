@@ -40,14 +40,14 @@
   }
   // Artichoke Account は、ログイン中のメニューにだけ出す（ログインしていないときは出さない）
   var artichoke = '<div class="am-box am-art"><img src="/assets/artichoke/artichoke-logo.svg" alt=""><div><b>Artichoke Account</b><small>' + esc(t("共通のアカウント")) + "</small></div><em>Coming Soon</em></div>";
-  // SK Hub ID は Artichoke Account と同じ形のカードで、そのとなりに並べる（PC は左の列、スマホは上の段）。押すと SK Hub ID の設定へ
+  // SK Hub ID は、ログイン中のメニューにだけ Artichoke Account と同じ形のカードで、そのとなりに並べる（PC は左の列、スマホは上の段）。押すと SK Hub ID の設定へ
   var hubid = '<a class="am-box am-art am-id" href="' + esc(lp("/account/id/settings/")) + '"><img src="/assets/logo.svg" alt=""><div><b>SK Hub ID</b><small>' + esc(t("メールとパスワード")) + '</small></div><span class="am-id-go" aria-hidden="true"><span class="msr">chevron_right</span></span></a>';
 
   function html() {
     var h = hint();
     if (!h) {
       return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<span class="msr msr--fill" aria-hidden="true">person</span></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub Account")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
-        '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div>" + hubid + "</div>" +
+        '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div></div>" +
         '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + "</div></div>" +
         '<div class="am-col"><div class="am-box">' + row("help", t("SK Hub Account とは"), "https://support.sk-hub.jp/?a=account-about") + line + row("apps", "Y-FILTER. 管理コンソール", "/y-filter/") + "</div></div></div></div>";
     }
