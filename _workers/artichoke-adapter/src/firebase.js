@@ -46,28 +46,101 @@ async function signJwt(env, claims) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-// Firestore を読むための、サービスアカウントのアクセストークン（寿命の半分くらいまで使い回す）
+// サービスアカウントのアクセストークン（Firestore の読み取り + Identity Toolkit の管理操作）。
+// スコープ: datastore（Firestore REST）と identitytoolkit（accounts:update / projects/accounts:lookup）。寿命の半分くらいまで使い回す
+const SA_SCOPES = "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit";
 let accessCache = { token: "", exp: 0, cacheKey: "" };
 async function accessToken(env) {
   if (typeof env.SA_EMAIL !== "string" || !env.SA_EMAIL) throw new HttpError(503, "firebase_not_configured", "SA_EMAIL is not configured.");
   if (typeof env.FIREBASE_PROJECT !== "string" || !env.FIREBASE_PROJECT) throw new HttpError(503, "firebase_not_configured", "FIREBASE_PROJECT is not configured.");
-  const cacheKey = `${env.SA_EMAIL}|${env.FIREBASE_PROJECT}`;
+  const cacheKey = `${env.SA_EMAIL}|${env.FIREBASE_PROJECT}|${SA_SCOPES}`;
   const now = Math.floor(Date.now() / 1000);
   if (accessCache.token && accessCache.cacheKey === cacheKey && accessCache.exp - 300 > now) return accessCache.token;
   const assertion = await signJwt(env, {
     iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/datastore", iat: now, exp: now + 3600,
+    scope: SA_SCOPES, iat: now, exp: now + 3600,
   });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
   });
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not obtain Firestore access token.");
+  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not obtain Google access token.");
   const data = await res.json().catch(() => ({}));
-  if (!data.access_token) throw new HttpError(502, "firebase_unavailable", "Firestore access token was missing.");
+  if (!data.access_token) throw new HttpError(502, "firebase_unavailable", "Google access token was missing.");
   accessCache = { token: data.access_token, exp: now + (Number(data.expires_in) || 3600), cacheKey };
   return accessCache.token;
+}
+
+// ---------- Firebase Admin（Identity Toolkit のプロジェクト管理 API。OAuth アクセストークンで呼ぶ） ----------
+
+function adminBase(env) {
+  if (typeof env.FIREBASE_PROJECT !== "string" || !env.FIREBASE_PROJECT) throw new HttpError(503, "firebase_not_configured", "FIREBASE_PROJECT is not configured.");
+  return `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}`;
+}
+
+// projects/accounts:lookup で localId のユーザーを引く（無ければ null）。返り値: { uid, disabled, email, providers }
+export async function adminLookupUser(env, localId) {
+  if (typeof localId !== "string" || !localId) return null;
+  const res = await fetch(`${adminBase(env)}/accounts:lookup`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ localId: [localId] }),
+  });
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not look up the Firebase user.");
+  const data = await res.json().catch(() => ({}));
+  const user = data.users && data.users[0];
+  if (!user || typeof user.localId !== "string" || !user.localId) return null;
+  return {
+    uid: user.localId,
+    disabled: !!user.disabled,
+    email: typeof user.email === "string" ? user.email : "",
+    providers: (user.providerUserInfo || []).map((p) => p && p.providerId).filter(Boolean),
+  };
+}
+
+// projects/accounts:update でパスワードを変更する（localId 指定）。
+// validSince（UTC 秒。文字列）を入れると、その時刻より前に発行された ID トークン・refresh token が失効する。
+// パスワードは保存しない・ログに出さない。
+export async function adminUpdatePassword(env, localId, newPassword, { validSince = null } = {}) {
+  const body = { localId, password: newPassword };
+  if (Number.isFinite(Number(validSince)) && Number(validSince) > 0) body.validSince = String(Math.floor(Number(validSince)));
+  const res = await fetch(`${adminBase(env)}/accounts:update`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 400) throw new HttpError(400, "password_rejected", "Firebase rejected the new password.");
+  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not update the Firebase password.");
+  return true;
+}
+
+// projects/accounts:update で validSince だけを更新する（全端末ログアウト用）。
+export async function adminRevokeTokensSince(env, localId, validSinceSec) {
+  const res = await fetch(`${adminBase(env)}/accounts:update`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ localId, validSince: String(Math.floor(Number(validSinceSec))) }),
+  });
+  if (res.status === 400 || res.status === 404) return false;
+  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not revoke the Firebase sessions.");
+  return true;
+}
+
+// ---------- Firebase カスタムトークン（RS256・SA_PRIVATE_KEY） ----------
+// _workers/hub-id と同じ形式。claims に google: true は載せない（招待制プロダクトは Google ログイン限定のまま）。
+export const CUSTOM_TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
+export const CUSTOM_TOKEN_LIFETIME_SECONDS = 3600;
+export async function signCustomToken(env, uid, claims) {
+  if (typeof env.SA_EMAIL !== "string" || !env.SA_EMAIL) throw new HttpError(503, "firebase_not_configured", "SA_EMAIL is not configured.");
+  if (typeof uid !== "string" || !uid) throw new HttpError(400, "invalid_uid", "uid is required.");
+  const now = Math.floor(Date.now() / 1000);
+  return signJwt(env, {
+    iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: CUSTOM_TOKEN_AUDIENCE,
+    iat: now, exp: now + CUSTOM_TOKEN_LIFETIME_SECONDS, uid,
+    claims: claims && typeof claims === "object" ? claims : {},
+  });
 }
 
 // ID トークンを Firebase に確かめてもらう（accounts:lookup）。使えないトークンは null。

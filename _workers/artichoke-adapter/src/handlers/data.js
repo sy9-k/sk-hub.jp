@@ -2,13 +2,14 @@
 // ① token_id + user_id で artichoke_tokens を検索 → revoked / active 以外 / 期限切れ / ハッシュ不一致を検証
 // ② /v1/storage/* は SK 所有 ID（shadow_accounts に存在）だけ許可（storage-guard.js）
 // ③ artichoke_request_dedup で request_id の重複排除（同じ request_id の再送は最小メタだけ返す）
-// ④ 論理パス実行（/v1/storage/list|get|put|delete、/v1/migrate は no-op）
+// ④ 論理パス実行（/v1/storage/list|get|put|delete、/v1/migrate は no-op、/v1/sk/firebase-token は Cookie SSO ブリッジ）
 // 成功は HTTP 200 のエンベロープ { ok:true, request_id, status, data:{…} }。
 // 認証・トークン・ガードのエラーだけ HTTP 4xx のエラーエンベロープ。
 import { HttpError, json, normalizeId } from "../http.js";
 import { b64url, fromB64url, randomBytes, sha256Bytes, sha256Hex, timingSafeEqual } from "../hmac.js";
 import { beginRequest, completeRequest, abortRequest } from "../dedup.js";
-import { guardStorageRequest } from "../storage-guard.js";
+import { assertSkOwned, guardStorageRequest } from "../storage-guard.js";
+import { signCustomToken } from "../firebase.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -176,5 +177,16 @@ async function executeRequest(env, userId, request) {
   }
   // SK に旧 0F8 暗号化データは無い。何も読まず・書かず・消さず、no-op を返すだけ。
   if (path === "/v1/migrate") return { status: 200, body: { ...MIGRATE_NOOP } };
+  // Cookie SSO ブリッジ（Artichoke の Cookie でログイン済みのブラウザを SK の Firebase セッションにする）:
+  // SK 所有の shadow に限り、account_uid（sk_uid）の Firebase カスタムトークンを 1 時間だけ発行して返す。
+  // claims に google: true は載せない（招待制プロダクトは Google ログイン限定のまま）。トークンは保存・ログ出力しない。
+  if (path === "/v1/sk/firebase-token") {
+    if (method !== "POST") return { status: 405, body: { ok: false, error: { code: "method_not_allowed", message: "Use POST." } } };
+    const account = await assertSkOwned(env, userId);
+    const email = typeof account.email === "string" ? account.email : "";
+    const claims = { sso: true, artichoke: true, ...(email ? { email, email_verified: true } : {}) };
+    const token = await signCustomToken(env, account.account_uid, claims);
+    return { status: 200, body: { ok: true, firebase_token: token } };
+  }
   return { status: 404, body: { ok: false, error: { code: "unsupported_request", message: "Unsupported request path." } } };
 }

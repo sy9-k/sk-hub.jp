@@ -35,7 +35,17 @@ export async function handleShadowFromFirebase(request, env) {
 
   const payload = jwtPayload(idToken);
   const signInProvider = String((payload && payload.firebase && payload.firebase.sign_in_provider) || "");
+  const { shadowId, created } = await ensureShadowForFirebaseUser(env, user, signInProvider);
 
+  return json(
+    { ok: true, shadow_id: shadowId, created, login_option: "firebase", next: NEXT },
+    created ? 201 : 200
+  );
+}
+
+// Firebase ID トークン（検証済み user）から sk_uid を解決し、shadow_id を作って upsert する。
+// /v1/shadow/from-firebase と /v1/shadow/sso-grant の共通部分。
+export async function ensureShadowForFirebaseUser(env, user, signInProvider = "") {
   // (a) accounts/{uid} が実在 → その uid が sk_uid
   let skUid = "";
   if (await firestoreDocExists(env, `accounts/${encodeURIComponent(user.uid)}`)) {
@@ -64,11 +74,7 @@ export async function handleShadowFromFirebase(request, env) {
 
   const { created } = await upsertShadowAccount(env, { shadowId, skUid, email, name, now });
   await upsertFirebaseLink(env, { firebaseUid: user.uid, shadowId, now });
-
-  return json(
-    { ok: true, shadow_id: shadowId, created, login_option: "firebase", next: NEXT },
-    created ? 201 : 200
-  );
+  return { shadowId, created };
 }
 
 const findShadow = (env, id) =>
@@ -77,10 +83,31 @@ const findShadow = (env, id) =>
 const findShadowByEmail = (env, email) =>
   env.DB.prepare("SELECT id FROM shadow_accounts WHERE email = ? LIMIT 1").bind(email).first();
 
+// ログインのたびに最新のメール・表示名にそろえる。
+// メールは「非空の新しいメール」なら上書きする（SK 側でメールを変えたら、その新しいメールで Firebase 照合できるように）。
+// ただし同じメールが別の shadow_accounts に既にあるときは shadow_email_conflict で止める（UNIQUE 制約の衝突も同じ扱い）。
+// 名前は未設定のときだけ埋める（SK アカウントの表示名を Artichoke 側の変更で上書きしない）。
 async function touchShadow(env, { shadowId, email, name, now }) {
-  await env.DB.prepare(
-    "UPDATE shadow_accounts SET last_login_at = ?, email = COALESCE(email, ?), name = COALESCE(name, ?) WHERE id = ?"
-  ).bind(now, email || null, name, shadowId).run();
+  const nextEmail = typeof email === "string" && email ? email : null;
+  if (nextEmail) {
+    const sameEmail = await findShadowByEmail(env, nextEmail);
+    if (sameEmail && sameEmail.id !== shadowId) {
+      throw new HttpError(409, "shadow_email_conflict", "This email is already mapped to another account.");
+    }
+  }
+  try {
+    await env.DB.prepare(
+      "UPDATE shadow_accounts SET last_login_at = ?, email = COALESCE(?, email), name = COALESCE(name, ?) WHERE id = ?"
+    ).bind(now, nextEmail, name, shadowId).run();
+  } catch (error) {
+    if (nextEmail) {
+      const sameEmail = await findShadowByEmail(env, nextEmail);
+      if (sameEmail && sameEmail.id !== shadowId) {
+        throw new HttpError(409, "shadow_email_conflict", "This email is already mapped to another account.");
+      }
+    }
+    throw error;
+  }
 }
 
 async function upsertShadowAccount(env, { shadowId, skUid, email, name, now }) {

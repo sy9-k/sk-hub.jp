@@ -26,6 +26,8 @@ import { firebaseConfig } from "/y-filter/firebase-config.js";
 import {
   artichokeRequest, clearArtichokeConnection, parseArtichokeResult, readArtichokeConnection, saveArtichokeConnection
 } from "./artichoke-core.js";
+// Artichoke Account の Cookie SSO のログアウト同期（端末の Artichoke 認証情報を消し、中央の SSO セッションも裏で失効させる）
+import { artichokeSignOut } from "./artichoke-sso.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -34,6 +36,11 @@ export const ACCOUNT_TERMS_VERSION = "2026-10-14";
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+// Artichoke Account の Cookie SSO ブリッジ（assets/hub/artichoke-sso.js）が受け取ったカスタムトークンで SK にログインする
+export function signInWithSkCustomToken(token) {
+  return signInWithCustomToken(auth, token);
+}
 
 const accountRef = (uid) => doc(db, "accounts", uid);
 const noticesOf = (uid) => collection(db, "accounts", uid, "notices");
@@ -749,6 +756,9 @@ export async function signOutAccount() {
   if (viaAccount) ssoPause();
   clearHint();
   try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); clearArtichokeConnection(localStorage); } catch (e) { /* 同上 */ }
+  // Artichoke Account の Cookie SSO: この端末の Artichoke 認証情報を消し、中央の SSO セッション・Cookie も裏で失効させる
+  //   （残すと、次にこのページを開いたときに自動ログインで戻ってしまう。失敗してもログアウトは止めない）
+  artichokeSignOut().catch(() => {});
   await signOut(auth);
   // ログイン引き継ぎが有効なサイトでは、account.sk-hub.jp のログインも消してから戻ってくる（そうしないと、次に開いたときに引き継ぎで戻ってしまう）
   if (viaAccount) {
