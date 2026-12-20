@@ -33,7 +33,7 @@
   <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
        api.sk-hub.jp（LINE・Kakao・パスキー）・sso.sk-hub.jp・Firebase・Google の通信先を含む。hub-id.sk-hub.jp は SK Hub ID の broker（仮・未デプロイ）。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理。
        0F8（search3958.github.io・sentaro-0f8-accounts…）は 2026-12-20 に切り離した -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://hub-id.sk-hub.jp https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://hub-id.sk-hub.jp https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://account.sk-hub.jp https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
   <script type="module" src="/account/id/id-page.js"></script>
   <script src="/assets/brand/lock.js"></script>
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
@@ -80,7 +80,7 @@
   </div>
 </section>
 
-<div class="id-card wide">
+<div class="id-sheet wide">
   <p class="id-msg" data-id-msg role="alert"></p>
 
   <!-- SK Hub ID のセッションも、SK Hub ID のクレームがある SK Hub Account のセッションもない -->

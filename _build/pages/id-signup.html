@@ -2,90 +2,93 @@
          動きは /account/id/id-page.js。設計: /_sk-hub-id-design.md -->
     <p class="acct-band"><strong>SK Hub ID</strong> のページです</p>
     <div class="idp" data-id data-id-page="signup">
-<section class="id-hero">
+<section class="id-hero id-hero--simple">
   <div class="wrap">
-    <span class="badge">SK Hub ID</span>
-    <h1>SK Hub ID を、<br>つくる。</h1>
-    <p class="lead">メールアドレスとパスワードで、SK Hub ID を作成します。確認メールが届いたら、メールアドレスを確認してから SK Hub Account と連携できます。</p>
+    <h1>SK Hub ID を作成</h1>
   </div>
 </section>
 
-<div class="id-card">
+<div class="id-sheet id-split">
   <p class="id-msg" data-id-msg role="alert"></p>
 
-  <!-- STEP 1: メールアドレスとパスワード -->
-  <div data-id-show="form">
-    <div class="kicker">SK HUB ID 新規作成</div>
-    <h2>SK Hub ID を作成</h2>
-    <p class="sub">SK Hub Account をお持ちでない方も、ここから始められます。</p>
+  <!-- 左カラム: 短い導入と作成の流れ（PC）。スマホではフォームの下に回る -->
+  <aside class="id-side">
+    <h2 data-id-show="form sent verified">3 つのステップで、<br>はじめられます。</h2>
+    <p class="sub" data-id-show="form sent verified">メールアドレスとパスワードで作成し、確認メールのあと SK Hub Account と連携します。</p>
 
-    <ol class="steps" aria-label="作成の流れ">
-      <li class="on"><b>STEP 1</b>メールアドレスとパスワード</li>
-      <li><b>STEP 2</b>確認メールを開く</li>
-      <li><b>STEP 3</b>SK Hub Account と連携</li>
+    <ol class="flow" aria-label="作成の流れ" data-id-show="form">
+      <li class="on"><b>STEP 1</b><span>メールアドレスとパスワード</span></li>
+      <li><b>STEP 2</b><span>確認メールを開く</span></li>
+      <li><b>STEP 3</b><span>SK Hub Account と連携</span></li>
+    </ol>
+    <ol class="flow" aria-label="作成の流れ" data-id-show="sent" hidden>
+      <li class="done"><b>STEP 1</b><span>メールアドレスとパスワード</span></li>
+      <li class="on"><b>STEP 2</b><span>確認メールを開く</span></li>
+      <li><b>STEP 3</b><span>SK Hub Account と連携</span></li>
+    </ol>
+    <ol class="flow" aria-label="作成の流れ" data-id-show="verified" hidden>
+      <li class="done"><b>STEP 1</b><span>メールアドレスとパスワード</span></li>
+      <li class="done"><b>STEP 2</b><span>確認メールを開く</span></li>
+      <li class="on"><b>STEP 3</b><span>SK Hub Account と連携</span></li>
     </ol>
 
-    <form data-id-signup-form novalidate>
-      <label class="field">
-        <span class="lb">メールアドレス</span>
-        <input type="email" name="email" placeholder="name@example.com" autocomplete="username" aria-label="メールアドレス" data-id-email-input>
-      </label>
-      <label class="field">
-        <span class="lb">パスワード</span>
-        <input type="password" name="new-password" placeholder="8 文字以上" autocomplete="new-password" aria-label="パスワード" data-id-pass-input>
-      </label>
-      <ul class="req" aria-label="パスワードの条件">
-        <li>8 文字以上・128 文字以下</li>
-        <li>メールアドレスと同じにしない</li>
-      </ul>
-      <label class="field">
-        <span class="lb">パスワード（確認）</span>
-        <input type="password" name="new-password2" placeholder="もう一度入力" autocomplete="new-password" aria-label="パスワード（確認）" data-id-pass2-input>
-      </label>
+    <p class="note" data-id-show="form sent verified">SK Hub ID は <a href="/account/">SK Hub Account</a> とは別の認証レイヤーです。作成した SK Hub ID は、あとから SK Hub Account に紐付けてログインに使えます。</p>
+  </aside>
 
-      <button class="btn primary" type="submit" data-id-signup-submit>確認メールを送る</button>
-    </form>
-    <p class="hint" style="margin-top:14px">メールアドレスの確認が済むまで、SK Hub Account との連携はできません。パスワードは Firebase Authentication が管理し、SK がそのままの形で保存・閲覧することはありません。</p>
+  <!-- 右カラム: フォームと確認・完了の案内（PC: 右 / スマホ: 上） -->
+  <div class="id-main">
+    <!-- STEP 1: メールアドレスとパスワード -->
+    <div data-id-show="form">
+      <p class="sub">SK Hub ID のメールアドレスとパスワードを入力してください。</p>
+      <form data-id-signup-form novalidate>
+        <div class="field">
+          <label class="lb" for="id-signup-email">メールアドレス</label>
+          <input id="id-signup-email" type="email" name="email" placeholder="name@example.com" autocomplete="username" aria-label="メールアドレス" data-id-email-input>
+        </div>
+        <div class="field">
+          <label class="lb" for="id-signup-pass">パスワード</label>
+          <input id="id-signup-pass" type="password" name="new-password" placeholder="8 文字以上" autocomplete="new-password" aria-label="パスワード" data-id-pass-input>
+          <ul class="req" aria-label="パスワードの条件">
+            <li>8 文字以上・128 文字以下</li>
+            <li>メールアドレスと同じにしない</li>
+          </ul>
+        </div>
+        <div class="field">
+          <label class="lb" for="id-signup-pass2">パスワード（確認）</label>
+          <input id="id-signup-pass2" type="password" name="new-password2" placeholder="もう一度入力" autocomplete="new-password" aria-label="パスワード（確認）" data-id-pass2-input>
+        </div>
+        <button class="btn primary" type="submit" data-id-signup-submit>作成して確認メールを送る</button>
+      </form>
+      <p class="hint">確認メールのリンクを開くまで SK Hub Account との連携はできません。パスワードは Firebase Authentication が管理し、SK がそのままの形で保存・閲覧することはありません。</p>
 
-    <div class="alt-link">
-      <span>すでに SK Hub ID をお持ちの方は</span>
-      <a class="pill-link" href="/account/#sk-hub-id">ログイン</a>
+      <div class="alt-link">
+        <span>すでに SK Hub ID をお持ちの方は</span>
+        <a class="pill-link" href="/account/#sk-hub-id">ログイン</a>
+      </div>
     </div>
 
-    <p class="note">SK Hub ID は <a href="/account/">SK Hub Account</a> とは別の認証レイヤーです。作成した SK Hub ID は、あとから SK Hub Account に紐付けてログインに使えます。ログインは <a href="/account/#sk-hub-id">統合ログイン画面</a> の「SK Hub ID」タブから行います。</p>
-  </div>
+    <!-- STEP 2: 確認メール -->
+    <div data-id-show="sent" hidden>
+      <div class="kicker">STEP 2</div>
+      <h2>確認メールを送りました</h2>
+      <p class="sub"><b data-id-email></b> あてに、メールアドレスの確認メールを送りました。メールに書かれたリンクを開くと、メールアドレスの確認が済みます。</p>
+      <button class="btn primary" type="button" data-id-check>メールアドレスを確認できました</button>
+      <div class="sep-line"><span>メールが届かないときは</span></div>
+      <button class="btn soft" type="button" data-id-resend>確認メールをもう一度送る</button>
+      <p class="hint">迷惑メールのフォルダに入っていることがあります。何度も届かないときは、メールアドレスを確かめて作り直してください。</p>
+    </div>
 
-  <!-- STEP 2: 確認メール -->
-  <div data-id-show="sent">
-    <div class="kicker">SK HUB ID 新規作成</div>
-    <h2>確認メールを送りました</h2>
-    <p class="sub"><b data-id-email></b> あてに、メールアドレスの確認メールを送りました。メールに書かれたリンクを開くと、メールアドレスの確認が済みます。</p>
-    <ol class="steps" aria-label="作成の流れ">
-      <li class="done"><b>STEP 1</b>メールアドレスとパスワード</li>
-      <li class="on"><b>STEP 2</b>確認メールを開く</li>
-      <li><b>STEP 3</b>SK Hub Account と連携</li>
-    </ol>
-    <button class="btn primary" type="button" data-id-check>メールアドレスを確認できました</button>
-    <div class="sep-line"><span>メールが届かないときは</span></div>
-    <button class="btn soft" type="button" data-id-resend>確認メールをもう一度送る</button>
-    <p class="hint" style="margin-top:14px">迷惑メールのフォルダに入っていることがあります。何度も届かないときは、メールアドレスを確かめて作り直してください。</p>
-  </div>
-
-  <!-- STEP 3: SK Hub Account と連携 -->
-  <div data-id-show="verified">
-    <div class="kicker">SK HUB ID 新規作成</div>
-    <h2>メールアドレスを確認しました</h2>
-    <p class="sub"><b data-id-email></b> の SK Hub ID ができました。次は、統合ログイン画面の「SK Hub ID」タブから SK Hub ID でログインして、SK Hub Account と連携します。</p>
-    <ol class="steps" aria-label="作成の流れ">
-      <li class="done"><b>STEP 1</b>メールアドレスとパスワード</li>
-      <li class="done"><b>STEP 2</b>確認メールを開く</li>
-      <li class="on"><b>STEP 3</b>SK Hub Account と連携</li>
-    </ol>
-    <a class="btn primary" href="/account/#sk-hub-id">統合ログイン画面へ（SK Hub ID）</a>
-    <p class="hint" style="margin-top:14px">ログインすると、SK Hub Account とまだ連携していないときは SK Hub ID の画面（連携の案内）が表示されます。そこから、既存の SK Hub Account と連携するか、SK Hub Account を新しく作れます。</p>
-    <div class="alt-link">
-      <span>SK Hub ID の設定は</span>
-      <a class="pill-link" href="/account/id/settings/">SK Hub ID の設定を開く</a>
+    <!-- STEP 3: SK Hub Account と連携 -->
+    <div data-id-show="verified" hidden>
+      <div class="kicker">STEP 3</div>
+      <h2>メールアドレスを確認しました</h2>
+      <p class="sub"><b data-id-email></b> の SK Hub ID ができました。次は、統合ログイン画面の「SK Hub ID」タブから SK Hub ID でログインして、SK Hub Account と連携します。</p>
+      <a class="btn primary" href="/account/#sk-hub-id">統合ログイン画面へ（SK Hub ID）</a>
+      <p class="hint">ログインすると、SK Hub Account とまだ連携していないときは SK Hub ID の画面（連携の案内）が表示されます。そこから、既存の SK Hub Account と連携するか、SK Hub Account を新しく作れます。</p>
+      <div class="alt-link">
+        <span>SK Hub ID の設定は</span>
+        <a class="pill-link" href="/account/id/settings/">SK Hub ID の設定を開く</a>
+      </div>
     </div>
   </div>
 </div>

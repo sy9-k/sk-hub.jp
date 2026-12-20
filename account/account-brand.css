@@ -63,7 +63,52 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-lcards b { display: block; font-weight: 400; font-size: 17px; line-height: 1.55; margin-bottom: 6px; }
 .brand-shell .acct-lcards small { display: block; font-size: 13px; color: #52618f; line-height: 1.8; }
 .brand-shell .acct-center:not([data-acct-view="signed-out"]) { max-width: 640px; margin: 72px auto 96px; padding: 40px; background: #fff; border-radius: 28px; box-shadow: none; box-sizing: border-box; }
-@media (max-width: 960px) { .brand-shell .acct-center[data-acct-view="signed-out"] { grid-template-columns: 1fr; gap: 36px; } .brand-shell .acct-login-aside { border-right: 0; border-bottom: 1px solid #d5deee; padding-bottom: 36px !important; } .brand-shell .acct-lcards { grid-template-columns: 1fr; } }
+@media (max-width: 960px) {
+  .brand-shell .acct-center[data-acct-view="signed-out"] { grid-template-columns: 1fr; gap: 0; }
+  /* スマホ・タブレットでは、ログインフォームを上に、説明（はじめての方は…）を下に回す */
+  .brand-shell .acct-login-r { order: -1; }
+  .brand-shell .acct-login-aside { border-right: 0; border-bottom: 0; border-top: 1px solid #d5deee; margin-top: 32px; padding-top: 32px !important; padding-bottom: 0 !important; }
+  .brand-shell .acct-lcards { grid-template-columns: 1fr; }
+}
+
+/* ---- スマホ（〜768px）: 雲バナー・見出し・タブ・フォームをコンパクトにして、最初の画面に主要な操作が収まるように ---- */
+@media (max-width: 768px) {
+  .brand-shell .acct:has(.acct-center[data-acct-view="signed-out"]:not([hidden])) .acct-login-band { padding: 28px 20px 98px; font-size: 28px; }
+  .brand-shell .acct-center[data-acct-view="signed-out"] { width: calc(100% - 24px); margin-top: -56px; padding: 20px 0 24px; border-radius: 24px; }
+  .brand-shell .acct-login-r { padding: 0 18px !important; }
+  .brand-shell .acct-login-aside { margin: 24px 18px 0; padding: 24px 0 0 !important; }
+  .brand-shell .acct-login-aside h2 { font-size: 24px; margin-bottom: 14px; line-height: 1.45; }
+  .brand-shell .acct-login-aside > p { font-size: 13.5px; line-height: 1.9; margin-bottom: 20px; }
+  .brand-shell .acct-login-aside ul { margin-bottom: 22px; }
+  .brand-shell .acct-login-aside li { padding: 13px 0; }
+  .brand-shell .acct-login-aside li b { font-size: 14.5px; }
+  .brand-shell .acct-login-aside li span { font-size: 13px; line-height: 1.75; }
+  .brand-shell .acct-login-aside .acct-pill-l { width: 100%; min-height: 48px; padding: 12px 24px; }
+  .brand-shell .acct-ltabs { margin-bottom: 18px; }
+  .brand-shell .acct-ltabs button { min-height: 48px; padding: 13px 0; font-size: 15px; }
+  .brand-shell .acct-hint { font-size: 13.5px; line-height: 1.85; margin-bottom: 18px; }
+  .brand-shell .acct-sns { min-height: 50px; gap: 14px; padding: 12px 18px; font-size: 15px; margin-bottom: 10px; }
+  .brand-shell .acct-sns i svg { width: 20px; height: 20px; }
+  .brand-shell .acct-sep { margin: 20px 0 14px; }
+  .brand-shell .acct-alts { gap: 8px; }
+  .brand-shell .acct-sns.alt { min-height: 68px; padding: 12px 4px; border-radius: 16px; font-size: 12px; gap: 6px; }
+  .brand-shell .acct-sns.alt i svg, .brand-shell .acct-sns.alt i .msr { width: 24px; height: 24px; font-size: 24px; }
+  .brand-shell .acct-small { font-size: 12px; line-height: 1.75; margin-top: 16px; }
+  .brand-shell .acct-idfield { margin-bottom: 14px; }
+  .brand-shell .acct-idfield .lb { margin-bottom: 7px; }
+  .brand-shell .acct-idfield input { height: 50px; font-size: 16px; }
+  .brand-shell .acct-idforgot { padding: 6px 0; margin: -6px 0; }
+  .brand-shell .acct-pill-l { min-height: 48px; }
+  .brand-shell .acct-lpane .acct-pill-l.solid.full { min-height: 50px; margin-top: 6px; }
+  .brand-shell .acct-idnew { margin-top: 16px; padding-top: 16px; gap: 10px; }
+  .brand-shell .acct-idnew .acct-pill-l { min-height: 44px; padding: 10px 20px; font-size: 13px; }
+  .brand-shell .acct-login-topics { padding-bottom: 64px; }
+  .brand-shell .acct-login-topics h3 { margin: 48px 0 18px; font-size: 22px; }
+  .brand-shell .acct-lcards { gap: 10px; }
+  .brand-shell .acct-lcards a { padding: 18px 20px; border-radius: 18px; }
+  .brand-shell .acct-lcards b { font-size: 15.5px; margin-bottom: 4px; }
+  .brand-shell .acct-lcards small { font-size: 12.5px; line-height: 1.75; }
+}
 
 /* ---- ログイン後: 空色のあいさつ（右にアカウントのカード）・重なる項目のカード・概要 ---- */
 .brand-shell .acct-localnav { background: #fff; border-bottom: 1px solid #d5deee; box-shadow: none; }
@@ -123,7 +168,7 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .acct-idform { margin: 0; }
 .brand-shell .acct-idfield { margin: 0 0 14px; }
 .brand-shell .acct-idfield .lb { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: #051766; margin-bottom: 8px; font-weight: 400; line-height: 1.5; }
-.brand-shell .acct-idforgot { border: 0; background: none; padding: 0 0 1px; font: inherit; font-size: 12px; font-weight: 300; color: #1d6fb8; border-bottom: 1px solid currentColor; cursor: pointer; line-height: 1.5; }
+.brand-shell .acct-idforgot { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 300; color: #1d6fb8; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; line-height: 1.5; }
 .brand-shell .acct-idfield input { display: block; width: 100%; height: 48px; border: 1px solid #d5deee; border-radius: 14px; padding: 0 16px; color: #051766; background: #fff; outline: none; font: inherit; font-weight: 300; box-sizing: border-box; }
 .brand-shell .acct-idfield input::placeholder { color: #8d99b8; }
 .brand-shell .acct-idfield input:focus { border-color: #051766; }

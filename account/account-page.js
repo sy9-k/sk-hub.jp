@@ -6,7 +6,7 @@ import {
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
   RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
-  signInWithHubId, sendHubIdPasswordReset
+  signInWithHubId
 } from "/assets/hub/account.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
@@ -1543,20 +1543,15 @@ if (hubIdForm) {
       setBusy(false, btn);
     }
   });
+  // 「お忘れですか？」は、専用のパスワード再設定画面（/account/id/reset/）へ移る。入力済みのメールアドレスがあれば ?email=... で渡す
   const forgot = hubIdForm.querySelector("[data-acct-hubid-forgot]");
-  if (forgot) forgot.addEventListener("click", async () => {
+  if (forgot) forgot.addEventListener("click", (e) => {
+    e.preventDefault();
     if (busy) return;
     const email = emailInput.value.trim();
-    if (!email) { message(t("メールアドレスを入力してから、「お忘れですか？」を押してください。")); emailInput.focus(); return; }
-    setBusy(true, forgot);
-    try {
-      await sendHubIdPasswordReset(email);
-      message(t("パスワード再設定のメールを送りました（{email}）。メールに書かれたリンクから、新しいパスワードを設定してください。", { email }));
-    } catch (err) {
-      message(errText(err));
-    } finally {
-      setBusy(false, forgot);
-    }
+    const url = email ? "/account/id/reset/?email=" + encodeURIComponent(email) : "/account/id/reset/";
+    forgot.setAttribute("href", url);
+    location.assign(url);
   });
 }
 // ---------- ログインと新規登録 ----------

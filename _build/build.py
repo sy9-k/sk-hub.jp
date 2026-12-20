@@ -67,6 +67,7 @@ pages = [
     ("id-index.html", "account/id/index.html", "SK Hub ID | SK Hub Account | SK", "SK Hub ID（メールアドレスとパスワードでログインする認証レイヤー）の画面。SK Hub Account との連携の案内。", True, False),
     ("id-settings.html", "account/id/settings/index.html", "SK Hub ID の設定 | SK Hub Account | SK", "SK Hub ID のメールアドレス・パスワード・パスキー・連携している SK Hub Account・セッション・削除の設定。", True, False),
     ("id-signup.html", "account/id/signup/index.html", "SK Hub ID を新規作成 | SK Hub Account | SK", "メールアドレスとパスワードで SK Hub ID を新規作成し、確認メールのあと SK Hub Account と連携します。", True, False),
+    ("id-reset.html", "account/id/reset/index.html", "SK Hub ID のパスワードを再設定 | SK Hub Account | SK", "登録したメールアドレスに、SK Hub ID のパスワード再設定メールを送ります。", True, False),
     ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Account）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
     ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Account・Y-FILTER. の利用規約。", True, True),
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
@@ -94,7 +95,7 @@ BRAND_PAGES = {
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
 BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
                "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css",
-               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css"}
+               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css", "id-reset.html": "/account/id/id.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
@@ -136,7 +137,7 @@ BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
 ACCOUNT_CSP = r'''  <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
        api.sk-hub.jp（LINE・Kakao・パスキー）・sso.sk-hub.jp・Firebase・Google の通信先を含む。hub-id.sk-hub.jp は SK Hub ID の broker（仮・未デプロイ）。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理。
        0F8（search3958.github.io・sentaro-0f8-accounts…）は 2026-12-20 に切り離した -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://hub-id.sk-hub.jp https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://hub-id.sk-hub.jp https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://account.sk-hub.jp https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
 '''
 # 中身を使い回すページ（/login/ は、アカウントのページ（account.html）と同じ中身を使う）
 PAGE_BODY = {"login.html": "account.html"}
@@ -168,6 +169,7 @@ EXTRA = {
     "id-index.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
     "id-settings.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
     "id-signup.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
+    "id-reset.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
     # 言語の画面。どこから開いたか（戻り先の next・LINE の中・アプリとして開いているか）を、画面が出る前に <html> に付ける
     #   data-lang-from="toolbox|malu|nagi|lab" … 戻り先のアプリ（?from= で指定もできる）
     #     Toolbox のときは、Toolbox の言語の画面（/toolbox/lang/。マテリアルデザイン）に移る
