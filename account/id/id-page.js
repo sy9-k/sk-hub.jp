@@ -239,6 +239,38 @@ function initSettings(root) {
   paint();
 }
 
+// ---------- /account/id/reset/（SK Hub ID のパスワード再設定） ----------
+function initReset(root) {
+  const show = stateSwitcher(root);
+  const m = $("[data-id-msg]", root);
+  const form = $("[data-id-reset-form]", root);
+  const input = $("[data-id-reset-email]", root);
+  let lastEmail = "";
+
+  // ログイン画面の「お忘れですか？」から来たときは ?email=... が入っているので、最初から入れておく
+  try {
+    const q = new URLSearchParams(location.search).get("email");
+    if (q && input && !input.value) input.value = q.trim();
+  } catch (e) { /* URL が読めないときは空のまま */ }
+
+  const send = (btn, email) => act(btn, m, async () => {
+    const next = normalizeHubIdEmail(email);
+    if (!EMAIL_RE.test(next)) throw coded("sk/hub-id-email-invalid");
+    await sendHubIdPasswordReset(next);
+    lastEmail = next;
+    fillMe(root, next);
+    show("sent");
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    send($("[data-id-reset-submit]", root), input.value);
+  });
+  $$("[data-id-reset-resend]", root).forEach((b) => b.addEventListener("click", () => send(b, lastEmail)));
+
+  show("form");
+}
+
 // ---------- /account/id/signup/（SK Hub ID の新規作成） ----------
 function initSignup(root) {
   const show = stateSwitcher(root);
@@ -293,5 +325,6 @@ const page = (root && root.dataset.idPage) || document.body.dataset.idPage || "u
 if (root) {
   if (page === "settings") initSettings(root);
   else if (page === "signup") initSignup(root);
+  else if (page === "reset") initReset(root);
   else initUnlinked(root);
 }
