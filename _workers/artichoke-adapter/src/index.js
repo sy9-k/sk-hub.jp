@@ -4,9 +4,10 @@
 //
 // - 正キーは SK Hub Account の sk_uid。Artichoke の user_id = `sk_` + lowercase(sk_uid)
 // - 必須4本: /v1/artichoke/verify・store-token-hash・data・revoke
-// - 任意: GET /health・/v1/artichoke/health、POST /v1/artichoke/migrate（no-op）
+// - 任意: GET /health・/v1/artichoke/health、POST /v1/artichoke/migrate（no-op）、POST /v1/artichoke/register（裏アカウント作成）
 // - ブラウザ公開口: POST /v1/shadow/from-firebase（Firebase ID トークン → shadow_id）
-// - /v1/artichoke/register は実装しない（404。アカウント作成は SK 側の Firebase で行う）
+// - /v1/artichoke/register: shadow_accounts に裏アカウントを作り、完全ランダムなパスワードを PBKDF2 でハッシュ保存する
+//   （認証は Firebase のまま。手順は handlers/register.js の冒頭コメント）
 // - CORS: ALLOWED_ORIGINS と完全一致する Origin だけ反射（credentials 付き）。それ以外の Origin は 403
 // - 秘密値はログ・応答・例外メッセージに出さない
 import { HttpError, errorResponse, json, allowedOrigins, corsHeaders, withHeaders } from "./http.js";
@@ -18,6 +19,7 @@ import { handleRevoke } from "./handlers/revoke.js";
 import { handleMigrate } from "./handlers/migrate.js";
 import { handleHealth } from "./handlers/health.js";
 import { handleShadowFromFirebase } from "./handlers/shadow.js";
+import { handleRegister } from "./handlers/register.js";
 
 const MAX_BODY_CHARS = 400000;
 
@@ -82,11 +84,6 @@ async function handleRequest(request, env, _ctx, options = {}) {
       return await handleShadowFromFirebase(request, env);
     }
 
-    // 任意エンドポイントだが SK では実装しない（404）
-    if (path === "/v1/artichoke/register") {
-      throw new HttpError(404, "not_found", "Endpoint not found.");
-    }
-
     if (path.startsWith("/v1/artichoke/")) {
       if (method !== "POST") throw new HttpError(405, "method_not_allowed", "POST is required.");
       if (!env.DB) throw new HttpError(500, "db_missing", "D1 binding DB is missing.");
@@ -99,6 +96,7 @@ async function handleRequest(request, env, _ctx, options = {}) {
       } catch {
         throw new HttpError(400, "invalid_json", "Invalid JSON.");
       }
+      if (path === "/v1/artichoke/register") return await handleRegister(env, body);
       if (path === "/v1/artichoke/verify") return await handleVerify(env, body, { modes: options.verifyModes });
       if (path === "/v1/artichoke/store-token-hash") return await handleStoreTokenHash(env, body);
       if (path === "/v1/artichoke/data") return await handleData(env, body);

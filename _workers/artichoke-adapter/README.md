@@ -15,16 +15,19 @@ Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダ�
 | `src/dedup.js` | `artichoke_request_dedup` の最小メタ保存・24 時間 TTL・replay / conflict / in-progress 判定 |
 | `src/storage-guard.js` | `/v1/storage/*` を `shadow_accounts` に存在する SK 所有 ID だけに許可するガード（403 `series_account_mismatch`） |
 | `src/verify-modes.js` | `verify` の mode ごとの検証（`passkey` / `password`（Firebase REST）/ `both`） |
+| `src/shadow-password.js` | 裏アカウントの資格情報（アカウント作成時に完全ランダムなパスワードを生成し PBKDF2-HMAC-SHA-256＋ランダム salt でハッシュ化。平文は保存・返却・ログ出力しない） |
 | `src/firebase.js` | Firebase Identity Toolkit の `accounts:lookup`・`accounts:signInWithPassword` と Firestore REST の読み取り（`SA_PRIVATE_KEY` を `_workers/sso` と同じく再利用） |
 | `src/http.js` | `HttpError`・JSON 応答・`normalizeId`・CORS ヘルパー |
 | `src/handlers/verify.js` | `POST /v1/artichoke/verify` |
+| `src/handlers/register.js` | `POST /v1/artichoke/register`（裏アカウント作成。HMAC 必須） |
 | `src/handlers/store-token-hash.js` | `POST /v1/artichoke/store-token-hash`（冪等） |
 | `src/handlers/data.js` | `POST /v1/artichoke/data`（トークン検証・重複排除・`/v1/storage/*`・`/v1/migrate` no-op） |
 | `src/handlers/revoke.js` | `POST /v1/artichoke/revoke`（冪等） |
 | `src/handlers/migrate.js` | `POST /v1/artichoke/migrate`（no-op。何も読まない・書かない・消さない） |
 | `src/handlers/shadow.js` | `POST /v1/shadow/from-firebase`（Firebase ID トークン → `shadow_id`） |
 | `src/handlers/health.js` | `GET /health`・`GET /v1/artichoke/health`（設定の有無だけ返す） |
-| `schema.sql` | D1 スキーマ（`shadow_accounts`・`shadow_firebase_links`・`artichoke_tokens`・`artichoke_request_dedup`・`artichoke_storage`） |
+| `schema.sql` | D1 スキーマ（`shadow_accounts`・`shadow_firebase_links`・`shadow_credentials`・`artichoke_tokens`・`artichoke_request_dedup`・`artichoke_storage`） |
+| `migrations/0002_register_shadow_password.sql` | 既存本番 D1 向け差分（`shadow_credentials` を `CREATE TABLE IF NOT EXISTS` で追加。既存テーブルは変更しない） |
 | `test.mjs` | ローカルテスト（`node:sqlite` のインメモリ D1 シム＋ダミー秘密値。外部通信なし） |
 | `wrangler.jsonc` | Worker 設定（D1 `sk-artichoke`・変数・レート制限 2005） |
 
@@ -38,7 +41,7 @@ Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダ�
 | `POST /v1/artichoke/revoke` | 必須 | `user_id = id` の一致行を revoked に（冪等） |
 | `GET /health`・`GET /v1/artichoke/health` | 任意 | 設定の有無（boolean）だけ返す。秘密値の値は返さない |
 | `POST /v1/artichoke/migrate` | 任意 | **no-op**（SK に旧 0F8 暗号化データは無い。Firestore には読み書きしない） |
-| `POST /v1/artichoke/register` | なし | 404。SK のアカウント作成は SK 側の Firebase で行い、中央の `/v1/auth/register` は使わない |
+| `POST /v1/artichoke/register` | 追加 | 裏アカウント（shadow）作成。HMAC 署名必須。`{ id, password?, name? }` → 201 `{ ok:true, registered:true, user:{id,name} }`（下記） |
 | `POST /v1/shadow/from-firebase` | 追加口 | ブラウザから Firebase ID トークンを送り `shadow_id` を受け取る（下記） |
 
 ### 署名検証（`/v1/artichoke/*` の POST）
@@ -77,6 +80,21 @@ Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダ�
   中央はログイン時に全系列へ同じトークンハッシュを同期し、`data` は `body.series_id` で他系列へも転送できるため、`artichoke_tokens` には他系列ユーザーの行も入りうる。ストレージ消費を防ぐためのガード。
 - **`migrate` は no-op 固定**。Firestore への読み書きも、旧データを空化する処理も入れていない（`/v1/artichoke/migrate` と data 内 `/v1/migrate` の両方）。
 
+### `POST /v1/artichoke/register`（裏アカウント作成。HMAC 必須）
+
+千太郎さんの設計ドキュメント「SK系列」（2026-12-20）に沿った、SK 系列の裏アカウント（shadow）作成口です。中央の `handleRegister` が HMAC 署名付きのサーバー間呼び出しで使います。
+
+- リクエスト: `{ id, password?, name? }`
+  - `id`: `normalizeId`（trim＋小文字化・1–64 文字）のあと `sk_` + 1 文字以上（= `sk_` + lowercase(`sk_uid`) の shadow_id）を要求。外れは `400 invalid_id`。
+  - `password`: 任意。値があるときだけ中央と同じ規則（8–128 文字・コードポイント数）で検査し、外れは `400 invalid_password`。**SK は Firebase 認証なのでこの値は資格情報に使わない**（保存もハッシュ化もせず、ログにも出さない）。
+  - `name`: 任意。文字列なら trim し 80 文字で切り詰め。空・未指定は `null`。
+- 成功: `201 { ok: true, registered: true, user: { id, name } }`（中央は HTTP 2xx かつ `ok !== false` かつ `registered === true` を成功とみなす）
+- 重複: 既に `shadow_accounts` に同じ `id` がある（`/v1/shadow/from-firebase` で作られた分も含む）→ `409 id_exists`。既存の行・資格情報は書き換えない（再送しても安全）。
+- 作成時に `shadow_credentials` へ**完全ランダムなパスワード**（`crypto.getRandomValues` 32 バイト）の **PBKDF2-HMAC-SHA-256（100,000 回・16 バイトのランダム salt・32 バイト導出鍵）** ハッシュだけを保存する。平文・salt は応答にもログにも出さない（作成後は誰も知らない）。`/v1/shadow/from-firebase` の新規作成（と資格情報がまだ無い既存 shadow への初回アクセス）でも同じ資格情報を用意する。
+- 表の認証は従来どおり Firebase。`verify` の `password` mode は Firebase 照合のままで、このランダムパスワードではログインできない（`verify` の挙動は変えていない）。
+- `register` が作った行の `account_uid` には、元の UID の大文字小文字が分からないため小文字の uid を仮置きする。後で `/v1/shadow/from-firebase` が本来の UID（大文字小文字付き）で来たとき、仮置きと大文字小文字だけの違いなら同じアカウントとみなして `account_uid` を直す（大文字小文字だけが違う別人は従来どおり `409 shadow_id_conflict`）。
+- **ID 長（中央 `artichoke-account` との整合）**: SK の shadow_id は `sk_` + lowercase(`sk_uid`) で 28 文字前後。中央の login / verify / data / revoke（`util.js` の `normalizeUserId`）は 1–64 文字だが、中央 `/v1/auth/register` の `validateRegisterId`（`artichoke-worker/src/index.js`）だけが 1–20 文字。SK 側は中央の他経路と同じ 1–64 文字を正として受け付ける（短縮 ID は作らない）。中央の `/v1/auth/register` から `series_id:"sk"` で登録するには、中央 `validateRegisterId` の上限を 64 に緩める調整が必要（2026-12-20 せんたろうさん回答「1: はい、やっといて大丈夫」）。中央 Worker は SK 側では変更していない。
+
 ### `POST /v1/shadow/from-firebase`（ブラウザ公開口）
 
 リクエスト: `{ "idToken": "<Firebase ID トークン>" }`
@@ -91,7 +109,7 @@ Artichoke Account（中央）と SK 系列をつなぐ Cloudflare Worker アダ�
    - 同じメールの別 `shadow_id` は `409 shadow_email_conflict`
    - 既存 shadow は `created:false`（200）、新規は `created:true`（201）
 4. 応答: `{ ok:true, shadow_id, created, login_option:"firebase", next:"sign_out_firebase_and_use_shadow_id" }`
-- 乱数パスワードは作らない（パスワードは Firebase 側にある）。ID トークンは保存しない・ログに出さない。
+- 表のログイン用パスワードは Firebase 側にある。作成時（と資格情報が無い既存 shadow の初回）には `shadow_credentials` に裏アカウント用の完全ランダムなパスワードの PBKDF2 ハッシュだけを作る（平文は保存しない・返さない）。ID トークンは保存しない・ログに出さない。
 - Firestore は**読むだけ**（`accounts/{uid}` の存在と `hub_identities/{uid}.accountUid`）。`SA_PRIVATE_KEY` は `_workers/sso` と同じサービスアカウントの鍵（OAuth アクセストークンで Firestore REST を読む）。
 
 ## 正キーと ID
@@ -127,7 +145,7 @@ cd _workers/artichoke-adapter
 node test.mjs     # Node 22（node:sqlite）。外部通信なし・ダミー秘密値のみ
 ```
 
-40 ケース: 署名検証（欠落・形式・±5分・1バイト改ざん・search 込み）／verify（passkey・password・both・409・段階的 pending 削除）／store-token-hash 冪等・revoked 復活なし／data の各 401・409・413 と dedup（最小メタ再生・24h 掃除・他ユーザー conflict・processing）／storage ガードと暗号化／migrate no-op／revoke 冪等／health／CORS（4 Origin 反射・他 Origin 403・プリフライト）／レート制限 429／shadow/from-firebase（Origin 403・トークン不正 401・未連携 409・created false/true・hub_identities 解決・lowercase 衝突・email 衝突・disabled）。
+48 ケース: 署名検証（欠落・形式・±5分・1バイト改ざん・search 込み）／register（HMAC 必須・未署名/期限切れ/改ざん 401・405・400・403・正常登録 201・28〜64 文字の shadow_id・重複 409 id_exists で不変・不正入力 400 invalid_id/invalid_password・平文/salt/ハッシュ非返却・PBKDF2 ハッシュ保存・verify/storage/from-firebase との整合）／shadow-password（乱数 256 bit・salt 付き照合・切り詰めハッシュ拒否）／verify（passkey・password・both・409・段階的 pending 削除）／store-token-hash 冪等・revoked 復活なし／data の各 401・409・413 と dedup（最小メタ再生・24h 掃除・他ユーザー conflict・processing）／storage ガードと暗号化／migrate no-op／revoke 冪等／health／CORS（4 Origin 反射・他 Origin 403・プリフライト）／レート制限 429／shadow/from-firebase（Origin 403・トークン不正 401・未連携 409・created false/true・hub_identities 解決・lowercase 衝突・email 衝突・disabled・資格情報作成）。
 
 ### `wrangler dev`
 
@@ -153,6 +171,17 @@ cd _workers/artichoke-adapter
 node test.mjs
 npx wrangler deploy
 ```
+
+### D1 マイグレーション（既存本番 D1 へ `shadow_credentials` を追加）
+
+`schema.sql` は新規作成用。既存の本番 D1（`sk-artichoke`）には差分だけを適用します（既存 5 テーブルは変更しない・`CREATE TABLE IF NOT EXISTS` なので再実行しても安全）:
+
+```sh
+cd _workers/artichoke-adapter
+npx wrangler d1 execute sk-artichoke --remote --file=migrations/0002_register_shadow_password.sql
+```
+
+本番反映の順番: D1 マイグレーション → `npx wrangler deploy` →（中央 `/v1/auth/register` 経由で使う場合）中央 `artichoke-worker/src/index.js` の `validateRegisterId` の上限（現在 1–20 文字）を 64 文字に調整。
 
 secret の投入（値はチャットに書かず、安全な経路で受け取ってから）:
 

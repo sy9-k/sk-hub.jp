@@ -22,6 +22,21 @@ CREATE TABLE IF NOT EXISTS shadow_firebase_links (
 );
 CREATE INDEX IF NOT EXISTS idx_shadow_firebase_links_shadow ON shadow_firebase_links(shadow_id);
 
+-- 裏アカウント（shadow_accounts）の資格情報。設計ドキュメント「SK系列」（2026-12-20）に基づき、
+-- アカウント作成時（/v1/artichoke/register・/v1/shadow/from-firebase の新規作成）に完全ランダムなパスワードを生成し、
+-- PBKDF2-HMAC-SHA-256（100,000 回）＋ 16 バイトのランダム salt でハッシュ化して保存する。
+-- 平文パスワードは保存しない・返さない・ログに出さない（作成後は誰も知らない）。
+-- 表のログインは引き続き Firebase（shadow_accounts と 1:1。verify の password mode は Firebase 照合のまま）。
+-- 既存の本番 D1 には migrations/0002_register_shadow_password.sql を適用する。
+CREATE TABLE IF NOT EXISTS shadow_credentials (
+  shadow_id TEXT PRIMARY KEY NOT NULL REFERENCES shadow_accounts(id),
+  scheme TEXT NOT NULL,               -- 'pbkdf2-sha256'
+  iterations INTEGER NOT NULL,         -- 100000（Cloudflare Workers の PBKDF2 反復上限）
+  salt TEXT NOT NULL,                  -- base64url(16 バイト乱数)
+  password_hash TEXT NOT NULL,         -- base64url(32 バイトの導出鍵)
+  created_at INTEGER NOT NULL
+);
+
 -- トークンは SHA-256 ハッシュだけを保存する（生トークン・decrypt_key は保存しない）
 CREATE TABLE IF NOT EXISTS artichoke_tokens (
   token_id TEXT PRIMARY KEY NOT NULL,
