@@ -116,3 +116,14 @@ html body .RedCheckOSS-info-widget__toggle img { width: 28px; height: 28px; bord
 html body .RedCheckOSS-info-widget__link { padding: 9px 12px; color: #051766; font-size: 12.5px; font-weight: 400; }
 html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #e1eff9; color: #051766; }
 html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9fe0; outline-offset: -2px; }
+
+/* ---- Redflag Checker の設定のダイアログ（frameworks/check.js の .RedCheckOSS-set）。Sky Gureum と同じ。白いカード・SK Navy・丸いボタン。ライトだけ ---- */
+html body .RedCheckOSS-set { --bg: #fff; --fg: #051766; --sub: #52618f; --line: #d5deee; --soft: #e1eff9; --acc: #051766; background: rgba(5, 23, 102, .32); -webkit-backdrop-filter: none; backdrop-filter: none; font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; font-weight: 300; }
+html body .RedCheckOSS-set__card { border-radius: 28px; box-shadow: none; border: 1px solid #d5deee; }
+html body .RedCheckOSS-set__title { font-size: 18px; font-weight: 400; }
+html body .RedCheckOSS-set__name { font-weight: 400; }
+html body .RedCheckOSS-set__group { border-radius: 20px; background: #e1eff9; }
+html body .RedCheckOSS-set__ok { background: #c3e1f5; color: #051766; font-weight: 400; }
+html body .RedCheckOSS-set__go { color: #051766; box-shadow: inset 0 0 0 1px #051766; font-weight: 400; }
+html body .RedCheckOSS-set__foot a { color: #1d6fb8; }
+html body .RedCheckOSS-set .RedCheckOSS-set__card { --bg: #fff; --fg: #051766; --sub: #52618f; --line: #d5deee; --soft: #e1eff9; --acc: #051766; background: #fff; color: #051766; }
