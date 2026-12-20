@@ -156,7 +156,7 @@ function fakeClient(creds) {
   assert.deepEqual(order.slice(3), ["load", "request"]);
   assert.equal(signed, 1);
 
-  // 中央がまだ SK オリジンを許可していない（fetch が拒否される）→ redirect:false で往復しない
+  // 中央がまだ SK オリジンを許可していない（fetch が拒否される）→ SSO の fetch・往復を何も呼ばない
   const order2 = [];
   const client2 = {
     completeSSORedirect: async () => ({ ok: false, handled: false, reason: "no_redirect" }),
@@ -173,7 +173,7 @@ function fakeClient(creds) {
     signInWithCustomToken: async () => { throw new Error("should not sign in"); },
     locationHref: "https://sk-hub.jp/account/",
   });
-  assert.equal(order2[0].redirect, false);
+  assert.equal(order2.length, 0, "中央が許可・応答するまでは ensureSilentSSO を呼ばない");
   assert.equal(r2.action, "none");
 
   // signInWithCustomToken が無い呼び出しではブリッジしない
