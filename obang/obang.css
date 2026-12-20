@@ -128,6 +128,9 @@ html body .RedCheckOSS-set__go { color: #051766; box-shadow: inset 0 0 0 1px #05
 html body .RedCheckOSS-set__foot a { color: #1d6fb8; }
 html body .RedCheckOSS-set .RedCheckOSS-set__card { --bg: #fff; --fg: #051766; --sub: #52618f; --line: #d5deee; --soft: #e1eff9; --acc: #051766; background: #fff; color: #051766; }
 
-/* 右下のマークを押すと開くカード（frameworks/check.js）。白い面・細い線・影なし */
-html body .RedCheckOSS-info-widget__links { background: #fff; border: 1px solid #d5deee; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 22px; }
-html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 14px; font-size: 13px; }
+/* 右下のマークを押すと開くカード（frameworks/check.js）。白い面・細い線・影なし・丸いボタン */
+html body .RedCheckOSS-info-widget__links { background: #fff; border: 1px solid #d5deee; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 24px; padding: 8px; }
+html body .RedCheckOSS-info-widget__head { color: #051766; padding: 8px 10px 10px; }
+html body .RedCheckOSS-info-widget__head small { color: #52618f; }
+html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 10px; font-size: 13px; color: #051766; border-top: 1px solid #e7edf8; border-radius: 0; }
+html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #e1eff9; border-radius: 14px; }

@@ -658,7 +658,7 @@
                     display:flex;
                     flex-direction:column;
                     gap:2px;
-                    min-width:196px;
+                    min-width:244px;
                     padding:6px;
                     background:rgba(28,28,30,.94);
                     border-radius:20px;
@@ -684,10 +684,23 @@
                     transform:none;
                     transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s;
                 }
+                .RedCheckOSS-info-widget__head{
+                    display:flex;
+                    align-items:center;
+                    gap:10px;
+                    padding:8px 10px 10px;
+                    color:#fff;
+                }
+                .RedCheckOSS-info-widget__head img{width:28px;height:28px;border-radius:8px;flex:none}
+                .RedCheckOSS-info-widget__head b{display:block;font-size:13px;font-weight:600;line-height:1.3}
+                .RedCheckOSS-info-widget__head small{display:block;font-size:11px;font-weight:400;line-height:1.4;color:#a8a8ae}
                 .RedCheckOSS-info-widget__link{
-                    display:block;
-                    padding:11px 14px;
-                    border-radius:14px;
+                    display:flex;
+                    align-items:center;
+                    gap:10px;
+                    width:100%;
+                    padding:11px 10px;
+                    border-radius:12px;
                     corner-shape:superellipse(1.6);
                     background:#0000;
                     color:#e3e3e3;
@@ -699,6 +712,9 @@
                     line-height:1 !important;
                     transition:background-color .15s ease,color .15s ease;
                 }
+                .RedCheckOSS-info-widget__link svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+                .RedCheckOSS-info-widget__link span{flex:1}
+                .RedCheckOSS-info-widget__link .chev{width:14px;height:14px;opacity:.5}
                 button.RedCheckOSS-info-widget__link{border:0;font-family:inherit;cursor:pointer}
                 .RedCheckOSS-info-widget__link:hover,
                 .RedCheckOSS-info-widget__link:focus-visible{
@@ -711,7 +727,6 @@
                         right:10px;
                         bottom:10px;
                     }
-                    .RedCheckOSS-info-widget__link{font-size:13px}
                 }
                 @media(prefers-reduced-motion:reduce){
                     .RedCheckOSS-info-widget,
@@ -761,6 +776,41 @@
             settingsLink.setAttribute("aria-label", tw("設定"));
             settingsLink.addEventListener("click", () => this.openSettings());
 
+            // 各項目に、アイコン・名前・矢印をつける
+            const svg = (d, cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + d + "</svg>";
+            const decorate = (el, d) => {
+                const label = el.textContent;
+                el.textContent = "";
+                el.insertAdjacentHTML("beforeend", svg(d) + "<span></span>" + svg("<path d=\"M9 6l6 6-6 6\"/>", "chev"));
+                el.querySelector("span").textContent = label;
+            };
+            decorate(aboutLink, "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 8h.01M11 12h1v4h1\"/>");
+            decorate(policyLink, "<path d=\"M14 3v4a1 1 0 0 0 1 1h4\"/><path d=\"M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z\"/><path d=\"M9 13h6M9 17h6\"/>");
+            decorate(settingsLink, "<path d=\"M4 6h8m4 0h4M4 12h2m4 0h10M4 18h10m4 0h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>");
+
+            // 見出し: ブランドのアイコンと、同意・アクセス解析の今の状態
+            const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+            const head = document.createElement("div");
+            head.className = "RedCheckOSS-info-widget__head";
+            const headIcon = document.createElement("img");
+            headIcon.src = this.CONFIG.ICON_URL;
+            headIcon.alt = "";
+            headIcon.width = 28;
+            headIcon.height = 28;
+            const headText = document.createElement("div");
+            const headTitle = document.createElement("b");
+            headTitle.textContent = tw("サイト情報");
+            const headState = document.createElement("small");
+            const refreshState = () => {
+                headState.textContent = (readKey(this.CONFIG.TERMS_ACCEPTED_KEY) ? tw("同意済み") : tw("未同意")) + " ・ " + (readKey("sk_analytics") === "granted" ? tw("アクセス解析 オン") : tw("アクセス解析 オフ"));
+            };
+            refreshState();
+            headText.appendChild(headTitle);
+            headText.appendChild(headState);
+            head.appendChild(headIcon);
+            head.appendChild(headText);
+
+            links.appendChild(head);
             links.appendChild(aboutLink);
             links.appendChild(policyLink);
             links.appendChild(settingsLink);
@@ -776,9 +826,11 @@
             widget.appendChild(links);
 
             // スマホなど、カーソルを乗せられない端末では、アイコンを押して開く・閉じる
+            widget.addEventListener("mouseenter", () => refreshState());
             widget.addEventListener("click", (event) => {
                 if (links.contains(event.target)) return;
                 event.stopPropagation();
+                refreshState();
                 widget.classList.toggle("is-open");
             });
             document.addEventListener("click", (event) => {
