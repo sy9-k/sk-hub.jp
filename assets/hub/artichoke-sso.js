@@ -39,20 +39,26 @@ export function createArtichokeSsoClient(options = {}) {
   return new ArtichokeClient({ baseUrl: ARTICHOKE_CENTRAL, seriesId: ARTICHOKE_SERIES_ID, ...options });
 }
 
-// 中央 Worker がこのページのオリジンを許可しているか（credentials 付き fetch が CORS を通るか）を確かめる。
-// 許可前（403 origin_not_allowed は CORS ヘッダーが無く fetch が拒否される）や不達なら false。
-// false のときは SSO の fetch・トップレベル往復をしない——許可前にページごとエラー画面へ飛ばさないため。
-export async function centralAcceptsOrigin(fetchImpl = (...args) => fetch(...args)) {
+// 中央 Worker がこのページのオリジンを許可しているか・背景 fetch で Cookie が使えるかを確かめる。
+// GET /v1/sso/session（200 `{ ok:true, authenticated }`）が CORS を通れば reachable:true。
+// 許可前（403 origin_not_allowed は CORS ヘッダーが無く fetch が拒否される）や不達なら reachable:false。
+// reachable:false のときは SSO の fetch・トップレベル往復をしない——許可前にページごとエラー画面へ飛ばさないため。
+export async function centralSsoSession(fetchImpl = (...args) => fetch(...args)) {
   try {
     const res = await fetchImpl(ARTICHOKE_CENTRAL + "/v1/sso/session", {
       method: "GET", credentials: "include", cache: "no-store"
     });
-    if (!res || !res.ok) return false;
+    if (!res || !res.ok) return { reachable: false, authenticated: false };
     const body = await res.json().catch(() => null);
-    return !!(body && body.ok === true);
+    if (!body || body.ok !== true) return { reachable: false, authenticated: false };
+    return { reachable: true, authenticated: body.authenticated === true };
   } catch (e) {
-    return false;
+    return { reachable: false, authenticated: false };
   }
+}
+
+export async function centralAcceptsOrigin(fetchImpl = (...args) => fetch(...args)) {
+  return (await centralSsoSession(fetchImpl)).reachable;
 }
 
 // カスタムトークンの payload を読む（署名検証は Firebase が行う。ここでは uid の確認だけ）
@@ -136,14 +142,28 @@ export async function bootArtichokeSso({
 } = {}) {
   // 1. /v1/sso/check から戻ってきたときの #artichoke_sso_code=… を交換する（URL のフラグメントは SDK が消す）
   try { await client.completeSSORedirect(); } catch (e) { /* 続行 */ }
-  // 2. サイレント SSO（ensureSilentSSO）。cookie が背景 fetch で使えれば trySilentSSO が通り、
-  //    背景 fetch に Cookie が載らない環境（未ログイン or Safari/ITP）ではトップレベル往復（/v1/sso/check）へ。
-  //    中央がこのオリジンをまだ許可していない・届かないときは、CORS で拒否されるだけなので何も呼ばない
-  let centralReady = false;
-  try { centralReady = await centralAcceptsOrigin(fetchImpl); } catch (e) { centralReady = false; }
-  if (centralReady) {
-    try { await client.ensureSilentSSO({ returnTo: locationHref, redirect: true }); } catch (e) { /* 未ログイン等 */ }
-  }
+  // 2. サイレント SSO（ensureSilentSSO → 必要ならトップレベル往復 /v1/sso/check）。
+  //    背景 fetch で Cookie が使えれば trySilentSSO がそのまま通る。
+  //    背景 fetch に Cookie が載らない環境（未ログイン or Safari/ITP）では、
+  //    ensureSilentSSO のフォールバックと同じく /v1/sso/check へのトップレベル往復で確かめる
+  //    （SDK 側で 60 秒のクールダウン・ログアウト直後の抑止がある）。
+  //    中央がこのオリジンをまだ許可していない・届かないときは、CORS で拒否されるだけなので何も呼ばない。
+  let session = { reachable: false, authenticated: false };
+  try { session = await centralSsoSession(fetchImpl); } catch (e) { /* 不達 */ }
+  try {
+    if (client.isLoggedIn()) {
+      // この端末に有効な Artichoke 認証情報がある → そのまま（ensureSilentSSO はキャッシュを返すだけ）
+      await client.ensureSilentSSO({ returnTo: locationHref, redirect: false });
+    } else if (session.reachable) {
+      if (session.authenticated) {
+        // 背景 fetch でも中央 Cookie が届いている → trySilentSSO でログイン情報を得る（リダイレクト不要）
+        await client.ensureSilentSSO({ returnTo: locationHref, redirect: false });
+      } else if (!(typeof client.isLoggedOutSuppressed === "function" && client.isLoggedOutSuppressed())) {
+        // Cookie が背景 fetch に載らない → トップレベル往復で確かめる
+        await client.checkSSOViaRedirect({ returnTo: locationHref });
+      }
+    }
+  } catch (e) { /* 未ログイン等 */ }
   if (typeof signInWithCustomToken !== "function") return { action: "none" };
   // 3. SK セッションへのブリッジ
   try { return await applyArtichokeCredentials({ client, getSkUser, signInWithCustomToken }); }

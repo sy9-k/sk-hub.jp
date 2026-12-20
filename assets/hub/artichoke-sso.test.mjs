@@ -151,7 +151,7 @@ function fakeClient(creds) {
   });
   assert.equal(r.action, "signed_in");
   assert.deepEqual(order.slice(0, 2), ["complete", "ensure"]);
-  assert.equal(order[2].redirect, true, "中央が許可しているときはリダイレクトのフォールバックを許す");
+  assert.equal(order[2].redirect, false, "端末に有効な認証情報があるので往復しない");
   assert.equal(order[2].returnTo, "https://account.sk-hub.jp/");
   assert.deepEqual(order.slice(3), ["load", "request"]);
   assert.equal(signed, 1);
@@ -160,7 +160,9 @@ function fakeClient(creds) {
   const order2 = [];
   const client2 = {
     completeSSORedirect: async () => ({ ok: false, handled: false, reason: "no_redirect" }),
-    ensureSilentSSO: async (opts) => { order2.push(opts); return { ok: false, reason: "unavailable" }; },
+    ensureSilentSSO: async (opts) => { order2.push(["ensure", opts]); return { ok: false, reason: "unavailable" }; },
+    checkSSOViaRedirect: async () => { order2.push(["redirect"]); },
+    isLoggedOutSuppressed: () => false,
     loadCredentials: () => null,
     isLoggedIn: () => false,
     clearCredentials: () => {},
@@ -173,12 +175,57 @@ function fakeClient(creds) {
     signInWithCustomToken: async () => { throw new Error("should not sign in"); },
     locationHref: "https://sk-hub.jp/account/",
   });
-  assert.equal(order2.length, 0, "中央が許可・応答するまでは ensureSilentSSO を呼ばない");
+  assert.equal(order2.length, 0, "中央が許可・応答するまでは SSO の fetch・往復を呼ばない");
   assert.equal(r2.action, "none");
+
+  // 中央は許可・背景 fetch で Cookie が使える → ensureSilentSSO(redirect:false) で trySilentSSO が通る
+  const order3 = [];
+  const client3 = { ...client2, ensureSilentSSO: async (opts) => { order3.push(["ensure", opts]); return { ok: false, reason: "sso_session_invalid" }; } };
+  await bootArtichokeSso({
+    client: client3,
+    fetchImpl: async () => jsonRes(200, { ok: true, authenticated: true }),
+    getSkUser: async () => null,
+    signInWithCustomToken: async () => {},
+    locationHref: "https://account.sk-hub.jp/",
+  });
+  assert.equal(order3.length, 1);
+  assert.equal(order3[0][0], "ensure");
+  assert.equal(order3[0][1].redirect, false);
+
+  // 中央は許可だが背景 fetch に Cookie が載らない（未ログイン or Safari/ITP）→ トップレベル往復へ
+  const order4 = [];
+  const client4 = {
+    ...client2,
+    checkSSOViaRedirect: async ({ returnTo }) => { order4.push(returnTo); return { ok: true, redirecting: true }; },
+  };
+  await bootArtichokeSso({
+    client: client4,
+    fetchImpl: async () => jsonRes(200, { ok: true, authenticated: false }),
+    getSkUser: async () => null,
+    signInWithCustomToken: async () => {},
+    locationHref: "https://account.sk-hub.jp/",
+  });
+  assert.deepEqual(order4, ["https://account.sk-hub.jp/"]);
+
+  // ログアウト直後の同じタブ（suppressed）では往復しない
+  const order5 = [];
+  const client5 = {
+    ...client2,
+    checkSSOViaRedirect: async () => { order5.push("redirect"); },
+    isLoggedOutSuppressed: () => true,
+  };
+  await bootArtichokeSso({
+    client: client5,
+    fetchImpl: async () => jsonRes(200, { ok: true, authenticated: false }),
+    getSkUser: async () => null,
+    signInWithCustomToken: async () => {},
+    locationHref: "https://account.sk-hub.jp/",
+  });
+  assert.equal(order5.length, 0);
 
   // signInWithCustomToken が無い呼び出しではブリッジしない
   const r3 = await bootArtichokeSso({
-    client: { completeSSORedirect: async () => {}, ensureSilentSSO: async () => {}, loadCredentials: () => creds, isLoggedIn: () => true, clearCredentials: () => {}, request: async () => { throw new Error("no"); } },
+    client: { completeSSORedirect: async () => {}, ensureSilentSSO: async () => {}, checkSSOViaRedirect: async () => {}, isLoggedOutSuppressed: () => false, loadCredentials: () => creds, isLoggedIn: () => true, clearCredentials: () => {}, request: async () => { throw new Error("no"); } },
     fetchImpl: async () => jsonRes(200, { ok: true }),
     getSkUser: async () => null,
   });
