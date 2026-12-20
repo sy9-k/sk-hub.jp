@@ -40,22 +40,24 @@
   }
   // Artichoke Account は、ログイン中のメニューにだけ出す（ログインしていないときは出さない）
   var artichoke = '<div class="am-box am-art"><img src="/assets/artichoke/artichoke-logo.svg" alt=""><div><b>Artichoke Account</b><small>' + esc(t("共通のアカウント")) + "</small></div><em>Coming Soon</em></div>";
+  // SK Hub ID は Artichoke Account と同じ形のカードで、そのとなりに並べる（PC は左の列、スマホは上の段）。押すと SK Hub ID の設定へ
+  var hubid = '<a class="am-box am-art am-id" href="' + esc(lp("/account/id/settings/")) + '"><img src="/assets/logo.svg" alt=""><div><b>SK Hub ID</b><small>' + esc(t("メールとパスワード")) + '</small></div><span class="am-id-go" aria-hidden="true"><span class="msr">chevron_right</span></span></a>';
 
   function html() {
     var h = hint();
     if (!h) {
       return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<span class="msr msr--fill" aria-hidden="true">person</span></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub Account")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
-        '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div></div>" +
-        '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + line + row("id", t("SK Hub ID"), "/account/id/settings/") + "</div></div>" +
+        '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div>" + hubid + "</div>" +
+        '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + "</div></div>" +
         '<div class="am-col"><div class="am-box">' + row("help", t("SK Hub Account とは"), "https://support.sk-hub.jp/?a=account-about") + line + row("apps", "Y-FILTER. 管理コンソール", "/y-filter/") + "</div></div></div></div>";
     }
     var unread = Math.max(0, Number(h.unread) || 0), n = (h.services || []).length;
     var name = h.name || h.email || t("SK Hub Account");
     return '<div class="am-inner">' + mbar + '<div class="am-head">' + avatar(h) + '<div class="am-who"><a class="am-name" href="' + esc(lp("/account/")) + '">' + esc(name) + ch + '</a><span class="am-sub">' + esc(h.email || t("SK Hub Account")) + '</span></div><span class="am-on"><i></i>' + esc(t("ログイン中")) + "</span>" + card(h, name) + "</div>" +
       '<div class="am-body"><div class="am-col">' +
-      '<div class="am-box grey">' + row("star", t("プラン"), "/account/#plan") + "</div>" + artichoke +
+      '<div class="am-box grey">' + row("star", t("プラン"), "/account/#plan") + "</div>" + artichoke + hubid +
       '<div class="am-box">' + row("apps", t("サービス"), "/account/#services", n) + "</div></div>" +
-      '<div class="am-col"><div class="am-box"><div class="am-cap">' + esc(t("アカウント")) + "</div>" + row("person", t("個人情報"), "/account/#profile") + line + row("shield", t("サインインとセキュリティ"), "/account/#security") + line + row("id", t("SK Hub ID"), "/account/id/settings/") + "</div>" +
+      '<div class="am-col"><div class="am-box"><div class="am-cap">' + esc(t("アカウント")) + "</div>" + row("person", t("個人情報"), "/account/#profile") + line + row("shield", t("サインインとセキュリティ"), "/account/#security") + "</div>" +
       '<div class="am-box"><div class="am-cap">' + esc(t("そのほか")) + "</div>" + row("bell", t("お知らせ"), "/account/#notices", unread ? '<span class="am-cnt">' + unread + "</span>" : null) + line + row("tune", t("設定"), "/account/#settings") + "</div></div>" +
       '<div class="am-col"><div class="am-box"><div class="am-cap">' + esc(t("プライバシーとサポート")) + "</div>" + row("lock", t("プライバシー"), "/account/#privacy") + line + row("help", t("サポート記事"), "https://support.sk-hub.jp/") + "</div></div></div>" +
       '<div class="am-foot"><a href="' + esc(lp("/account/")) + '">' + esc(t("アカウントの管理")) + '</a><a class="am-out" data-am-out href="' + esc(lp("/account/?signout=1")) + '">' + ic("out") + esc(t("ログアウト")) + "</a></div></div>";
