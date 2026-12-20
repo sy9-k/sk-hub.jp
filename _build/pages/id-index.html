@@ -7,8 +7,8 @@
     <span class="badge">SK Hub ID</span>
     <h1 data-id-show="signed-out">SK Hub ID で<br>ログインしてください。</h1>
     <h1 data-id-show="unlinked">SK Hub ID で<br>ログインしました。</h1>
-    <p class="lead" data-id-show="signed-out">SK Hub ID は、メールアドレスとパスワードでログインする認証レイヤーです。統合ログイン画面の「SK Hub ID」タブからログインできます。</p>
-    <p class="lead" data-id-show="unlinked">まだ SK Hub Account と連携していません。連携すると、これからは統合ログイン画面から SK Hub ID で SK Hub Account にログインできるようになります。</p>
+    <p class="lead" data-id-show="signed-out">SK Hub ID は、メールアドレスとパスワードでログインするための仕組みです。統合ログイン画面の「SK Hub ID」タブからログインできます。</p>
+    <p class="lead" data-id-show="unlinked">SK Hub ID のメールアドレス・パスワード・パスキーは、ここで管理できます。SK Hub Account とつなぐのは任意です。つなぐと、同じログインで SK Hub Account にも入れます。</p>
   </div>
 </section>
 
@@ -29,7 +29,7 @@
     <!-- SK Hub Account にログインしているときの案内（Google などで作ったアカウントに SK Hub ID のパスワードが無いとき） -->
     <div class="account-box id-main-box" data-id-main-box hidden>
       <div class="who">
-        <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:14px;font-size:17px" data-id-main-avatar>S</div>
+        <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:22.4%;font-size:17px" data-id-main-avatar>S</div>
         <div>
           <b data-id-main-title>SK Hub Account にログインしています</b>
           <span data-id-main-desc></span>
@@ -58,37 +58,8 @@
     </div>
 
     <section class="id-sec">
-      <h3>SK Hub Account と連携する</h3>
-      <p class="sec-sub">SK Hub ID は、ログインのための認証レイヤーです。データ・プラン・権限は SK Hub Account にあります。</p>
-
-      <div class="account-box">
-        <div class="who">
-          <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:14px;font-size:17px">S</div>
-          <div>
-            <b>同じメールアドレスの SK Hub Account がある場合</b>
-            <span>前に使った方法（Google など）でログインして、この SK Hub ID と連携します。</span>
-          </div>
-        </div>
-        <a class="link-pill" href="/account/">既存の方法でログインして連携</a>
-      </div>
-
-      <div class="account-box">
-        <div class="who">
-          <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:14px;font-size:17px">+</div>
-          <div>
-            <b>SK Hub Account を新しく作る</b>
-            <span>まだ SK Hub Account がないときは、作成してこの SK Hub ID と連携します。</span>
-          </div>
-        </div>
-        <a class="link-pill" href="/account/?signup=1">SK Hub Account を作成して連携</a>
-      </div>
-
-      <p class="note">連携が済むと、次からは統合ログイン画面の「SK Hub ID」タブから SK Hub ID でログインすると SK Hub Account の画面が表示されます。連携済みのときは、SK Hub Account の「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から <a href="/account/id/settings/">SK Hub ID の設定</a> を開けます。</p>
-    </section>
-
-    <section class="id-sec">
       <h3>SK Hub ID の設定</h3>
-      <p class="sec-sub">メールアドレス・パスワード・パスキー・セッションは、連携の有無にかかわらず SK Hub ID の設定画面で管理します。</p>
+      <p class="sec-sub">メールアドレス・パスワード・パスキー・ログイン状態を管理します。SK Hub ID だけで使えます。</p>
       <div class="row">
         <div class="r-l">
           <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
@@ -106,10 +77,39 @@
       <div class="row">
         <div class="r-l">
           <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
-          <div class="r-t"><b>パスキー</b><span>Phase 2 で対応予定です</span></div>
+          <div class="r-t"><b>パスキー</b><span>まもなく対応します</span></div>
         </div>
         <div class="r-r"><a class="pill-sm" href="/account/id/settings/">管理する</a></div>
       </div>
+    </section>
+
+    <section class="id-sec">
+      <h3>SK Hub Account とつなぐ（任意）</h3>
+      <p class="sec-sub">SK Hub ID だけでも使えます。SK Hub Account のデータ・プラン・権限を使いたいときに、つなぎます。</p>
+
+      <div class="account-box" data-id-card="link">
+        <div class="who">
+          <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:22.4%;font-size:17px">S</div>
+          <div>
+            <b data-id-card-title>同じメールアドレスの SK Hub Account がある場合</b>
+            <span data-id-card-desc>前に使った方法（Google など）でログインして、この SK Hub ID と連携します。</span>
+          </div>
+        </div>
+        <a class="link-pill" href="/account/">既存の方法でログインして連携</a>
+      </div>
+
+      <div class="account-box" data-id-card="create">
+        <div class="who">
+          <div class="id-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:22.4%;font-size:17px">+</div>
+          <div>
+            <b data-id-card-title>SK Hub Account を新しく作る</b>
+            <span data-id-card-desc>まだ SK Hub Account がないときは、作成してこの SK Hub ID と連携します。</span>
+          </div>
+        </div>
+        <a class="link-pill" href="/account/?signup=1">SK Hub Account を作成して連携</a>
+      </div>
+
+      <p class="note">つなぐと、次から統合ログイン画面の「SK Hub ID」タブでログインしたときに、SK Hub Account の画面が開きます。つながなければ、これまでどおり SK Hub ID の画面が開きます。</p>
     </section>
   </div>
 </div>

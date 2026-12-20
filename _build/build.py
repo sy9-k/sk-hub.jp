@@ -63,8 +63,8 @@ pages = [
     #   iPhone の PWA では account.sk-hub.jp に移ると Safari のシートが開き、ログインが PWA に戻らないので、同じ sk-hub.jp の中で完結させる
     #   検索には載せない（indexable=False。account/index.html と中身が同じなので、canonical も付けない）
     ("login.html", "login/index.html", "ログイン | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Account」。ログイン・アカウントの確認・削除。", True, False),
-    # SK Hub ID（認証レイヤー）の 3 画面。SK Hub Account と同じ共通ヘッダー・フッター・雲バナー（BRAND_SHELL）に載せる。本番は account.sk-hub.jp/id/（中身は /account/id/）。検索には載せない
-    ("id-index.html", "account/id/index.html", "SK Hub ID | SK Hub Account | SK", "SK Hub ID（メールアドレスとパスワードでログインする認証レイヤー）の画面。SK Hub Account との連携の案内。", True, False),
+    # SK Hub ID（ログインの仕組み）の 3 画面。SK Hub Account と同じ共通ヘッダー・フッター・雲バナー（BRAND_SHELL）に載せる。本番は account.sk-hub.jp/id/（中身は /account/id/）。検索には載せない
+    ("id-index.html", "account/id/index.html", "SK Hub ID | SK Hub Account | SK", "SK Hub ID（メールアドレスとパスワードでログインするための仕組み）の画面。SK Hub Account との連携の案内。", True, False),
     ("id-settings.html", "account/id/settings/index.html", "SK Hub ID の設定 | SK Hub Account | SK", "SK Hub ID のメールアドレス・パスワード・パスキー・連携している SK Hub Account・セッション・削除の設定。", True, False),
     ("id-signup.html", "account/id/signup/index.html", "SK Hub ID を新規作成 | SK Hub Account | SK", "メールアドレスとパスワードで SK Hub ID を新規作成し、確認メールのあと SK Hub Account と連携します。", True, False),
     ("id-reset.html", "account/id/reset/index.html", "SK Hub ID のパスワードを再設定 | SK Hub Account | SK", "登録したメールアドレスに、SK Hub ID のパスワード再設定メールを送ります。", True, False),

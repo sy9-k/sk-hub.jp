@@ -1534,7 +1534,9 @@ if (hubIdForm) {
     try {
       const res = await signInWithHubId(email, password);
       if (res && res.destination === "hub-id") {
-        // 未連携: SK Hub ID の画面（連携の案内）へ
+        // 未連携: SK Hub ID の画面（連携の案内）へ。理由（同じメールの SK Hub Account がある・新しく作る・連携が外れている）は、
+        //   URL に出さず、この 1 回だけ SK Hub ID の画面に渡す
+        try { sessionStorage.setItem("skHubIdReason", String(res.reason || "")); } catch (_) { /* 保存できない */ }
         location.assign("/account/id/");
         return;
       }
