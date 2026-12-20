@@ -1,27 +1,30 @@
-// SK Hub の地域版（kr / cn / tw / eu / global.sk-hub.jp と、その国から開いた https://sk-hub.jp/）
-// 地域ごとの専用サイト。ページは置かず、sk-hub.jp（GitHub Pages）のページをそのつど取ってきて、
+// SK Hub の地域版（sk-hub.jp/kr/・/cn/・/tw/・/eu/・/global/ と、その国から開いた https://sk-hub.jp/）
+// 地域ごとの専用ページ。ページは置かず、sk-hub.jp（GitHub Pages）のページをそのつど取ってきて、
 // その地域で出さないプロダクトを隠し、地域の言語で出して返す中継役（Samsung などの国別サイトと同じ考え方）。
 // なので、ページを直すときは sk-hub.jp のリポジトリにプッシュするだけでよい（この Worker の deploy は、地域や出すものを変えるときだけ）。
+// 以前の kr / cn / tw / eu / global.sk-hub.jp は、いま使っている人のリンクを切らないよう、新しいパスへ移す（301）。
 //
-//   <地域>.sk-hub.jp/                 → sk-hub.jp/ を、その地域向けに整えて出す（どの国から開いても）
-//   <地域>.sk-hub.jp/products/ など   → sk-hub.jp の同じページを、同じように整えて出す（MIRROR）
-//   <地域>.sk-hub.jp/assets/ など     → sk-hub.jp の同じパス（共通の部品。SHARED）
-//   <地域>.sk-hub.jp/出さないもの      → <地域>.sk-hub.jp のトップへ移す
-//   <地域>.sk-hub.jp/それ以外          → sk-hub.jp の同じページへ移す（アプリ・ログインが要るもの。?hl=言語 を付ける）
-//   sk-hub.jp/（その国から）           → その地域のサイトへ移す（トップ・読むページは同じページへ、出さないプロダクトはトップへ）
+//   sk-hub.jp/<地域>/                 → sk-hub.jp/ を、その地域向けに整えて出す（どの国から開いても）
+//   sk-hub.jp/<地域>/products/ など   → sk-hub.jp の同じページを、同じように整えて出す（MIRROR）
+//   sk-hub.jp/<地域>/出さないもの      → sk-hub.jp/<地域>/ （トップ）へ移す
+//   sk-hub.jp/<地域>/それ以外          → sk-hub.jp の同じページへ移す（アプリ・ログインが要るもの。?hl=言語 を付ける）
+//   sk-hub.jp/（その国から）           → その地域のページへ移す（トップ・読むページは同じページへ、出さないプロダクトはトップへ）
 //   sk-hub.jp/（ほかの国から）          → いつもの日本語のトップ（Worker は何もしない）。日本を選んだ人（?site=jp）にも何もしない
+//   <地域>.sk-hub.jp/…                → sk-hub.jp/<地域>/… へ移す（301。以前のアドレス）
 //
+// 同じアドレス（sk-hub.jp）の中なので、共通の部品（/assets/ など）は、そのまま sk-hub.jp から読まれる。
 // 地域ごとに出すプロダクトは、下の REGIONS の products で決める（ここだけ直せばよい）。
 // 「地域向けに整える」の中身（HTMLRewriter）
 //   ・data-region="jp" の付いた要素を消す（日本だけで出すもの。例: Sentaro さんとの提携、SaeTab、お知らせ）
 //   ・data-region="kr" の付いた hidden の要素を出す（地域版だけで出す、言い換えの文）
 //   ・data-product="<プロダクト>" の付いた要素のうち、その地域で出さないプロダクトのものを消す
+//   ・ページの中のリンク（/products/ など、読むページ）に、地域のパス（/kr）を付ける。あとから作られるリンク（メニューなど）は、ページの中の小さなスクリプトが付ける
 //   ・言語を選んでいなければ、その地域の言語で出す
 //   ・タイトル・説明文をその地域の言語にし、canonical・og:url を地域のアドレスにそろえ、hreflang を付ける
 //   ・中国（cn）は、Google Fonts と Google アナリティクスを読み込む部品を外す（中国から届かないため）
 // 隠したいものがあるときは、sk-hub.jp の HTML にその要素へ data-region / data-product を付けるだけでよい（Worker は直さない）。
 //
-// その国から開いても日本のサイトを見たいとき: sk-hub.jp/?site=jp を開く（30 日のあいだ、地域サイトへ移すのをやめる）。
+// その国から開いても日本のサイトを見たいとき: sk-hub.jp/?site=jp を開く（30 日のあいだ、地域のページへ移すのをやめる）。
 // 検索エンジンのクローラー（UA に bot・crawler・spider を含むもの）には、sk-hub.jp では出し分けをしない。
 const ORIGIN = "https://sk-hub.jp";
 const MAIN = ["nagi", "toolbox", "study", "office", "systems"];
@@ -32,14 +35,15 @@ const MAIN = ["nagi", "toolbox", "study", "office", "systems"];
 // countries: その国から sk-hub.jp/ を開いたとき、この地域のトップを出す（ISO の国コード）
 const EEA = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IS", "IE", "IT", "LV", "LI", "LT", "LU", "MT", "NL", "NO", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "GB", "CH"];
 const REGIONS = {
-  kr: { host: "kr.sk-hub.jp", lang: "ko", locale: "ko_KR", hreflang: "ko", countries: ["KR"], products: [...MAIN, "invites"] },
+  kr: { host: "kr.sk-hub.jp", path: "/kr", lang: "ko", locale: "ko_KR", hreflang: "ko", countries: ["KR"], products: [...MAIN, "invites"] },
   // 中国: Google・Firebase に届かないので、アカウントのいらない Nagi と SK's Toolbox だけ
-  cn: { host: "cn.sk-hub.jp", lang: "zh-CN", locale: "zh_CN", hreflang: "zh-CN", countries: ["CN"], products: ["nagi", "toolbox"], dropGoogle: true },
-  tw: { host: "tw.sk-hub.jp", lang: "zh-TW", locale: "zh_TW", hreflang: "zh-TW", countries: ["TW", "HK", "MO"], products: ["nagi", "toolbox", "systems"] },
-  eu: { host: "eu.sk-hub.jp", lang: "en", locale: "en_GB", hreflang: "", countries: EEA, products: ["nagi", "toolbox", "systems"] },
-  global: { host: "global.sk-hub.jp", lang: "en", locale: "en_US", hreflang: "", countries: [], products: ["nagi", "toolbox", "systems"] }
+  cn: { host: "cn.sk-hub.jp", path: "/cn", lang: "zh-CN", locale: "zh_CN", hreflang: "zh-CN", countries: ["CN"], products: ["nagi", "toolbox"], dropGoogle: true },
+  tw: { host: "tw.sk-hub.jp", path: "/tw", lang: "zh-TW", locale: "zh_TW", hreflang: "zh-TW", countries: ["TW", "HK", "MO"], products: ["nagi", "toolbox", "systems"] },
+  eu: { host: "eu.sk-hub.jp", path: "/eu", lang: "en", locale: "en_GB", hreflang: "", countries: EEA, products: ["nagi", "toolbox", "systems"] },
+  global: { host: "global.sk-hub.jp", path: "/global", lang: "en", locale: "en_US", hreflang: "", countries: [], products: ["nagi", "toolbox", "systems"] }
 };
-const HOSTS = Object.fromEntries(Object.entries(REGIONS).map(([code, r]) => [r.host, code]));
+const HOSTS = Object.fromEntries(Object.entries(REGIONS).map(([code, r]) => [r.host, code])); // 以前のサブドメイン（新しいパスへ移す）
+const PATH_RE = /^\/(kr|cn|tw|eu|global)(\/.*)?$/;
 
 // プロダクトごとの、ページ・アプリのパス
 const PRODUCT_PATHS = {
@@ -123,8 +127,17 @@ function bootScript(code, r) {
   const hidden = hiddenProducts(r);
   const blocked = hidden.map((p) => PRODUCT_PATHS[p].source);
   const cats = hidden.map((p) => PRODUCT_CATEGORY[p]).filter(Boolean);
+  const mirror = MIRROR.map((re) => re.source);
+  // あとから作られるリンク（メニューなど）にも、地域のパスを付ける（読むページだけ。アプリや日本のページは付けない）
+  const fixer = `(function(){var P=${JSON.stringify(r.path)},M=${JSON.stringify(mirror)}.map(function(x){return new RegExp(x)}),B=new RegExp(${JSON.stringify(blocked.join("|") || "(?!)")});` +
+    `function f(a){var h=a.getAttribute&&a.getAttribute("href");if(!h||h.charAt(0)!=="/"||h.charAt(1)==="/")return;var p=h.split(/[?#]/)[0];if(p===P||p.indexOf(P+"/")===0)return;` +
+    `if(p==="/"||(M.some(function(re){return re.test(p)})&&!B.test(p)))a.setAttribute("href",P+h);}` +
+    `function all(n){if(n.nodeType!==1)return;if(n.tagName==="A")f(n);var l=n.querySelectorAll?n.querySelectorAll('a[href^="/"]'):[];for(var i=0;i<l.length;i++)f(l[i]);}` +
+    `new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(all)})}).observe(document.documentElement,{childList:true,subtree:true});` +
+    `document.addEventListener("DOMContentLoaded",function(){all(document.documentElement)});})();`;
   return "<script>" +
-    `window.SK_REGION=${JSON.stringify(code)};window.SK_BLOCKED=${JSON.stringify(blocked)};window.SK_HIDDEN_CATEGORIES=${JSON.stringify(cats)};` +
+    `window.SK_REGION=${JSON.stringify(code)};window.SK_REGION_PREFIX=${JSON.stringify(r.path)};window.SK_BLOCKED=${JSON.stringify(blocked)};window.SK_HIDDEN_CATEGORIES=${JSON.stringify(cats)};` +
+    fixer +
     `(function(){try{if(!localStorage.getItem("sk_lang"))localStorage.setItem("sk_lang",${JSON.stringify(r.lang)});}catch(e){}})();` +
     "</script>";
 }
@@ -167,8 +180,17 @@ async function localize(res, code, regionUrl) {
     rw.on('script[src$="/fonts.js"]', { element(el) { el.remove(); } })
       .on('script[src$="/analytics.js"]', { element(el) { el.remove(); } });
   }
+  // ページの中の、読むページへのリンクに、地域のパスを付ける（あとから作られるものは、bootScript のスクリプトが付ける）
+  const blocked = blockedRegex(r);
+  rw.on('a[href^="/"]', { element(el) {
+    const h = el.getAttribute("href") || "";
+    if (h.startsWith("//")) return;
+    const p = h.split(/[?#]/)[0];
+    if (p === r.path || p.startsWith(r.path + "/")) return;
+    if (p === "/" || (MIRROR.some((re) => re.test(p)) && !blocked.test(p))) el.setAttribute("href", r.path + h);
+  } });
   if (regionUrl) {
-    const path = new URL(regionUrl).pathname;
+    const path = new URL(regionUrl).pathname.slice(r.path.length) || "/";
     const dict = await dictFor(r.lang);
     const tr = (text) => dict[text] || text;
     const desc = (text) => (DESC[code] && DESC[code][path]) || tr(text);
@@ -204,13 +226,11 @@ async function upstream(path, search, request) {
   });
 }
 
-async function regionHost(request, url, code) {
+// sk-hub.jp/<地域>/… を出す（path は、地域のパスを除いた、sk-hub.jp 上のパス）
+async function regionPath(request, url, code, path) {
   const r = REGIONS[code];
-  const path = url.pathname;
   const blocked = blockedRegex(r);
-  if (path === "/robots.txt") {
-    return new Response(`User-agent: *\nAllow: /\nSitemap: https://${r.host}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  }
+  const base = ORIGIN + r.path;
   if (path === "/sitemap.xml") {
     // sk-hub.jp の sitemap から、この地域で出すページだけを選んで、日本版を alternate に付ける
     let paths = ["/"];
@@ -221,16 +241,17 @@ async function regionHost(request, url, code) {
         if (p !== "/" && !blocked.test(p) && MIRROR.some((re) => re.test(p))) paths.push(p);
       }
     } catch (e) { /* 取れなければトップだけ */ }
-    const self = r.hreflang ? (p) => `<xhtml:link rel="alternate" hreflang="${r.hreflang}" href="https://${r.host}${p}"/>` : () => "";
-    const items = paths.map((p) => `  <url><loc>https://${r.host}${p}</loc>` + self(p) +
+    const self = r.hreflang ? (p) => `<xhtml:link rel="alternate" hreflang="${r.hreflang}" href="${base}${p}"/>` : () => "";
+    const items = paths.map((p) => `  <url><loc>${base}${p}</loc>` + self(p) +
       `<xhtml:link rel="alternate" hreflang="ja" href="${ORIGIN}${p}"/></url>`).join("\n");
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${items}\n</urlset>\n`;
     return new Response(body, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
   }
 
   const shared = SHARED.some((re) => re.test(path));
-  if (!shared && blocked.test(path)) return Response.redirect(url.origin + "/", 302);
-  if (!shared && !MIRROR.some((re) => re.test(path)) && path !== "/") {
+  if (shared) return Response.redirect(ORIGIN + path + url.search, 302); // 共通の部品は、地域のパスの外にある
+  if (blocked.test(path)) return Response.redirect(base + "/", 302);
+  if (!MIRROR.some((re) => re.test(path)) && path !== "/") {
     // 読むだけのページでないもの（アプリ・ログイン・日本向けのページなど）は、sk-hub.jp の同じページへ。
     // 言語は別の場所に保存されるので、まだ選んでいない人がその地域の言語のまま開けるよう ?hl= を付ける（assets/i18n.js）
     const to = new URL(path + url.search, ORIGIN);
@@ -240,18 +261,18 @@ async function regionHost(request, url, code) {
 
   const res = await upstream(path, url.search, request);
 
-  // GitHub Pages の移動（/products → /products/ など）を、このアドレスに合わせる
+  // GitHub Pages の移動（/products → /products/ など）を、地域のパスに合わせる
   if (res.status >= 300 && res.status < 400) {
     let target = res.headers.get("Location") || "";
     try {
       const u = new URL(target, ORIGIN);
-      target = u.origin === ORIGIN ? url.origin + u.pathname + u.search + u.hash : u.toString();
+      target = u.origin === ORIGIN ? base + u.pathname + u.search + u.hash : u.toString();
     } catch (e) { /* そのまま返す */ }
     return new Response(null, { status: res.status, headers: { Location: target } });
   }
-  if (res.status === 404 && !shared) return Response.redirect(ORIGIN + path + url.search, 302);
+  if (res.status === 404) return Response.redirect(ORIGIN + path + url.search, 302);
 
-  const out = clean(await localize(res, code, `https://${r.host}${path}`));
+  const out = clean(await localize(res, code, base + path));
   // 中身が整えてある HTML は、ブラウザに長く置かせない（隠すものを直したらすぐ出るように）。ほかはそのまま置く
   out.headers.set("Cache-Control", isHtml(res) ? "private, no-cache" : `public, max-age=${CACHE_SECONDS}`);
   return out;
@@ -297,7 +318,7 @@ async function apexHost(request, url, country, env) {
   if (!to) return fetch(request);
   return new Response(null, {
     status: 302,
-    headers: { Location: `https://${r.host}${to}`, "Cache-Control": "private, no-cache", "Vary": "Cookie" }
+    headers: { Location: `${ORIGIN}${r.path}${to}`, "Cache-Control": "private, no-cache", "Vary": "Cookie" }
   });
 }
 
@@ -305,10 +326,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const country = (request.cf && request.cf.country) || "";
-    const code = HOSTS[url.hostname];
-    if (code) {
+    // 以前のサブドメイン（kr.sk-hub.jp など）は、新しいパスへ移す
+    const oldCode = HOSTS[url.hostname];
+    if (oldCode) return Response.redirect(ORIGIN + REGIONS[oldCode].path + url.pathname + url.search, 301);
+    const m = PATH_RE.exec(url.pathname);
+    if (m) {
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
-      return regionHost(request, url, code);
+      if (!m[2]) return Response.redirect(`${ORIGIN}/${m[1]}/${url.search}`, 301); // /kr → /kr/
+      return regionPath(request, url, m[1], m[2]);
     }
     return apexHost(request, url, country, env);
   }

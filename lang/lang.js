@@ -61,19 +61,22 @@
 
   // 地域ごとの専用サイト。日本は sk-hub.jp。本番のアドレスで開いているときだけ地域を切りかえる（手元の確認などでは、言語だけ）
   const SITES = {
-    jp: "https://sk-hub.jp", kr: "https://kr.sk-hub.jp", cn: "https://cn.sk-hub.jp",
-    tw: "https://tw.sk-hub.jp", eu: "https://eu.sk-hub.jp", global: "https://global.sk-hub.jp"
+    jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn",
+    tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global"
   };
   const onProd = /(^|\.)sk-hub\.jp$/.test(location.hostname);
-  const hereRegion = Object.keys(SITES).find((k) => k !== "jp" && SITES[k].endsWith("//" + location.hostname)) || "jp";
+  // いまの地域は、戻り先のアドレスの頭（/kr/ など）で分かる
+  const REGION_PREFIX = /^\/(kr|cn|tw|eu|global)(?=\/|$)/;
+  const hereRegion = (back.match(REGION_PREFIX) || [])[1] || "jp";
   // どの地域のサイトでも、そのまま開けるページ。それ以外（プロダクトのページなど）は、地域のトップへ
   const GENERIC = /^\/(policies|updates|brand|credits)(\/|$)/;
 
   // 別の地域のサイトへ移る（選んだ言語は ?setlang= で引き継ぐ）
   function switchRegion(region, lang) {
-    const pathname = new URL(back, location.origin).pathname;
-    const path = pathname === "/" || GENERIC.test(pathname) ? back : "/";
-    const u = new URL(path, SITES[region]);
+    const rel = back.replace(REGION_PREFIX, "") || "/";
+    const pathname = new URL(rel, location.origin).pathname;
+    const path = pathname === "/" || GENERIC.test(pathname) ? rel : "/";
+    const u = new URL(SITES[region] + path);
     u.searchParams.set("setlang", lang);
     u.searchParams.set("nohint", "1");
     // 日本のサイトは、その国から開くと地域サイトへ移される。日本を選んだことを覚えさせる（30 日）
