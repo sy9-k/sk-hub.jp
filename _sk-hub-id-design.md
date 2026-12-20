@@ -9,9 +9,11 @@
 2. **SK Hub Account（`accounts/{sk_uid}`）はデータ・プラン・権限の本体のまま**。最初は「SK Hub ID（認証）→ SK Hub Account（本体）」の2層に分けて運用し、**いずれ完全統合**する（完全統合時にデータ移行がほぼゼロで済む形にしておく）。
 3. **0F8 アカウントとの連携は切る**（2026-12-20 15:19 の追加）。いま本番の「SK Hub ID」として出ているのは Search3958 の 0F8 アカウントのこと。これは切り離し、名前「SK Hub ID」を今回の独自レイヤーに使う。
    - **Sentaro 系の連携・アプリ（記録メモ・SaeTab 7・ZhiSight 統計・Zhibox 要約、Toolbox 経由の記録メモ同期など、SK Hub 経由で動いているもの）は切らない**。2 章で「切るもの／残すもの」を分ける。
-4. **SK Hub Account と SK Hub ID の画面・ログイン画面は完全に分ける**（同日追加）。SK Hub ID のログイン画面・管理画面は**別 URL・別 UI** で新しく作る。SK's Brand（`https://sk-hub.jp/brand/`）の色・文字・形を踏まえつつ、SK Hub Account の画面とは別の構成にする。
-   - **既存の SK Hub Account のログイン画面は今のまま残す**（勝手に全面改修・上書きしない）。ただし、いまのログイン画面は「SK Hub ID と SK Hub Account が統合されている前提」の箇所（「SK Hub ID」タブ＝0F8 のログイン埋め込み、統合前提の文言、0F8 の案内カード）を含む。この箇所は**変更前スクリーンショットと整理メモ**（`work/sk-hub-id-plan/ACCOUNT_LOGIN_MEMO.md`）にまとめ、試験後に SK が「今のまま残す／軽く手直しする」を選べるようにする（今回、既存画面のファイルは変更しない）。
-5. **今回は本番変更ゼロ**（マージ・デプロイ・Firestore ルール公開はしない）。ドラフト PR・設計・土台モジュール・画面モック・スクリーンショットまで。
+4. **ログイン画面は1つに統合する**（2026-12-20 15:31 の SK の指示「ログイン画面は統合したい。」）。既存の SK Hub Account ログイン画面をベースに、0F8 のタブ・iframe は切り離し、**SK Hub ID（メール＋パスワード：Firebase Auth）** と SNS・パスキー（Google・GitHub・LINE・Kakao・パスキー）を **1つの統一ログイン画面** で扱う。別 URL `id.sk-hub.jp` のログイン画面は廃止／統合へ整理する。
+   - **設定（管理）画面は別々のまま維持**する（SK Hub ID の設定画面：メール・パスワード・パスキー・連携 SK Hub Account・セッション／SK Hub Account の設定画面：プロフィール・プラン・サービス接続）。
+   - これは 15:19 の追加「SK Hub Account と SK Hub ID の画面・ログイン画面は完全に分ける」のうち、**ログイン画面の分離だけを上書き**するもの（0F8 切り離し・設定画面の分離はそのまま）。
+5. **統合ログイン後の遷移**（2026-12-20 15:33 の追加指示）: SK Hub ID でログインしたとき、**SK Hub Account に連携済み → SK Hub Account の画面**、**未連携 → SK Hub ID の画面（連携の案内を含む）** を表示する。連携済みの人は、SK Hub Account の「サインインとセキュリティ」内の「**SK Hub ID のセキュリティ**」から SK Hub ID の画面へアクセスできる（3.3）。
+6. **今回は本番変更ゼロ**（マージ・デプロイ・Firestore ルール公開はしない）。ドラフト PR・設計・土台モジュール・画面モック・スクリーンショットまで。
 
 ---
 
@@ -135,7 +137,7 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 ### 2.3 切り離しの手順（Sentaro 系を壊さない順番・ロールバックできる形）
 
 1. **告知・移行の用意**（本番変更の前に）: SK Hub Account のログインに 0F8 を使っている人へ、切る日と移行先（新しい SK Hub ID を作る／既存の Google 等でログインする）を案内する。0F8 だけでログインしている人は、切る前に別のログイン方法を足してもらう（足せないと `accounts/{uid}` に入れなくなる）。
-2. **UI の入口を閉じる**（このリポジトリ）: `OF8_LOGIN = false` で `availableLogins()` から外すだけでは、すでに 0F8 をつないでいる人の「サインインとセキュリティ」に `of8` の行が残る（`keys = availableLogins().concat(linked...)`）。`loginsOf` から `of8` を除く（または行を「終了」表示にする）。あわせて SK Hub Account のログイン画面の 0F8 タブ・ボタン・案内カード・CSP の 0F8  origins を外す（画面の選び方は 3 章・`ACCOUNT_LOGIN_MEMO.md`）。
+2. **UI の入口を閉じる**（このリポジトリ）: `OF8_LOGIN = false` で `availableLogins()` から外すだけでは、すでに 0F8 をつないでいる人の「サインインとセキュリティ」に `of8` の行が残る（`keys = availableLogins().concat(linked...)`）。`loginsOf` から `of8` を除く（または行を「終了」表示にする）。あわせてログイン画面を**統合ログイン画面**に更新する（3.1）: 「SNS・パスキー」「SK Hub ID」の2タブを廃止し、0F8 の iframe・ボタン・注記・案内カード・CSP の 0F8 origins を外し、同じ画面に SK Hub ID（メール＋パスワード）と SNS・パスキーを並べる。
 3. **コードの参照を外す**: `account/account-page.js` の `checkOf8Link` タイマー・`loadOf8` 先読み・`sk/of8-*` 文言・`reauthOf8` 分岐、`account/account-brand.js` の 0F8 埋め込み、`assets/hub/account.js` の OF8 関数群。先に参照を外しておくと、次の sk-api 変更でエラーが出ない。
 4. **sk-api を止める**（SK の操作・Cloudflare）: `/auth/0f8/*` を 410/404 にして新規のログイン・連携・確認を止め、`/logins` から `of8` を返さないようにする。保存していた 0F8 のトークンは削除（Sentaro さんの 0F8 側の失効は、これまでどおり解除時に呼ぶ。止めるだけなら Sentaro 側の変更は要らない）。※ sk-api のソースが手元にないので、まずダッシュボードのコードを取得・保存してから。
 5. **Firestore ルール**（あと・許可が出てから）: 本番ルールとリポジトリを同期したうえで `isOf8()` と `isOwner()` の `isOf8()` を外す。**今回は deploy しない**。
@@ -150,50 +152,74 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 
 ---
 
-## 3. 画面の分離（SK Hub Account と SK Hub ID）
+## 3. 画面の構成（ログインは統合・設定は分離）
 
-### 3.1 既存の SK Hub Account の画面はそのまま
+2026-12-20 15:31 の SK の指示「ログイン画面は統合したい。」で、それまでの「SK Hub Account と SK Hub ID の画面・ログイン画面を完全に分ける」のうち、**ログイン画面だけを「1つに統合」に上書き**する。設定（管理）画面は別々のまま維持する。あわせて 15:33 の指示で、統合ログイン後の遷移と、連携済みの人が SK Hub ID の画面を開く導線を決めた。
 
-- **触らない**: 既存の SK Hub Account のログイン画面（`account/index.html`・`login/index.html`）とアカウントのページ（`account/account-page.js` ほか）は、いまの見た目・レイアウトのまま残す。今回のドラフト PR には既存画面の変更を入れていない。
-- **統合前提の箇所（要整理メモ）**: いまのログイン画面には「SK Hub ID と SK Hub Account が統合されている前提」の箇所がある。変更前のスクリーンショット（`work/sk-hub-id-plan/shots/account-login-before-*.png`・`account-login-old-sk-hub-id-tab-*.png`）と一緒に、`work/sk-hub-id-plan/ACCOUNT_LOGIN_MEMO.md` に整理した。SK が試験後に「今のまま残す（0F8 の入口だけ外す）／軽く手直しする」を選べるよう、参考案 A・B の画面イメージ（`account-login-option-a-minimal-*.png`・`account-login-option-b-light-*.png`）も用意した。**どれも未決・未適用**。
+### 3.1 ログイン画面は1つに統合（既存の SK Hub Account ログイン画面がベース）
 
-### 3.2 新しく作る SK Hub ID の画面（別 URL・別 UI）
+- **唯一のログイン画面**: 既存の SK Hub Account のログイン画面（`account.sk-hub.jp` と `sk-hub.jp/login/`。どちらも `account/index.html`・`login/index.html` の中身は同じ）。ここに次の2つを1画面で並べる。
+  - **SNS・パスキー**: Google・GitHub（Firebase Auth）、LINE・Kakao・パスキー（sk-api）。今のボタンをそのまま使う。
+  - **SK Hub ID（メール＋パスワード: 既存 Firebase Authentication）**: 「または SK Hub ID でログイン」の区画に、メールアドレス・パスワードの入力欄と「SK Hub ID でログイン」ボタン、パスワード再設定（`sendPasswordResetEmail`）を置く。
+- **切り離すもの（0F8）**: 「SNS・パスキー」「SK Hub ID」の2タブ（`acct-ltabs`）、0F8 の iframe（`data-acct-of8-frame`）・「SK Hub ID でログイン」ボタン（`data-acct-signin="of8"`）・「パスワードを忘れると、再設定できません。」の注記・0F8 用の CSP origin（`search3958.github.io`・`sentaro-0f8-accounts.takesen2278.workers.dev`）、トピックカード「0F8 アカウントは SK Hub ID になりました」、地域注記のうち 0F8 を指していた「SK Hub ID」。2章の棚卸しのとおり。
+- **足すもの**:
+  - 説明文（`data-acct-signin-note`）を「Google・GitHub のアカウント、SK Hub ID のメールアドレスとパスワード、LINE・Kakao、登録したパスキーでログインします。はじめての方も、この画面からアカウントを作成できます。」に更新。
+  - SK Hub ID のログインボタン → `assets/hub/account.js` の `LOGIN_PROVIDERS` に新しいキー（例 `hub_id`）を足し、`signIn("hub_id")` でメール＋パスワード → 4.3 B の broker `/exchange` → カスタムトークンで SK Hub Account のセッションに。
+  - 「はじめての方は **SK Hub ID を新規作成**」→ SK Hub ID の新規作成画面（3.2）。
+  - トピックカードは「SK Hub Account とは」「はじめての SK Hub ID」「ログインでお困りですか？」の3つに。
+  - 左カラムの説明文から「パスワードを新しく作る必要はありません」を外し、SK Hub ID のメール＋パスワードでも入れることを書く。
+  - ログイン後の遷移（3.3）を説明する短い注記。
+- **別 URL `id.sk-hub.jp` のログイン画面は廃止**: 前案の `id-login.html`（メール＋パスワード専用の別画面）は作らない／モックからも削除する。SK Hub ID のログイン入力は統合ログイン画面の SK Hub ID 欄だけ。
+- **iOS・PWA**: `/login/` の同一オリジン完結ログインも同じ統合ログイン画面の内容にする（2ファイル同じ内容を保つ）。
 
-- **URL 案**: `https://id.sk-hub.jp/`（独立サブドメイン。推奨）。別オリジンにすることで、ログインのセッション（Firebase の IndexedDB）が SK Hub Account と混ざらず、「SK Hub ID は外部の認証プロバイダのような別道」という立ち位置に合う。対案は `account.sk-hub.jp/id/`（同オリジン）・`sk-hub.jp/id/`（同サイト）。10章の判断点。
-- **SK's Brand の基準**: 背景は白、文字は濃い紺 `#051766`、薄い空色 `#e1eff9`・`#c3e1f5`、リンク `#1d6fb8`、補足 `#52618f`、区切り `#d5deee`、ピル型のボタン、角丸 24〜28px、影・グラデーションなし、Google Sans Flex＋Noto Sans JP（300）、アイコンは Material Symbols Rounded（モックは線画の SVG）。
-- **SK Hub Account との違い**:
-  - ヘッダーは「SK Hub ID」の名前を前に出した独自のもの（SK Hub Account のグローバルヘッダー・フッターは使わない）。
-  - ヒーローは**濃い紺（`#051766`）の帯**。SK Hub Account のログイン（空色の帯＋2カラムの白いカード＋SNS・パスキーのタブ）とは別の構成。
-  - 中央 1 カラム（最大 600px）の白いカード（1px の線・角丸 28px・影なし）。**メールアドレス＋パスワード**が主役。SNS のボタンは並べない。パスキーは Phase 2 として「パスキーでログイン（Phase 2）」。
-  - カードの下に「SK Hub ID は SK Hub Account とは別の画面・別の認証です。プロフィール・設定・プラン・サービスとの接続は SK Hub Account のページで管理します。」と明記し、SK Hub Account へのリンクを置く。
-- **画面のラインナップ**（モックは `_mockups/sk-hub-id/`、`_` で始まるので公開されない。Firebase にはつながっていない）:
-  1. **ログイン** `id-login.html`（`https://id.sk-hub.jp/` 想定）: メールアドレス・パスワード・ログイン、パスワードをお忘れですか？、パスキー（Phase 2）、はじめての方は「SK Hub ID を新規作成」、SK Hub Account へのリンク。
-  2. **新規作成** `id-signup.html`: 3 ステップ（① メールアドレスとパスワード → ② 確認メール → ③ SK Hub Account と連携）。パスワードの条件（8 文字以上・128 文字以下、メールアドレスと同じにしない）。
-  3. **設定（管理画面）** `id-manage.html`（`https://id.sk-hub.jp/settings` 想定）: メールアドレス（変更）・パスワード（変更）・パスキー（追加・Phase 2）・連携している SK Hub Account のカード（「SK Hub Account を開く」）・ログイン中の端末とサインアウト・SK Hub ID の削除。**SK Hub Account のプロフィール・プラン・権限・サービスはこの画面に出さない**。
-  4. **SK Hub Account の「サインインとセキュリティ」参考案** `account-security-after.html`: 0F8 の行をなくし、SK Hub ID を「別画面で管理する行」として並べた場合のイメージ（決定ではない）。
-- **画面の行き来**:
-  - SK Hub Account のログイン画面 →（軽く手直し案 B のときだけ）「SK Hub ID でログイン」→ `https://id.sk-hub.jp/?next=…` → ログイン後、broker の `/exchange` で SK Hub Account のセッションに引き継ぐ。
-  - SK Hub Account の「サインインとセキュリティ」→ SK Hub ID の行「追加」→ `https://id.sk-hub.jp/?mode=link&return=…`（新規作成 or ログイン）→ `POST /link` → SK Hub Account に戻る。
-  - SK Hub ID の設定 →「SK Hub Account を開く」→ `https://account.sk-hub.jp/`。
+### 3.2 設定（管理）画面は別々のまま
+
+| 画面 | 管理するもの | URL |
+|---|---|---|
+| **SK Hub ID の設定**（`id-manage.html` モック） | メールアドレス・パスワード・パスキー（Phase 2）・連携している SK Hub Account・SK Hub ID のセッション・SK Hub ID の削除 | **要判断①**（下記） |
+| **SK Hub Account の設定**（既存の `account.sk-hub.jp`） | プロフィール・地域・プラン・権限・サービス接続・SK Hub Account のログイン方法 | 既存のまま |
+
+- SK Hub ID の設定画面には SK Hub Account のプロフィール・プラン・権限・サービスは出さない（画面は `_mockups/sk-hub-id/id-manage.html` のとおり、SK Hub ID の独自ヘッダー・濃紺のヒーロー・1カラムのカード）。
+- **SK Hub ID の設定画面（＋新規作成画面）の URL 案（要判断①）**:
+  - **案 1（推奨）: `account.sk-hub.jp/id/`**（たとえば `account.sk-hub.jp/id/settings`・`/id/signup`）。統合ログインと同じオリジンなので、ログイン中の SK Hub Account のセッション（ID トークン）でそのまま broker に本人確認でき、追加のオリジン・引き継ぎ・CSP 変更が小さい。画面と URL は SK Hub Account の設定とは別で、UI も `id-manage.html` のまま。
+  - **案 2: `id.sk-hub.jp/settings`・`/signup`**（独立サブドメイン）。ブランド・URL を分けられるが、統合ログインは account.sk-hub.jp 側なので、SK Hub Account のセッションから id.sk-hub.jp へ短命の引き継ぎ（handoff）を1本足す必要がある（Firebase の承認済みドメイン・CSP・Worker も増える）。
+  - **案 3: `sk-hub.jp/id/`**（同一サイト）。
+- **新規作成画面** `id-signup.html`: 別 URL・別 UI のまま。3 ステップ（① メールアドレスとパスワード → ② 確認メール → ③ SK Hub Account と連携）。パスワードの条件（8 文字以上・128 文字以下、メールアドレスと同じにしない）。
+- **SK Hub Account の「サインインとセキュリティ」**（`account-security-after.html` 参考案）: 0F8 の行をなくし、**「SK Hub ID のセキュリティ」セクション**を追加する。連携済みの人はここから SK Hub ID の設定画面を開ける（3.3）。
+- **SK's Brand の基準**: 背景は白、文字は濃い紺 `#051766`、薄い空色 `#e1eff9`・`#c3e1f5`、リンク `#1d6fb8`、補足 `#52618f`、区切り `#d5deee`、ピル型のボタン、角丸 24〜28px、Google Sans Flex＋Noto Sans JP（300）。統合ログイン画面は既存の SK Hub Account ログイン画面（空色の帯＋白い2カラムのカード＋濃紺のフッター）の構成をそのまま踏襲する。
+
+### 3.3 ログイン後の遷移と、SK Hub ID 画面への導線（2026-12-20 15:33 の指示）
+
+- **統合ログイン画面で SK Hub ID でログインしたとき**（SK の指示「連携しているIDでログインされたらアカウントの方を表示して、されていなったらIDの方を表示」）:
+  - **SK Hub Account と連携済み** → **SK Hub Account の画面**（いつものアカウントの画面）を表示する。
+  - **未連携** → **SK Hub ID の画面**（`id-unlinked.html` モック。連携の案内を含む）を表示する。同じメールの既存 SK Hub Account があるときは「既存の方法でログインして連携」、ないときは「SK Hub Account を新しく作って連携」を案内する。
+  - 判定は `_workers/hub-id/src/identity-core.js` の `hubIdPostLoginDestination(resolveHubIdSignIn(...))`（遷移先 `account` / `hub-id` / `deny` と理由を返す）で行い、テストで固定している。SNS・パスキーでのログインは今までどおり SK Hub Account の画面へ。
+- **連携済みの人が SK Hub ID の画面を開く導線**: SK Hub Account の「サインインとセキュリティ」の中の「**SK Hub ID のセキュリティ**」セクション（「SK Hub ID のセキュリティを開く」）から SK Hub ID の設定画面へ。未連携のときは、そこからは開かず、統合ログイン画面の SK Hub ID 欄からのログイン（→ SK Hub ID の画面で連携）を案内する。
+- **画面の行き来（まとめ）**:
+  - SK Hub Account のログイン画面（統合ログイン）→ SK Hub ID 欄でログイン → 連携済みなら SK Hub Account の画面／未連携なら SK Hub ID の画面。
+  - SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティを開く」→ SK Hub ID の設定画面（連携済みのひと）。
+  - SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」→「連携する」→ 統合ログイン画面（`?mode=link&return=…`）の SK Hub ID 欄 → `POST /link` → SK Hub Account に戻る。
+  - SK Hub ID の設定画面 →「SK Hub Account を開く」→ `https://account.sk-hub.jp/`。
   - 戻り先は既存の `safeNext` と同じ許可リストの完全一致。`next` にトークンは載せない。
 
-### 3.3 スクリーンショット（`work/sk-hub-id-plan/shots/`）
+### 3.4 スクリーンショット（`work/sk-hub-id-plan/shots/`）
 
 | ファイル | 画面 |
 |---|---|
-| `skhubid-login-1280.png` / `skhubid-login-390.png` | 新 SK Hub ID ログイン画面（別 URL・別 UI、PC 1280px・モバイル 390px） |
-| `skhubid-signup-1280.png` / `skhubid-signup-390.png` | 新 SK Hub ID 新規作成画面 |
-| `skhubid-manage-1280.png` / `skhubid-manage-390.png` | 新 SK Hub ID の設定（管理画面） |
-| `account-security-after-1280.png` / `account-security-after-390.png` | SK Hub Account「サインインとセキュリティ」の 0F8 切り離し後＋SK Hub ID 行の参考案（未決） |
+| `unified-login-1280.png` / `unified-login-390.png` | **統合ログイン画面**（PC 1280px・モバイル 390px）。SK Hub Account ログイン画面ベース、0F8 のタブ・iframe なし、SNS・パスキー＋SK Hub ID（メール＋パスワード） |
+| `skhubid-signup-1280.png` / `skhubid-signup-390.png` | SK Hub ID 新規作成画面 |
+| `skhubid-manage-1280.png` / `skhubid-manage-390.png` | SK Hub ID の設定画面（連携済み） |
+| `skhubid-unlinked-1280.png` / `skhubid-unlinked-390.png` | SK Hub ID の画面（未連携・連携の案内） |
+| `account-security-after-1280.png` / `account-security-after-390.png` | SK Hub Account「サインインとセキュリティ」の 0F8 切り離し後＋「SK Hub ID のセキュリティ」セクション（参考案） |
 | `account-login-before-1280.png` / `account-login-before-390.png` | **いまの** SK Hub Account ログイン画面（本番のまま・変更なし。SNS・パスキー タブ） |
 | `account-login-old-sk-hub-id-tab-1280.png` / `...-390.png` | **いまの**「SK Hub ID」タブ（中身は 0F8 のログイン。切り離し対象） |
-| `account-login-option-a-minimal-1280.png` / `...-390.png` | 既存ログイン画面を「最小限だけ」直す参考案 A（0F8 タブ・0F8 カードを隠すだけ。文言は触らない） |
-| `account-login-option-b-light-1280.png` / `...-390.png` | 既存ログイン画面を「軽く手直し」する参考案 B（タブをやめて SK Hub ID は別画面へのリンクに。文言も整理） |
+| `account-login-option-a-minimal-*.png`・`account-login-option-b-light-*.png` | 15:31 の「統合」決定より前に検討した参考案 A/B（今は採用しない） |
+| `skhubid-login-1280.png` / `skhubid-login-390.png` | 15:31 より前の別 URL ログイン画面案（廃止） |
 | `mockup-index-1280.png` / `mockup-index-390.png` | モックアップの一覧ページ |
 
-### 3.4 画面のモックアップのファイル（ドラフト PR に同梱）
+### 3.5 画面のモックアップのファイル（ドラフト PR に同梱）
 
-`_mockups/sk-hub-id/index.html`・`id-login.html`・`id-signup.html`・`id-manage.html`・`account-security-after.html`・`styles.css`・`README.md`（いずれも見た目だけのモック。Firebase・本番にはつながっていない）。
+`_mockups/sk-hub-id/index.html`・`unified-login.html`（`unified-login.css`）・`id-signup.html`・`id-manage.html`・`id-unlinked.html`・`account-security-after.html`・`styles.css`・`README.md`（いずれも見た目だけのモック。Firebase・本番にはつながっていない）。以前の `id-login.html` は削除。
 
 ---
 
@@ -207,7 +233,8 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
   （外部 IdP の形） │  Firebase Auth: メール＋パスワード │
                     │  ＋将来 パスキー / OAuth 連携     │
                     │  hub_identities/{identity_uid}   │
-                    │  画面: id.sk-hub.jp（別 URL）     │
+                    │  ログイン: 統合ログイン画面        │
+                    │  設定: 別画面（URL 要判断①）      │
                     └───────────────┬───────────────┘
                          確認後、broker が発行
                      （SK Hub Account のカスタムトークン）
@@ -222,6 +249,7 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 ```
 
 - **SK Hub ID** は SK Hub Account の「外」にあるログイン方法の1つとして並ぶ。既存の Google・LINE・Kakao などと同じ立ち位置（「形的には変わらずに外部と連携するみたいな形」）。
+- **ログイン画面は統合済み**: SK Hub ID も Google・LINE などと同じ「ログイン手段の1つ」として SK Hub Account の統合ログイン画面に並ぶ（3.1）。ログイン後は、連携済みなら SK Hub Account の画面、未連携なら SK Hub ID の画面（連携の案内）を表示する（3.3）。
 - **SK Hub Account** は今のまま（`accounts/{sk_uid}` が本体）。既存のログイン手段はそのまま使える（0F8 を除く）。
 - SK Hub ID と SK Hub Account は**別の Firebase Authentication ユーザー（別 UID）**になる。1人の人が両方を持てるのは、今 Google で作ったアカウントに LINE やパスキーを「つなぐ」のと同じ構造。
 - 同じメールアドレスで SK Hub ID と既存 SK Hub Account の両方がある場合は、**メール確認済みを条件に紐付ける**。乗っ取りを避けるため、既定は「既存の方法でログインして紐付ける」流れ（6章）。
@@ -240,54 +268,62 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 **A. すでに SK Hub Account がある人が、SK Hub ID を後からつなぐ**
 ```
 account.sk-hub.jp に既存の方法（Google など）でログイン
-  →「サインインとセキュリティ」→ SK Hub ID の行「追加」（id.sk-hub.jp の別画面へ）
-  → SK Hub ID の画面で新規作成 or 既存 SK Hub ID にログイン
-  → メール確認済みの SK Hub ID の ID トークンを broker が確かめる
+  →「サインインとセキュリティ」→「SK Hub ID のセキュリティ」→「連携する」
+  → 統合ログイン画面（?mode=link&return=…）の SK Hub ID 欄でメール＋パスワード
+     （はじめてなら「SK Hub ID を新規作成」→ 新規作成画面 → 確認メール → メール確認）
+  → broker /link が、いまの SK Hub Account のセッションと SK Hub ID の ID トークンを確かめる
   → hub_identities/{identity_uid}.accountUid = 今の sk_uid を保存
-  → SK Hub Account に戻り、「サインインとセキュリティ」に SK Hub ID の行が出る
+  → SK Hub Account に戻り、「サインインとセキュリティ」→「SK Hub ID のセキュリティ」に連携中の SK Hub ID が出る
 ```
 
-**B. SK Hub ID でログインする（すでに紐付いている）**
+**B. SK Hub ID でログインする（すでに連携済み）**
 ```
-account.sk-hub.jp（または /login/）で「SK Hub ID でログイン」（別画面 id.sk-hub.jp へ）
-  → SK Hub ID の画面でメール＋パスワード（またはパスキー）
-  → Firebase が ID トークン発行（sign_in_provider: password）
-  → broker が ID トークンを Firebase に確認（accounts:lookup）し、
+統合ログイン画面（account.sk-hub.jp または /login/）の SK Hub ID 欄でメール＋パスワード
+  → Firebase が ID トークン発行（sign_in_provider: password, uid = identity_uid）
+  → broker /exchange が ID トークンを Firebase に確認（accounts:lookup）し、
      hub_identities/{identity_uid}.accountUid を読む
-  → SK Hub Account の sk_uid のカスタムトークンを返す
+  → 連携済み → SK Hub Account の sk_uid のカスタムトークンを返す
      claims: { sso: true, hub_id: true, email, email_verified: true }
   → クライアントは signInWithCustomToken → いつもの SK Hub Account のセッション
+  → SK Hub Account の画面を表示（3.3）
 ```
 
 **C. 新規に SK Hub ID で始める**
 ```
-SK Hub ID の新規作成画面 → メール＋パスワードで Firebase ユーザー作成 → 確認メール → メール確認
-  → broker が新しい sk_uid を採番し、hub_identities/{identity_uid}.accountUid = sk_uid を保存
+統合ログイン画面の「SK Hub ID を新規作成」→ SK Hub ID の新規作成画面（別 URL）
+  → メール＋パスワードで Firebase ユーザー作成 → 確認メール → メール確認
+  → 統合ログイン画面に戻って SK Hub ID でログイン
+  → 未連携 → SK Hub ID の画面（連携の案内）
+  →「SK Hub Account を新しく作る」→ broker が新しい sk_uid を採番し、
+     hub_identities/{identity_uid}.accountUid = sk_uid を保存
   → sk_uid のカスタムトークンで SK Hub Account にサインイン
   → 既存の「アカウントを作成（規約への同意）」画面で accounts/{sk_uid} を作成
   → ready
 ```
 
-**D. 未紐付けの SK Hub ID が、既存 SK Hub Account と同じメールだった**
+**D. 未連携の SK Hub ID が、既存 SK Hub Account と同じメールだった**
 ```
-SK Hub ID でログイン → 未紐付け、同じ確認済みメールの SK Hub Account が存在
-  →「このメールアドレスの SK Hub Account がすでにあります。前に使った方法でログインして紐付けてください」
+統合ログイン画面で SK Hub ID でログイン → 未連携、同じ確認済みメールの SK Hub Account が存在
+  → SK Hub ID の画面（未連携・id-unlinked.html のイメージ）に遷移し、
+     「このメールアドレスの SK Hub Account がすでにあります。前に使った方法でログインして連携してください」
      （既存の showLinkNeeded / signInAndLinkPending と同じ考え方）
   → 既存の方法でログイン後、hub_identities に accountUid を保存
+  → 以後は SK Hub ID でログインすると SK Hub Account の画面が表示される
 ```
 
 **E. ログアウト・解除・削除**
-- ログアウトは今どおり: account.sk-hub.jp のセッションを消す → sk-hub.jp 側も外れる（SK Hub ID の画面は id.sk-hub.jp の別セッションなので、必要なら「SK Hub ID もログアウト」）。
-- SK Hub ID の解除は、**ほかにログイン方法が残っているときだけ**（既存の `unlinkLogin` の「最後の1つは外せない」と同じ）。解除しても SK Hub ID 自体は残る（`id-manage.html` から削除できる）。
+- ログアウトは今どおり: account.sk-hub.jp のセッションを消す → sk-hub.jp 側も外れる。SK Hub ID のログイン入力は統合ログイン画面で、別の id.sk-hub.jp セッションは持たない。
+- SK Hub ID の解除は、**ほかにログイン方法が残っているときだけ**（既存の `unlinkLogin` の「最後の1つは外せない」と同じ）。解除しても SK Hub ID 自体は残る（SK Hub ID の設定画面から削除できる）。未連携になったら、次に SK Hub ID でログインしたときは SK Hub ID の画面が表示される。
 - SK Hub Account を削除しても SK Hub ID（メール＋パスワードの Firebase ユーザー）は自動では消さない。アカウント削除時に「SK Hub ID も削除するか」を確認する。
 
 ### 4.4 Phase 1 の broker の置き場所
 
-`_workers/sso` と同じく、**sk-api に触らない別 Worker** にする（例: `hub-id.sk-hub.jp` / `id.sk-hub.jp` の `/api`）。役割:
-- `POST /exchange`（Authorization: Bearer <SK Hub ID の Firebase ID トークン>）→ `{ token }`（SK Hub Account のカスタムトークン）
+`_workers/sso` と同じく、**sk-api に触らない別 Worker** にする（例: `hub-id.sk-hub.jp` の `/api`、または `account.sk-hub.jp` の口）。役割:
+- `POST /exchange`（Authorization: Bearer <SK Hub ID の Firebase ID トークン>）→ `{ token, destination, reason }`（SK Hub Account のカスタムトークン＋3.3 の遷移先）。許可 Origin は `https://account.sk-hub.jp` と `https://sk-hub.jp`（`/login/` の同一オリジン完結ログイン）。
 - `POST /link`（SK Hub Account のセッションの Bearer + SK Hub ID の ID トークン）→ 対応表に保存
 - `POST /unlink`（SK Hub Account のセッション）→ 対応表を外す（ほかのログインが残っているときだけ）
 - `POST /provision`（メール確認済みの SK Hub ID → 新規 `sk_uid` 採番）※ `/exchange` の中で未登録なら採番でもよい
+- `GET /identity`（SK Hub Account のセッションの Bearer）→ 連携中の SK Hub ID の表示用の情報（`publicIdentityView`。連携済みの人の「SK Hub ID のセキュリティ」用）
 - サービスアカウントの鍵は `_workers/sso` と同じものを使う（Firebase Auth の `accounts:lookup`、Firestore REST）。
 
 ---
@@ -315,7 +351,7 @@ SK Hub ID でログイン → 未紐付け、同じ確認済みメールの SK H
 - MFA（TOTP/SMS）は Phase 2 で検討。メールを失った場合の本人確認手順は support.sk-hub.jp の窓口で受ける（Phase 2 の課題）。
 
 ### 5.5 セッション・トークン
-- SK Hub ID の画面（id.sk-hub.jp）での Firebase セッションは Firebase SDK（IndexedDB）。ID トークンは 1時間で自動更新。
+- 統合ログイン画面（account.sk-hub.jp・sk-hub.jp/login/）での Firebase セッションは Firebase SDK（IndexedDB）。SK Hub ID 欄で `signInWithEmailAndPassword` → ID トークン（一時）→ broker `/exchange` → `signInWithCustomToken` で sk_uid の SK Hub Account セッションに置き換わる。SK Hub ID の identity_uid のセッションを別に持ち続けない（統合ログイン画面のオリジンは account.sk-hub.jp と sk-hub.jp だけ）。ID トークンは 1時間で自動更新。
 - broker が発行する SK Hub Account のカスタムトークンは **1時間**。`sso: true` を付けて現行ルールの `isSso()` を通し、`hub_id: true`・`email`（小文字）・`email_verified` を付ける。`google: true` は付けない（招待制は Google 限定のままなので通らない）。
 - 外部サイトに SK Hub ID を OIDC 的に見せる場合（将来）は、認可コード＋**PKCE（S256）**＋state/nonce、短命の JWT（access 5〜15分、id 5分）、リフレッシュトークンはローテーション＋端末バインド、ログインセッションは **HttpOnly; Secure; SameSite=Lax** の `__Host-` Cookie、リダイレクト URI と Origin は完全一致の許可リスト。`postMessage` は `targetOrigin` を指定（`*` は使わない）。
 
@@ -372,11 +408,12 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 
 | ケース | 導線 |
 |---|---|
-| 既存 SK Hub Account（Google など）＋新規 SK Hub ID | SK Hub Account ログイン →「サインインとセキュリティ」→ SK Hub ID「追加」→ 別画面 `id.sk-hub.jp` で新規作成（メール＋パスワード→確認メール→確認完了）→ 戻って紐付け |
-| 既存 SK Hub Account ＋既に持っている SK Hub ID | 同上で「既存の SK Hub ID でログイン」→ 確認後 `accountUid` を紐付け |
-| 新規（SK Hub ID だけ） | `id.sk-hub.jp/signup` → メール＋パスワード → 確認メール → `sk_uid` 採番 → SK Hub Account の規約同意画面 → `accounts/{sk_uid}` 作成 |
-| SK Hub ID だけど同じメールの既存 SK Hub Account がある | 「既存のアカウントがあります」→ 既存の方法でログイン（既存の `showLinkNeeded` と同じ流れ）→ 紐付け |
-| SK Hub ID だけどメール未確認 | 確認メールの案内だけ出す（紐付け・ログインは確認後） |
+| 既存 SK Hub Account（Google など）＋新規 SK Hub ID | SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」→「連携する」→ 統合ログイン画面（`?mode=link`）の SK Hub ID 欄から「SK Hub ID を新規作成」→ 新規作成画面（メール＋パスワード→確認メール→確認完了）→ 戻って紐付け |
+| 既存 SK Hub Account ＋既に持っている SK Hub ID | 同上で統合ログイン画面の SK Hub ID 欄にメール＋パスワード → 確認後 `accountUid` を紐付け |
+| 新規（SK Hub ID だけ） | 統合ログイン画面の「SK Hub ID を新規作成」→ 新規作成画面 → メール＋パスワード → 確認メール → 統合ログイン画面で SK Hub ID でログイン → SK Hub ID の画面（未連携）→「SK Hub Account を新しく作る」→ `sk_uid` 採番 → 規約同意画面 → `accounts/{sk_uid}` 作成 |
+| SK Hub ID だけど同じメールの既存 SK Hub Account がある | 統合ログイン画面で SK Hub ID でログイン → SK Hub ID の画面（未連携）に「既存のアカウントがあります」→ 既存の方法でログイン（既存の `showLinkNeeded` と同じ流れ）→ 紐付け |
+| SK Hub ID だけどメール未確認 | SK Hub ID の画面で確認メールの案内だけ出す（紐付け・ログインは確認後） |
+| 連携済みの人が SK Hub ID の画面を開く | SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」→「SK Hub ID のセキュリティを開く」→ SK Hub ID の設定画面 |
 | 既存の 0F8「SK Hub ID」ユーザー | 0F8 切り離しの告知に従い、新 SK Hub ID を作って既存の SK Hub Account に紐付けるか、Google など別の方法を追加する（2.3・2.4） |
 
 ---
@@ -384,7 +421,7 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 ## 8. セキュリティ設計の要点
 
 - **トークン**: SK Hub ID の Firebase ID トークンは Firebase（`accounts:lookup`）で毎回確認（期限・失効・無効化）。broker が返す SK Hub Account のカスタムトークンは1時間。URL・localStorage・ログにトークンを載せない。
-- **CORS / Origin**: broker は完全一致の許可リスト（`id.sk-hub.jp`・`account.sk-hub.jp`、必要なら `sk-hub.jp`・`yeorm`・`obang`）。`postMessage` は `event.origin` と `event.source` を確認し、`targetOrigin` を指定。
+- **CORS / Origin**: broker は完全一致の許可リスト（`account.sk-hub.jp`・`sk-hub.jp`（`/login/` の同一オリジン完結ログイン）、必要なら `yeorm`・`obang`）。設定画面を `id.sk-hub.jp` にする場合（要判断① 案2）はそれを足す。`postMessage` は `event.origin` と `event.source` を確認し、`targetOrigin` を指定。
 - **リダイレクト**: `next` / `returnTo` は既存の `safeNext`（許可オリジンの完全一致）に乗せる。
 - **暗号化保管**: SK Hub ID の資格情報は Firebase Auth が保管（SK は持たない）。0F8 以外の外部連携トークン（LINE・Kakao など）は今までどおり sk-api が暗号化保管。broker は秘密鍵・サービスアカウント鍵を Cloudflare のシークレットに置き、リポジトリに置かない。
 - **レート制限**: IP ごと（sk-sso と同じ `ratelimits` バインディング）。ログイン失敗の多発は Firebase Auth の保護と合わせる。
@@ -397,19 +434,19 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 
 ## 9. 段階的ロードマップ
 
-### Phase 1 — 土台と 0F8 切り離し・SK Hub ID 画面（今回用意したのは設計・未使用ロジック・画面モックまで）
-1. **判断点を決める**（10章）: SK Hub ID の置き場所、既存ログイン画面の整え方（A/B/今のまま）、紐付け方針・招待制。
+### Phase 1 — 土台と 0F8 切り離し・統合ログイン画面（今回用意したのは設計・未使用ロジック・画面モックまで）
+1. **判断点を決める**（10章）: SK Hub ID 設定画面の URL、紐付け方針・招待制。
 2. **今回のドラフト PR に同梱（未使用・未デプロイ）**:
-   - `_workers/hub-id/src/identity-core.js`: メール正規化・パスワード条件・トークン判定・`resolveHubIdSignIn`・紐付け・トークンのクレーム・招待制の可否・解除可否。**純粋関数のみ、どこからも import されない**。`wrangler.jsonc` は置かない。
+   - `_workers/hub-id/src/identity-core.js`: メール正規化・パスワード条件・トークン判定・`resolveHubIdSignIn`・ログイン後の遷移先の判定 `hubIdPostLoginDestination`（3.3）・紐付け・トークンのクレーム・招待制の可否・解除可否。**純粋関数のみ、どこからも import されない**。`wrangler.jsonc` は置かない。
    - `_workers/hub-id/test.mjs`: 判定表のテスト（node で実行。外部通信なし）。
-   - `_mockups/sk-hub-id/`: 新 SK Hub ID のログイン・新規作成・設定の画面モックと、SK Hub Account のセキュリティ参考案（`_` で始まるので公開されない）。
+   - `_mockups/sk-hub-id/`: **統合ログイン画面**・SK Hub ID の新規作成・設定・未連携の画面モックと、SK Hub Account のセキュリティ参考案（`_` で始まるので公開されない）。
    - `_sk-hub-id-design.md`: この設計。
-3. Firebase コンソール（SK の操作）: Email/Password を有効化、確認メール・パスワード再設定テンプレートの日本語化、承認済みドメインに `id.sk-hub.jp` を追加、Email Enumeration Protection を有効化。
-4. broker Worker（Phase 1 本実装、判断後）: `_workers/sso` と同じ作りで `POST /exchange`・`/link`・`/unlink`・`/provision`。
-5. 新 SK Hub ID の画面（`id.sk-hub.jp`、判断後）: ログイン・新規作成・設定。Firebase Auth（メール＋パスワード）接続。
-6. SK Hub Account 側: 既存のログイン画面はそのまま（選んだ案に従い 0F8 タブ・ボタン・カードだけ整理）。「サインインとセキュリティ」に SK Hub ID の行を足して別画面へリンク。`assets/hub/account.js` の `LOGIN_PROVIDERS` に新しいキー（例 `hub_id`）を追加（`signIn` / `linkLogin` / `unlinkLogin` / `confirmIdentity` / `loginsOf` に分岐）。CSP に `id.sk-hub.jp` を追加。
+3. Firebase コンソール（SK の操作）: Email/Password を有効化、確認メール・パスワード再設定テンプレートの日本語化、Email Enumeration Protection を有効化。承認済みドメインは統合ログイン画面の `account.sk-hub.jp`・`sk-hub.jp` なので既存のまま（設定画面を `id.sk-hub.jp` にするなら追加）。
+4. broker Worker（Phase 1 本実装、判断後）: `_workers/sso` と同じ作りで `POST /exchange`（遷移先も返す）・`/link`・`/unlink`・`/provision`・`GET /identity`。
+5. **統合ログイン画面の更新**（3.1）: 2タブをやめ、0F8 の iframe・ボタン・注記・CSP origin・案内カードを外し、SK Hub ID のメール＋パスワード欄・「SK Hub ID でログイン」・パスワード再設定・「SK Hub ID を新規作成」を足す。`account/index.html` と `login/index.html` の両方。あわせて SK Hub ID の新規作成・設定画面（別 URL、判断後）と、未連携のときに出す SK Hub ID の画面（`id-unlinked.html`）を用意。
+6. SK Hub Account 側: 「サインインとセキュリティ」に **「SK Hub ID のセキュリティ」セクション**を足し、連携済みなら SK Hub ID の設定画面へ、未連携なら統合ログイン画面の SK Hub ID 欄へ。`assets/hub/account.js` の `LOGIN_PROVIDERS` に新しいキー（例 `hub_id`）を追加（`signIn` / `linkLogin` / `unlinkLogin` / `confirmIdentity` / `loginsOf` に分岐）。CSP に broker の origin を追加。
 7. **0F8 の切り離し**（2.3 の順番）: 告知 → UI の入口を閉じる → コードの参照を外す → sk-api の 0F8 口を止める →（ルール同期後）Firestore の `isOf8()` を外す → 文言更新。Sentaro 系は触らない。
-8. 確かめること: 新規 SK Hub ID → 確認メール → 規約同意 → ready。既存 Google アカウントに後付け → ログアウト → SK Hub ID でログイン → 同じ `accounts/{sk_uid}`。未確認メールは断る。既存の Google/LINE/Kakao/パスキーのログイン、Search3958 の SaeTab 7・記録メモ・ZhiSight 統計・Zhibox 要約の `/grant` ログインが今までどおり動く。0F8 の入口がない。アカウント削除・再認証が動く。
+8. 確かめること: 新規 SK Hub ID → 確認メール → 統合ログイン画面で SK Hub ID でログイン → SK Hub ID の画面（未連携）→ 連携 → 規約同意 → ready。既存 Google アカウントに後付け → ログアウト → SK Hub ID でログイン → **SK Hub Account の画面**（同じ `accounts/{sk_uid}`）。連携を外して SK Hub ID でログイン → **SK Hub ID の画面**（連携の案内）。SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」→ SK Hub ID の設定画面。未確認メールは断る。既存の Google/LINE/Kakao/パスキーのログイン、Search3958 の SaeTab 7・記録メモ・ZhiSight 統計・Zhibox 要約の `/grant` ログインが今までどおり動く。0F8 の入口がない。アカウント削除・再認証が動く。
 9. 戻すとき: 新規ログインボタンを隠すフラグ（`LOGIN_FLAGS` の新しいキーを `false`）。0F8 は sk-api の口と UI を戻せば復帰できる（データは消さない）。
 
 ### Phase 2 — 認証の強化と移行
@@ -420,7 +457,7 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 - 本番 Firestore ルールとリポジトリの同期 → `isAdmin()` に `hub_id` を明示追加
 
 ### Phase 3 — 完全統合
-- ログイン入口を1本化（SK Hub ID → SK Hub Account の2層をやめ、同じ画面・同じ ID に）
+- 認証の入口は Phase 1 で統合ログイン画面に1本化済み。Phase 3 では ID を1本化（SK Hub ID → SK Hub Account の2層をやめ、同じ UID に）
 - `hub_identities.accountUid` の対応表を正本のまま残す（UID は変えない）
 - 規約・プライバシーポリシーの「保存する情報」「サインインとセキュリティ」の文言更新、プレスリリース
 
@@ -428,19 +465,17 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 
 ## 10. 要判断事項
 
-### SK に決めてほしい最小限の選択（3点）
+### SK に決めてほしい最小限の選択（2点）
 
-1. **既存 SK Hub Account ログイン画面の「統合前提」の箇所をどうするか**（`ACCOUNT_LOGIN_MEMO.md`・変更前スクショ・参考案 A/B のスクショを参照）
-   - いまの画面は残す前提。0F8 を切るため、少なくとも 0F8 のタブ・ボタン・案内カードは閉じる必要がある。
-   - **案 A（最小限）**: 0F8 のタブ・カードを隠すだけ。文言（「SK Hub ID のアカウントか…」など）はそのまま。
-   - **案 B（軽く手直し・推奨）**: タブをやめて1カラムにし、SK Hub ID をお持ちの方は別画面（`id.sk-hub.jp`）へのリンクに。ヒント文言・地域注記も SK Hub ID と SK Hub Account を混ぜない書き方に。
-   - **案 C**: 文言だけ直す（レイアウトはそのまま）。
-2. **SK Hub ID の置き場所（ドメイン／パス）**
-   - **推奨**: `id.sk-hub.jp`（独立サブドメイン）。別オリジンでセッションも分かれ、「外部の認証プロバイダのような別道」に最も合う。Firebase 承認済みドメイン・CSP・Worker 1本が要る。
-   - 対案: `account.sk-hub.jp/id/`（同オリジン）または `sk-hub.jp/id/`（同サイト）。設定は少ないが、画面とセッションの分離は弱くなる。
-3. **既存 SK Hub Account との紐付け方針＋招待制**
-   - 同じ確認済みメールの既存 SK Hub Account があるとき: **推奨は「既存の方法でログインして紐付ける」**（乗っ取り防止。今の Google と LINE の `link-needed` と同じ）。対案は「確認済みメールなら自動で紐付け」。
+1. **SK Hub ID の設定画面（＋新規作成画面）の URL**
+   - **案 1（推奨）: `account.sk-hub.jp/id/`**（`/id/settings`・`/id/signup`）。統合ログインと同じオリジンなので、ログイン中の SK Hub Account のセッションからそのまま本人確認でき、追加の仕組みが要らない。画面と UI は SK Hub Account の設定とは別（`id-manage.html`・`id-signup.html`）。
+   - **案 2: `id.sk-hub.jp/settings`・`/signup`**（独立サブドメイン）。ブランドを分けられるが、SK Hub Account のセッションから id.sk-hub.jp への短命の引き継ぎ・承認済みドメイン・CSP・Worker が増える。
+   - **案 3: `sk-hub.jp/id/`**（同一サイト）。
+2. **既存 SK Hub Account との紐付け方針＋招待制**
+   - 同じ確認済みメールの既存 SK Hub Account があるとき: **推奨は「既存の方法でログインして紐付ける」**（乗っ取り防止。今の Google と LINE の `link-needed` と同じ。未連携の SK Hub ID の画面で案内）。対案は「確認済みメールなら自動で紐付け」。
    - あわせて: 招待制の SK Study・SK Office・Y-FILTER. は今 **Google 限定**。SK Hub ID（確認済みメール）を許可するか、当面 Google 限定のまま（SK Hub ID では招待制プロダクトは開けない）にするか。
+
+決定済み（2026-12-20 15:31・15:33）: ログイン画面は統合ログイン画面に1つへ（別 URL のログイン画面は廃止）／SK Hub ID でログインしたら連携済み → SK Hub Account の画面、未連携 → SK Hub ID の画面／連携済みの SK Hub ID の画面は SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から開く。
 
 ### 後で決める事項（Phase 1 の実装は止めない）
 - パスキー: 既存 sk-api のパスキーを SK Hub ID にも広げる（推奨・実装資産あり）か、Firebase Auth のパスキーに寄せるか。
@@ -455,12 +490,12 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 
 - ドラフト PR（マージしない）: ブランチ `feat/sk-hub-id-two-layer` → `main` への **draft PR**
   - `_sk-hub-id-design.md`（このファイル）
-  - `_workers/hub-id/README.md`・`_workers/hub-id/src/identity-core.js`・`_workers/hub-id/test.mjs`（未使用・未デプロイの土台）
-  - `_mockups/sk-hub-id/`（SK Hub ID の画面モックアップ。公開されない）
+  - `_workers/hub-id/README.md`・`_workers/hub-id/src/identity-core.js`・`_workers/hub-id/test.mjs`（未使用・未デプロイの土台。ログイン後の遷移先の判定 `hubIdPostLoginDestination` を含む）
+  - `_mockups/sk-hub-id/`（統合ログイン画面・SK Hub ID の画面モックアップ。公開されない）
 - ワークスペース（リポジトリ外）:
   - `work/sk-hub-id-plan/PLAN.md`（設計書＋成果物一覧）
-  - `work/sk-hub-id-plan/ACCOUNT_LOGIN_MEMO.md`（既存ログイン画面の統合前提の箇所の整理メモ）
-  - `work/sk-hub-id-plan/shots/`（PC 1280px・モバイル 390px のスクリーンショット一式）
+  - `work/sk-hub-id-plan/ACCOUNT_LOGIN_MEMO.md`（既存ログイン画面の統合前提の箇所の整理メモ。統合ログイン画面への方針を反映）
+  - `work/sk-hub-id-plan/shots/`（PC 1280px・モバイル 390px のスクリーンショット一式。統合ログイン `unified-login-1280.png`・`unified-login-390.png` を含む）
 - 既存ファイルの変更: **なし**（本番の挙動・CSP・ルール・Worker に触れていない）
 - Firestore ルールのデプロイ・Firebase コンソール変更・Cloudflare deploy: **なし**
 
@@ -473,10 +508,10 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 - `assets/hub/invite.js` — 招待制の Google 限定判定
 - `account/account-page.js` — アカウントのページ（ログイン・登録・サインインとセキュリティ・RP ポップアップ）
 - `account/account-brand.js` — 0F8「SK Hub ID」タブの iframe 埋め込み（切り離し対象）
-- `account/index.html` / `login/index.html` — ログイン画面と CSP
+- `account/index.html` / `login/index.html` — ログイン画面と CSP（**統合ログイン画面**にする対象。2ファイル同じ内容）
 - `_workers/sso/src/worker.js`・`_workers/sso/test.mjs` — `/exchange`・`/grant` の実装とテスト
 - `_workers/account/src/worker.js` — account.sk-hub.jp の中継と `frame-ancestors`
 - `_workers/kr/wrangler.jsonc` — `ACCOUNT_SUBDOMAIN = "1"`
 - `_account-sso-design.md` — account.sk-hub.jp 引き継ぎの元設計（sk-api のダッシュボード直編集の記録もここ）
 - `sy9-k/y-filter` の `systems/firestore.rules` — `isAdmin()` / `isOf8()` / `isOwner()` / `inviteGoogle()`
-- `_mockups/sk-hub-id/` — 新 SK Hub ID の画面モックアップ（ドラフト PR に同梱）
+- `_mockups/sk-hub-id/` — 統合ログイン画面と SK Hub ID の画面モックアップ（ドラフト PR に同梱）

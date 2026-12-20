@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {
   HUB_ID_KIND, IDENTITY_STATUS, HUB_ID_PASSWORD_MIN, HUB_ID_PASSWORD_MAX,
   normalizeEmail, isValidEmail, isValidUid, passwordPolicyProblem, identityDocId, newIdentityDoc,
-  classifyFirebaseToken, isHubIdCredential, resolveHubIdSignIn, linkIdentityToAccount, unlinkIdentityFromAccount,
+  classifyFirebaseToken, isHubIdCredential, resolveHubIdSignIn, hubIdPostLoginDestination, POST_LOGIN_DESTINATIONS,
+  linkIdentityToAccount, unlinkIdentityFromAccount,
   hubIdGrantClaims, inviteEligible, publicIdentityView, isLegacyOf8Token, IDENTITY_KINDS
 } from "./src/identity-core.js";
 
@@ -78,6 +79,27 @@ assert.deepEqual(resolveHubIdSignIn({ identity: base, matchingAccountUid: "sk-1"
 assert.deepEqual(resolveHubIdSignIn({ identity: base, matchingAccountUid: "sk-1", linkPolicy: "auto-link" }), { action: "link-and-sign-in", accountUid: "sk-1" });
 // 未紐付け・既存アカウントなし → 新規作成
 assert.deepEqual(resolveHubIdSignIn({ identity: base }), { action: "create-account" });
+
+// 統合ログイン後の遷移（2026-12-20 15:33 の指示）
+//   連携済み → SK Hub Account の画面（"account"）
+//   未連携 → SK Hub ID の画面（"hub-id"。連携の案内を含む）
+assert.equal(POST_LOGIN_DESTINATIONS.ACCOUNT, "account");
+assert.equal(POST_LOGIN_DESTINATIONS.HUB_ID, "hub-id");
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: linked, accountExists: true })), { destination: "account", accountUid: "sk-1" });
+// auto-link で紐付いてサインインできたときも SK Hub Account の画面へ
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: base, matchingAccountUid: "sk-1", linkPolicy: "auto-link" })), { destination: "account", accountUid: "sk-1" });
+// 未連携（同じメールの既存 SK Hub Account がある）→ SK Hub ID の画面へ（連携の案内）
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: base, matchingAccountUid: "sk-1" })), { destination: "hub-id", reason: "link-needed", accountUid: "sk-1" });
+// 未連携（SK Hub Account はまだない）→ SK Hub ID の画面へ（新規作成の案内）
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: base })), { destination: "hub-id", reason: "create-account" });
+// 初回・メール未確認 → SK Hub ID の画面へ
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: null })), { destination: "hub-id", reason: "provision-identity" });
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: unverified })), { destination: "hub-id", reason: "verify-email" });
+// 対応表はあるが本体がない → 連携のし直し（SK Hub ID の画面へ）
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: linked, accountExists: false })), { destination: "hub-id", reason: "relink", accountUid: "sk-1" });
+// 無効化・不正な入力 → ログインさせない
+assert.deepEqual(hubIdPostLoginDestination(resolveHubIdSignIn({ identity: disabled })), { destination: "deny", reason: "disabled" });
+assert.deepEqual(hubIdPostLoginDestination(null), { destination: "deny", reason: "unknown" });
 
 // 紐付け（メール確認済みのときだけ）
 const linkedDoc = linkIdentityToAccount(base, "sk-1", "2026-12-20T01:00:00Z");

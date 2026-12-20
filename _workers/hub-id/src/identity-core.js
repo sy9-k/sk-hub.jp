@@ -144,6 +144,35 @@ export function resolveHubIdSignIn({ identity = null, accountExists = false, mat
   return { action: "create-account" };
 }
 
+// 統合ログイン画面で SK Hub ID でログインしたあとに、次に表示する画面の判定（2026-12-20 15:33 の SK の追加指示）
+//   ・SK Hub Account に連携済み（identity.accountUid があり、本体の accounts/{sk_uid} がある）→ SK Hub Account の画面（"account"）
+//   ・未連携（同じメールの既存アカウントあり・メール未確認・新規作成前・紐付けの不整合）→ SK Hub ID の画面（"hub-id"。連携の案内を含む）
+//   ・無効化など → ログインさせない（"deny"）
+//   resolution … resolveHubIdSignIn() の戻り値
+// 戻り値:
+//   { destination: "account", accountUid }           … SK Hub Account の画面へ
+//   { destination: "hub-id", reason, accountUid? }   … SK Hub ID の画面へ
+//       reason: "link-needed"（同じメールの既存 SK Hub Account がある）| "create-account"（新規に SK Hub Account を作る）
+//             | "provision-identity"（初回）| "verify-email"（メール未確認）| "relink"（対応表と本体の不整合）
+//   { destination: "deny", reason }                  … ログイン不可
+export const POST_LOGIN_DESTINATIONS = { ACCOUNT: "account", HUB_ID: "hub-id", DENY: "deny" };
+
+export function hubIdPostLoginDestination(resolution) {
+  const action = resolution && typeof resolution === "object" ? resolution.action : "";
+  const accountUid = resolution && isValidUid(resolution.accountUid) ? resolution.accountUid : null;
+  if (action === "sign-in" || action === "link-and-sign-in") {
+    if (!accountUid) return { destination: POST_LOGIN_DESTINATIONS.HUB_ID, reason: "relink" };
+    return { destination: POST_LOGIN_DESTINATIONS.ACCOUNT, accountUid };
+  }
+  if (action === "relink") return { destination: POST_LOGIN_DESTINATIONS.HUB_ID, reason: "relink", ...(accountUid ? { accountUid } : {}) };
+  if (action === "link-needed") return { destination: POST_LOGIN_DESTINATIONS.HUB_ID, reason: "link-needed", ...(accountUid ? { accountUid } : {}) };
+  if (action === "create-account" || action === "provision-identity" || action === "verify-email") {
+    return { destination: POST_LOGIN_DESTINATIONS.HUB_ID, reason: action };
+  }
+  if (action === "deny") return { destination: POST_LOGIN_DESTINATIONS.DENY, reason: resolution.reason || "denied" };
+  return { destination: POST_LOGIN_DESTINATIONS.DENY, reason: "unknown" };
+}
+
 // SK Hub ID を SK Hub Account に紐付ける（メール確認済みのときだけ）
 export function linkIdentityToAccount(identity, accountUid, now = null) {
   if (!identity || identity.kind !== HUB_ID_KIND) throw new TypeError("not hub id");

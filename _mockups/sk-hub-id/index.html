@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SK Hub ID 画面モックアップ（確認用）</title>
+<title>SK Hub ID・統合ログイン 画面モックアップ（確認用）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
@@ -16,25 +16,26 @@
     <a class="id-brand" href="index.html">
       <img src="../../assets/logo.svg" alt=""><b>SK Hub</b><span class="sep"></span><span class="idname">SK Hub ID（モックアップ）</span>
     </a>
-    <nav><a href="id-login.html">ログイン</a><a href="id-signup.html">新規作成</a><a href="id-manage.html">設定</a></nav>
+    <nav><a href="unified-login.html">統合ログイン</a><a href="id-signup.html">新規作成</a><a href="id-manage.html">設定</a></nav>
   </div>
 </header>
 <section class="id-hero">
   <div class="wrap">
     <span class="badge">画面モックアップ</span>
-    <h1>SK Hub ID の<br>画面イメージ</h1>
-    <p class="lead">SK Hub Account とは別の URL・別の UI として新しく作る SK Hub ID の画面です。見た目は SK's Brand（/brand/）の色・文字・形を踏まえています。Firebase にはつながっていません。</p>
+    <h1>統合ログインと<br>SK Hub ID の画面</h1>
+    <p class="lead">ログイン画面は SK Hub Account の既存ログイン画面に統合し、0F8 のタブ・iframe を外して SK Hub ID（メール＋パスワード）と SNS・パスキーを 1 つの画面で扱います。SK Hub ID の新規作成・設定の画面は別 URL・別 UI のままです。見た目は SK's Brand（/brand/）の色・文字・形を踏まえています。Firebase にはつながっていません。</p>
   </div>
 </section>
 <main class="index-cards">
-  <a href="id-login.html"><b>SK Hub ID ログイン</b><small>別 URL（id.sk-hub.jp/）想定。メール＋パスワードとパスキー（Phase 2）。SK Hub Account へのリンクはここだけ。</small></a>
+  <a href="unified-login.html"><b>統合ログイン画面（新）</b><small>既存の SK Hub Account ログイン画面がベース。0F8 のタブ・iframe を外し、Google・GitHub・LINE・Kakao・パスキーと SK Hub ID のメール＋パスワードを 1 画面に。</small></a>
   <a href="id-signup.html"><b>SK Hub ID 新規作成</b><small>メール＋パスワード → 確認メール → SK Hub Account と連携、の 3 ステップ。</small></a>
-  <a href="id-manage.html"><b>SK Hub ID の設定</b><small>メール・パスワード・パスキー、連携している SK Hub Account、セッション、削除。SK Hub Account のデータは出さない。</small></a>
-  <a href="account-security-after.html"><b>SK Hub Account のセキュリティ（参考案）</b><small>0F8 連携を切ったあとの「サインインとセキュリティ」。SK Hub ID は別画面の行として並べる。</small></a>
+  <a href="id-manage.html"><b>SK Hub ID の設定（連携済み）</b><small>メール・パスワード・パスキー、連携している SK Hub Account、セッション、削除。SK Hub Account の「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から開く。</small></a>
+  <a href="id-unlinked.html"><b>SK Hub ID の画面（未連携）</b><small>統合ログインで SK Hub ID でログインしたとき、SK Hub Account と未連携ならこの画面。連携の案内を出す。</small></a>
+  <a href="account-security-after.html"><b>SK Hub Account のセキュリティ（参考案）</b><small>0F8 連携を切ったあとの「サインインとセキュリティ」。連携済みの人は「SK Hub ID のセキュリティ」から SK Hub ID の画面へ。</small></a>
   <a href="https://account.sk-hub.jp/" target="_blank" rel="noopener"><b>いまの SK Hub Account ログイン</b><small>本番の画面（比較用）。「SNS・パスキー」「SK Hub ID」の 2 タブで、SK Hub ID は 0F8 のログイン。</small></a>
 </main>
 <footer class="id-ft">
-  <div class="wrap"><span>© 2026 SK · 画面モックアップ（本番ではありません）</span><nav><a href="id-login.html">ログイン</a><a href="id-manage.html">設定</a></nav></div>
+  <div class="wrap"><span>© 2026 SK · 画面モックアップ（本番ではありません）</span><nav><a href="unified-login.html">統合ログイン</a><a href="id-manage.html">設定</a></nav></div>
 </footer>
 </body>
 </html>
