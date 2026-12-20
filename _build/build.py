@@ -63,6 +63,10 @@ pages = [
     #   iPhone の PWA では account.sk-hub.jp に移ると Safari のシートが開き、ログインが PWA に戻らないので、同じ sk-hub.jp の中で完結させる
     #   検索には載せない（indexable=False。account/index.html と中身が同じなので、canonical も付けない）
     ("login.html", "login/index.html", "ログイン | SK", "SK のサービスを 1 つの Google アカウントで使える「SK Hub Account」。ログイン・アカウントの確認・削除。", True, False),
+    # SK Hub ID（認証レイヤー）の 3 画面。SK Hub Account と同じ共通ヘッダー・フッター・雲バナー（BRAND_SHELL）に載せる。本番は account.sk-hub.jp/id/（中身は /account/id/）。検索には載せない
+    ("id-index.html", "account/id/index.html", "SK Hub ID | SK Hub Account | SK", "SK Hub ID（メールアドレスとパスワードでログインする認証レイヤー）の画面。SK Hub Account との連携の案内。", True, False),
+    ("id-settings.html", "account/id/settings/index.html", "SK Hub ID の設定 | SK Hub Account | SK", "SK Hub ID のメールアドレス・パスワード・パスキー・連携している SK Hub Account・セッション・削除の設定。", True, False),
+    ("id-signup.html", "account/id/signup/index.html", "SK Hub ID を新規作成 | SK Hub Account | SK", "メールアドレスとパスワードで SK Hub ID を新規作成し、確認メールのあと SK Hub Account と連携します。", True, False),
     ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Account）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
     ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Account・Y-FILTER. の利用規約。", True, True),
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
@@ -89,7 +93,8 @@ BRAND_PAGES = {
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
 BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
-               "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css"}
+               "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css",
+               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
@@ -159,6 +164,10 @@ EXTRA = {
     ),
     "account.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
     "login.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
+    # SK Hub ID の 3 画面。CSP はログイン画面と同じ（インラインのスクリプトは template.html のものなので同じ sha256）。動きは /account/id/id-page.js
+    "id-index.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
+    "id-settings.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
+    "id-signup.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
     # 言語の画面。どこから開いたか（戻り先の next・LINE の中・アプリとして開いているか）を、画面が出る前に <html> に付ける
     #   data-lang-from="toolbox|malu|nagi|lab" … 戻り先のアプリ（?from= で指定もできる）
     #     Toolbox のときは、Toolbox の言語の画面（/toolbox/lang/。マテリアルデザイン）に移る

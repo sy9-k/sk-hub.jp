@@ -87,8 +87,6 @@ function initUnlinked(root) {
   const m = $("[data-id-msg]", root);
   wireDialogs(root);
   watchHubId(async (user) => {
-    const header = document.querySelector(".id-hd-actions [data-id-signout]");
-    if (header) header.hidden = !user;
     if (!user) { show("signed-out"); return; }
     await refreshHubIdUser(user).catch(() => {});
     fillMe(root, user.email || "");
@@ -113,8 +111,6 @@ function initSettings(root) {
   let mainClaims = {};
 
   const paint = () => {
-    const header = document.querySelector(".id-hd-actions [data-id-signout]");
-    if (header) header.hidden = !idUser;
     if (idUser) {
       fillMe(root, idUser.email || "");
       fillVerified(root, idUser.emailVerified);
@@ -293,7 +289,7 @@ function initSignup(root) {
 }
 
 const root = $("[data-id]");
-const page = document.body.dataset.idPage || "unlinked";
+const page = (root && root.dataset.idPage) || document.body.dataset.idPage || "unlinked";
 if (root) {
   if (page === "settings") initSettings(root);
   else if (page === "signup") initSignup(root);
