@@ -41,7 +41,7 @@ export function createArtichokeSsoClient(options = {}) {
 
 // 中央 Worker がこのページのオリジンを許可しているか（credentials 付き fetch が CORS を通るか）を確かめる。
 // 許可前（403 origin_not_allowed は CORS ヘッダーが無く fetch が拒否される）や不達なら false。
-// false のときはトップレベル往復（/v1/sso/check へのリダイレクト）をしない——許可前にページごとエラー画面へ飛ばさないため。
+// false のときは SSO の fetch・トップレベル往復をしない——許可前にページごとエラー画面へ飛ばさないため。
 export async function centralAcceptsOrigin(fetchImpl = (...args) => fetch(...args)) {
   try {
     const res = await fetchImpl(ARTICHOKE_CENTRAL + "/v1/sso/session", {
@@ -136,10 +136,14 @@ export async function bootArtichokeSso({
 } = {}) {
   // 1. /v1/sso/check から戻ってきたときの #artichoke_sso_code=… を交換する（URL のフラグメントは SDK が消す）
   try { await client.completeSSORedirect(); } catch (e) { /* 続行 */ }
-  // 2. サイレント SSO。中央がこのオリジンをまだ許可していないときはリダイレクトの往復をしない
+  // 2. サイレント SSO（ensureSilentSSO）。cookie が背景 fetch で使えれば trySilentSSO が通り、
+  //    背景 fetch に Cookie が載らない環境（未ログイン or Safari/ITP）ではトップレベル往復（/v1/sso/check）へ。
+  //    中央がこのオリジンをまだ許可していない・届かないときは、CORS で拒否されるだけなので何も呼ばない
   let centralReady = false;
   try { centralReady = await centralAcceptsOrigin(fetchImpl); } catch (e) { centralReady = false; }
-  try { await client.ensureSilentSSO({ returnTo: locationHref, redirect: centralReady }); } catch (e) { /* 未ログイン等 */ }
+  if (centralReady) {
+    try { await client.ensureSilentSSO({ returnTo: locationHref, redirect: true }); } catch (e) { /* 未ログイン等 */ }
+  }
   if (typeof signInWithCustomToken !== "function") return { action: "none" };
   // 3. SK セッションへのブリッジ
   try { return await applyArtichokeCredentials({ client, getSkUser, signInWithCustomToken }); }
