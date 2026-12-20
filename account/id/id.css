@@ -88,6 +88,12 @@
 .brand-shell .idp .id-msg { margin: 16px 0 0; font-size: 13px; line-height: 1.8; color: var(--ink); background: var(--id-wash); border-radius: 14px; padding: 12px 16px; word-break: auto-phrase; }
 .brand-shell .idp .id-msg:empty { display: none; }
 .brand-shell .idp .id-msg.is-error { color: var(--id-danger); background: #fdecea; }
+/* メールアドレスがすでに SK Hub Account で使われているときの案内リンク（新規作成画面） */
+.brand-shell .idp .id-msg-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 0; }
+.brand-shell .idp .id-split > .id-msg-links { grid-column: 1 / -1; margin: -10px clamp(24px, 4vw, 56px) 22px; }
+.brand-shell .idp .id-msg-links .link-pill { font-size: 12.5px; padding: 9px 18px; }
+/* SK Hub Account にログインしているときの案内（/account/id/ のログイン前の画面） */
+.brand-shell .idp .id-main-box { margin-top: 18px; }
 
 /* 管理画面（設定） */
 .brand-shell .idp .id-sheet .id-me { display: flex; align-items: center; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
@@ -164,6 +170,7 @@
 @media (max-width: 960px) {
   .brand-shell .idp .id-sheet.id-split { grid-template-columns: 1fr; padding: 24px 0 26px; }
   .brand-shell .idp .id-split > .id-msg { margin: 0 20px 16px; }
+  .brand-shell .idp .id-split > .id-msg-links { margin: -6px 20px 16px; }
   .brand-shell .idp .id-split .id-main { order: 1; padding: 0 20px; }
   .brand-shell .idp .id-split .id-side { order: 2; border-right: 0; border-top: 1px solid var(--line); margin: 26px 20px 0; padding: 24px 0 0; }
 }
@@ -172,6 +179,7 @@
   .brand-shell .idp .id-hero.id-hero--simple h1 { font-size: 27px; }
   .brand-shell .idp .id-sheet.id-split { margin: -56px 12px 48px; border-radius: 24px; padding: 22px 0 22px; }
   .brand-shell .idp .id-split > .id-msg { margin: 0 18px 14px; }
+  .brand-shell .idp .id-split > .id-msg-links { margin: -4px 18px 14px; }
   .brand-shell .idp .id-split .id-main { padding: 0 18px; }
   .brand-shell .idp .id-split .id-side { margin: 24px 18px 0; padding-top: 22px; }
   .brand-shell .idp .id-split .id-side h2 { font-size: 22px; margin-bottom: 12px; }

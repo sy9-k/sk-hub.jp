@@ -177,7 +177,9 @@ const errText = (err) => {
   if (code === "sk/hub-id-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
   if (code === "sk/hub-id-unavailable") return t("SK Hub ID でのログインは、いま準備中です。時間をおいて、もう一度お試しください。");
   if (code === "sk/hub-id-failed") return t("SK Hub ID でログインできませんでした。もう一度お試しください。");
-  if (code === "sk/hub-id-email-in-use") return t("このメールアドレスは、すでに SK Hub ID として登録されています。ログインするか、パスワードを再設定してください。");
+  if (code === "sk/hub-id-email-in-use") return t("このメールアドレスは、すでに SK Hub Account で使われています。Google など、いまお使いの方法でログインしてから、SK Hub ID の設定でパスワードを追加してください。");
+  if (code === "sk/hub-id-link-email-in-use") return t("このメールアドレスは、すでにほかのアカウントで使われています。別のメールアドレスを入力してください。");
+  if (code === "sk/hub-id-link-already") return t("このアカウントには、すでにパスワードが設定されています。「変更する」からパスワードを変えられます。");
   if (code === "sk/hub-id-weak-password") return t("パスワードは 8 文字以上にしてください。");
   if (code === "sk/hub-id-password-too-long") return t("パスワードは 128 文字以下にしてください。");
   if (code === "sk/hub-id-password-same-as-email") return t("パスワードはメールアドレスと同じにしないでください。");
