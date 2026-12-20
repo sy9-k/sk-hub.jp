@@ -180,14 +180,12 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 
 | 画面 | 管理するもの | URL |
 |---|---|---|
-| **SK Hub ID の設定**（`id-manage.html` モック） | メールアドレス・パスワード・パスキー（Phase 2）・連携している SK Hub Account・SK Hub ID のセッション・SK Hub ID の削除 | **要判断①**（下記） |
+| **SK Hub ID の設定**（`id-manage.html` モック） | メールアドレス・パスワード・パスキー（Phase 2）・連携している SK Hub Account・SK Hub ID のセッション・SK Hub ID の削除 | `account.sk-hub.jp/id/`（`/id/settings`。2026-12-20 18:33 決定） |
 | **SK Hub Account の設定**（既存の `account.sk-hub.jp`） | プロフィール・地域・プラン・権限・サービス接続・SK Hub Account のログイン方法 | 既存のまま |
 
 - SK Hub ID の設定画面には SK Hub Account のプロフィール・プラン・権限・サービスは出さない（画面は `_mockups/sk-hub-id/id-manage.html` のとおり、SK Hub Account と同じ雲のイメージのバナー（`assets/brand/img/bg-sky.webp`）＋重ねる白いシートのデザイン。中身は SK Hub ID の管理項目だけの1カラム）。
-- **SK Hub ID の設定画面（＋新規作成画面）の URL 案（要判断①）**:
-  - **案 1（推奨）: `account.sk-hub.jp/id/`**（たとえば `account.sk-hub.jp/id/settings`・`/id/signup`）。統合ログインと同じオリジンなので、ログイン中の SK Hub Account のセッション（ID トークン）でそのまま broker に本人確認でき、追加のオリジン・引き継ぎ・CSP 変更が小さい。画面と URL は SK Hub Account の設定とは別で、UI も `id-manage.html` のまま。
-  - **案 2: `id.sk-hub.jp/settings`・`/signup`**（独立サブドメイン）。ブランド・URL を分けられるが、統合ログインは account.sk-hub.jp 側なので、SK Hub Account のセッションから id.sk-hub.jp へ短命の引き継ぎ（handoff）を1本足す必要がある（Firebase の承認済みドメイン・CSP・Worker も増える）。
-  - **案 3: `sk-hub.jp/id/`**（同一サイト）。
+- **SK Hub ID の設定画面（＋新規作成画面）の URL（2026-12-20 18:33 の SK の決定「アカウントドットSKハブJPでいいねんけど」）**: **`account.sk-hub.jp/id/`**（`account.sk-hub.jp/id/settings`・`/id/signup`）。統合ログインと同じオリジンなので、ログイン中の SK Hub Account のセッション（ID トークン）でそのまま broker に本人確認でき、追加のオリジン・引き継ぎ・CSP 変更が小さい。画面と URL は SK Hub Account の設定とは別で、UI も `id-manage.html` のまま。検討した対案（`id.sk-hub.jp/settings`・`/signup`、`sk-hub.jp/id/`）は採らない。
+- **バナー下の注記（2026-12-20 18:33 の SK の指示「IDの画面見てるときは…バナーの下に『SKハブアカウントのページです』みたいなのを書いといて」）**: SK Hub ID 側の3画面（`id-manage.html`・`id-unlinked.html`・`id-signup.html`）の雲バナーの下（リード文のすぐ下、白いシートの上）に、小さな注記ピル **「SK Hub Account のページです（SK Hub ID の設定／連携／新規作成）」** を置く（濃紺文字・半透明の白地・空色の丸ドット）。既存の「SK Hub ID」バッジと併存させ、SK Hub Account の中の SK Hub ID の画面だと一目で分かるようにする。統合ログイン画面（`unified-login.html`）・SK Hub Account 側の画面には付けない。
 - **新規作成画面** `id-signup.html`: 別 URL・別 UI のまま。3 ステップ（① メールアドレスとパスワード → ② 確認メール → ③ SK Hub Account と連携）。パスワードの条件（8 文字以上・128 文字以下、メールアドレスと同じにしない）。
 - **SK Hub Account の「サインインとセキュリティ」**（`account-security-after.html` 参考案）: 0F8 の行をなくし、**「SK Hub ID のセキュリティ」セクション**を追加する。連携済みの人はここから SK Hub ID の設定画面を開ける（3.3）。
 - **SK's Brand の基準**: 背景は白、文字は濃い紺 `#051766`、薄い空色 `#e1eff9`・`#c3e1f5`、リンク `#1d6fb8`、補足 `#52618f`、区切り `#d5deee`、ピル型のボタン、角丸 24〜28px、Google Sans Flex＋Noto Sans JP（300）。統合ログイン画面は既存の SK Hub Account ログイン画面（雲のイメージの空色のバナー `bg-sky.webp`＋白い2カラムのカード＋濃紺のフッター）の構成をそのまま踏襲する。**SK Hub ID 側の画面（`id-manage.html`・`id-unlinked.html`・`id-signup.html`）と SK Hub Account のセキュリティ画面（`account-security-after.html`）も、濃紺のベタ塗りをやめて同じ雲のイメージのバナー＋重ねる白いシートのライトトーンに統一**し、並べたときに同じ SK ファミリーの画面と一目で分かるようにする。
@@ -213,9 +211,9 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 | `unified-login-tab-sns-1280.png` / `unified-login-tab-sns-390.png` | **統合ログイン画面・タブ1「SNS・パスキー」**（PC 1280px・モバイル 390px）。Google・GitHub・LINE・Kakao・パスキー（0F8 の記載なし） |
 | `unified-login-tab-id-1280.png` / `unified-login-tab-id-390.png` | **統合ログイン画面・タブ2「SK Hub ID」**。メールアドレス・パスワード・「お忘れですか？」・「SK Hub ID でログイン」・「SK Hub ID を新規作成」・ログイン後の遷移注記。0F8 の iframe・注記なし |
 | `unified-login-1280.png` / `unified-login-390.png` | 2タブ化する前の統合ログイン画面（1画面に縦並び。記録として残置） |
-| `skhubid-signup-1280.png` / `skhubid-signup-390.png` | SK Hub ID 新規作成画面（SK Hub Account と同じ雲のイメージのバナー＋白いシート） |
-| `skhubid-manage-1280.png` / `skhubid-manage-390.png` | SK Hub ID の設定画面（連携済み。雲のイメージのバナー＋白いシート） |
-| `skhubid-unlinked-1280.png` / `skhubid-unlinked-390.png` | SK Hub ID の画面（未連携・連携の案内。雲のイメージのバナー＋白いシート） |
+| `skhubid-signup-1280.png` / `skhubid-signup-390.png` | SK Hub ID 新規作成画面（SK Hub Account と同じ雲のイメージのバナー＋白いシート、バナー下に「SK Hub Account のページです（SK Hub ID の新規作成）」の注記ピル） |
+| `skhubid-manage-1280.png` / `skhubid-manage-390.png` | SK Hub ID の設定画面（連携済み。雲のイメージのバナー＋白いシート、バナー下に「SK Hub Account のページです（SK Hub ID の設定）」の注記ピル） |
+| `skhubid-unlinked-1280.png` / `skhubid-unlinked-390.png` | SK Hub ID の画面（未連携・連携の案内。雲のイメージのバナー＋白いシート、バナー下に「SK Hub Account のページです（SK Hub ID の連携）」の注記ピル） |
 | `account-security-after-1280.png` / `account-security-after-390.png` | SK Hub Account「サインインとセキュリティ」の 0F8 切り離し後＋「SK Hub ID のセキュリティ」セクション（参考案。雲のイメージのバナー＋白いシート） |
 | `account-login-before-1280.png` / `account-login-before-390.png` | **いまの** SK Hub Account ログイン画面（本番のまま・変更なし。SNS・パスキー タブ） |
 | `account-login-old-sk-hub-id-tab-1280.png` / `...-390.png` | **いまの**「SK Hub ID」タブ（中身は 0F8 のログイン。切り離し対象） |
@@ -240,7 +238,7 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
                     │  ＋将来 パスキー / OAuth 連携     │
                     │  hub_identities/{identity_uid}   │
                     │  ログイン: 統合ログイン画面        │
-                    │  設定: 別画面（URL 要判断①）      │
+                    │  設定: 別画面（/id/ の下）          │
                     └───────────────┬───────────────┘
                          確認後、broker が発行
                      （SK Hub Account のカスタムトークン）
@@ -427,7 +425,7 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 ## 8. セキュリティ設計の要点
 
 - **トークン**: SK Hub ID の Firebase ID トークンは Firebase（`accounts:lookup`）で毎回確認（期限・失効・無効化）。broker が返す SK Hub Account のカスタムトークンは1時間。URL・localStorage・ログにトークンを載せない。
-- **CORS / Origin**: broker は完全一致の許可リスト（`account.sk-hub.jp`・`sk-hub.jp`（`/login/` の同一オリジン完結ログイン）、必要なら `yeorm`・`obang`）。設定画面を `id.sk-hub.jp` にする場合（要判断① 案2）はそれを足す。`postMessage` は `event.origin` と `event.source` を確認し、`targetOrigin` を指定。
+- **CORS / Origin**: broker は完全一致の許可リスト（`account.sk-hub.jp`・`sk-hub.jp`（`/login/` の同一オリジン完結ログイン）、必要なら `yeorm`・`obang`）。設定画面は `account.sk-hub.jp/id/`（決定）なので追加のオリジンは要らない。`postMessage` は `event.origin` と `event.source` を確認し、`targetOrigin` を指定。
 - **リダイレクト**: `next` / `returnTo` は既存の `safeNext`（許可オリジンの完全一致）に乗せる。
 - **暗号化保管**: SK Hub ID の資格情報は Firebase Auth が保管（SK は持たない）。0F8 以外の外部連携トークン（LINE・Kakao など）は今までどおり sk-api が暗号化保管。broker は秘密鍵・サービスアカウント鍵を Cloudflare のシークレットに置き、リポジトリに置かない。
 - **レート制限**: IP ごと（sk-sso と同じ `ratelimits` バインディング）。ログイン失敗の多発は Firebase Auth の保護と合わせる。
@@ -471,17 +469,13 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
 
 ## 10. 要判断事項
 
-### SK に決めてほしい最小限の選択（2点）
+### SK に決めてほしい最小限の選択（1点）
 
-1. **SK Hub ID の設定画面（＋新規作成画面）の URL**
-   - **案 1（推奨）: `account.sk-hub.jp/id/`**（`/id/settings`・`/id/signup`）。統合ログインと同じオリジンなので、ログイン中の SK Hub Account のセッションからそのまま本人確認でき、追加の仕組みが要らない。画面と UI は SK Hub Account の設定とは別（`id-manage.html`・`id-signup.html`）。
-   - **案 2: `id.sk-hub.jp/settings`・`/signup`**（独立サブドメイン）。ブランドを分けられるが、SK Hub Account のセッションから id.sk-hub.jp への短命の引き継ぎ・承認済みドメイン・CSP・Worker が増える。
-   - **案 3: `sk-hub.jp/id/`**（同一サイト）。
-2. **既存 SK Hub Account との紐付け方針＋招待制**
+1. **既存 SK Hub Account との紐付け方針＋招待制**
    - 同じ確認済みメールの既存 SK Hub Account があるとき: **推奨は「既存の方法でログインして紐付ける」**（乗っ取り防止。今の Google と LINE の `link-needed` と同じ。未連携の SK Hub ID の画面で案内）。対案は「確認済みメールなら自動で紐付け」。
    - あわせて: 招待制の SK Study・SK Office・Y-FILTER. は今 **Google 限定**。SK Hub ID（確認済みメール）を許可するか、当面 Google 限定のまま（SK Hub ID では招待制プロダクトは開けない）にするか。
 
-決定済み（2026-12-20 15:31・15:33・追加指示）: ログイン画面は統合ログイン画面に1つへ（別 URL のログイン画面は廃止）／**統合ログイン画面は「SNS・パスキー」と「SK Hub ID」の2タブ分け**（SK Hub ID タブの中身は新 SK Hub ID のメール＋パスワード。0F8 の iframe・注記はなし）／**SK Hub ID 側の画面（設定・未連携・新規作成）と SK Hub Account のセキュリティ画面は、SK Hub Account と同じ雲のイメージのバナー（`bg-sky.webp`）＋白いシートのデザイン**／SK Hub ID でログインしたら連携済み → SK Hub Account の画面、未連携 → SK Hub ID の画面／連携済みの SK Hub ID の画面は SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から開く。
+決定済み（2026-12-20 15:31・15:33・追加指示・18:33）: ログイン画面は統合ログイン画面に1つへ（別 URL のログイン画面は廃止）／**統合ログイン画面は「SNS・パスキー」と「SK Hub ID」の2タブ分け**（SK Hub ID タブの中身は新 SK Hub ID のメール＋パスワード。0F8 の iframe・注記はなし）／**SK Hub ID 側の画面（設定・未連携・新規作成）と SK Hub Account のセキュリティ画面は、SK Hub Account と同じ雲のイメージのバナー（`bg-sky.webp`）＋白いシートのデザイン**／SK Hub ID でログインしたら連携済み → SK Hub Account の画面、未連携 → SK Hub ID の画面／連携済みの SK Hub ID の画面は SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から開く／**SK Hub ID の設定・新規作成画面の URL は `account.sk-hub.jp/id/`（`/id/settings`・`/id/signup`）**／**SK Hub ID 側の3画面の雲バナーの下に「SK Hub Account のページです」の注記ピル**。
 
 ### 後で決める事項（Phase 1 の実装は止めない）
 - パスキー: 既存 sk-api のパスキーを SK Hub ID にも広げる（推奨・実装資産あり）か、Firebase Auth のパスキーに寄せるか。

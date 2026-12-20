@@ -34,11 +34,14 @@ button,input{font:inherit}
 .id-hd .hd-pill:hover{background:var(--ink);color:#fff}
 
 /* ヒーロー（SK Hub Account と同じ、雲のイメージの空色のバナー。assets/brand/img/bg-sky.webp） */
-.id-hero{background:#c3e1f5 url(../../assets/brand/img/bg-sky.webp) center/cover no-repeat;color:var(--ink);padding:58px 0 136px}
+.id-hero{background:#c3e1f5 url(../../assets/brand/img/bg-sky.webp) center/cover no-repeat;color:var(--ink);padding:58px 0 152px}
 .id-hero .badge{display:inline-block;font-size:12px;border:1px solid rgba(5,23,102,.55);border-radius:999px;padding:3px 14px;line-height:1.6;margin-bottom:20px;color:var(--ink);background:rgba(255,255,255,.6)}
 .id-hero h1{font-size:clamp(28px,3.4vw,44px);line-height:1.25;max-width:760px}
 .id-hero .lead{margin-top:18px;max-width:640px;font-size:15px;line-height:2;color:var(--ink)}
 .id-hero .lead b{font-weight:500;color:var(--ink)}
+/* バナーの下の注記: SK Hub ID の画面が「SK Hub Account のページ」の中だと示す控えめなラベル */
+.id-hero .acct-note{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:4px 14px;font-size:12px;line-height:1.7;color:var(--ink);background:rgba(255,255,255,.62);border:1px solid rgba(5,23,102,.32);border-radius:999px}
+.id-hero .acct-note::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--btn);flex:none}
 
 /* 重ねる白いシート（SK Hub Account のログイン画面のカードと同じ、角丸 28px・枠線なし・やわらかい影） */
 .id-card{background:#fff;border-radius:28px;max-width:600px;margin:-76px auto 72px;padding:clamp(28px,4vw,48px) clamp(22px,4vw,56px);position:relative;box-shadow:0 30px 70px -40px rgba(5,23,102,.35)}
@@ -131,8 +134,9 @@ button,input{font:inherit}
   .id-hd .id-hd-actions > a:not(.hd-pill){display:none}
   .id-hd nav a:not(.hd-pill){display:none}
   .id-brand .sep,.id-brand .idname{display:none}
-  .id-hero{padding:36px 0 104px}
+  .id-hero{padding:36px 0 128px}
   .id-hero .lead{font-size:14px}
+  .id-hero .acct-note{margin-top:12px}
   .id-card{margin:-64px 16px 48px;border-radius:24px;padding:24px 20px}
   .steps{grid-template-columns:1fr;border-top:0;border-left:1px solid var(--line);margin-left:4px}
   .steps li{padding:0 0 12px 14px}
