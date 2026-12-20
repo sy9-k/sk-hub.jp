@@ -15,7 +15,7 @@
   var hint = function () { try { return JSON.parse(localStorage.getItem("skhub_account") || "null"); } catch (e) { return null; } };
 
   // アイコンの名前（Material Symbols Rounded。assets/icons.css の .msr）
-  var P = { person: "person", shield: "verified_user", bell: "notifications", tune: "tune", lock: "lock", apps: "apps", star: "star", help: "help", out: "logout" };
+  var P = { person: "person", id: "passkey", shield: "verified_user", bell: "notifications", tune: "tune", lock: "lock", apps: "apps", star: "star", help: "help", out: "logout" };
   var ic = function (k) { return '<i class="am-ic"><span class="msr msr--fill" aria-hidden="true">' + (P[k] || P.person) + '</span></i>'; };
   var ch = '<span class="msr am-ch" aria-hidden="true">chevron_right</span>';
   var row = function (i, label, href, v) { return '<a class="am-row" href="' + esc(lp(href)) + '">' + ic(i) + "<span>" + esc(label) + "</span>" + (v != null ? "<b>" + v + "</b>" : "") + ch + "</a>"; };
@@ -46,7 +46,7 @@
     if (!h) {
       return '<div class="am-inner"><div class="am-head"><span class="am-av">' + '<span class="msr msr--fill" aria-hidden="true">person</span></span><div class="am-who"><span class="am-name">' + esc(t("SK Hub Account")) + '</span><span class="am-sub">' + esc(t("ログインしていません")) + "</span></div></div>" +
         '<div class="am-body"><div class="am-col"><p class="am-lead">' + esc(t("ログインすると、SK のアプリの記録や設定を、ほかの端末とまとめられます。")) + '</p><div class="am-pills"><a class="am-pill solid" href="' + esc(lp("/account/")) + '">' + esc(t("ログイン・アカウントを作成")) + '</a><a class="am-pill" href="' + esc(lp("/sk-hub-systems/account/")) + '">' + esc(t("詳しく")) + "</a></div></div>" +
-        '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + "</div></div>" +
+        '<div class="am-col"><div class="am-box">' + row("star", t("SK+ について"), "/plus/") + line + row("lock", t("早期アクセス（招待制）"), "/waiting/") + line + row("id", t("SK Hub ID"), "/account/id/settings/") + "</div></div>" +
         '<div class="am-col"><div class="am-box">' + row("help", t("SK Hub Account とは"), "https://support.sk-hub.jp/?a=account-about") + line + row("apps", "Y-FILTER. 管理コンソール", "/y-filter/") + "</div></div></div></div>";
     }
     var unread = Math.max(0, Number(h.unread) || 0), n = (h.services || []).length;
@@ -55,7 +55,7 @@
       '<div class="am-body"><div class="am-col">' +
       '<div class="am-box grey">' + row("star", t("プラン"), "/account/#plan") + "</div>" + artichoke +
       '<div class="am-box">' + row("apps", t("サービス"), "/account/#services", n) + "</div></div>" +
-      '<div class="am-col"><div class="am-box"><div class="am-cap">' + esc(t("アカウント")) + "</div>" + row("person", t("個人情報"), "/account/#profile") + line + row("shield", t("サインインとセキュリティ"), "/account/#security") + "</div>" +
+      '<div class="am-col"><div class="am-box"><div class="am-cap">' + esc(t("アカウント")) + "</div>" + row("person", t("個人情報"), "/account/#profile") + line + row("shield", t("サインインとセキュリティ"), "/account/#security") + line + row("id", t("SK Hub ID"), "/account/id/settings/") + "</div>" +
       '<div class="am-box"><div class="am-cap">' + esc(t("そのほか")) + "</div>" + row("bell", t("お知らせ"), "/account/#notices", unread ? '<span class="am-cnt">' + unread + "</span>" : null) + line + row("tune", t("設定"), "/account/#settings") + "</div></div>" +
       '<div class="am-col"><div class="am-box"><div class="am-cap">' + esc(t("プライバシーとサポート")) + "</div>" + row("lock", t("プライバシー"), "/account/#privacy") + line + row("help", t("サポート記事"), "https://support.sk-hub.jp/") + "</div></div></div>" +
       '<div class="am-foot"><a href="' + esc(lp("/account/")) + '">' + esc(t("アカウントの管理")) + '</a><a class="am-out" data-am-out href="' + esc(lp("/account/?signout=1")) + '">' + ic("out") + esc(t("ログアウト")) + "</a></div></div>";

@@ -95,6 +95,7 @@
       appearance: true,
       items: [
         [t("アカウント"), lp("/account/")],
+        [t("SK Hub ID"), lp("/account/id/settings/")],
         [accountUnread ? t("お知らせ（{n}）", { n: accountUnread }) : t("お知らせ"), lp("/account/#notices")],
         [t("プラン（SK+）"), lp("/account/#plan")],
         [t("招待の状況"), lp("/account/invites/")],
@@ -108,6 +109,7 @@
       appearance: true,
       items: [
         [t("ログイン・アカウントを作成"), lp("/account/")],
+        [t("SK Hub ID"), lp("/account/id/settings/")],
         [t("SK Hub Account とは"), lp("https://support.sk-hub.jp/?a=account-about")],
         [t("SK+ について"), lp("/plus/")],
         [t("早期アクセス（招待制）"), lp("/waiting/")],
