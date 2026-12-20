@@ -5,7 +5,8 @@
 // - 正キーは SK Hub Account の sk_uid。Artichoke の user_id = `sk_` + lowercase(sk_uid)
 // - 必須4本: /v1/artichoke/verify・store-token-hash・data・revoke
 // - 任意: GET /health・/v1/artichoke/health、POST /v1/artichoke/migrate（no-op）、POST /v1/artichoke/register（裏アカウント作成）
-// - ブラウザ公開口: POST /v1/shadow/from-firebase（Firebase ID トークン → shadow_id）
+// - 管理画面用（HMAC 必須）: /v1/artichoke/account/{profile,usage,password,logout-all,delete}（handlers/account.js）
+// - ブラウザ公開口: POST /v1/shadow/from-firebase（Firebase ID トークン → shadow_id）、POST /v1/shadow/sso-grant（Cookie SSO 用の短寿命 grant）
 // - /v1/artichoke/register: shadow_accounts に裏アカウントを作り、完全ランダムなパスワードを PBKDF2 でハッシュ保存する
 //   （認証は Firebase のまま。手順は handlers/register.js の冒頭コメント）
 // - CORS: ALLOWED_ORIGINS と完全一致する Origin だけ反射（credentials 付き）。それ以外の Origin は 403
@@ -20,6 +21,10 @@ import { handleMigrate } from "./handlers/migrate.js";
 import { handleHealth } from "./handlers/health.js";
 import { handleShadowFromFirebase } from "./handlers/shadow.js";
 import { handleRegister } from "./handlers/register.js";
+import { handleShadowSsoGrant } from "./handlers/sso-grant.js";
+import {
+  handleAccountProfile, handleAccountUsage, handleAccountPassword, handleAccountLogoutAll, handleAccountDelete
+} from "./handlers/account.js";
 
 const MAX_BODY_CHARS = 400000;
 
@@ -83,6 +88,11 @@ async function handleRequest(request, env, _ctx, options = {}) {
       if (!env.DB) throw new HttpError(500, "db_missing", "D1 binding DB is missing.");
       return await handleShadowFromFirebase(request, env);
     }
+    if (path === "/v1/shadow/sso-grant") {
+      if (method !== "POST") throw new HttpError(405, "method_not_allowed", "POST is required.");
+      if (!env.DB) throw new HttpError(500, "db_missing", "D1 binding DB is missing.");
+      return await handleShadowSsoGrant(request, env);
+    }
 
     if (path.startsWith("/v1/artichoke/")) {
       if (method !== "POST") throw new HttpError(405, "method_not_allowed", "POST is required.");
@@ -102,6 +112,11 @@ async function handleRequest(request, env, _ctx, options = {}) {
       if (path === "/v1/artichoke/data") return await handleData(env, body);
       if (path === "/v1/artichoke/revoke") return await handleRevoke(env, body);
       if (path === "/v1/artichoke/migrate") return await handleMigrate(env, body);
+      if (path === "/v1/artichoke/account/profile") return await handleAccountProfile(env, body);
+      if (path === "/v1/artichoke/account/usage") return await handleAccountUsage(env, body);
+      if (path === "/v1/artichoke/account/password") return await handleAccountPassword(env, body);
+      if (path === "/v1/artichoke/account/logout-all") return await handleAccountLogoutAll(env, body);
+      if (path === "/v1/artichoke/account/delete") return await handleAccountDelete(env, body);
       throw new HttpError(404, "not_found", "Endpoint not found.");
     }
 

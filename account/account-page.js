@@ -6,8 +6,10 @@ import {
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
   RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
-  signInWithHubId
+  signInWithHubId, currentUser, signInWithSkCustomToken
 } from "/assets/hub/account.js";
+// Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
+import { bootArtichokeSso, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
   writeBatch
@@ -417,6 +419,10 @@ function linkFromLine(user) {
 }
 
 function render(state) {
+  // SK ログイン済み（アカウントあり）のとき、裏で Artichoke の Cookie SSO セッションを作る（失敗は握りつぶす）
+  if (state.user && (state.status === "ready" || state.status === "outdated")) {
+    syncArtichokeGrant(state.user).catch(() => {});
+  }
   renderView(state);
   showReturned(state.status);
 }
@@ -1916,6 +1922,8 @@ if (new URLSearchParams(location.search).has("signout")) {
   const back = next;
   signOutAccount().finally(() => { if (back && /^https:/.test(back)) { location.replace(back); return; } watchAccount(render); });
 } else {
+  // Artichoke Account の Cookie SSO: 起動時にリダイレクトの結果を処理 → サイレント SSO → SK セッションへのブリッジ（UID 一致ガード）
+  bootArtichokeSso({ getSkUser: currentUser, signInWithCustomToken: signInWithSkCustomToken }).catch(() => {});
   watchAccount(render);
 }
 
