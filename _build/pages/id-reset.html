@@ -11,28 +11,21 @@
 <div class="id-sheet id-split">
   <p class="id-msg" data-id-msg role="alert"></p>
 
-  <!-- 左カラム: 短い導入と再設定の流れ（PC）。スマホではフォームの下に回る -->
+  <!-- 左カラム: 再設定について（PC）。スマホではフォームの下に回る -->
   <aside class="id-side">
-    <h2 data-id-show="form sent">3 つのステップで、<br>再設定できます。</h2>
+    <h2 data-id-show="form sent">パスワードを<br>忘れても、大丈夫です。</h2>
     <p class="sub" data-id-show="form sent">SK Hub ID に登録したメールアドレスに、パスワード再設定のメールを送ります。</p>
 
-    <ol class="flow" aria-label="再設定の流れ" data-id-show="form">
-      <li class="on"><b>STEP 1</b><span>メールアドレスを入力</span></li>
-      <li><b>STEP 2</b><span>メールのリンクを開く</span></li>
-      <li><b>STEP 3</b><span>新しいパスワードを設定</span></li>
-    </ol>
-    <ol class="flow" aria-label="再設定の流れ" data-id-show="sent" hidden>
-      <li class="done"><b>STEP 1</b><span>メールアドレスを入力</span></li>
-      <li class="on"><b>STEP 2</b><span>メールのリンクを開く</span></li>
-      <li><b>STEP 3</b><span>新しいパスワードを設定</span></li>
-    </ol>
-
-    <p class="note" data-id-show="form sent">SK Hub ID は <a href="/account/">SK Hub Account</a> とは別の認証レイヤーです。SK Hub Account のパスワードは、SK Hub Account の再設定から行います。</p>
+    <ul class="points" aria-label="再設定について" data-id-show="form sent">
+      <li><b>メールのリンクから、決め直せます</b><span>届いたメールのリンクを開くと、新しいパスワードを設定できます。</span></li>
+      <li><b>SK Hub ID だけの再設定です</b><span>SK Hub Account のパスワードは、<a href="/account/">SK Hub Account</a> の再設定から行います。</span></li>
+      <li><b>届かないときは</b><span>迷惑メールのフォルダも確かめてください。</span></li>
+    </ul>
   </aside>
 
   <!-- 右カラム: フォームと送信後の案内（PC: 右 / スマホ: 上） -->
   <div class="id-main">
-    <!-- STEP 1: メールアドレスを入力して送る -->
+    <!-- フォーム -->
     <div data-id-show="form">
       <p class="sub">登録したメールアドレスを入力してください。パスワード再設定のメールを送ります。</p>
       <form data-id-reset-form novalidate>
@@ -50,9 +43,9 @@
       </div>
     </div>
 
-    <!-- STEP 2: 再設定メールを送った -->
+    <!-- 再設定メールを送った -->
     <div data-id-show="sent" hidden>
-      <div class="kicker">STEP 2</div>
+      <div class="kicker">再設定メール</div>
       <h2>再設定メールを送りました</h2>
       <p class="sub"><b data-id-email></b> あてに、パスワード再設定のメールを送りました。メールに書かれたリンクを開いて、新しいパスワードを設定してください。</p>
       <a class="btn primary" href="/account/#sk-hub-id">ログイン画面へ戻る</a>

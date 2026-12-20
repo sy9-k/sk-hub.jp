@@ -65,6 +65,43 @@ function stateSwitcher(root) {
   return set;
 }
 
+// 未連携の案内: ログインしたときに SK Hub ID の broker が返した理由に合わせて、2 つのカードの文言を出し分ける。
+//   link-needed … 同じメールアドレスの SK Hub Account がすでにある（前に使った方法でログインして連携）
+//   create-account … まだ SK Hub Account がない（新しく作って連携）
+//   relink … 前の連携が外れている（もう一度連携）
+//   それ以外・理由が分からないとき（再読み込みなど）は、どちらの場合も書いた、そのままの案内にする
+function paintReason(root, mail) {
+  let reason = "";
+  try { reason = sessionStorage.getItem("skHubIdReason") || ""; } catch (_) { /* 読めない */ }
+  const link = $('[data-id-card="link"]', root);
+  const create = $('[data-id-card="create"]', root);
+  if (!link || !create) return;
+  const set = (card, title, desc, main) => {
+    const t = $("[data-id-card-title]", card);
+    const d = $("[data-id-card-desc]", card);
+    if (title && t) t.textContent = title;
+    if (desc && d) d.textContent = desc;
+    card.classList.toggle("is-main", main);
+    card.classList.toggle("is-sub", !main);
+  };
+  const who = mail ? `${mail} の` : "このメールアドレスの";
+  if (reason === "link-needed") {
+    set(link, "同じメールアドレスの SK Hub Account があります",
+      `${who} SK Hub Account が見つかりました。前に使った方法（Google など）でログインして、この SK Hub ID と連携してください。`, true);
+    set(create, "", "同じ人の SK Hub Account が増えないよう、まずは上の連携をおすすめします。", false);
+  } else if (reason === "create-account") {
+    set(create, "SK Hub Account を新しく作りましょう",
+      `${who} SK Hub Account は、まだありません。作成すると、次からこの SK Hub ID でログインできます。`, true);
+    set(link, "", "前に別のメールアドレスで SK Hub Account を作っていたときは、その方法でログインして連携できます。", false);
+  } else if (reason === "relink") {
+    set(link, "SK Hub Account との連携が外れています",
+      "前に使った方法（Google など）でログインして、もう一度この SK Hub ID と連携してください。", true);
+    set(create, "", "", false);
+  } else {
+    [link, create].forEach((c) => c.classList.remove("is-main", "is-sub"));
+  }
+}
+
 function fillMe(root, mail) {
   $$("[data-id-email]", root).forEach((el) => { el.textContent = mail || ""; });
   $$("[data-id-avatar]", root).forEach((el) => { el.textContent = initial(mail); });
@@ -95,6 +132,7 @@ function initUnlinked(root) {
     await refreshHubIdUser(user).catch(() => {});
     fillMe(root, user.email || "");
     fillVerified(root, user.emailVerified);
+    paintReason(root, user.email || "");
     show("unlinked");
   });
   $$("[data-id-resend]", root).forEach((b) => b.addEventListener("click", () => act(b, m, async () => {
