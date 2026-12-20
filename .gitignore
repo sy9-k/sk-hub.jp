@@ -1,3 +1,5 @@
 
 # Cloudflare Workers のデプロイ時の一時ファイル（アカウント情報が入る）
 .wrangler/
+# wrangler dev のローカル用シークレット（秘密値はコミットしない）
+.dev.vars
