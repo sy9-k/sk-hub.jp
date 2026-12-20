@@ -1,0 +1,128 @@
+/* 統合ログイン画面のモックアップ用スタイル（既存の SK Hub Account ログイン画面「account/index.html」の見た目を踏襲）。
+   見た目の確認用で、Firebase にはつながっていない。本番の CSS は変更していない。 */
+:root{
+  --ink:#051766; --wash:#e1eff9; --sky:#c3e1f5; --btn:#3a9fe0; --link:#1d6fb8; --mute:#52618f; --line:#d5deee;
+  --danger:#b3261e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff;color:var(--ink)}
+body{font-family:"Google Sans Flex","Noto Sans JP",system-ui,sans-serif;font-weight:300;line-height:1.8;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+h1,h2,h3{margin:0;font-weight:300;letter-spacing:0;line-height:1.3;word-break:auto-phrase;text-wrap:balance}
+p{margin:0}
+button,input{font:inherit}
+
+/* モックアップであることの細い帯 */
+.ul-mockbar{background:#fff6d9;color:#6b5200;font-size:12px;line-height:1.5;text-align:center;padding:6px 12px;border-bottom:1px solid #ecd88a}
+
+.ul-wrap{max-width:1320px;margin:0 auto;padding:0 40px}
+
+/* ヘッダー（既存の SK Hub ヘッダー） */
+.ul-hd{background:#fff}
+.ul-util{display:flex;justify-content:flex-end;align-items:center;gap:22px;font-size:12px;padding-top:10px;color:var(--ink)}
+.ul-util a{display:inline-flex;align-items:center;gap:7px}
+.ul-ico{display:inline-grid;place-items:center}
+.ul-ico svg{width:15px;height:15px}
+.ul-hdrow{display:flex;align-items:center;gap:28px;height:64px}
+.ul-logo{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;letter-spacing:.01em;flex:none}
+.ul-logo img{width:28px;height:28px}
+.ul-nav{flex:1;display:flex;justify-content:center;gap:44px;font-size:15px}
+.ul-nav a:hover{opacity:.7}
+.ul-account-pill{flex:none;display:inline-flex;align-items:center;padding:9px 24px;border:1px solid var(--ink);border-radius:999px;font-size:13px;line-height:1.2}
+.ul-account-pill:hover{background:var(--ink);color:#fff}
+
+/* ヒーロー（空色の帯。既存のログイン画面と同じ） */
+.ul-hero{background:#c3e1f5 url(../../assets/brand/img/bg-sky.webp) center/cover no-repeat;padding:58px 0 136px}
+.ul-hero h1{font-size:clamp(28px,3.4vw,44px);font-weight:300;line-height:1.25}
+
+/* 白い2カラムのカード（既存のログイン画面と同じ形） */
+.ul-card{display:grid;grid-template-columns:1fr 1fr;margin:-76px 0 0;padding:clamp(28px,4vw,56px) 0;background:#fff;border-radius:28px;box-shadow:0 30px 70px -40px rgba(5,23,102,.35);position:relative}
+.ul-aside,.ul-r{padding:0 clamp(24px,4vw,64px);min-width:0}
+.ul-aside{border-right:1px solid var(--line)}
+.ul-aside h2{margin:0 0 18px;font-weight:300;font-size:clamp(26px,2.6vw,36px);line-height:1.45}
+.ul-aside>p{margin:0 0 28px;font-size:15px;line-height:1.95}
+.ul-aside ul{list-style:none;margin:0 0 34px;padding:0;display:grid}
+.ul-aside li{border-top:1px solid var(--line);padding:16px 0;display:grid;gap:4px}
+.ul-aside li:last-child{border-bottom:1px solid var(--line)}
+.ul-aside li b{font-weight:500;font-size:15px}
+.ul-aside li span{font-size:14px;color:var(--mute);line-height:1.8}
+.ul-pill-l{display:inline-flex;justify-content:center;align-items:center;border:1px solid var(--ink);color:var(--ink);background:#fff;border-radius:999px;padding:14px 44px;font-size:15px;cursor:pointer}
+.ul-pill-l:hover{background:var(--ink);color:#fff}
+
+/* 右カラム: 統合ログイン（「SNS・パスキー」「SK Hub ID」の2タブ。既存の SK Hub Account ログイン画面「.acct-ltabs」と同じ見た目） */
+.ul-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:0 0 26px}
+.ul-tabs button{border:0;background:none;font:inherit;font-size:16px;color:var(--mute);padding:16px 0;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;box-shadow:none}
+.ul-tabs button:hover{color:var(--ink)}
+.ul-tabs button.on{color:var(--ink);border-color:var(--ink);font-weight:500}
+.ul-tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+.ul-pane[hidden]{display:none}
+.ul-hint{margin:0 0 22px;font-size:14px;line-height:1.9;color:var(--mute)}
+.ul-sns{display:flex;align-items:center;gap:16px;width:100%;border:1px solid var(--line);background:#fff;border-radius:999px;padding:14px 22px;font:inherit;font-size:15px;color:var(--ink);margin-bottom:12px;cursor:pointer;text-align:left}
+.ul-sns:hover{border-color:var(--ink)}
+.ul-sns i{font-style:normal;display:grid;place-items:center;flex:none}
+.ul-sns i svg{width:22px;height:22px}
+.ul-sns i .msr{font-size:22px}
+.ul-sep{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--mute);margin:26px 0 16px}
+.ul-sep::before,.ul-sep::after{content:"";flex:1;border-top:1px solid var(--line)}
+.ul-alts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ul-sns.alt{flex-direction:column;gap:8px;border-radius:18px;padding:16px 8px;font-size:12px;text-align:center;margin:0}
+.ul-sns.alt i svg{width:26px;height:26px}
+
+.ul-field{display:block;margin-bottom:14px}
+.ul-field .lb{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink);margin-bottom:8px;font-weight:400}
+.ul-field .lb a{color:var(--link);font-size:12px;font-weight:300;border-bottom:1px solid currentColor;padding-bottom:1px}
+.ul-field input{width:100%;height:48px;border:1px solid var(--line);border-radius:14px;padding:0 16px;color:var(--ink);background:#fff;outline:none;font-weight:300}
+.ul-field input::placeholder{color:#8d99b8}
+.ul-field input:focus{border-color:var(--ink)}
+.ul-btn-primary{width:100%;margin-top:4px;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:14px 26px;font-size:15px;line-height:1.2;cursor:pointer}
+.ul-btn-primary:hover{opacity:.9}
+.ul-small{margin:14px 0 0;font-size:12px;color:var(--mute);line-height:1.8}
+.ul-small.routing{margin-top:8px;color:var(--ink)}
+.ul-new{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:18px;padding-top:18px;border-top:1px solid var(--line);font-size:14px}
+.ul-btn-outline{display:inline-flex;align-items:center;padding:11px 24px;border:1px solid var(--ink);border-radius:999px;font-size:13px;line-height:1.2;color:var(--ink)}
+.ul-btn-outline:hover{background:var(--ink);color:#fff}
+.ul-note{margin:16px 0 0;font-size:12px;color:var(--mute);line-height:1.9}
+.ul-note a{color:var(--link);border-bottom:1px solid currentColor}
+
+/* トピック */
+.ul-topics{padding:0 0 110px}
+.ul-topics h3{margin:88px 0 28px;font-weight:300;font-size:clamp(24px,2.6vw,34px)}
+.ul-lcards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.ul-lcards a{display:block;border:1px solid var(--line);border-radius:20px;padding:26px 28px;color:var(--ink);text-decoration:none;background:#fff}
+.ul-lcards a:hover{border-color:var(--ink)}
+.ul-lcards b{display:block;font-weight:400;font-size:17px;line-height:1.55;margin-bottom:6px}
+.ul-lcards small{display:block;font-size:13px;color:var(--mute);line-height:1.8}
+
+/* フッター（SK ブランドの濃紺フッター。簡略版） */
+.ul-foot{background:linear-gradient(rgba(4,14,50,.78),rgba(4,14,50,.78)),#061a52 url(../../assets/brand/img/bg-navy.webp) center/cover no-repeat;color:#fff;padding:72px 0 28px}
+.ul-foot-top{display:grid;grid-template-columns:1.1fr 2fr;gap:48px}
+.ul-foot-brand a{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:500}
+.ul-foot-brand img{width:34px;height:34px}
+.ul-foot-brand p{margin-top:26px;font-size:clamp(22px,2.4vw,30px);line-height:1.6;font-weight:300}
+.ul-foot-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.ul-foot-cols h2{margin:0 0 16px;font-size:13px;font-weight:400;color:#cdd6f0}
+.ul-foot-cols ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ul-foot-cols a{font-size:13px;color:#fff}
+.ul-foot-cols a:hover{opacity:.75}
+.ul-legal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:44px;padding-top:20px;border-top:1px solid rgba(255,255,255,.28);font-size:12px;color:#cdd6f0}
+.ul-black{background:#000;padding:16px 0}
+.ul-black .ul-wrap{display:flex;justify-content:center}
+
+@media(max-width:960px){
+  .ul-wrap{padding:0 16px}
+  .ul-util{display:none}
+  .ul-hdrow{height:56px;justify-content:space-between;gap:12px}
+  .ul-nav{display:none}
+  .ul-hero{padding:36px 0 104px}
+  .ul-card{grid-template-columns:1fr;gap:30px;margin-top:-64px;border-radius:24px;padding:24px 0}
+  .ul-aside{border-right:0;border-bottom:1px solid var(--line);padding-bottom:28px !important}
+  .ul-aside,.ul-r{padding-left:20px !important;padding-right:20px !important}
+  .ul-topics{padding-bottom:56px}
+  .ul-topics h3{margin:56px 0 20px}
+  .ul-lcards{grid-template-columns:1fr}
+  .ul-foot{padding:48px 0 24px}
+  .ul-foot-top{grid-template-columns:1fr;gap:30px}
+  .ul-foot-cols{grid-template-columns:repeat(2,1fr);gap:20px}
+  .ul-foot-brand p{font-size:24px}
+}

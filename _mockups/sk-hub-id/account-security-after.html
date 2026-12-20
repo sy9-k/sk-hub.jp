@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サインインとセキュリティ | SK Hub Account（参考案）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* SK Hub Account 側のページ（参考案）。SK's Brand のアカウントページの見た目に寄せる */
+  .acct-hero{background:#c3e1f5 url(../../assets/brand/img/bg-sky.webp) center/cover no-repeat;color:var(--ink);padding:58px 0 128px}
+  .acct-hero h1{font-size:clamp(28px,3.4vw,44px)}
+  .acct-hero p{margin-top:12px;font-size:14px;color:var(--ink)}
+  .acct-nav{display:flex;gap:6px;flex-wrap:wrap;max-width:1000px;margin:-72px auto 0;padding:10px;background:#fff;border-radius:24px;box-shadow:0 30px 70px -40px rgba(5,23,102,.4);position:relative}
+  .acct-nav span{flex:1;text-align:center;padding:12px 10px;border-radius:16px;font-size:13px;color:var(--mute);white-space:nowrap}
+  .acct-nav span.on{background:var(--wash);color:var(--ink);font-weight:500}
+  .acct-main{max-width:900px;margin:44px auto 72px;padding:0 20px}
+  .acct-main h2{font-size:28px;margin-bottom:6px}
+  .acct-main .lead{font-size:13px;color:var(--mute);margin-bottom:22px;line-height:1.9}
+  .acct-main .box{border:1px solid var(--line);border-radius:24px;padding:8px 24px 4px}
+  .acct-main .foot{font-size:12px;color:var(--mute);line-height:1.9;margin-top:18px}
+  .acct-main .foot a{color:var(--link);border-bottom:1px solid currentColor}
+  .ended{font-size:12px;color:var(--mute);margin-top:14px;display:flex;align-items:center;gap:8px}
+  .ended::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);display:inline-block}
+  .acct-sec-h{font-size:17px;font-weight:500;margin:34px 0 4px}
+  .acct-sec-lead{font-size:12px;color:var(--mute);line-height:1.8;margin-bottom:10px}
+  .acct-sec-note{font-size:12px;color:var(--mute);line-height:1.8;margin-top:10px}
+  .acct-sec-note a{color:var(--link);border-bottom:1px solid currentColor}
+  @media(max-width:820px){.acct-hero{padding:36px 0 100px}.acct-nav{overflow-x:auto;flex-wrap:nowrap;margin:-56px 16px 0}.acct-nav span{flex:none}.acct-main{margin-top:28px}.acct-main .box{padding:4px 16px 2px}}
+</style>
+</head>
+<body>
+<!-- モックアップ: SK Hub Account の「サインインとセキュリティ」を、0F8 連携を切ったあと（＋「SK Hub ID のセキュリティ」セクション）にした参考案。
+     2026-12-20 15:33 の指示: 連携済みの人は、この画面の「SK Hub ID のセキュリティ」から SK Hub ID の画面を開ける。既存画面を変更する決定ではない -->
+<header class="id-hd">
+  <div class="wrap">
+    <a class="id-brand" href="#">
+      <img src="../../assets/logo.svg" alt=""><b>SK Hub</b>
+    </a>
+    <nav class="id-nav" aria-label="SK Hub">
+      <a href="#">プロダクト</a><a href="#">SK</a><a href="#">サポートと情報</a>
+    </nav>
+    <div class="id-hd-actions">
+      <a class="hd-pill" href="https://account.sk-hub.jp/">アカウント</a>
+    </div>
+  </div>
+</header>
+
+<section class="acct-hero">
+  <div class="wrap">
+    <span class="badge" style="display:inline-block;font-size:12px;border:1px solid var(--ink);border-radius:999px;padding:3px 14px;line-height:1.6;margin-bottom:16px">SK Hub Account</span>
+    <h1>SK Hub Account</h1>
+    <p>サインインとセキュリティ</p>
+  </div>
+</section>
+
+<nav class="acct-nav" aria-label="SK Hub Account の項目">
+  <span>概要</span><span>個人情報</span><span class="on">サインインとセキュリティ</span><span>お知らせ</span><span>サービス</span><span>プラン</span><span>設定</span><span>プライバシー</span>
+</nav>
+
+<main class="acct-main">
+  <h2>サインインとセキュリティ</h2>
+  <p class="lead">この SK Hub Account にログインする方法です。最後の 1 つは外せません。SK Hub ID の設定は、下の「SK Hub ID のセキュリティ」から開きます。</p>
+
+  <div class="box">
+    <div class="row">
+      <div class="r-l"><span class="ico">G</span><div class="r-t"><b>Google</b><span>ログインに使っています</span></div></div>
+      <div class="r-r"><button class="pill-sm" type="button">セキュリティ</button><button class="pill-sm" type="button">解除</button></div>
+    </div>
+    <div class="row">
+      <div class="r-l"><span class="ico">GH</span><div class="r-t"><b>GitHub</b><span>未追加</span></div></div>
+      <div class="r-r"><button class="pill-sm solid" type="button">追加</button></div>
+    </div>
+    <div class="row">
+      <div class="r-l"><span class="ico">L</span><div class="r-t"><b>LINE</b><span>未追加</span></div></div>
+      <div class="r-r"><button class="pill-sm solid" type="button">追加</button></div>
+    </div>
+    <div class="row">
+      <div class="r-l"><span class="ico">K</span><div class="r-t"><b>Kakao</b><span>ログインに使っています</span></div></div>
+      <div class="r-r"><button class="pill-sm" type="button">解除</button></div>
+    </div>
+    <div class="row">
+      <div class="r-l"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><div class="r-t"><b>パスキー</b><span>未追加</span></div></div>
+      <div class="r-r"><button class="pill-sm solid" type="button">追加</button></div>
+    </div>
+  </div>
+
+  <!-- 2026-12-20 15:33 の追加: 連携済みの人は、セキュリティ画面の「SK Hub ID のセキュリティ」から SK Hub ID の画面へ -->
+  <h3 class="acct-sec-h">SK Hub ID のセキュリティ</h3>
+  <p class="acct-sec-lead">SK Hub ID のメールアドレス・パスワード・パスキー、連携している SK Hub Account、SK Hub ID のセッションは、SK Hub ID の画面で管理します。</p>
+  <div class="box">
+    <div class="row">
+      <div class="r-l">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="12" r="2"/><path d="M13 10h5M13 14h4"/></svg></span>
+        <div class="r-t">
+          <b>SK Hub ID</b>
+          <span>sakuei@example.com · 連携中（SK Hub Account にログインできます）</span>
+        </div>
+      </div>
+      <div class="r-r">
+        <a class="link-pill" href="id-manage.html">SK Hub ID のセキュリティを開く</a>
+      </div>
+    </div>
+  </div>
+  <p class="acct-sec-note">まだ SK Hub ID を連携していないときは、<a href="unified-login.html">統合ログイン画面</a> の「SK Hub ID」タブで「SK Hub ID でログイン」からメールアドレスとパスワードでログインすると、SK Hub ID の画面で連携できます。</p>
+
+  <div class="ended">0F8 アカウントでのログインは終了しました。</div>
+  <p class="foot">SK Hub Account のログインには、SK がパスワードを発行・保存する方法はありません。SK Hub ID のメールアドレスとパスワードは、SK Hub ID の画面（Firebase Authentication）で管理します。くわしくは <a href="unified-login.html">ログイン画面（統合）</a> をご覧ください。</p>
+</main>
+
+<footer class="id-ft">
+  <div class="wrap">
+    <span>© 2026 SK · SK Hub Account（画面イメージ）</span>
+    <nav><a href="#">サポート</a><a href="#">プライバシーポリシー</a><a href="#">SK Hub Account 規約</a></nav>
+  </div>
+</footer>
+</body>
+</html>
