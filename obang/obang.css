@@ -127,3 +127,7 @@ html body .RedCheckOSS-set__ok { background: #c3e1f5; color: #051766; font-weigh
 html body .RedCheckOSS-set__go { color: #051766; box-shadow: inset 0 0 0 1px #051766; font-weight: 400; }
 html body .RedCheckOSS-set__foot a { color: #1d6fb8; }
 html body .RedCheckOSS-set .RedCheckOSS-set__card { --bg: #fff; --fg: #051766; --sub: #52618f; --line: #d5deee; --soft: #e1eff9; --acc: #051766; background: #fff; color: #051766; }
+
+/* 右下のマークを押すと開くカード（frameworks/check.js）。白い面・細い線・影なし */
+html body .RedCheckOSS-info-widget__links { background: #fff; border: 1px solid #d5deee; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 22px; }
+html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 14px; font-size: 13px; }

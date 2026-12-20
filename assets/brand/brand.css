@@ -936,3 +936,7 @@ html body .RedCheckOSS-set__foot a { color: #1d6fb8; }
 .am-av .msr{font-size:26px}
 .bp-badge .msr{font-size:14px;vertical-align:-2px;margin-right:1px}
 .bp-prose a > .msr{font-size:1.15em;vertical-align:-0.18em;margin-right:4px}
+
+/* 右下のマークを押すと開くカード（frameworks/check.js）。白い面・細い線・影なし */
+html body .RedCheckOSS-info-widget__links { background: #fff; border: 1px solid #d5deee; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 22px; }
+html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 14px; font-size: 13px; }

@@ -628,7 +628,7 @@
                     backdrop-filter:blur(4px);
                     -webkit-backdrop-filter:blur(4px);
                     font-family:Inter,"Noto Sans JP",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-                    overflow:hidden;
+                    cursor:pointer;
                 }
                 .RedCheckOSS-info-widget:hover{background:rgba(0,0,0,.8)}
                 .RedCheckOSS-info-widget__toggle{
@@ -649,33 +649,52 @@
                     height:22px;
                     border-radius:6px;
                 }
+                /* 横に伸びるのではなく、アイコンの上にカードがふわっと開く（右下から） */
                 .RedCheckOSS-info-widget__links{
+                    position:absolute;
+                    right:0;
+                    bottom:100%;
+                    margin-bottom:10px;
                     display:flex;
-                    gap:4px;
-                    max-width:0;
-                    max-height:0;
+                    flex-direction:column;
+                    gap:2px;
+                    min-width:196px;
+                    padding:6px;
+                    background:rgba(28,28,30,.94);
+                    border-radius:20px;
+                    corner-shape:superellipse(1.5);
+                    box-shadow:0 12px 36px rgba(0,0,0,.28);
+                    -webkit-backdrop-filter:blur(14px);
+                    backdrop-filter:blur(14px);
                     opacity:0;
-                    overflow:hidden;
-                    transform:translateY(3px);
-                    transition:max-width .2s ease,max-height .2s ease,opacity .2s ease,transform .2s ease;
+                    visibility:hidden;
+                    pointer-events:none;
+                    transform:translateY(8px) scale(.94);
+                    transform-origin:100% 100%;
+                    transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s linear .22s;
                 }
+                /* アイコンとカードのすき間でも、閉じないように */
+                .RedCheckOSS-info-widget__links::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px}
                 .RedCheckOSS-info-widget:hover .RedCheckOSS-info-widget__links,
-                .RedCheckOSS-info-widget:focus-within .RedCheckOSS-info-widget__links{
-                    max-width:360px;
-                    max-height:120px;
+                .RedCheckOSS-info-widget:focus-within .RedCheckOSS-info-widget__links,
+                .RedCheckOSS-info-widget.is-open .RedCheckOSS-info-widget__links{
                     opacity:1;
-                    transform:translateY(0);
+                    visibility:visible;
+                    pointer-events:auto;
+                    transform:none;
+                    transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s;
                 }
                 .RedCheckOSS-info-widget__link{
                     display:block;
-                    padding:6px;
-                    border-radius:99px;
+                    padding:11px 14px;
+                    border-radius:14px;
                     corner-shape:superellipse(1.6);
                     background:#0000;
                     color:#e3e3e3;
                     text-decoration:none;
+                    text-align:left;
                     white-space:nowrap;
-                    font-size:12px;
+                    font-size:13px;
                     font-weight:500;
                     line-height:1 !important;
                     transition:background-color .15s ease,color .15s ease;
@@ -692,7 +711,7 @@
                         right:10px;
                         bottom:10px;
                     }
-                    .RedCheckOSS-info-widget__link{font-size:11px}
+                    .RedCheckOSS-info-widget__link{font-size:13px}
                 }
                 @media(prefers-reduced-motion:reduce){
                     .RedCheckOSS-info-widget,
@@ -718,17 +737,19 @@
             const links = document.createElement("div");
             links.className = "RedCheckOSS-info-widget__links";
 
+            // yeorm・OBANG のサブドメインでは、SKについて・規約は sk-hub.jp のページを開く
+            const main = /^(yeorm|obang)\.sk-hub\.jp$/.test(location.hostname) ? "https://sk-hub.jp" : "";
             const aboutLink = document.createElement("a");
             aboutLink.className = "RedCheckOSS-info-widget__link";
             const tw = (s) => (window.SKI18N ? window.SKI18N.t(s) : s);
             const lw = (u) => (window.SKI18N ? window.SKI18N.path(u) : u);
-            aboutLink.href = lw(this.CONFIG.ABOUT_URL);
+            aboutLink.href = main + lw(this.CONFIG.ABOUT_URL);
             aboutLink.textContent = tw("SKについて");
             aboutLink.setAttribute("aria-label", tw("SKについて"));
 
             const policyLink = document.createElement("a");
             policyLink.className = "RedCheckOSS-info-widget__link";
-            policyLink.href = lw(this.CONFIG.POLICIES_URL);
+            policyLink.href = main + lw(this.CONFIG.POLICIES_URL);
             policyLink.textContent = tw("利用規約・プライバシー");
             policyLink.setAttribute("aria-label", tw("利用規約・プライバシーポリシー"));
 
@@ -753,6 +774,16 @@
             widget.setAttribute("aria-label", tw("サイト情報"));
             widget.appendChild(toggle);
             widget.appendChild(links);
+
+            // スマホなど、カーソルを乗せられない端末では、アイコンを押して開く・閉じる
+            widget.addEventListener("click", (event) => {
+                if (links.contains(event.target)) return;
+                event.stopPropagation();
+                widget.classList.toggle("is-open");
+            });
+            document.addEventListener("click", (event) => {
+                if (!widget.contains(event.target)) widget.classList.remove("is-open");
+            });
 
             document.head.appendChild(style);
             document.body.appendChild(widget);
