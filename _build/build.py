@@ -402,9 +402,9 @@ def kr_alt_links(dst):
     path = "/" + dst.removesuffix("index.html")
     return (
         f'  <link rel="alternate" hreflang="ja" href="{ORIGIN}{path}">\n'
-        f'  <link rel="alternate" hreflang="ko" href="https://kr.sk-hub.jp{path}">\n'
-        f'  <link rel="alternate" hreflang="zh-CN" href="https://cn.sk-hub.jp{path}">\n'
-        f'  <link rel="alternate" hreflang="zh-TW" href="https://tw.sk-hub.jp{path}">\n'
+        f'  <link rel="alternate" hreflang="ko" href="https://sk-hub.jp/kr{path}">\n'
+        f'  <link rel="alternate" hreflang="zh-CN" href="https://sk-hub.jp/cn{path}">\n'
+        f'  <link rel="alternate" hreflang="zh-TW" href="https://sk-hub.jp/tw{path}">\n'
         f'  <link rel="alternate" hreflang="x-default" href="{ORIGIN}{path}">\n'
     )
 

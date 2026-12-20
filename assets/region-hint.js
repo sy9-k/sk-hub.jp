@@ -45,7 +45,7 @@
     var lang = currentLang();
     if (!lang) return;
     var cross = u.hostname !== location.hostname;
-    var regional = !!window.SK_REGION && !cross && !HERE_MIRRORED.some(function (re) { return re.test(u.pathname); });
+    var regional = !!window.SK_REGION && !cross && !HERE_MIRRORED.some(function (re) { return re.test(u.pathname.replace(/^\/(kr|cn|tw|eu|global)(?=\/|$)/, "") || "/"); });
     if (!cross && !regional) return;
     u.searchParams.set("setlang", lang);
     // サポートへは、いまの地域も渡す（サポートが、その地域で出さないプロダクトの記事を隠す。support/support.js の SKRegion）
@@ -57,8 +57,8 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Enter") onLink(e); }, true);
 
   var SITES = {
-    jp: "https://sk-hub.jp", kr: "https://kr.sk-hub.jp", cn: "https://cn.sk-hub.jp",
-    tw: "https://tw.sk-hub.jp", eu: "https://eu.sk-hub.jp", global: "https://global.sk-hub.jp"
+    jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn",
+    tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global"
   };
   // 地域ごとの、言語（先頭が標準）と、案内の文
   var REGIONS = {
@@ -72,7 +72,8 @@
 
   // いま見ているサイトの地域
   var here = window.SK_REGION && SITES[window.SK_REGION] ? window.SK_REGION : "jp";
-  if (here === "jp") { var h = Object.keys(SITES).filter(function (k) { return SITES[k].indexOf("//" + HOST) >= 0; })[0]; if (h) here = h; }
+  if (here === "jp") { var h = (location.pathname.match(/^\/(kr|cn|tw|eu|global)(?=\/|$)/) || [])[1]; if (h) here = h; }
+  var REL_PATH = location.pathname.replace(/^\/(kr|cn|tw|eu|global)(?=\/|$)/, "") || "/";
 
   // いまいる地域: 端末のタイムゾーンから（国までは分からないので、おおまかに）
   var EU_CITIES = "Vienna Brussels Sofia Zagreb Nicosia Prague Copenhagen Tallinn Helsinki Paris Berlin Busingen Athens Budapest Dublin Rome Riga Vaduz Vilnius Luxembourg Malta Amsterdam Oslo Warsaw Lisbon Bucharest Bratislava Ljubljana Madrid Stockholm London Zurich Reykjavik Canary Madeira Azores".split(" ");
@@ -107,8 +108,8 @@
     var stored = "";
     try { stored = localStorage.getItem("sk_lang") || ""; } catch (e) { /* なし */ }
     var lang = info.langs.indexOf(stored) >= 0 ? stored : info.langs[0];
-    var path = location.pathname === "/" || GENERIC.test(location.pathname) ? location.pathname : "/";
-    var u = new URL(path, SITES[there]);
+    var path = REL_PATH === "/" || GENERIC.test(REL_PATH) ? REL_PATH : "/";
+    var u = new URL(SITES[there] + path);
     u.searchParams.set("setlang", lang);
     u.searchParams.set("nohint", "1");
     if (there === "jp") u.searchParams.set("site", "jp");

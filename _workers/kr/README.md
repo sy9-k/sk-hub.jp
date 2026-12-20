@@ -1,30 +1,30 @@
-# SK Hub の地域版の Worker（kr / cn / tw / eu / global.sk-hub.jp・その国から開いた sk-hub.jp）
+# SK Hub の地域版の Worker（sk-hub.jp/kr/・/cn/・/tw/・/eu/・/global/ と、その国から開いた sk-hub.jp）
 
 `_` で始まるフォルダなので、GitHub Pages では公開されません。Worker の名前は `sk-kr` のままです（名前を変えると、ドメインの設定が作り直しになるため）。
 
 ## しくみ
 
-地域ごとの**専用サイト**です。専用のページは置かず、この Worker が sk-hub.jp（GitHub Pages）のページをそのつど取ってきて、**その地域で出さないプロダクトを隠し、その地域の言語で出して**返します（Samsung などの国別サイトと同じ考え方）。
+地域ごとの**専用ページ**（sk-hub.jp の中の `/kr/` などのパス）です。以前のサブドメイン（kr.sk-hub.jp など）は、新しいパスへ移します（301）。専用のページは置かず、この Worker が sk-hub.jp（GitHub Pages）のページをそのつど取ってきて、**その地域で出さないプロダクトを隠し、その地域の言語で出して**返します（Samsung などの国別サイトと同じ考え方）。
 
 | 地域 | アドレス | 言語 | 出すプロダクト |
 |---|---|---|---|
 | 日本 | sk-hub.jp | 日本語 | すべて |
-| 大韓民国 | kr.sk-hub.jp | 한국어 | Nagi・SK's Toolbox・SK Study・SK Hub Office・SK Hub Systems |
-| 中国大陆 | cn.sk-hub.jp | 简体中文 | Nagi・SK's Toolbox（アカウントのいらないものだけ。Google Fonts とアナリティクスも外す） |
-| 台灣・香港 | tw.sk-hub.jp | 繁體中文 | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
-| ヨーロッパ | eu.sk-hub.jp | English | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
-| その他 | global.sk-hub.jp | English | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
+| 大韓民国 | sk-hub.jp/kr/ | 한국어 | Nagi・SK's Toolbox・SK Study・SK Hub Office・SK Hub Systems |
+| 中国大陆 | sk-hub.jp/cn/ | 简体中文 | Nagi・SK's Toolbox（アカウントのいらないものだけ。Google Fonts とアナリティクスも外す） |
+| 台灣・香港 | sk-hub.jp/tw/ | 繁體中文 | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
+| ヨーロッパ | sk-hub.jp/eu/ | English | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
+| その他 | sk-hub.jp/global/ | English | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
 
 MALU・Y-FILTER.・SK's Lab・Sentaro さんとの提携は、日本だけです。SK Study・SK Hub Office は、日本と大韓民国だけです。招待制（早期アクセスの登録 `/waiting/` と招待の状況 `/account/invites/`）も、日本と大韓民国だけです（`invites`。ほかの地域では、ページもリンクも出さない）。**出すものを変えるときは、`src/worker.js` の `REGIONS` の `products` を直して deploy します**（HTML は直さない）。
 
 | 開いたもの | 出るもの |
 |---|---|
-| `<地域>.sk-hub.jp/` と `/products/` `/policies/` など（`MIRROR`） | sk-hub.jp の同じページを、その地域向けに整えたもの |
-| `<地域>.sk-hub.jp/assets/…` など（`SHARED`） | sk-hub.jp の同じパス |
-| その地域で出さないプロダクトのページ・アプリ | `<地域>.sk-hub.jp/` に移す |
+| `sk-hub.jp/<地域>/` と `/<地域>/products/` `/<地域>/policies/` など（`MIRROR`） | sk-hub.jp の同じページを、その地域向けに整えたもの |
+| 共通の部品（`/assets/…` など。`SHARED`） | 地域のパスの外にあるので、そのまま sk-hub.jp から読まれる |
+| その地域で出さないプロダクトのページ・アプリ | `sk-hub.jp/<地域>/` に移す |
 | それ以外（アプリ・ログイン・`/about/` など） | sk-hub.jp の同じページに移す（`?hl=<言語>` を付けて、地域の言語のまま開く） |
-| `sk-hub.jp/` と読むページ（その国から） | その地域のサイトの同じページへ移す（`wrangler.jsonc` の route に並べたパスだけ） |
-| `sk-hub.jp` のその地域で出さないプロダクト（その国から） | その地域のサイトのトップへ移す |
+| `sk-hub.jp/` と読むページ（その国から） | その地域のページの同じページへ移す（`wrangler.jsonc` の route に並べたパスだけ） |
+| `sk-hub.jp` のその地域で出さないプロダクト（その国から） | その地域のページのトップへ移す |
 | `sk-hub.jp/?site=jp` | 日本のサイト。30 日のあいだ（cookie `sk_site=jp`）地域サイトへ移すのをやめる |
 
 ## HTML 側の印
@@ -74,7 +74,15 @@ wrangler は sakueinakai2023@gmail.com の Cloudflare アカウントにログ�
 
 ## 確かめ方
 
-- 各地域のサイト（`kr.sk-hub.jp/` など）を開く → その地域の言語のトップ（出さないプロダクトがない）。
-- その地域で出さないプロダクトのページ（例: `cn.sk-hub.jp/products/study/`）を開く → その地域のトップに移る。
+- 各地域のページ（`sk-hub.jp/kr/` など）を開く → その地域の言語のトップ（出さないプロダクトがない）。
+- その地域で出さないプロダクトのページ（例: `sk-hub.jp/cn/products/study/`）を開く → その地域のトップに移る。
 - `sk-hub.jp/` を、その国の VPN で開く → その地域のサイトへ移る。`sk-hub.jp/?site=jp` で日本のサイトに戻れる。
 - 出し分けが効かないとき: sk-hub.jp の DNS がプロキシ済みか、Workers の route に `sk-hub.jp/` があるかを見る（Cloudflare → Workers → sk-kr → 設定 → ドメインとルート）。
+
+## 以前のサブドメインについて
+
+`kr.sk-hub.jp` など 5 つは、この Worker の route（`custom_domain`）に残してあり、開くと `sk-hub.jp/<地域>/…` へ 301 で移ります。リンクが切れないよう、しばらく（目安: 半年）残してください。不要になったら、`wrangler.jsonc` の該当の route を消して deploy し、Cloudflare の DNS からレコードを消します。
+
+## この形（パス）にしたわけ
+
+地域ごとにサブドメインを持つと、DNS・ログインの引き継ぎ・言語の保存が、地域の数だけ別になって運用が重くなるため、sk-hub.jp の中のパスにまとめました。同じアドレスの中なので、ログインの状態と言語の設定は、そのまま共有されます。

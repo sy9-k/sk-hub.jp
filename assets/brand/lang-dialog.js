@@ -16,9 +16,11 @@
     ["eu", "Europe（EEA・英国・スイス）", [["en", "English"]]],
     ["global", "Other countries / regions", [["en", "English"], ["ja", "日本語"]]]
   ];
-  var SITES = { jp: "https://sk-hub.jp", kr: "https://kr.sk-hub.jp", cn: "https://cn.sk-hub.jp", tw: "https://tw.sk-hub.jp", eu: "https://eu.sk-hub.jp", global: "https://global.sk-hub.jp" };
+  var SITES = { jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn", tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global" };
   var onProd = /(^|\.)sk-hub\.jp$/.test(location.hostname);
-  var hereRegion = Object.keys(SITES).find(function (k) { return k !== "jp" && SITES[k].endsWith("//" + location.hostname); }) || "jp";
+  var REGION_PREFIX = /^\/(kr|cn|tw|eu|global)(?=\/|$)/;
+  var hereRegion = (location.pathname.match(/^\/(kr|cn|tw|eu|global)(?=\/|$)/) || [])[1] || "jp";
+  var relPath = location.pathname.replace(REGION_PREFIX, "") || "/";
   var GENERIC = /^\/(policies|updates|brand|credits)(\/|$)/;
   var TX = {
     ja: ["地域と言語を選択", "選択された国または言語に応じて、ご利用いただけるサービスやその他の機能が適用されます。", "国/地域", "言語", "適用", "閉じる", "検索"],
@@ -114,8 +116,8 @@
   function apply() {
     var next = location.pathname + location.search + location.hash;
     if (onProd && st.r !== hereRegion) {
-      var path = location.pathname === "/" || GENERIC.test(location.pathname) ? next : "/";
-      var u = new URL(path, SITES[st.r]);
+      var path = relPath === "/" || GENERIC.test(relPath) ? relPath + location.search : "/";
+      var u = new URL(SITES[st.r] + path);
       u.searchParams.set("setlang", st.l);
       u.searchParams.set("nohint", "1");
       if (st.r === "jp") u.searchParams.set("site", "jp");

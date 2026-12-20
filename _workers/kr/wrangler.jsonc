@@ -4,7 +4,8 @@
   "main": "src/worker.js",
   "compatibility_date": "2025-09-01",
   // 公開するアドレス（ゾーン sk-hub.jp が同じ Cloudflare アカウントにあること）
-  //   kr.sk-hub.jp … DNS は deploy で自動で作られる
+  //   sk-hub.jp/kr/・/cn/・/tw/・/eu/・/global/ … 地域のページ（route）
+  //   kr.sk-hub.jp … 以前のアドレス。新しいパスへ移す（301）ために、残しておく。DNS は deploy で自動で作られる
   //   sk-hub.jp/   … 韓国から開いた人に韓国向けのページを出すための route。sk-hub.jp の DNS が「プロキシ済み」（オレンジの雲）でないと動かない（README）
   "routes": [
     { "pattern": "kr.sk-hub.jp", "custom_domain": true },
@@ -12,6 +13,16 @@
     { "pattern": "tw.sk-hub.jp", "custom_domain": true },
     { "pattern": "eu.sk-hub.jp", "custom_domain": true },
     { "pattern": "global.sk-hub.jp", "custom_domain": true },
+    { "pattern": "sk-hub.jp/kr", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/kr/*", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/cn", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/cn/*", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/tw", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/tw/*", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/eu", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/eu/*", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/global", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/global/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/products/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/policies/*", "zone_name": "sk-hub.jp" },
