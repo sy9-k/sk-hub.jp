@@ -185,7 +185,7 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 
 - SK Hub ID の設定画面には SK Hub Account のプロフィール・プラン・権限・サービスは出さない（画面は `_mockups/sk-hub-id/id-manage.html` のとおり、SK Hub Account と同じ雲のイメージのバナー（`assets/brand/img/bg-sky.webp`）＋重ねる白いシートのデザイン。中身は SK Hub ID の管理項目だけの1カラム）。
 - **SK Hub ID の設定画面（＋新規作成画面）の URL（2026-12-20 18:33 の SK の決定「アカウントドットSKハブJPでいいねんけど」）**: **`account.sk-hub.jp/id/`**（`account.sk-hub.jp/id/settings`・`/id/signup`）。統合ログインと同じオリジンなので、ログイン中の SK Hub Account のセッション（ID トークン）でそのまま broker に本人確認でき、追加のオリジン・引き継ぎ・CSP 変更が小さい。画面と URL は SK Hub Account の設定とは別で、UI も `id-manage.html` のまま。検討した対案（`id.sk-hub.jp/settings`・`/signup`、`sk-hub.jp/id/`）は採らない。
-- **バナー下の注記（2026-12-20 18:33 の SK の指示「IDの画面見てるときは…バナーの下に『SKハブアカウントのページです』みたいなのを書いといて」）**: SK Hub ID 側の3画面（`id-manage.html`・`id-unlinked.html`・`id-signup.html`）の雲バナーの下（リード文のすぐ下、白いシートの上）に、小さな注記ピル **「SK Hub Account のページです（SK Hub ID の設定／連携／新規作成）」** を置く（濃紺文字・半透明の白地・空色の丸ドット）。既存の「SK Hub ID」バッジと併存させ、SK Hub Account の中の SK Hub ID の画面だと一目で分かるようにする。統合ログイン画面（`unified-login.html`）・SK Hub Account 側の画面には付けない。
+- **ヘッダー直下の全幅帯（2026-12-20 18:46 の SK の指示「たとえ分かりずらいかもやけどこんな感じにしてほしい」＋参考画像）**: 18:33 の「バナーの下に『SKハブアカウントのページです』」を、ヘッダー直下の帯の形に変更した。SK Hub ID 側の3画面（`id-manage.html`・`id-unlinked.html`・`id-signup.html`）の**ヘッダーのすぐ下（雲バナーの上）**に、**横幅いっぱい・角丸なし・フラット**の淡い帯（`.acct-band`、背景 `#eef2f8`・文字は SK Navy `#051766`）を置き、中央揃えの1行で **「SK Hub Account のページです」**（`SK Hub Account` は太字 500、`のページです` は通常）と表示する。雲バナー内の丸い注記ピル（旧 `.acct-note`）は削除し、バナーと白いシートの余白は注記を入れる前に戻した（PC 下端 136px・モバイル 104px）。統合ログイン画面（`unified-login.html`）・SK Hub Account 側の画面（`account-security-after.html`）には付けない。
 - **新規作成画面** `id-signup.html`: 別 URL・別 UI のまま。3 ステップ（① メールアドレスとパスワード → ② 確認メール → ③ SK Hub Account と連携）。パスワードの条件（8 文字以上・128 文字以下、メールアドレスと同じにしない）。
 - **SK Hub Account の「サインインとセキュリティ」**（`account-security-after.html` 参考案）: 0F8 の行をなくし、**「SK Hub ID のセキュリティ」セクション**を追加する。連携済みの人はここから SK Hub ID の設定画面を開ける（3.3）。
 - **SK's Brand の基準**: 背景は白、文字は濃い紺 `#051766`、薄い空色 `#e1eff9`・`#c3e1f5`、リンク `#1d6fb8`、補足 `#52618f`、区切り `#d5deee`、ピル型のボタン、角丸 24〜28px、Google Sans Flex＋Noto Sans JP（300）。統合ログイン画面は既存の SK Hub Account ログイン画面（雲のイメージの空色のバナー `bg-sky.webp`＋白い2カラムのカード＋濃紺のフッター）の構成をそのまま踏襲する。**SK Hub ID 側の画面（`id-manage.html`・`id-unlinked.html`・`id-signup.html`）と SK Hub Account のセキュリティ画面（`account-security-after.html`）も、濃紺のベタ塗りをやめて同じ雲のイメージのバナー＋重ねる白いシートのライトトーンに統一**し、並べたときに同じ SK ファミリーの画面と一目で分かるようにする。
@@ -211,9 +211,9 @@ invitedTo(product) = inviteGoogle() && hub_invites/{email(小文字)}.products �
 | `unified-login-tab-sns-1280.png` / `unified-login-tab-sns-390.png` | **統合ログイン画面・タブ1「SNS・パスキー」**（PC 1280px・モバイル 390px）。Google・GitHub・LINE・Kakao・パスキー（0F8 の記載なし） |
 | `unified-login-tab-id-1280.png` / `unified-login-tab-id-390.png` | **統合ログイン画面・タブ2「SK Hub ID」**。メールアドレス・パスワード・「お忘れですか？」・「SK Hub ID でログイン」・「SK Hub ID を新規作成」・ログイン後の遷移注記。0F8 の iframe・注記なし |
 | `unified-login-1280.png` / `unified-login-390.png` | 2タブ化する前の統合ログイン画面（1画面に縦並び。記録として残置） |
-| `skhubid-signup-1280.png` / `skhubid-signup-390.png` | SK Hub ID 新規作成画面（SK Hub Account と同じ雲のイメージのバナー＋白いシート、バナー下に「SK Hub Account のページです（SK Hub ID の新規作成）」の注記ピル） |
-| `skhubid-manage-1280.png` / `skhubid-manage-390.png` | SK Hub ID の設定画面（連携済み。雲のイメージのバナー＋白いシート、バナー下に「SK Hub Account のページです（SK Hub ID の設定）」の注記ピル） |
-| `skhubid-unlinked-1280.png` / `skhubid-unlinked-390.png` | SK Hub ID の画面（未連携・連携の案内。雲のイメージのバナー＋白いシート、バナー下に「SK Hub Account のページです（SK Hub ID の連携）」の注記ピル） |
+| `skhubid-signup-1280.png` / `skhubid-signup-390.png` | SK Hub ID 新規作成画面（SK Hub Account と同じ雲のイメージのバナー＋白いシート、ヘッダー直下に全幅の帯「SK Hub Account のページです」） |
+| `skhubid-manage-1280.png` / `skhubid-manage-390.png` | SK Hub ID の設定画面（連携済み。雲のイメージのバナー＋白いシート、ヘッダー直下に全幅の帯「SK Hub Account のページです」） |
+| `skhubid-unlinked-1280.png` / `skhubid-unlinked-390.png` | SK Hub ID の画面（未連携・連携の案内。雲のイメージのバナー＋白いシート、ヘッダー直下に全幅の帯「SK Hub Account のページです」） |
 | `account-security-after-1280.png` / `account-security-after-390.png` | SK Hub Account「サインインとセキュリティ」の 0F8 切り離し後＋「SK Hub ID のセキュリティ」セクション（参考案。雲のイメージのバナー＋白いシート） |
 | `account-login-before-1280.png` / `account-login-before-390.png` | **いまの** SK Hub Account ログイン画面（本番のまま・変更なし。SNS・パスキー タブ） |
 | `account-login-old-sk-hub-id-tab-1280.png` / `...-390.png` | **いまの**「SK Hub ID」タブ（中身は 0F8 のログイン。切り離し対象） |
@@ -475,7 +475,7 @@ accounts/{sk_uid}                             ← SK Hub Account（本体）。�
    - 同じ確認済みメールの既存 SK Hub Account があるとき: **推奨は「既存の方法でログインして紐付ける」**（乗っ取り防止。今の Google と LINE の `link-needed` と同じ。未連携の SK Hub ID の画面で案内）。対案は「確認済みメールなら自動で紐付け」。
    - あわせて: 招待制の SK Study・SK Office・Y-FILTER. は今 **Google 限定**。SK Hub ID（確認済みメール）を許可するか、当面 Google 限定のまま（SK Hub ID では招待制プロダクトは開けない）にするか。
 
-決定済み（2026-12-20 15:31・15:33・追加指示・18:33）: ログイン画面は統合ログイン画面に1つへ（別 URL のログイン画面は廃止）／**統合ログイン画面は「SNS・パスキー」と「SK Hub ID」の2タブ分け**（SK Hub ID タブの中身は新 SK Hub ID のメール＋パスワード。0F8 の iframe・注記はなし）／**SK Hub ID 側の画面（設定・未連携・新規作成）と SK Hub Account のセキュリティ画面は、SK Hub Account と同じ雲のイメージのバナー（`bg-sky.webp`）＋白いシートのデザイン**／SK Hub ID でログインしたら連携済み → SK Hub Account の画面、未連携 → SK Hub ID の画面／連携済みの SK Hub ID の画面は SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から開く／**SK Hub ID の設定・新規作成画面の URL は `account.sk-hub.jp/id/`（`/id/settings`・`/id/signup`）**／**SK Hub ID 側の3画面の雲バナーの下に「SK Hub Account のページです」の注記ピル**。
+決定済み（2026-12-20 15:31・15:33・追加指示・18:33・18:46）: ログイン画面は統合ログイン画面に1つへ（別 URL のログイン画面は廃止）／**統合ログイン画面は「SNS・パスキー」と「SK Hub ID」の2タブ分け**（SK Hub ID タブの中身は新 SK Hub ID のメール＋パスワード。0F8 の iframe・注記はなし）／**SK Hub ID 側の画面（設定・未連携・新規作成）と SK Hub Account のセキュリティ画面は、SK Hub Account と同じ雲のイメージのバナー（`bg-sky.webp`）＋白いシートのデザイン**／SK Hub ID でログインしたら連携済み → SK Hub Account の画面、未連携 → SK Hub ID の画面／連携済みの SK Hub ID の画面は SK Hub Account「サインインとセキュリティ」→「SK Hub ID のセキュリティ」から開く／**SK Hub ID の設定・新規作成画面の URL は `account.sk-hub.jp/id/`（`/id/settings`・`/id/signup`）**／**SK Hub ID 側の3画面は、ヘッダー直下の全幅の淡い帯に「SK Hub Account のページです」**（18:46 にバナー内の注記ピルから変更）。
 
 ### 後で決める事項（Phase 1 の実装は止めない）
 - パスキー: 既存 sk-api のパスキーを SK Hub ID にも広げる（推奨・実装資産あり）か、Firebase Auth のパスキーに寄せるか。
