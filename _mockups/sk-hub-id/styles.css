@@ -1,5 +1,6 @@
-/* SK Hub ID（認証レイヤー）の画面のモックアップ。SK's Brand（/brand/）の色・文字・形を踏襲しつつ、
-   SK Hub Account のログイン画面（空色の帯＋2カラムの白いカード）とは別の構成にする。
+/* SK Hub ID（認証レイヤー）の画面のモックアップ。SK's Brand（/brand/）の色・文字・形を踏襲し、
+   SK Hub Account のログイン画面と同じ、雲のイメージの空色のバナー（assets/brand/img/bg-sky.webp）＋
+   重ねる白いシートの構成にする（SK Hub Account と同じ見た目・ライトトーン）。
    ここは見た目の確認用で、Firebase にはつながっていない。 */
 :root{
   --ink:#051766; --wash:#e1eff9; --sky:#c3e1f5; --btn:#3a9fe0; --link:#1d6fb8; --mute:#52618f; --line:#d5deee;
@@ -15,28 +16,32 @@ p{margin:0}
 button,input{font:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 56px}
 
-/* ヘッダー（SK Hub ID の独自ヘッダー。SK Hub Account のヘッダーとは別に、ID の名前を前に出す） */
-.id-hd{border-bottom:1px solid var(--line);background:#fff}
-.id-hd .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;height:64px}
-.id-brand{display:flex;align-items:center;gap:12px;font-size:15px}
-.id-brand img{width:26px;height:26px}
+/* ヘッダー（SK Hub Account のログイン画面・セキュリティ画面と同じ、白の SK Hub ヘッダー。ブランドの右に SK Hub ID を添える） */
+.id-hd{background:#fff;border-bottom:1px solid var(--line)}
+.id-hd .wrap{display:flex;align-items:center;justify-content:space-between;gap:28px;height:64px}
+.id-brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500;letter-spacing:.01em;flex:none}
+.id-brand img{width:28px;height:28px}
 .id-brand b{font-weight:500;letter-spacing:.01em}
 .id-brand .sep{width:1px;height:18px;background:var(--line)}
-.id-brand .idname{font-weight:500;color:var(--ink)}
+.id-brand .idname{font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0}
 .id-hd nav{display:flex;align-items:center;gap:22px;font-size:14px;color:var(--mute)}
 .id-hd nav a:hover{color:var(--ink)}
-.id-hd .hd-pill{display:inline-flex;align-items:center;padding:9px 20px;border:1px solid var(--ink);border-radius:999px;font-size:13px;color:var(--ink);line-height:1.2}
+.id-hd .id-nav{flex:1;justify-content:center;gap:44px;font-size:15px;color:var(--ink)}
+.id-hd .id-nav a:hover{opacity:.7;color:var(--ink)}
+.id-hd .id-hd-actions{display:flex;align-items:center;gap:20px;font-size:14px;flex:none}
+.id-hd .id-hd-actions > a:not(.hd-pill):hover{opacity:.7}
+.id-hd .hd-pill{display:inline-flex;align-items:center;padding:9px 24px;border:1px solid var(--ink);border-radius:999px;font-size:13px;color:var(--ink);line-height:1.2}
 .id-hd .hd-pill:hover{background:var(--ink);color:#fff}
 
-/* ヒーロー（濃い紺の帯。SK Hub Account の空色の帯と分ける） */
-.id-hero{background:var(--ink);color:#fff;padding:64px 0 124px}
-.id-hero .badge{display:inline-block;font-size:12px;border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:3px 14px;line-height:1.6;margin-bottom:22px;color:#fff}
-.id-hero h1{font-size:clamp(34px,5vw,60px);line-height:1.25;max-width:760px}
-.id-hero .lead{margin-top:24px;max-width:620px;font-size:15px;line-height:2;color:#cdd6f0}
-.id-hero .lead b{font-weight:500;color:#fff}
+/* ヒーロー（SK Hub Account と同じ、雲のイメージの空色のバナー。assets/brand/img/bg-sky.webp） */
+.id-hero{background:#c3e1f5 url(../../assets/brand/img/bg-sky.webp) center/cover no-repeat;color:var(--ink);padding:58px 0 136px}
+.id-hero .badge{display:inline-block;font-size:12px;border:1px solid rgba(5,23,102,.55);border-radius:999px;padding:3px 14px;line-height:1.6;margin-bottom:20px;color:var(--ink);background:rgba(255,255,255,.6)}
+.id-hero h1{font-size:clamp(28px,3.4vw,44px);line-height:1.25;max-width:760px}
+.id-hero .lead{margin-top:18px;max-width:640px;font-size:15px;line-height:2;color:var(--ink)}
+.id-hero .lead b{font-weight:500;color:var(--ink)}
 
-/* 重ねる白いカード（影なし・1px の線・角丸 28px） */
-.id-card{background:#fff;border:1px solid var(--line);border-radius:28px;max-width:600px;margin:-82px auto 72px;padding:clamp(26px,4vw,44px);position:relative}
+/* 重ねる白いシート（SK Hub Account のログイン画面のカードと同じ、角丸 28px・枠線なし・やわらかい影） */
+.id-card{background:#fff;border-radius:28px;max-width:600px;margin:-76px auto 72px;padding:clamp(28px,4vw,48px) clamp(22px,4vw,56px);position:relative;box-shadow:0 30px 70px -40px rgba(5,23,102,.35)}
 .id-card.wide{max-width:760px}
 .id-card .kicker{font-size:12px;letter-spacing:.12em;color:var(--mute)}
 .id-card h2{font-size:clamp(24px,3vw,30px);margin-top:6px;margin-bottom:8px}
@@ -112,7 +117,8 @@ button,input{font:inherit}
 .id-ft a:hover{color:var(--ink)}
 
 /* 一覧（index.html の確認用） */
-.index-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:-72px auto 72px;max-width:1180px;padding:0 56px;position:relative}
+.index-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:-76px auto 72px;max-width:1180px;padding:0 56px;position:relative}
+.index-cards a{box-shadow:0 30px 70px -46px rgba(5,23,102,.3)}
 .index-cards a{background:#fff;border:1px solid var(--line);border-radius:24px;padding:24px 26px}
 .index-cards a:hover{border-color:var(--ink)}
 .index-cards b{display:block;font-weight:500;font-size:16px;margin-bottom:6px}
@@ -120,10 +126,12 @@ button,input{font:inherit}
 
 @media(max-width:820px){
   .wrap{padding:0 20px}
-  .id-hd .wrap{height:56px}
+  .id-hd .wrap{height:56px;gap:12px}
+  .id-hd .id-nav{display:none}
+  .id-hd .id-hd-actions > a:not(.hd-pill){display:none}
   .id-hd nav a:not(.hd-pill){display:none}
   .id-brand .sep,.id-brand .idname{display:none}
-  .id-hero{padding:40px 0 92px}
+  .id-hero{padding:36px 0 104px}
   .id-hero .lead{font-size:14px}
   .id-card{margin:-64px 16px 48px;border-radius:24px;padding:24px 20px}
   .steps{grid-template-columns:1fr;border-top:0;border-left:1px solid var(--line);margin-left:4px}
@@ -132,5 +140,5 @@ button,input{font:inherit}
   .row .r-r{justify-content:flex-start}
   .row .r-l{width:100%}
   .account-box{align-items:flex-start;flex-direction:column}
-  .index-cards{grid-template-columns:1fr;margin:-56px 16px 48px;padding:0}
+  .index-cards{grid-template-columns:1fr;margin:-64px 16px 48px;padding:0}
 }

@@ -10,10 +10,10 @@
 <link rel="stylesheet" href="styles.css">
 <style>
   /* SK Hub Account 側のページ（参考案）。SK's Brand のアカウントページの見た目に寄せる */
-  .acct-hero{background:var(--wash);padding:48px 0 72px}
-  .acct-hero h1{font-size:clamp(30px,4vw,46px)}
-  .acct-hero p{margin-top:10px;font-size:14px;color:var(--ink)}
-  .acct-nav{display:flex;gap:6px;flex-wrap:wrap;max-width:1000px;margin:-28px auto 0;padding:10px;background:#fff;border-radius:24px;box-shadow:0 30px 70px -40px rgba(5,23,102,.4);position:relative}
+  .acct-hero{background:#c3e1f5 url(../../assets/brand/img/bg-sky.webp) center/cover no-repeat;color:var(--ink);padding:58px 0 128px}
+  .acct-hero h1{font-size:clamp(28px,3.4vw,44px)}
+  .acct-hero p{margin-top:12px;font-size:14px;color:var(--ink)}
+  .acct-nav{display:flex;gap:6px;flex-wrap:wrap;max-width:1000px;margin:-72px auto 0;padding:10px;background:#fff;border-radius:24px;box-shadow:0 30px 70px -40px rgba(5,23,102,.4);position:relative}
   .acct-nav span{flex:1;text-align:center;padding:12px 10px;border-radius:16px;font-size:13px;color:var(--mute);white-space:nowrap}
   .acct-nav span.on{background:var(--wash);color:var(--ink);font-weight:500}
   .acct-main{max-width:900px;margin:44px auto 72px;padding:0 20px}
@@ -28,7 +28,7 @@
   .acct-sec-lead{font-size:12px;color:var(--mute);line-height:1.8;margin-bottom:10px}
   .acct-sec-note{font-size:12px;color:var(--mute);line-height:1.8;margin-top:10px}
   .acct-sec-note a{color:var(--link);border-bottom:1px solid currentColor}
-  @media(max-width:820px){.acct-hero{padding:32px 0 58px}.acct-nav{overflow-x:auto;flex-wrap:nowrap;margin:-22px 16px 0}.acct-nav span{flex:none}.acct-main{margin-top:28px}.acct-main .box{padding:4px 16px 2px}}
+  @media(max-width:820px){.acct-hero{padding:36px 0 100px}.acct-nav{overflow-x:auto;flex-wrap:nowrap;margin:-56px 16px 0}.acct-nav span{flex:none}.acct-main{margin-top:28px}.acct-main .box{padding:4px 16px 2px}}
 </style>
 </head>
 <body>
@@ -39,10 +39,12 @@
     <a class="id-brand" href="#">
       <img src="../../assets/logo.svg" alt=""><b>SK Hub</b>
     </a>
-    <nav aria-label="SK Hub">
+    <nav class="id-nav" aria-label="SK Hub">
       <a href="#">プロダクト</a><a href="#">SK</a><a href="#">サポートと情報</a>
-      <a class="hd-pill" href="https://account.sk-hub.jp/">アカウント</a>
     </nav>
+    <div class="id-hd-actions">
+      <a class="hd-pill" href="https://account.sk-hub.jp/">アカウント</a>
+    </div>
   </div>
 </header>
 
@@ -102,7 +104,7 @@
       </div>
     </div>
   </div>
-  <p class="acct-sec-note">まだ SK Hub ID を連携していないときは、<a href="unified-login.html">統合ログイン画面</a> の「SK Hub ID でログイン」からメールアドレスとパスワードでログインすると、SK Hub ID の画面で連携できます。</p>
+  <p class="acct-sec-note">まだ SK Hub ID を連携していないときは、<a href="unified-login.html">統合ログイン画面</a> の「SK Hub ID」タブで「SK Hub ID でログイン」からメールアドレスとパスワードでログインすると、SK Hub ID の画面で連携できます。</p>
 
   <div class="ended">0F8 アカウントでのログインは終了しました。</div>
   <p class="foot">SK Hub Account のログインには、SK がパスワードを発行・保存する方法はありません。SK Hub ID のメールアドレスとパスワードは、SK Hub ID の画面（Firebase Authentication）で管理します。くわしくは <a href="unified-login.html">ログイン画面（統合）</a> をご覧ください。</p>

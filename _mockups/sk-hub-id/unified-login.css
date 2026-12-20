@@ -50,7 +50,13 @@ button,input{font:inherit}
 .ul-pill-l{display:inline-flex;justify-content:center;align-items:center;border:1px solid var(--ink);color:var(--ink);background:#fff;border-radius:999px;padding:14px 44px;font-size:15px;cursor:pointer}
 .ul-pill-l:hover{background:var(--ink);color:#fff}
 
-/* 右カラム: 統合ログイン */
+/* 右カラム: 統合ログイン（「SNS・パスキー」「SK Hub ID」の2タブ。既存の SK Hub Account ログイン画面「.acct-ltabs」と同じ見た目） */
+.ul-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:0 0 26px}
+.ul-tabs button{border:0;background:none;font:inherit;font-size:16px;color:var(--mute);padding:16px 0;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;box-shadow:none}
+.ul-tabs button:hover{color:var(--ink)}
+.ul-tabs button.on{color:var(--ink);border-color:var(--ink);font-weight:500}
+.ul-tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+.ul-pane[hidden]{display:none}
 .ul-hint{margin:0 0 22px;font-size:14px;line-height:1.9;color:var(--mute)}
 .ul-sns{display:flex;align-items:center;gap:16px;width:100%;border:1px solid var(--line);background:#fff;border-radius:999px;padding:14px 22px;font:inherit;font-size:15px;color:var(--ink);margin-bottom:12px;cursor:pointer;text-align:left}
 .ul-sns:hover{border-color:var(--ink)}
@@ -62,8 +68,6 @@ button,input{font:inherit}
 .ul-alts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .ul-sns.alt{flex-direction:column;gap:8px;border-radius:18px;padding:16px 8px;font-size:12px;text-align:center;margin:0}
 .ul-sns.alt i svg{width:26px;height:26px}
-.ul-sep-id{margin:28px 0 18px}
-.ul-sep-id span{color:var(--ink);font-size:13px;font-weight:400}
 
 .ul-field{display:block;margin-bottom:14px}
 .ul-field .lb{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink);margin-bottom:8px;font-weight:400}
