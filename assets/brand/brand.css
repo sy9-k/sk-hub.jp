@@ -804,6 +804,14 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
 .am-art{background:rgba(0,187,187,.1)!important;border-color:rgba(0,187,187,.35)!important;color:#141C24;cursor:default}
 .am-art img{width:30px;height:30px}.am-art small{color:#0A7776!important}
 .am-art em{background:#00BBBB;color:#141C24;border:0!important;font-weight:500;padding:5px 14px;font-size:12px}
+/* SK Hub ID：Artichoke Account と同じ形のカードを、SK's Brand の色（淡い空 #e1eff9・SK Navy #051766）で左右に並べる */
+.am-id{background:#e1eff9!important;border-color:rgba(5,23,102,.22)!important;color:#051766!important;cursor:pointer;text-decoration:none;transition:background-color .15s ease,border-color .15s ease}
+.am-id:hover{background:#d6e8f7!important;border-color:#051766!important}
+.am-id:hover b{text-decoration:underline;text-underline-offset:4px}
+.am-id small{color:#465a8e!important}
+.am-id .am-id-go{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#051766;color:#fff;flex:none}
+.am-id .am-id-go .msr{font-size:18px;line-height:1}
+.am-id:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}
 
 .am-pills{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px}.am-pill{display:inline-flex;align-items:center;justify-content:center;padding:12px 30px;border-radius:999px;border:1px solid #051766;color:#051766;text-decoration:none;font-size:14px;background:#fff}.am-pill.solid{background:#051766;color:#fff}
 .am-lead{margin:0 0 6px;font-size:14px;line-height:1.9;color:#5b6896;max-width:420px}
