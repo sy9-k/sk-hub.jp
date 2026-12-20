@@ -2,9 +2,9 @@
 // Artichoke Account の Cookie SSO（assets/hub/artichoke-sso.js）のテスト（外部通信なし・ダミートークンのみ）
 import assert from "node:assert/strict";
 import {
-  ARTICHOKE_ADAPTER, ARTICHOKE_CENTRAL, ARTICHOKE_CREDENTIALS_KEY, ARTICHOKE_LOGGED_OUT_KEY, ARTICHOKE_SSO_REDIRECT_KEY,
-  applyArtichokeCredentials, artichokeSignOut, bootArtichokeSso, centralAcceptsOrigin, customTokenMatchesShadowId,
-  requestFirebaseToken, resetArtichokeGrantState, shadowIdFromUid, syncArtichokeGrant,
+  ARTICHOKE_ACCOUNT_URL, ARTICHOKE_ADAPTER, ARTICHOKE_CENTRAL, ARTICHOKE_CREDENTIALS_KEY, ARTICHOKE_LOGGED_OUT_KEY, ARTICHOKE_SSO_REDIRECT_KEY,
+  applyArtichokeCredentials, artichokeSignOut, bootArtichokeSso, centralAcceptsOrigin, centralSsoSession, customTokenMatchesShadowId,
+  requestFirebaseToken, resetArtichokeGrantState, shadowIdFromUid, startArtichokeConnect, syncArtichokeGrant,
 } from "./artichoke-sso.js";
 
 const jsonRes = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -295,6 +295,96 @@ function fakeClient(creds) {
   // user なしは何もしない
   r = await syncArtichokeGrant(null);
   assert.equal(r.skipped, true);
+}
+
+// ---------- centralSsoSession: フォーム版 bootstrap への対応（form_bootstrap）を読む ----------
+{
+  const s1 = await centralSsoSession(async () => jsonRes(200, { ok: true, authenticated: false, form_bootstrap: true }));
+  assert.deepEqual(s1, { reachable: true, authenticated: false, formBootstrap: true });
+  const s2 = await centralSsoSession(async () => jsonRes(200, { ok: true, authenticated: false }));
+  assert.equal(s2.reachable, true);
+  assert.equal(s2.authenticated, false);
+  assert.equal(s2.formBootstrap, false, "古い Worker は form_bootstrap を返さない");
+  const s3 = await centralSsoSession(async () => jsonRes(200, { ok: true, authenticated: true, form_bootstrap: true }));
+  assert.deepEqual(s3, { reachable: true, authenticated: true, formBootstrap: true });
+}
+
+// ---------- startArtichokeConnect: grant → bootstrap → Cookie 確認 → 画面へ / フォーム版へ ----------
+{
+  // Cookie が保存された（Chrome など）→ そのまま Artichoke のアカウント画面へ（mode: "cookie"）
+  const calls = [];
+  const user = { uid: "AbC123", getIdToken: async () => "firebase-id-token-9" };
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (url === ARTICHOKE_ADAPTER + "/v1/shadow/sso-grant") return jsonRes(200, { ok: true, id: "sk_abc123", grant: "G1" });
+    if (url === ARTICHOKE_CENTRAL + "/v1/sso/bootstrap") {
+      return jsonRes(200, { ok: true, token_id: "tok_secret", decrypt_key: "KEY_SECRET", id: "sk_abc123", series_id: "sk", expires_at: 999 });
+    }
+    if (url === ARTICHOKE_CENTRAL + "/v1/sso/session") return jsonRes(200, { ok: true, authenticated: true, form_bootstrap: true });
+    throw new Error("unexpected " + url);
+  };
+  const r = await startArtichokeConnect(user, { fetchImpl });
+  assert.deepEqual(r, { ok: true, mode: "cookie" });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].init.credentials, "omit");
+  assert.equal(calls[0].init.headers.Authorization, "Bearer firebase-id-token-9");
+  assert.equal(calls[1].init.credentials, "include");
+  assert.deepEqual(JSON.parse(calls[1].init.body), { series_id: "sk", id: "sk_abc123", grant: "G1" });
+  assert.equal(calls[2].init.credentials, "include");
+  // 応答に token_id / decrypt_key を載せない（URL ハッシュにも入れない）
+  assert.ok(!JSON.stringify(r).includes("KEY_SECRET") && !JSON.stringify(r).includes("tok_secret"));
+}
+{
+  // Safari / iOS ITP: fetch の bootstrap では Cookie が保存されない → フォーム版へ。新しい grant を使い、秘密値は含めない
+  const calls = [];
+  let grantSeq = 0;
+  const user = { uid: "AbC123", getIdToken: async () => "tok" };
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url === ARTICHOKE_ADAPTER + "/v1/shadow/sso-grant") { grantSeq += 1; return jsonRes(200, { ok: true, id: "sk_abc123", grant: "G" + grantSeq }); }
+    if (url === ARTICHOKE_CENTRAL + "/v1/sso/bootstrap") {
+      return jsonRes(200, { ok: true, token_id: "tok_secret", decrypt_key: "KEY_SECRET", id: "sk_abc123", series_id: "sk", expires_at: 999 });
+    }
+    if (url === ARTICHOKE_CENTRAL + "/v1/sso/session") return jsonRes(200, { ok: true, authenticated: false, form_bootstrap: true });
+    throw new Error("unexpected " + url);
+  };
+  const r = await startArtichokeConnect(user, { fetchImpl });
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, "form");
+  assert.equal(r.action, ARTICHOKE_CENTRAL + "/v1/sso/bootstrap-form");
+  assert.deepEqual(r.fields, { series_id: "sk", id: "sk_abc123", grant: "G2", return_to: ARTICHOKE_ACCOUNT_URL });
+  assert.equal(ARTICHOKE_ACCOUNT_URL, "https://artichoke-d-g.github.io/artichoke-account/");
+  assert.equal(grantSeq, 2, "フォーム送信には新しい grant を使う（1 回目は fetch の bootstrap で消費済み）");
+  assert.equal(calls.filter((u) => u === ARTICHOKE_ADAPTER + "/v1/shadow/sso-grant").length, 2);
+  assert.ok(!JSON.stringify(r).includes("KEY_SECRET") && !JSON.stringify(r).includes("tok_secret"));
+}
+{
+  // 古い中央 Worker（form_bootstrap 未対応）→ そのままアカウント画面へ移るだけ（mode: "navigate"）・grant は 1 回
+  const calls = [];
+  const user = { uid: "AbC123", getIdToken: async () => "tok" };
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.endsWith("/v1/shadow/sso-grant")) return jsonRes(200, { ok: true, id: "sk_abc123", grant: "G1" });
+    if (url.endsWith("/v1/sso/bootstrap")) return jsonRes(200, { ok: true });
+    if (url.endsWith("/v1/sso/session")) return jsonRes(200, { ok: true, authenticated: false });
+    throw new Error("unexpected " + url);
+  };
+  const r = await startArtichokeConnect(user, { fetchImpl });
+  assert.deepEqual(r, { ok: true, mode: "navigate" });
+  assert.equal(calls.filter((u) => u.endsWith("/v1/shadow/sso-grant")).length, 1);
+}
+{
+  // 失敗: grant 401 / bootstrap 500 / 未ログイン（user なし）は ok:false で返す（移らない）
+  const user = { uid: "AbC123", getIdToken: async () => "tok" };
+  let r = await startArtichokeConnect(user, { fetchImpl: async () => jsonRes(401, { ok: false, error: { code: "invalid_token" } }) });
+  assert.deepEqual(r, { ok: false, step: "grant", status: 401 });
+  r = await startArtichokeConnect(user, {
+    fetchImpl: async (url) => (url.endsWith("/v1/shadow/sso-grant") ? jsonRes(200, { ok: true, id: "sk_abc123", grant: "G" }) : jsonRes(500, { ok: false })),
+  });
+  assert.deepEqual(r, { ok: false, step: "bootstrap", status: 500 });
+  r = await startArtichokeConnect(null);
+  assert.equal(r.ok, false);
+  assert.equal(r.step, "user");
 }
 
 // ---------- artichokeSignOut: 端末の Artichoke 認証情報を消し、中央 /v1/auth/logout を裏で呼ぶ ----------

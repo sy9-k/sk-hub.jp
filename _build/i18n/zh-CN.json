@@ -5293,6 +5293,7 @@
   "パスワードを新しく決める必要はありません。ログインは、これまでどおり SK Hub Account の方法（Google・GitHub・SK Hub ID・LINE・Kakao・パスキー）のままです。": "无需设置新密码。登录方式仍与以往相同，使用 SK Hub Account 的方式（Google、GitHub、SK Hub ID、LINE、Kakao、通行密钥）。",
   "Artichoke Account との接続を解除します。": "解除与 Artichoke Account 的连接。",
   "Artichoke Account と接続しました。": "已连接到 Artichoke Account。",
+  "Artichoke Account と接続しました。Artichoke の画面を開けませんでした。時間をおいて、もう一度お試しください。": "已连接到 Artichoke Account，但无法打开 Artichoke 的页面。请稍后再试。",
   "SK Hub Account を作成し、Artichoke Account も用意しました。": "已创建 SK Hub Account，并准备好了 Artichoke Account。",
   "SK Hub Account は作成しましたが、Artichoke Account と接続できませんでした。あとから「サービス」から接続できます。": "SK Hub Account 已创建，但未能连接到 Artichoke Account。之后可在“服务”中连接。",
   "Artichoke Account も用意する<small>Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントです。SK Hub Account の ID・表示名・メールアドレスを使います。あとから「サービス」で接続することもできます。</small>": "同时准备 Artichoke Account<small>用于 Artichoke Development Group（SK 与 Sentaro 的共同开发组织）服务的共用账户。将使用 SK Hub Account 的 ID、显示名称和电子邮件地址。之后也可在“服务”中连接。</small>",
