@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SK Hub ID を新規作成 | SK Hub ID</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- モックアップ: SK Hub ID の新規作成画面。Firebase にはつながっていない -->
+<header class="id-hd">
+  <div class="wrap">
+    <a class="id-brand" href="index.html">
+      <img src="../../assets/logo.svg" alt="">
+      <b>SK Hub</b><span class="sep"></span><span class="idname">SK Hub ID</span>
+    </a>
+    <nav aria-label="SK Hub ID">
+      <a href="id-login.html">ログイン</a>
+      <a class="hd-pill" href="https://account.sk-hub.jp/">SK Hub Account のログイン</a>
+    </nav>
+  </div>
+</header>
+
+<section class="id-hero">
+  <div class="wrap">
+    <span class="badge">SK Hub ID</span>
+    <h1>SK Hub ID を、<br>つくる。</h1>
+    <p class="lead">メールアドレスとパスワードで、SK Hub ID を作成します。確認メールが届いたら、メールアドレスを確認してから SK Hub Account と連携できます。</p>
+  </div>
+</section>
+
+<main class="id-card" id="main">
+  <div class="kicker">SK HUB ID 新規作成</div>
+  <h2>SK Hub ID を作成</h2>
+  <p class="sub">SK Hub Account をお持ちでない方も、ここから始められます。</p>
+
+  <ol class="steps" aria-label="作成の流れ">
+    <li class="on"><b>STEP 1</b>メールアドレスとパスワード</li>
+    <li><b>STEP 2</b>確認メールを開く</li>
+    <li><b>STEP 3</b>SK Hub Account と連携</li>
+  </ol>
+
+  <label class="field">
+    <span class="lb">メールアドレス</span>
+    <input type="email" placeholder="name@example.com" autocomplete="username" aria-label="メールアドレス">
+  </label>
+  <label class="field">
+    <span class="lb">パスワード</span>
+    <input type="password" placeholder="8 文字以上" autocomplete="new-password" aria-label="パスワード">
+  </label>
+  <ul class="req" aria-label="パスワードの条件">
+    <li>8 文字以上・128 文字以下</li>
+    <li>メールアドレスと同じにしない</li>
+  </ul>
+  <label class="field">
+    <span class="lb">パスワード（確認）</span>
+    <input type="password" placeholder="もう一度入力" autocomplete="new-password" aria-label="パスワード（確認）">
+  </label>
+
+  <button class="btn primary" type="button">確認メールを送る</button>
+  <p class="hint" style="margin-top:14px">メールアドレスの確認が済むまで、SK Hub Account との連携はできません。パスワードは Firebase Authentication が管理し、SK がそのままの形で保存・閲覧することはありません。</p>
+
+  <div class="alt-link">
+    <span>すでに SK Hub ID をお持ちの方は</span>
+    <a class="pill-link" href="id-login.html">ログイン</a>
+  </div>
+
+  <p class="note">SK Hub ID は <a href="https://account.sk-hub.jp/">SK Hub Account</a> とは別の認証レイヤーです。作成した SK Hub ID は、あとから SK Hub Account に紐付けてログインに使えます。</p>
+</main>
+
+<footer class="id-ft">
+  <div class="wrap">
+    <span>© 2026 SK · SK Hub ID</span>
+    <nav><a href="#">サポート</a><a href="#">プライバシーポリシー</a><a href="#">SK Hub Account 規約</a></nav>
+  </div>
+</footer>
+</body>
+</html>
