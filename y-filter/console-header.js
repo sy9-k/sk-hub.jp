@@ -40,7 +40,7 @@
           {
             title: "情報と連絡",
             items: [
-              ["システム稼働状況", "https://sk-hub.online/"],
+              ["システム稼働状況", "https://status.sk-hub.jp/"],
               ["SK Hub Systems 利用規約", "/policies/#sk-hub-systems"],
               ["お問い合わせ", "https://support.sk-hub.jp/contact/?product=hub"]
             ]
@@ -49,7 +49,7 @@
       },
       // ログイン情報（名前・アイコン）があれば、一覧の上に出す
       account: (hint) => (hint ? {
-        title: "SK Hub Systems アカウント",
+        title: "SK Hub Account",
         profile: hint,
         items: [
           ["アカウント", "/account/"],
@@ -60,9 +60,9 @@
           { label: "ログアウト", action: () => document.dispatchEvent(new CustomEvent("skconsole:signout")) }
         ]
       } : {
-        title: "SK Hub Systems アカウント",
+        title: "SK Hub Account",
         items: [
-          ["SK Hub Systems アカウントとは", "https://support.sk-hub.jp/?a=account-about"],
+          ["SK Hub Account とは", "https://support.sk-hub.jp/?a=account-about"],
           ["アカウントのページ", "/account/"],
           ["SK のホームページ", "/"]
         ]

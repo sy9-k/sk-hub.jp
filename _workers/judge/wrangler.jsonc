@@ -1,0 +1,13 @@
+// SK Study の「記憶済み」の判定（judge.sk-hub.jp）の Worker。手順は README.md
+{
+  "name": "sk-judge",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "routes": [
+    { "pattern": "judge.sk-hub.jp", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  // Cloudflare Workers AI。キーはいらない（無料枠は毎日 10,000 Neurons）
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true }
+}

@@ -1,6 +1,6 @@
 {
   "id": "/toolbox/calc/",
-  "name": "Calc — SK's Toolbox",
+  "name": "Calc",
   "short_name": "Calc",
   "description": "すっきり見やすい電卓。計算の履歴は、この端末に保存されます。",
   "start_url": "/toolbox/calc/",

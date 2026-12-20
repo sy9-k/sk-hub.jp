@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>プラン管理のデモ | SK</title>
+<!-- プラン管理のデモ（試作。配信しない: _ で始まるフォルダ）
+     ・ユーザー側（アカウントの「プラン」）と、管理画面（会員の一覧と権利の付与）の 2 つを、1 つのページで見られる
+     ・データはすべてダミー。Stripe にも Firestore にもつながっていない（押すと、画面の中だけで変わる）
+     ・価格は設計メモ（_subscription-design.md）の案。決まった値ではない
+     ・開き方: python -m http.server 8765 → http://localhost:8765/_mockups/plan-management/ -->
+<style>
+:root {
+  --bg: #f5f6f8; --surface: #fff; --surface-2: #eef0f4; --ink: #0d1014; --muted: #5a6371; --line: #e1e4e9;
+  --a: #2563eb; --a-soft: #e6efff; --gold: #b9892b; --gold-soft: #fbf1d6;
+  --ok: #15803d; --ok-soft: #dcfce7; --warn: #b45309; --warn-soft: #fef3c7; --bad: #b91c1c; --bad-soft: #fee2e2;
+  --shadow: 0 1px 2px rgba(13,16,20,.06), 0 8px 24px rgba(13,16,20,.06);
+  --r: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d11; --surface: #14171d; --surface-2: #1b1f27; --ink: #eef1f5; --muted: #9aa3b2; --line: #262b34;
+    --a: #6b9bff; --a-soft: #16233a; --gold: #e9c46a; --gold-soft: #2b2208;
+    --ok: #4ade80; --ok-soft: #10281a; --warn: #fbbf24; --warn-soft: #2b2208; --bad: #f87171; --bad-soft: #2f1414;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 Inter, "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.top-in { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 20px; }
+.brand { font-weight: 800; letter-spacing: -.01em; }
+.brand small { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 700; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); }
+.seg button { border: 0; background: none; padding: 6px 16px; border-radius: 999px; font-weight: 700; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.spacer { flex: 1; }
+.note { margin: 16px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+h1 { margin: 28px 0 4px; font-size: 26px; letter-spacing: -.02em; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+h3 { margin: 0; font-size: 16px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 20px 0 24px; overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 10px 16px; font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--a); border-bottom-color: var(--a); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.badge.gold { background: var(--gold-soft); color: var(--gold); }
+.badge.blue { background: var(--a-soft); color: var(--a); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; }
+.btn:hover { border-color: var(--a); }
+.btn.primary { background: var(--a); border-color: var(--a); color: #fff; }
+.btn.gold { background: linear-gradient(135deg, #f4d98a, #c99a3b); border-color: transparent; color: #1a1306; }
+.btn.danger { color: var(--bad); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; margin: 0; }
+.kv dt { color: var(--muted); font-size: 13px; }
+.kv dd { margin: 0; }
+.big { font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.bar { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--a), var(--gold)); transition: width .5s; }
+.banner { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; }
+.banner.warn { background: var(--warn-soft); color: var(--warn); }
+.banner.bad { background: var(--bad-soft); color: var(--bad); }
+.banner.ok { background: var(--ok-soft); color: var(--ok); }
+.banner b { display: block; }
+.plan { display: flex; flex-direction: column; gap: 10px; }
+.plan.cur { box-shadow: 0 0 0 2px var(--a), var(--shadow); }
+.plan.hot { box-shadow: 0 0 0 2px var(--gold), var(--shadow); }
+.plan .price { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.plan .price small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.plan ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.plan li::before { content: "✓"; margin-right: 8px; color: var(--ok); font-weight: 800; }
+.plan .btn { margin-top: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .03em; }
+tbody tr[data-uid] { cursor: pointer; }
+tbody tr[data-uid]:hover { background: var(--surface-2); }
+.tw { overflow-x: auto; }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar input, .toolbar select, .demo select { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
+.toolbar input { flex: 1; min-width: 200px; }
+.demo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 20px; border: 1px dashed var(--line); border-radius: 12px; background: var(--surface); font-size: 13px; }
+.demo b { color: var(--muted); }
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.55); }
+.modal[hidden], .drawer[hidden] { display: none; }
+.modal-box { width: min(440px, 100%); background: var(--surface); border-radius: 20px; padding: 26px; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
+.modal-box h3 { font-size: 18px; }
+.fake-field { height: 44px; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; padding: 0 14px; color: var(--muted); margin-top: 10px; }
+.drawer { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; justify-content: flex-end; }
+.drawer-box { width: min(460px, 100%); height: 100%; overflow: auto; background: var(--surface); padding: 24px; box-shadow: -20px 0 60px rgba(0,0,0,.3); }
+pre { margin: 0; padding: 14px; border-radius: 12px; background: var(--surface-2); font: 12.5px/1.6 ui-monospace, Consolas, monospace; overflow: auto; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 60; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; transition: .3s; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+footer { margin: 48px 0; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <span class="brand">SK+ プラン管理<small>デモ</small></span>
+    <div class="seg" role="group" aria-label="見る画面">
+      <button type="button" data-view="user" aria-pressed="true">ユーザーの画面</button>
+      <button type="button" data-view="admin" aria-pressed="false">管理画面</button>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn" type="button" id="reset">デモをリセット</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="note">これは試作です。データはすべてダミーで、Stripe にも Firestore にもつながっていません。価格は設計メモの案で、決まった値ではありません。</p>
+  <div id="app"></div>
+  <footer>試作: _mockups/plan-management/ ／ 設計メモ: _subscription-design.md</footer>
+</main>
+
+<div class="modal" id="modal" hidden><div class="modal-box" id="modal-box"></div></div>
+<div class="drawer" id="drawer" hidden><div class="drawer-box" id="drawer-box"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var app = $("#app");
+
+  // ---------- 価格（案） ----------
+  var PRICE = {
+    plus:         { name: "SK+",          m: 480,  y: 4800 },
+    sponsor:      { name: "SK+ Sponsor",  m: 1480, y: 14800 },
+    professional: { name: "Y-FILTER. For Professional", m: 480, y: 4800 },
+    max:          { name: "Y-FILTER. For Max",          m: 980, y: 9800 }
+  };
+  var yen = function (n) { return "¥" + n.toLocaleString("ja-JP"); };
+  var STATUS = {
+    trialing: ["お試し中", "blue"], active: ["利用中", "ok"], past_due: ["支払いに失敗", "bad"],
+    canceling: ["期間末で終了", "warn"], canceled: ["終了", ""], none: ["無料", ""]
+  };
+
+  // ---------- 状態 ----------
+  var initial = function () {
+    return {
+      view: "user", utab: "status", atab: "members", interval: "m",
+      sk: { plan: "plus", status: "active", interval: "m", next: "2026-12-28" },
+      yf: { plan: "free", status: "none", interval: "m", next: "" },
+      invoices: [
+        { d: "2026-11-28", n: "SK+ 月額", a: 480, s: "支払い済み" },
+        { d: "2026-10-28", n: "SK+ 月額", a: 480, s: "支払い済み" },
+        { d: "2026-09-28", n: "SK+ 月額（お試し期間のあと）", a: 480, s: "支払い済み" }
+      ],
+      q: "", fplan: "all", fstatus: "all", sel: null,
+      members: [
+        { uid: "u_8Fk2…a91", name: "Aoi Tanaka",   mail: "a***@example.com", sk: "plus",    yf: "free",         st: "active",    src: "stripe", since: "2026-09-28", next: "2026-12-28", int: "m" },
+        { uid: "u_Qm7c…02d", name: "Ren Sato",     mail: "r***@example.com", sk: "sponsor", yf: "max",          st: "active",    src: "stripe", since: "2026-10-03", next: "2027-10-03", int: "y" },
+        { uid: "u_Lp3x…77b", name: "Mio Kim",      mail: "m***@example.com", sk: "plus",    yf: "professional", st: "trialing",  src: "stripe", since: "2026-11-20", next: "2026-12-04", int: "m" },
+        { uid: "u_Zt9a…5e1", name: "Haru Ito",     mail: "h***@example.com", sk: "free",    yf: "professional", st: "active",    src: "stripe", since: "2026-08-15", next: "2026-12-15", int: "m" },
+        { uid: "u_Bv1n…c40", name: "Yui Park",     mail: "y***@example.com", sk: "plus",    yf: "free",         st: "past_due",  src: "stripe", since: "2026-07-02", next: "2026-12-02", int: "m" },
+        { uid: "u_Wd5h…9aa", name: "Sota Lee",     mail: "s***@example.com", sk: "plus",    yf: "free",         st: "canceling", src: "stripe", since: "2026-06-11", next: "2026-12-11", int: "y" },
+        { uid: "u_Hn2k…3f6", name: "Nao Suzuki",   mail: "n***@example.com", sk: "plus",    yf: "free",         st: "active",    src: "invite", since: "2026-10-14", next: "2027-01-14", int: "-" },
+        { uid: "u_Ey8r…d12", name: "Kai Chen",     mail: "k***@example.com", sk: "plus",    yf: "free",         st: "active",    src: "manual", since: "2026-11-01", next: "2027-02-01", int: "-" },
+        { uid: "u_Gc4s…6b8", name: "Emi Watanabe", mail: "e***@example.com", sk: "free",    yf: "max",          st: "active",    src: "stripe", since: "2026-05-20", next: "2026-12-20", int: "m" },
+        { uid: "u_Rj6p…0c3", name: "Jun Yamada",   mail: "j***@example.com", sk: "free",    yf: "free",         st: "none",      src: "-",      since: "2026-10-30", next: "",           int: "-" },
+        { uid: "u_Ka9m…e57", name: "Rin Hayashi",  mail: "r***@example.com", sk: "free",    yf: "free",         st: "canceled",  src: "stripe", since: "2026-03-09", next: "",           int: "-" },
+        { uid: "u_Tq0v…2a9", name: "Daiki Mori",   mail: "d***@example.com", sk: "plus",    yf: "free",         st: "active",    src: "stripe", since: "2026-11-10", next: "2026-12-10", int: "m" }
+      ]
+    };
+  };
+  var S = initial();
+
+  var skLabel = function (p) { return p === "free" ? "SK" : PRICE[p].name; };
+  var yfLabel = function (p) { return p === "free" ? "Free" : p === "professional" ? "Professional" : "Max"; };
+  var srcLabel = { stripe: "Stripe", invite: "招待", manual: "手動の付与", "-": "−" };
+  var toastTimer;
+  function toast(msg) {
+    var t = $("#toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("on"); }, 2200);
+  }
+  function badge(st) { var s = STATUS[st] || STATUS.none; return '<span class="badge ' + s[1] + '">' + s[0] + '</span>'; }
+  function priceOf(p, iv) { return PRICE[p] ? PRICE[p][iv] : 0; }
+
+  // ---------- ユーザーの画面 ----------
+  function subCard(key, title, labelFn) {
+    var s = S[key], paid = s.plan !== "free", ivText = s.interval === "y" ? "年額" : "月額";
+    var h = '<div class="card"><div class="row between"><h3>' + title + '</h3>' + badge(paid ? s.status : "none") + '</div>';
+    h += '<p class="big" style="margin:14px 0 4px">' + labelFn(s.plan) + '</p>';
+    if (!paid) {
+      h += '<p class="muted small" style="margin:0 0 16px">いまは無料のプランです。</p><button class="btn gold" data-act="goplans">プランを見る</button>';
+    } else {
+      h += '<p class="muted small" style="margin:0 0 14px">' + yen(priceOf(s.plan, s.interval)) + ' / ' + (s.interval === "y" ? "年" : "月") + '（' + ivText + '）</p>';
+      h += '<dl class="kv">';
+      h += '<dt>次の更新日</dt><dd>' + (s.status === "canceling" ? "更新しません（" + s.next + " まで使えます）" : s.status === "trialing" ? s.next + " にお試しが終わり、課金が始まります" : s.next) + '</dd>';
+      h += '<dt>支払い方法</dt><dd>Visa •••• 4242</dd></dl>';
+      h += '<div class="row" style="margin-top:18px">';
+      if (s.status === "canceling") h += '<button class="btn primary" data-act="resume" data-k="' + key + '">解約をやめる</button>';
+      else h += '<button class="btn" data-act="portal">支払い方法を変更</button><button class="btn danger" data-act="cancel" data-k="' + key + '">解約する</button>';
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+  function userStatus() {
+    var s = S.sk, h = "";
+    if (s.status === "past_due" && s.plan !== "free") h += '<div class="banner bad"><div><b>支払いに失敗しました</b>カードを確かめてください。あと 7 日のあいだは、そのまま使えます。<br><button class="btn" style="margin-top:8px" data-act="portal">支払い方法を変更</button></div></div>';
+    if (s.status === "canceling") h += '<div class="banner warn"><div><b>' + s.next + ' で終了します</b>それまでは、SK+ の機能を使えます。データは、終了したあとも残ります。</div></div>';
+    if (s.status === "trialing") h += '<div class="banner ok"><div><b>14 日間のお試し中です</b>' + s.next + ' までは無料です。それまでにやめれば、課金されません。</div></div>';
+    h += '<div class="grid g2">' + subCard("sk", "SK+（Hub メンバーシップ）", skLabel) + subCard("yf", "Y-FILTER.", yfLabel) + '</div>';
+    h += '<div class="card" style="margin-top:16px"><h2>使える機能</h2><div class="grid g2">';
+    var plus = S.sk.plan !== "free" && S.sk.status !== "canceled";
+    [["「SK の声」での読み上げ", plus], ["学習の記録を長く残す", plus], ["同時編集（10 人まで）", plus], ["端末のあいだでの履歴の同期", plus],
+     ["サポーターのバッジ・クレジット掲載", S.sk.plan === "sponsor"], ["遠隔からの設定の変更（Y-FILTER.）", S.yf.plan !== "free"]].forEach(function (f) {
+      h += '<div class="row"><span class="badge ' + (f[1] ? "ok" : "") + '">' + (f[1] ? "使える" : "ロック中") + '</span><span>' + f[0] + '</span></div>';
+    });
+    return h + '</div></div>';
+  }
+  function planCard(key, p, feats, opts) {
+    var cur = (key === "sk" ? S.sk.plan : S.yf.plan) === p, iv = S.interval, pr = PRICE[p];
+    var h = '<div class="card plan' + (cur ? " cur" : opts.hot ? " hot" : "") + '"><div class="row between"><h3>' + (pr ? pr.name : opts.name) + '</h3>' + (cur ? '<span class="badge blue">いまのプラン</span>' : opts.hot ? '<span class="badge gold">おすすめ</span>' : "") + '</div>';
+    h += '<div class="price">' + (pr ? yen(pr[iv]) + '<small> / ' + (iv === "y" ? "年" : "月") + '</small>' : "¥0") + '</div>';
+    h += '<ul>' + feats.map(function (f) { return "<li>" + f + "</li>"; }).join("") + '</ul>';
+    h += cur ? '<button class="btn" disabled>いまのプラン</button>' : '<button class="btn ' + (opts.hot ? "gold" : "primary") + '" data-act="choose" data-k="' + key + '" data-p="' + p + '">' + (p === "free" ? "無料に戻す" : "このプランにする") + '</button>';
+    return h + '</div>';
+  }
+  function userPlans() {
+    var h = '<div class="row between" style="margin-bottom:16px"><h2 style="margin:0">プランを選ぶ</h2><div class="seg"><button type="button" data-act="iv" data-v="m" aria-pressed="' + (S.interval === "m") + '">月額</button><button type="button" data-act="iv" data-v="y" aria-pressed="' + (S.interval === "y") + '">年額（2 か月分お得）</button></div></div>';
+    h += '<h3 style="margin-bottom:10px">SK+（Study・Office・MALU・Nagi）</h3><div class="grid g3">';
+    h += planCard("sk", "free", ["各プロダクトの基本の機能", "端末の声での読み上げ", "自分のデータのダウンロード"], { name: "SK" });
+    h += planCard("sk", "plus", ["SK の全機能", "「SK の声」での読み上げ", "学習の記録を長く残す", "同時編集の人数を広げる", "履歴の同期"], { hot: true });
+    h += planCard("sk", "sponsor", ["SK+ の全機能", "クレジットに名前（希望した人だけ）", "新しい機能の先行利用", "要望を優先して検討"], {});
+    h += '</div><h3 style="margin:26px 0 10px">Y-FILTER.（別のプラン）</h3><div class="grid g3">';
+    h += planCard("yf", "free", ["基本のブロックリスト", "1 台で時間制限", "端末のパスコード"], { name: "Free" });
+    h += planCard("yf", "professional", ["追加のリスト・カテゴリ設定", "離れた場所からの変更と通知", "子ども 3 人・端末 5 台", "週ごとの利用レポート"], { hot: true });
+    h += planCard("yf", "max", ["Professional の全機能", "子ども 10 人・端末 20 台", "詳細な利用レポート", "優先サポート"], {});
+    return h + '</div><p class="muted small" style="margin-top:16px">先生・学校向けの契約は、お問い合わせで受け付けます（このデモには含みません）。</p>';
+  }
+  function userBilling() {
+    var h = '<div class="card"><div class="row between"><h2 style="margin:0">請求の履歴</h2><button class="btn" data-act="portal">支払い方法・領収書（Stripe）</button></div><div class="tw" style="margin-top:12px"><table><thead><tr><th>日付</th><th>内容</th><th>金額</th><th>状態</th></tr></thead><tbody>';
+    var rows = S.sk.plan === "free" ? [] : S.invoices;
+    if (!rows.length) h += '<tr><td colspan="4" class="muted">まだ請求はありません。</td></tr>';
+    rows.forEach(function (r) { h += '<tr><td>' + r.d + '</td><td>' + r.n + '</td><td>' + yen(r.a) + '</td><td><span class="badge ok">' + r.s + '</span></td></tr>'; });
+    return h + '</tbody></table></div></div><p class="muted small" style="margin-top:12px">請求・領収書・支払い方法は、Stripe の Customer Portal に任せます（自前の画面は作りません）。</p>';
+  }
+  function userView() {
+    var tabs = [["status", "プラン"], ["plans", "プランを選ぶ"], ["billing", "請求"]];
+    var h = '<h1>アカウント</h1><p class="sub">SK Hub Systems アカウント ／ example@sk-hub.jp（ダミー）</p>';
+    h += '<div class="demo"><b>デモの操作</b> SK+ の状態:<select id="preset"><option value="free">無料（SK）</option><option value="trialing">お試し中</option><option value="active">利用中</option><option value="past_due">支払いに失敗</option><option value="canceling">期間末で終了</option><option value="canceled">終了</option></select><span class="muted">選ぶと、下の画面が切りかわります。</span></div>';
+    h += '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="utab" data-t="' + t[0] + '" aria-selected="' + (S.utab === t[0]) + '">' + t[1] + '</button>'; }).join("") + '</div>';
+    h += S.utab === "status" ? userStatus() : S.utab === "plans" ? userPlans() : userBilling();
+    return h;
+  }
+
+  // ---------- 管理画面 ----------
+  function visible() {
+    return S.members.filter(function (m) {
+      if (S.q && (m.name + m.mail + m.uid).toLowerCase().indexOf(S.q.toLowerCase()) < 0) return false;
+      if (S.fplan !== "all") {
+        if (S.fplan === "sk" && m.sk === "free") return false;
+        if (S.fplan === "yf" && m.yf === "free") return false;
+        if (S.fplan === "free" && (m.sk !== "free" || m.yf !== "free")) return false;
+      }
+      if (S.fstatus !== "all" && m.st !== S.fstatus) return false;
+      return true;
+    });
+  }
+  function mrrOf(m) {
+    if (m.src !== "stripe" || ["active", "canceling", "past_due"].indexOf(m.st) < 0) return 0;
+    var iv = m.int === "y" ? "y" : "m", div = iv === "y" ? 12 : 1, t = 0;
+    if (m.sk !== "free") t += PRICE[m.sk][iv] / div;
+    if (m.yf !== "free") t += PRICE[m.yf][iv] / div;
+    return t;
+  }
+  function adminView() {
+    var ms = S.members, paid = ms.filter(function (m) { return m.sk !== "free" || m.yf !== "free"; });
+    var gross = ms.reduce(function (a, m) { return a + mrrOf(m); }, 0), net = Math.round(gross * 0.87); // 消費税と決済手数料を引いた目安
+    var goal = 3300, pct = Math.min(100, Math.round(net / goal * 100));
+    var h = '<h1>会員とプラン</h1><p class="sub">hub_subscriptions / hub_entitlements の中身を、一覧で見て、権利を付ける画面（開発者だけ）。</p>';
+    h += '<div class="grid g4">';
+    h += '<div class="card"><p class="muted small" style="margin:0">有料の会員</p><p class="big" style="margin:6px 0 0">' + paid.length + '</p></div>';
+    h += '<div class="card"><p class="muted small" style="margin:0">SK+ / Sponsor</p><p class="big" style="margin:6px 0 0">' + ms.filter(function (m) { return m.sk === "plus"; }).length + ' / ' + ms.filter(function (m) { return m.sk === "sponsor"; }).length + '</p></div>';
+    h += '<div class="card"><p class="muted small" style="margin:0">Y-FILTER. 有料</p><p class="big" style="margin:6px 0 0">' + ms.filter(function (m) { return m.yf !== "free"; }).length + '</p></div>';
+    h += '<div class="card"><p class="muted small" style="margin:0">月の手取りの見込み</p><p class="big" style="margin:6px 0 0">' + yen(net) + '</p></div></div>';
+    h += '<div class="card" style="margin-top:16px"><div class="row between"><h3>目標: 月 ' + yen(goal) + '（ドメイン代と Claude Pro）</h3><span class="badge ' + (pct >= 100 ? "ok" : "gold") + '">' + pct + '%</span></div><div class="bar" style="margin-top:12px"><i style="width:' + pct + '%"></i></div><p class="muted small" style="margin:8px 0 0">Stripe の会員だけで数えた、消費税と手数料を引いた目安です。招待と手動の付与は含みません。</p></div>';
+    h += '<div class="card" style="margin-top:16px"><div class="toolbar"><input id="q" type="search" placeholder="名前・メール・UID で探す" value="' + S.q.replace(/"/g, "&quot;") + '">';
+    h += '<select id="fplan"><option value="all">すべてのプラン</option><option value="sk"' + (S.fplan === "sk" ? " selected" : "") + '>SK+ / Sponsor</option><option value="yf"' + (S.fplan === "yf" ? " selected" : "") + '>Y-FILTER. 有料</option><option value="free"' + (S.fplan === "free" ? " selected" : "") + '>無料のみ</option></select>';
+    h += '<select id="fstatus"><option value="all">すべての状態</option>' + Object.keys(STATUS).map(function (k) { return '<option value="' + k + '"' + (S.fstatus === k ? " selected" : "") + '>' + STATUS[k][0] + '</option>'; }).join("") + '</select></div>';
+    var list = visible();
+    h += '<div class="tw"><table><thead><tr><th>会員</th><th>SK</th><th>Y-FILTER.</th><th>状態</th><th>出どころ</th><th>次の更新</th></tr></thead><tbody>';
+    if (!list.length) h += '<tr><td colspan="6" class="muted">条件に合う会員はいません。</td></tr>';
+    list.forEach(function (m) {
+      h += '<tr data-uid="' + m.uid + '" tabindex="0"><td><b>' + m.name + '</b><br><span class="muted small">' + m.mail + '</span></td><td>' + (m.sk === "free" ? '<span class="muted">−</span>' : '<span class="badge ' + (m.sk === "sponsor" ? "gold" : "blue") + '">' + skLabel(m.sk) + '</span>') + '</td><td>' + (m.yf === "free" ? '<span class="muted">−</span>' : '<span class="badge blue">' + yfLabel(m.yf) + '</span>') + '</td><td>' + badge(m.st) + '</td><td>' + srcLabel[m.src] + '</td><td>' + (m.next || "−") + '</td></tr>';
+    });
+    return h + '</tbody></table></div><p class="muted small" style="margin:10px 0 0">' + list.length + ' 件を表示（全 ' + ms.length + ' 件）。行を押すと、権利の中身と操作が出ます。</p></div>';
+  }
+  function openDrawer(uid) {
+    var m = S.members.filter(function (x) { return x.uid === uid; })[0]; if (!m) return;
+    S.sel = uid;
+    var ent = { plus: m.sk !== "free" && m.st !== "canceled", sponsor: m.sk === "sponsor", teacher: false, yfilter: m.yf === "free" ? "free" : m.yf, until: m.next || null, sources: m.src === "-" ? [] : [m.src === "stripe" ? "subscription" : m.src] };
+    var h = '<div class="row between"><h2 style="margin:0">' + m.name + '</h2><button class="btn" data-act="close">閉じる</button></div>';
+    h += '<p class="muted small">' + m.mail + ' ／ ' + m.uid + '</p>';
+    h += '<dl class="kv" style="margin:16px 0"><dt>状態</dt><dd>' + badge(m.st) + '</dd><dt>SK</dt><dd>' + skLabel(m.sk) + '</dd><dt>Y-FILTER.</dt><dd>' + yfLabel(m.yf) + '</dd><dt>出どころ</dt><dd>' + srcLabel[m.src] + '</dd><dt>はじめた日</dt><dd>' + m.since + '</dd><dt>次の更新</dt><dd>' + (m.next || "−") + '</dd></dl>';
+    h += '<h3 style="margin:18px 0 8px">hub_entitlements/{uid}</h3><pre>' + JSON.stringify(ent, null, 2) + '</pre>';
+    h += '<h3 style="margin:22px 0 10px">操作</h3><div class="grid" style="gap:10px">';
+    h += '<button class="btn" data-act="grant" data-u="' + uid + '">SK+ の権利を手動で付ける（3 か月）</button>';
+    h += '<button class="btn" data-act="extend" data-u="' + uid + '">無料の期間を 14 日のばす</button>';
+    h += '<button class="btn" data-act="cancelm" data-u="' + uid + '">期間末で解約を予約する</button>';
+    h += '<button class="btn" data-act="revoke" data-u="' + uid + '">権利を外す（手動の付与のみ）</button>';
+    h += '<button class="btn" disabled>Stripe で開く（このデモでは使えません）</button></div>';
+    h += '<p class="muted small" style="margin-top:14px">本番では、操作は <code>logAction()</code> で <code>adminLogs</code> に残します。</p>';
+    $("#drawer-box").innerHTML = h; $("#drawer").hidden = false;
+  }
+  function closeDrawer() { $("#drawer").hidden = true; }
+
+  // ---------- モーダル（Stripe Checkout の代わり） ----------
+  function openCheckout(key, p) {
+    var iv = S.interval, pr = PRICE[p], h;
+    if (p === "free") {
+      h = '<h3>無料に戻しますか？</h3><p class="muted">期間の終わりまでは、いまの機能を使えます。データは残ります。</p><div class="row" style="margin-top:18px"><button class="btn" data-act="mclose">やめる</button><button class="btn primary" data-act="confirm" data-k="' + key + '" data-p="free">無料に戻す</button></div>';
+    } else {
+      h = '<p class="small muted" style="margin:0">Stripe Checkout（デモの画面）</p><h3 style="margin-top:4px">' + pr.name + '</h3><p class="big" style="margin:8px 0">' + yen(pr[iv]) + '<small class="muted" style="font-size:14px;font-weight:500"> / ' + (iv === "y" ? "年" : "月") + '</small></p>';
+      h += '<div class="banner ok" style="margin:8px 0"><div>初回 14 日間は無料です。' + (iv === "y" ? "" : "期間のあとに " + yen(pr[iv]) + " が課金されます。") + '</div></div>';
+      h += '<div class="fake-field">カード番号 4242 4242 4242 4242</div><div class="row"><div class="fake-field" style="flex:1">12 / 30</div><div class="fake-field" style="flex:1">•••</div></div>';
+      h += '<div class="row" style="margin-top:18px"><button class="btn" data-act="mclose">戻る</button><button class="btn gold" data-act="confirm" data-k="' + key + '" data-p="' + p + '">無料でためす</button></div>';
+    }
+    $("#modal-box").innerHTML = h; $("#modal").hidden = false;
+  }
+  function addDays(n) { var d = new Date(2026, 10, 28); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+
+  function applyPreset(v) {
+    var s = S.sk;
+    if (v === "free") { S.sk = { plan: "free", status: "none", interval: "m", next: "" }; return; }
+    s.plan = s.plan === "free" ? "plus" : s.plan; s.status = v; s.interval = s.interval || "m";
+    s.next = v === "trialing" ? addDays(14) : v === "canceled" ? "" : addDays(30);
+    if (v === "canceled") { S.sk = { plan: "free", status: "canceled", interval: "m", next: "" }; }
+  }
+
+  // ---------- 描き直し ----------
+  function render() {
+    document.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === S.view)); });
+    app.innerHTML = S.view === "user" ? userView() : adminView();
+    var pr = $("#preset");
+    if (pr) pr.value = S.sk.plan === "free" ? (S.sk.status === "canceled" ? "canceled" : "free") : S.sk.status;
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-act],[data-view],tr[data-uid]"); if (!t) return;
+    if (t.dataset.view) { S.view = t.dataset.view; closeDrawer(); render(); return; }
+    if (t.matches("tr[data-uid]")) { openDrawer(t.dataset.uid); return; }
+    var a = t.dataset.act, k = t.dataset.k, u = t.dataset.u, m;
+    if (u) m = S.members.filter(function (x) { return x.uid === u; })[0];
+    if (a === "utab") { S.utab = t.dataset.t; render(); }
+    else if (a === "goplans") { S.utab = "plans"; render(); }
+    else if (a === "iv") { S.interval = t.dataset.v; render(); }
+    else if (a === "choose") openCheckout(k, t.dataset.p);
+    else if (a === "mclose") $("#modal").hidden = true;
+    else if (a === "confirm") {
+      var p = t.dataset.p; $("#modal").hidden = true;
+      if (p === "free") { S[k] = { plan: "free", status: "none", interval: "m", next: "" }; toast("無料のプランに戻しました"); }
+      else { S[k] = { plan: p, status: "trialing", interval: S.interval, next: addDays(14) }; toast("お試しを始めました（14 日間）"); }
+      S.utab = "status"; render();
+    }
+    else if (a === "cancel") { S[k].status = "canceling"; toast("期間末で解約するよう予約しました"); render(); }
+    else if (a === "resume") { S[k].status = "active"; toast("解約をやめました"); render(); }
+    else if (a === "portal") toast("本番では、Stripe の Customer Portal が開きます");
+    else if (a === "close") closeDrawer();
+    else if (m && a === "grant") { if (m.sk === "free") m.sk = "plus"; m.st = "active"; m.src = m.src === "stripe" ? m.src : "manual"; m.next = addDays(90); toast("SK+ の権利を 3 か月ぶん付けました"); render(); openDrawer(u); }
+    else if (m && a === "extend") { m.next = m.next ? new Date(new Date(m.next).getTime() + 14 * 864e5).toISOString().slice(0, 10) : addDays(14); toast("14 日のばしました"); render(); openDrawer(u); }
+    else if (m && a === "cancelm") { if (m.st === "active" || m.st === "trialing") { m.st = "canceling"; toast("期間末で解約を予約しました"); } else toast("いまの状態では予約できません"); render(); openDrawer(u); }
+    else if (m && a === "revoke") { if (m.src === "manual" || m.src === "invite") { m.sk = "free"; m.st = "none"; m.next = ""; toast("権利を外しました"); } else toast("Stripe の契約は、ここでは外せません"); render(); openDrawer(u); }
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "preset") { applyPreset(e.target.value); render(); }
+    if (e.target.id === "fplan") { S.fplan = e.target.value; render(); }
+    if (e.target.id === "fstatus") { S.fstatus = e.target.value; render(); }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "q") { S.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $("#q"); q.focus(); q.setSelectionRange(pos, pos); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { $("#modal").hidden = true; closeDrawer(); }
+    if (e.key === "Enter" && e.target.matches && e.target.matches("tr[data-uid]")) openDrawer(e.target.dataset.uid);
+  });
+  $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal") $("#modal").hidden = true; });
+  $("#drawer").addEventListener("click", function (e) { if (e.target.id === "drawer") closeDrawer(); });
+  $("#reset").addEventListener("click", function () { S = initial(); closeDrawer(); $("#modal").hidden = true; render(); toast("デモをリセットしました"); });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,9 @@
 // メンテナンスの告知（/maintenance/）。config/maintenance を変えると、sk-hub.jp の各ページに出る（/assets/maintenance.js）
 //   帯を出す（close: false）か、ページを閉じて「ただいまメンテナンス中です」の画面にする（close: true）か
-//   { active, close, level: info|warning|maintenance, message, services: [], startsAt, endsAt, updatedAt, updatedBy（管理者の UID） }
+//   { items: [ { id, active, close, level: info|warning|maintenance, message, services: [], startsAt, endsAt } ], updatedAt, updatedBy（管理者の UID）,
+//     ＋ 古い読み手のために、先頭の 1 件と同じ active・close・level・message・services・startsAt・endsAt }
+//   告知は何件でも（最大 MAX_ITEMS）。帯は、いま出せるものを全部重ねて出す。ページを閉じるのは、そのページに当てはまる最初の 1 件。
+//   出し始める日時を先にしておけば、あらかじめ予約できる（複数の予約もできる）
 //   ページ側は 5 分だけ覚えておくので、変えてから出る・消えるまで最大 5 分かかる
 import {
   Timestamp, doc, getDoc, serverTimestamp, setDoc
@@ -10,6 +13,7 @@ import {
 } from "/shared/admin.js";
 
 const MESSAGE_MAX = 500;
+const MAX_ITEMS = 10;
 const LEVELS = [["maintenance", "メンテナンス", "construction"], ["warning", "障害", "warning"], ["info", "お知らせ", "info"]];
 const SERVICES = [["y-filter", "Y-FILTER."], ["malu", "MALU"], ["nagi", "Nagi"], ["toolbox", "SK's Toolbox"], ["account", "アカウント"], ["lab", "SK's Lab"], ["view", "SK Share"]];
 const TEMPLATES = [
@@ -20,6 +24,9 @@ const TEMPLATES = [
 
 const root = $("[data-page]");
 const state = { active: false, close: false, level: "maintenance", message: "", services: [], startsAt: null, endsAt: null };
+let items = [];      // 保存されている告知（Firestore の items と同じ形。日時はミリ秒）
+let editing = null;  // 編集中の告知の id（新しく作るときは "new"、なければ null）
+let docMeta = null;  // 最後に読んだドキュメント（最後に変えた日時などの表示用）
 const MODES = [[false, "帯を出す", "view_day", "ページのいちばん上に帯を出します。ページはふつうに使えます。"], [true, "ページを閉じる", "block", "ページ全体を「ただいまメンテナンス中です」の画面にして、使えなくします。終わると自動で開き直します。稼働状況・規約のページは閉じません。"]];
 
 const current = el("div", "ad-stack");
@@ -83,11 +90,13 @@ const timeField = (label) => {
 const startsAt = timeField("出し始める日時（空ならすぐ）");
 const endsAt = timeField("消す日時（空なら消すまで）");
 const preview = el("div");
-const save = button("保存する", { iconName: "save", type: "submit" });
+const save = button("この告知を保存する", { iconName: "save", type: "submit" });
+const cancel = button("やめる", { kind: "text-btn", onClick: () => { editing = null; showForm(); } });
 const saveRow = el("div", "ad-row ad-row--end");
-saveRow.append(save);
+saveRow.append(cancel, save);
+const formTitle = el("p", "ad-hint");
 const skipHint = el("p", "ad-hint", "閉じているあいだに自分でページを確かめるときは、URL の最後に ?maintenance=skip を付けて開きます（そのタブだけ、閉じずに帯になります）。");
-form.append(activeRow, modeTabs, modeHint, levelTabs, msgField, templates, el("p", "ad-hint", "出すページ（選ばなければすべてのページ）"), svcBox, svcHint, times, el("p", "ad-hint", "プレビュー"), preview, skipHint, saveRow);
+form.append(formTitle, activeRow, modeTabs, modeHint, levelTabs, msgField, templates, el("p", "ad-hint", "出すページ（選ばなければすべてのページ）"), svcBox, svcHint, times, el("p", "ad-hint", "プレビュー"), preview, skipHint, saveRow);
 
 const toLocal = (ms) => {
   if (!ms) return "";
@@ -121,44 +130,116 @@ msg.addEventListener("input", renderPreview);
 startsAt.addEventListener("input", renderPreview);
 endsAt.addEventListener("input", renderPreview);
 
-function renderCurrent(m) {
+const itemMs = (v) => (v == null ? null : typeof v === "number" ? v : toMillis(v));
+const kindOf = (it) => (it.close ? "ページを閉じる" : "帯を出す");
+const levelOf = (it) => (LEVELS.find((x) => x[0] === it.level) || LEVELS[0])[1];
+const isLive = (it, now) => it.active && !!(it.message || it.close) && (!itemMs(it.startsAt) || itemMs(it.startsAt) <= now) && (!itemMs(it.endsAt) || itemMs(it.endsAt) > now);
+
+function itemRow(it, now) {
+  const row = el("div", "ad-row");
+  const start = itemMs(it.startsAt);
+  const end = itemMs(it.endsAt);
+  const live = isLive(it, now);
+  const scheduled = it.active && !live && start && start > now;
+  row.append(live ? badge(it.close ? "ページを閉じています" : "帯を出しています", it.close ? "error" : "warn")
+    : scheduled ? badge(`${fmtDateTime(start)} から${it.close ? "閉じます" : "出します"}`, "info")
+    : badge(it.active ? "期間が終わりました" : "出していません", "ok"));
+  row.append(el("span", "ad-msg ad-grow", `${levelOf(it)}・${kindOf(it)}${it.message ? `「${it.message.slice(0, 40)}${it.message.length > 40 ? "…" : ""}」` : ""}${end ? `（〜 ${fmtDateTime(end)}）` : ""}`));
+  row.append(
+    button("編集", { kind: "text-btn", onClick: () => { editing = it.id; loadItem(it); showForm(); } }),
+    button("消す", { kind: "text-btn", onClick: () => removeItem(it) })
+  );
+  return row;
+}
+
+function renderCurrent() {
   const now = Date.now();
-  const r = el("div", "ad-row");
-  if (!m) { r.append(badge("まだ一度も出していません")); current.replaceChildren(r); return; }
-  const live = window.SKMaintenance ? window.SKMaintenance.live(m, now) : m.active;
-  const scheduled = m.active && !live && m.startsAt && toMillis(m.startsAt) > now;
-  const what = m.close ? "ページを閉じて" : "帯を出して";
-  r.append(live ? badge(m.close ? "ページを閉じています" : "帯を出しています", m.close ? "error" : "warn")
-    : scheduled ? badge(`${fmtDateTime(m.startsAt)} から${what}います`, "info") : badge("出していません", "ok"));
-  r.append(el("span", "ad-hint", `最後に変えた日時 ${fmtDateTime(m.updatedAt)}${m.updatedBy && me() && m.updatedBy === me().uid ? "（自分）" : ""}`));
+  const box = [];
+  if (!items.length) {
+    box.push(el("div", "ad-row", ""));
+    box[0].append(badge(docMeta ? "出している告知はありません" : "まだ一度も出していません"));
+  } else {
+    items.forEach((it) => box.push(itemRow(it, now)));
+  }
+  const foot = el("div", "ad-row");
+  if (docMeta && docMeta.updatedAt) foot.append(el("span", "ad-hint", `最後に変えた日時 ${fmtDateTime(docMeta.updatedAt)}${docMeta.updatedBy && me() && docMeta.updatedBy === me().uid ? "（自分）" : ""}`));
   const open = el("a", "text-btn m3-state", "sk-hub.jp で見る");
   open.href = `${NEW_ORIGIN}/`;
   open.target = "_blank";
   open.rel = "noopener";
-  r.append(el("span", "ad-grow"), open);
-  current.replaceChildren(r);
-  if (m.active && m.message) current.append(el("p", "ad-msg", m.message));
+  const add = button("告知を足す", { iconName: "add", kind: "text-btn", onClick: () => { editing = "new"; loadItem(null); showForm(); } });
+  add.disabled = items.length >= MAX_ITEMS;
+  foot.append(el("span", "ad-grow"), add, open);
+  box.push(foot);
+  current.replaceChildren(...box);
+}
+
+// フォームに 1 件ぶんを入れる（null なら新しい告知の初期値）
+function loadItem(it) {
+  state.active = it ? !!it.active : true;
+  state.close = it ? !!it.close : false;
+  state.level = (it && it.level) || "maintenance";
+  state.services = it && Array.isArray(it.services) ? [...it.services] : [];
+  msg.value = it ? it.message || "" : "";
+  startsAt.value = it ? toLocal(itemMs(it.startsAt)) : "";
+  endsAt.value = it ? toLocal(itemMs(it.endsAt)) : "";
+  active.checked = state.active;
+}
+function showForm() {
+  formCard.style.display = editing == null ? "none" : "";
+  formTitle.textContent = editing === "new" ? "新しい告知" : "告知を編集";
+  sync();
+  if (editing != null) formCard.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+// いまの items をドキュメントに書く。古い読み手のために、先頭の 1 件（いま出ているものを優先）を同じ名前のフィールドにも写す
+async function writeAll(next, logLabel) {
+  const now = Date.now();
+  const lead = next.find((x) => isLive(x, now)) || next.find((x) => x.active) || next[0] || null;
+  const ts = (v) => (v ? Timestamp.fromMillis(v) : null);
+  const data = {
+    items: next.map((x) => ({ id: x.id, active: !!x.active, close: !!x.close, level: x.level, message: x.message, services: x.services, startsAt: ts(itemMs(x.startsAt)), endsAt: ts(itemMs(x.endsAt)) })),
+    active: lead ? !!lead.active : false,
+    close: lead ? !!lead.close : false,
+    level: lead ? lead.level : "maintenance",
+    message: lead ? lead.message : "",
+    services: lead ? lead.services : [],
+    startsAt: lead ? ts(itemMs(lead.startsAt)) : null,
+    endsAt: lead ? ts(itemMs(lead.endsAt)) : null,
+    updatedAt: serverTimestamp(),
+    updatedBy: me().uid
+  };
+  await setDoc(doc(db, "config", "maintenance"), data);
+  logAction("maintenance.save", lead ? lead.level : "maintenance", logLabel);
+}
+
+async function removeItem(it) {
+  const ok = await confirmDialog({ title: "この告知を消しますか？", text: it.message ? `「${it.message.slice(0, 60)}」` : "ページを閉じる告知です。", ok: "消す", danger: true, icon: "delete" });
+  if (!ok) return;
+  try {
+    await writeAll(items.filter((x) => x.id !== it.id), `消した「${(it.message || "").slice(0, 60)}」`);
+    toast("消しました。5 分ほどで各ページから消えます");
+    if (editing === it.id) editing = null;
+    load();
+  } catch (err) {
+    toast(explain(err));
+  }
 }
 
 async function load() {
   try {
     const snap = await getDoc(doc(db, "config", "maintenance"));
     const m = snap.exists() ? snap.data() : null;
-    if (m) {
-      state.active = !!m.active;
-      state.close = !!m.close;
-      state.level = m.level || "maintenance";
-      state.services = Array.isArray(m.services) ? m.services : [];
-      msg.value = m.message || "";
-      startsAt.value = toLocal(toMillis(m.startsAt));
-      endsAt.value = toLocal(toMillis(m.endsAt));
-    }
-    active.checked = state.active;
-    renderCurrent(m);
+    docMeta = m;
+    if (m && Array.isArray(m.items)) items = m.items.map((x, i) => ({ ...x, id: x.id || String(i) }));
+    else if (m && (m.message || m.active)) items = [{ ...m, id: "0" }]; // 古い形（1 件だけ）
+    else items = [];
+    renderCurrent();
   } catch (err) {
     current.replaceChildren(err.code === "permission-denied" ? note("まだ一度も出していないか、Firestore のルールが反映されていません。") : errorNote(err));
   }
-  sync();
+  if (editing == null) formCard.style.display = "none";
+  else showForm();
 }
 
 form.addEventListener("submit", (e) => {
@@ -178,21 +259,21 @@ form.addEventListener("submit", (e) => {
       });
       if (!ok) return;
     }
-    const data = {
+    const item = {
+      id: editing === "new" ? Math.random().toString(36).slice(2, 10) : editing,
       active: active.checked,
       close: state.close,
       level: state.level,
       message: message.slice(0, MESSAGE_MAX),
       services: state.services,
-      startsAt: start ? Timestamp.fromMillis(start) : null,
-      endsAt: end ? Timestamp.fromMillis(end) : null,
-      updatedAt: serverTimestamp(),
-      updatedBy: me().uid
+      startsAt: start,
+      endsAt: end
     };
+    const next = editing === "new" ? [...items, item] : items.map((x) => (x.id === item.id ? item : x));
     try {
-      await setDoc(doc(db, "config", "maintenance"), data);
-      logAction("maintenance.save", state.level, `${!data.active ? "出さない" : data.close ? "ページを閉じる" : "帯を出す"}「${message.slice(0, 60)}」`);
-      toast(!data.active ? "保存しました。5 分ほどで元に戻ります" : data.close ? "保存しました。5 分ほどでページが閉じます" : "保存しました。5 分ほどで各ページに出ます");
+      await writeAll(next, `${!item.active ? "出さない" : item.close ? "ページを閉じる" : "帯を出す"}「${message.slice(0, 60)}」`);
+      toast(!item.active ? "保存しました。5 分ほどで元に戻ります" : item.close ? "保存しました。5 分ほどでページが閉じます" : start && start > Date.now() ? "予約しました。出し始める日時になると出ます" : "保存しました。5 分ほどで各ページに出ます");
+      editing = null;
       load();
     } catch (err) {
       toast(explain(err));
@@ -200,6 +281,8 @@ form.addEventListener("submit", (e) => {
   });
 });
 
-root.append(card("campaign", "いまの状態", current), card("edit", "告知を変える", form));
+const formCard = card("edit", "告知を変える", form);
+formCard.style.display = "none";
+root.append(card("campaign", "いまの告知と予約", current), formCard);
 
 startAdmin({ page: "maintenance", onReady: load });

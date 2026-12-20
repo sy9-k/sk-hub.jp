@@ -1,0 +1,3 @@
+
+# Cloudflare Workers のデプロイ時の一時ファイル（アカウント情報が入る）
+.wrangler/

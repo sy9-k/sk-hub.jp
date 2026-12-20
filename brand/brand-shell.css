@@ -1,0 +1,77 @@
+/* SK's Brand（/brand/）の新しい見た目。中身と動き（brand.js）は変えず、色と形だけ上書きする。
+   グラデーション・影・方眼の飾りは外す */
+.brand-shell .bx-hero::before, .brand-shell .bx-hero-grid { display: none; }
+.brand-shell .bx-hero { background: #e1eff9; }
+.brand-shell.brand-page main :is(h1, h2, h3) { font-weight: 300; }
+.brand-shell .bx-h3 { letter-spacing: 0; font-weight: 500; font-size: 14px; }
+.brand-shell .bx-panel, .brand-shell .bx-anatomy, .brand-shell .bx-tester, .brand-shell .bx-live, .brand-shell .bx-corner { box-shadow: none; }
+/* 文字のグラデーションは使わない */
+body.brand-shell .bx-title-accent, body.brand-shell .bx-statement-text span:last-child.is-lit { background: none; -webkit-text-fill-color: currentColor; color: #1d6fb8; }
+
+/* ---- モック（SK's Brand の新しい見た目）の考え方に寄せる: 白い面・細い線・軽い文字。中身・動きは元のまま ---- */
+.brand-shell .eyebrow { display: none; }
+.brand-shell .bx-hero { background: #e1eff9; min-height: 0; padding: clamp(64px, 9vw, 112px) 0 clamp(48px, 7vw, 88px); }
+.brand-shell .bx-title { font-weight: 300; font-size: clamp(44px, 6.4vw, 84px); line-height: 1.15; letter-spacing: 0; }
+.brand-shell .bx-lead { font-size: 17px; line-height: 2; color: #051766; max-width: 560px; }
+.brand-shell .bx-hero-meta { border-top: 1px solid #051766; padding-top: 18px; }
+.brand-shell .bx-hero-meta dd { font-weight: 300; }
+.brand-shell .bx-hero-meta dt { color: #52618f; }
+.brand-shell .bx-nav { background: #fff; border-bottom: 1px solid #d5deee; box-shadow: none; backdrop-filter: none; }
+.brand-shell .bx-nav a { font-weight: 400; color: #051766; }
+.brand-shell .bx-nav-progress { background: #3a9fe0; }
+.brand-shell .bx-statement { background: #fff; }
+.brand-shell .bx-statement-text { font-weight: 300; }
+.brand-shell .bx-chapter { background: #fff; border-top: 1px solid #d5deee; }
+.brand-shell .bx-chapter:nth-of-type(even) { background: #fff; }
+.brand-shell .bx-chapter-head h2 { font-weight: 300; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.35; }
+.brand-shell .bx-chapter-head p { color: #51618f; font-size: 16px; line-height: 1.9; }
+.brand-shell .bx-chapter-num { background: none; color: #3a9fe0; border: 0; box-shadow: none; font-weight: 300; font-size: 15px; width: auto; height: auto; }
+.brand-shell .bx-principle, .brand-shell .bx-resources, .brand-shell [class$="-card"], .brand-shell [class*="-card "] { box-shadow: none; }
+.brand-shell .bx-principle { background: #fff; border: 1px solid #d5deee; border-radius: 24px; }
+.brand-shell .bx-resource { border: 1px solid #d5deee; border-radius: 20px; box-shadow: none; background: #fff; }
+.brand-shell .bx-resource:hover { border-color: #051766; }
+.brand-shell .bx-resources { background: #e1eff9; border: 0; border-radius: 28px; }
+.brand-shell .bx-outro { color: #051766; }
+.brand-shell main *, .brand-shell main *::before, .brand-shell main *::after { text-shadow: none; }
+
+/* ---- 新しいブランドの要素（色・文字・形） ---- */
+.brand-shell .bn-palette { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.brand-shell .bn-tile { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #d5deee; border-radius: 24px; background: #fff; cursor: pointer; font: inherit; color: #051766; text-align: left; }
+.brand-shell .bn-tile i { display: block; height: 84px; border-radius: 14px; box-shadow: inset 0 0 0 1px #d5deee; }
+.brand-shell .bn-tile span { display: flex; flex-direction: column; gap: 2px; }
+.brand-shell .bn-tile strong { font-weight: 500; font-size: 16px; }
+.brand-shell .bn-tile small { color: #52618f; font-size: 13px; line-height: 1.6; }
+.brand-shell .bn-tile code { font-size: 13px; color: #1d6fb8; background: none; padding: 0; }
+.brand-shell .bn-tile:hover { border-color: #051766; }
+.brand-shell .bn-ratio { display: flex; height: 56px; border-radius: 999px; overflow: hidden; border: 1px solid #d5deee; }
+.brand-shell .bn-legend { display: flex; flex-wrap: wrap; gap: 8px 28px; list-style: none; margin: 16px 0 0; padding: 0; font-size: 14px; }
+.brand-shell .bn-legend li { display: flex; align-items: center; gap: 8px; }
+.brand-shell .bn-legend i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px #d5deee; }
+.brand-shell .bn-legend b { font-weight: 500; }
+.brand-shell .bn-legend small { color: #52618f; }
+.brand-shell .bn-pairs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.brand-shell .bn-pair { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid #d5deee; border-radius: 20px; }
+.brand-shell .bn-aa { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; box-shadow: inset 0 0 0 1px #d5deee; font-size: 18px; flex: none; }
+.brand-shell .bn-pair small { display: block; color: #52618f; font-size: 12.5px; line-height: 1.5; }
+.brand-shell .bn-pair strong { font-weight: 400; font-size: 16px; }
+.brand-shell .bn-pair em { font-style: normal; font-size: 12px; color: #1d6fb8; margin-left: 6px; }
+.brand-shell .bn-rules { list-style: none; margin: 0; padding: 0; border-top: 1px solid #051766; }
+.brand-shell .bn-rules li { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 8px 28px; padding: 18px 0; border-bottom: 1px solid #d5deee; }
+.brand-shell .bn-rules b { font-weight: 500; }
+.brand-shell .bn-rules span { color: #52618f; font-size: 14.5px; line-height: 1.9; }
+.brand-shell .bn-shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.brand-shell .bn-shapes figure { margin: 0; border: 1px solid #d5deee; border-radius: 24px; overflow: hidden; }
+.brand-shell .bn-shape-stage { display: flex; gap: 12px; align-items: center; justify-content: center; height: 180px; background: #e1eff9; }
+.brand-shell .bn-shapes figcaption { padding: 16px 20px 20px; font-size: 14px; line-height: 1.8; color: #52618f; }
+.brand-shell .bn-shapes figcaption b { display: block; color: #051766; font-weight: 500; font-size: 16px; }
+.brand-shell .bn-app { width: 96px; height: 96px; border-radius: 22.4%; background: #fff; display: grid; place-items: center; box-shadow: inset 0 0 0 1px #d5deee; }
+.brand-shell .bn-app img { width: 60%; height: 60%; }
+.brand-shell .bn-card { width: 150px; height: 100px; border-radius: 28px; background: #fff; border: 1px solid #d5deee; }
+.brand-shell .bn-pill { display: inline-flex; padding: 12px 26px; border-radius: 999px; border: 1px solid #051766; color: #051766; font-size: 14px; background: #fff; }
+.brand-shell .bn-pill.is-fill { background: #051766; color: #fff; }
+.brand-shell .bn-thumb { object-fit: cover; border-radius: 10px; }
+.brand-shell .bx-radii i { background: #c3e1f5; box-shadow: none; }
+.brand-shell .bx-scale-sample { font-weight: 300; }
+.brand-shell .bx-scale-sample.is-h3 { font-weight: 500; }
+@media (max-width: 860px) { .brand-shell .bn-palette { grid-template-columns: repeat(2, minmax(0, 1fr)); } .brand-shell .bn-pairs, .brand-shell .bn-shapes { grid-template-columns: 1fr; } .brand-shell .bn-rules li { grid-template-columns: 1fr; } }
+.brand-shell .bx-tester { --fw: 300; --fs: 40px; }

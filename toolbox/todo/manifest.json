@@ -1,6 +1,6 @@
 {
   "id": "/toolbox/todo/",
-  "name": "Todo — SK's Toolbox",
+  "name": "Todo",
   "short_name": "Todo",
   "description": "やることを書いて、終わったらチェック。シンプルな ToDo リスト。タスクは、この端末に保存されます。",
   "start_url": "/toolbox/todo/",

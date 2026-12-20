@@ -12,7 +12,7 @@
   const CACHE_MS = 5 * 60 * 1000; // 同じタブでは 5 分間は読み直さない（読み取りの回数を減らす）
 
   // カテゴリの並び順（記事にこれ以外のカテゴリがあれば後ろに足す）
-  const CATEGORIES = ["MALU", "Nagi", "Y-FILTER.", "SK Hub Systems", "アカウント", "SK's Lab", "このサイト", "情報と規約"];
+  const CATEGORIES = ["MALU", "Nagi", "Y-FILTER.", "SK Hub Systems", "SK's Toolbox", "SK Hub Office", "アカウント", "SK's Lab", "このサイト", "情報と規約"];
 
   // ---------- 本文の書き方 ----------
   // 1 行 = 1 段落。行の頭で種類が決まる（空の行は無視）
@@ -113,6 +113,8 @@
       important: v(fields.important) === true,
       date: v(fields.date) || "",
       category: v(fields.category) || "",
+      // 出す地域（["jp","kr"]）。なければカテゴリのプロダクトで決まる（support.js の SKRegion.showsArticle）
+      regions: (((fields.regions || {}).arrayValue || {}).values || []).map((x) => x.stringValue).filter(Boolean),
       title: v(fields.title) || "",
       summary: v(fields.summary) || "",
       body: parseBody(v(fields.body) || ""),
@@ -152,24 +154,29 @@
     return data.articles || [];
   }
 
-  function withCategories(articles) {
-    const extra = [...new Set(articles.map((a) => a.category))].filter((c) => c && !CATEGORIES.includes(c));
-    return { articles: articles.map(localize), categories: [...CATEGORIES, ...extra] };
+  // その地域で出さないプロダクトの記事（と、regions に入っていない記事）は外し、カテゴリも空になったものは出さない
+  function withCategories(articles, region) {
+    const R = window.SKRegion;
+    const shown = R ? articles.filter((a) => R.showsArticle(region, a)) : articles;
+    const extra = [...new Set(shown.map((a) => a.category))].filter((c) => c && !CATEGORIES.includes(c));
+    const categories = [...CATEGORIES, ...extra].filter((c) => shown.some((a) => a.category === c));
+    return { articles: shown.map(localize), categories, region };
   }
 
   let pending = null;
   function load() {
     if (pending) return pending;
     pending = (async () => {
+      const region = window.SKRegion ? await window.SKRegion.resolve() : "";
       try {
         const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
-        if (cached && Date.now() - cached.t < CACHE_MS) return withCategories(cached.articles);
+        if (cached && Date.now() - cached.t < CACHE_MS) return withCategories(cached.articles, region);
       } catch (e) { /* 読めなければ読み直す */ }
       const [hub, json] = await Promise.all([fromHub().catch(() => []), fromJson().catch(() => [])]);
       const ids = new Set(hub.map((a) => a.id));
       const articles = hub.concat(json.filter((a) => !ids.has(a.id)));
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), articles })); } catch (e) { /* 保存できなくても動く */ }
-      return withCategories(articles);
+      return withCategories(articles, region);
     })();
     return pending;
   }

@@ -1,0 +1,23 @@
+// SK Hub Systems のログイン引き継ぎ（sso.sk-hub.jp）の Worker。手順は README.md
+{
+  "name": "sk-sso",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // 公開するアドレス（ゾーン sk-hub.jp が同じ Cloudflare アカウントにあること。DNS は deploy で自動で作られる）
+  "routes": [
+    { "pattern": "sso.sk-hub.jp", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "vars": {
+    // ウェブ用の API キー（y-filter/firebase-config.js の apiKey。公開してよい値）
+    "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
+    "FIREBASE_PROJECT": "y-filter-systems",
+    // サービスアカウント（Firebase コンソール → プロジェクトの設定 → サービスアカウント）のメールアドレス。鍵（private_key）はシークレット SA_PRIVATE_KEY
+    "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com"
+  },
+  // IP ごとの回数制限（1 分に 30 回）
+  "ratelimits": [
+    { "name": "RATE_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

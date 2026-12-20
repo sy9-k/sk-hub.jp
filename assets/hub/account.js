@@ -11,8 +11,8 @@
 //   watchAccount(({ status, user }) => { if (status !== "ready") location.href = accountPageUrl(); ... });
 import { getApp, getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  GithubAuthProvider, GoogleAuthProvider, OAuthProvider, deleteUser, getAuth, linkWithCredential, linkWithPopup, onAuthStateChanged, reauthenticateWithPopup,
-  signInWithCustomToken, signInWithPopup, signOut, unlink, updateProfile
+  GithubAuthProvider, GoogleAuthProvider, OAuthProvider, deleteUser, getAuth, getRedirectResult, linkWithCredential, linkWithPopup, onAuthStateChanged, reauthenticateWithPopup,
+  signInWithCustomToken, signInWithPopup, signInWithRedirect, signOut, unlink, updateProfile
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, deleteField, doc, getCountFromServer, getDoc, getFirestore, query, serverTimestamp, setDoc, updateDoc, where
@@ -20,7 +20,7 @@ import {
 // 管理コンソールと同じ設定を使う（同じ設定なら initializeApp は同じアプリを返す）
 import { firebaseConfig } from "/y-filter/firebase-config.js";
 
-export const ACCOUNT_NAME = "SK Hub Systems アカウント";
+export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
 export const ACCOUNT_TERMS_VERSION = "2026-10-14";
 
@@ -62,6 +62,52 @@ export async function saveProfile(user, profile) {
   });
 }
 
+// ---------- 地域 ----------
+// アカウントの地域は、アカウントを作るとき（と、アカウントのページの「設定」）に本人が選ぶ（accounts/{UID}.region）。
+//   提供していない地域（provided: false）のアカウントでは、ログインしても使えない（「この地域ではまだ使えません」と出す）。
+//   提供する地域を広げるときは、ここの provided を true にするだけでよい（サイトの地域版は _workers/kr/src/worker.js の REGIONS）。
+//   地域を決めていない（前からある）アカウントは、止めない
+export const REGIONS = {
+  jp: { name: "日本", provided: true },
+  kr: { name: "大韓民国", provided: true },
+  cn: { name: "中国大陆", provided: false },
+  tw: { name: "台灣・香港", provided: true },
+  eu: { name: "ヨーロッパ（EEA・英国・スイス）", provided: true },
+  global: { name: "その他の地域", provided: true }
+};
+export const regionOf = (account) => (account && REGIONS[account.region] ? account.region : "");
+export const regionProvided = (account) => { const r = regionOf(account); return !r || REGIONS[r].provided; };
+// アカウントが使える（規約に同意済みで、提供している地域）
+export const accountUsable = (account) => !!account && account.termsVersion === ACCOUNT_TERMS_VERSION && regionProvided(account);
+
+// 端末のタイムゾーンから、いまいる地域を推し量る（アカウントを作るときの、はじめの選択）
+export function guessRegion() {
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; }
+  if (tz === "Asia/Tokyo") return "jp";
+  if (tz === "Asia/Seoul") return "kr";
+  if (/^Asia\/(Shanghai|Chongqing|Harbin|Urumqi|Kashgar)$/.test(tz)) return "cn";
+  if (/^Asia\/(Taipei|Hong_Kong|Macau|Macao)$/.test(tz)) return "tw";
+  if (/^(Europe|Atlantic)\//.test(tz) && !/\/(Moscow|Minsk|Kaliningrad|Samara|Volgograd|Kirov|Astrakhan|Saratov|Ulyanovsk|Simferopol|Kyiv|Kiev|Chisinau|Istanbul|Belgrade|Tirane|Sarajevo|Skopje|Podgorica|Andorra|Monaco|San_Marino|Vatican)$/.test(tz)) return "eu";
+  return tz ? "global" : "";
+}
+
+// 地域を保存する。Firestore のルールが地域の項目に対応していないとき（permission-denied）でも、止めずに続ける（この端末だけに覚える）
+const REGION_LOCAL_KEY = "skhub_region";
+export function localRegion() { try { return localStorage.getItem(REGION_LOCAL_KEY) || ""; } catch (e) { return ""; } }
+function rememberRegion(region) { try { localStorage.setItem(REGION_LOCAL_KEY, region); } catch (e) { /* なくてもよい */ } }
+export async function saveRegion(user, region) {
+  if (!REGIONS[region]) return false;
+  rememberRegion(region);
+  try {
+    await updateDoc(accountRef(user.uid), { region });
+    return true;
+  } catch (e) {
+    if (e && e.code === "permission-denied") return false;
+    throw e;
+  }
+}
+
 // ---------- サービスの接続 ----------
 // サービス（管理コンソールなど）は、最初に使うときに「このアカウントで使いますか？」と確かめてから接続する
 // （/account/?connect=<key>&next=<サービスの URL>）。接続した記録は accounts/{UID}.services.<key> = { connectedAt }
@@ -75,8 +121,20 @@ export const SERVICES = {
   nagi: { name: "Nagi", url: "/nagi/", icon: "/nagi/ico/icon-192.png", terms: "/policies/#sk-terms" },
   // SK's Toolbox のオンライン同期（任意）: accounts/{UID}/toolbox/{key|settings|todo|memo|countdown|calc}（toolbox/shared/sync-core.js）
   //   中身は端末で暗号化したものだけ（同期用のパスフレーズは本人だけが知っている）。接続しても、Toolbox の設定で同期を始めるまでは何も保存しない
-  toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms" }
+  //   rp: true … Search3958 の記録メモ（search3958.github.io/tools/girog/）も、Toolbox と連携してログインし、Toolbox の Memo と同期する（assets/hub/sk-memo-sync.js）
+  toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms", rp: true },
+  // SK Study のデータ: 参加しているクラスの一覧 accounts/{UID}/studyClasses/{cid}。クラス・課題・提出は studyClasses/{cid}/…（study/cloud.js）
+  study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
+  // Search3958 のアプリ。別のサイト（search3958.github.io）のアプリが、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）。アプリごとに接続する（rp: true）
+  saetab: { name: "SaeTab 7", url: "https://search3958.github.io/newtab/", icon: "/assets/search3958/saetab.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/namu/zhibox/sight/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/namu/zhibox/summary/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true }
 };
+
+// アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
+export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
+// 上のうち、外部のサイトが使うもの（?rp=…&connect=<key> のポップアップで接続を確かめる。_workers/sso の RP_SERVICES と同じ）
+export const RP_SERVICE_KEYS = Object.keys(SERVICES).filter((key) => SERVICES[key].rp);
 
 export function isConnected(account, key) {
   return !!(account && account.services && account.services[key]);
@@ -159,16 +217,20 @@ export const LOGIN_PROVIDERS = {
   line: { id: "line", name: "LINE", security: "https://account.line.me/", external: true },
   kakao: { id: "kakao", name: "Kakao", security: "https://accounts.kakao.com/weblogin/account/info", external: true },
   passkey: { id: "passkey", name: "パスキー", security: "", external: true, passkey: true },
-  of8: { id: "of8", name: "0F8", security: "", external: true, of8: true }
+  of8: { id: "of8", name: "SK Hub ID", security: "https://search3958.github.io/accounts/index.html", external: true, of8: true } // 中身は Search3958 の 0F8 アカウント。表では「SK Hub ID」と呼ぶ
 };
 const LOGIN_FLAGS = { github: GITHUB_LOGIN, microsoft: MICROSOFT_LOGIN, line: LINE_LOGIN, kakao: KAKAO_LOGIN, passkey: PASSKEY_LOGIN, of8: OF8_LOGIN };
 // パスキーは、ブラウザが対応しているときだけ
 const passkeySupported = () => typeof window !== "undefined" && !!window.PublicKeyCredential && !!navigator.credentials;
 // LINE の中のブラウザ（ミニアプリ・トークで開いたリンク）では、LINE だけ（Google などのログインの画面は LINE の中では開けない）
 export const inLineApp = () => typeof navigator !== "undefined" && /\bLine\/\d/.test(navigator.userAgent);
+// 地域のサイト（kr.sk-hub.jp など）では、api.sk-hub.jp（sk-api）を呼べる場所に入っていないので、Firebase だけで済むログイン（Google・GitHub）に絞る。
+//   LINE・Kakao・パスキー・0F8 は、sk-api が地域のサイトを許したら、ここの REGIONAL_LOGINS に足す
+export const REGIONAL_HOST = /^(kr|cn|tw|eu|global)\.sk-hub\.jp$/.test(typeof location !== "undefined" ? location.hostname : "");
+const REGIONAL_LOGINS = ["google", "github", "microsoft"];
+export const availableLogins = () => Object.keys(LOGIN_PROVIDERS).filter((k) => LOGIN_FLAGS[k] !== false && (!REGIONAL_HOST || REGIONAL_LOGINS.includes(k)) && (k !== "passkey" || passkeySupported()) && (!inLineApp() || k === "line") && (!inKakaoApp() || k === "kakao"));
 // KakaoTalk の中のブラウザ（トークで開いたリンク・KakaoTalk in SK's Toolbox）では、Kakao だけ（Google のログインの画面は開けず、パスキーも使えないことが多い）
 export const inKakaoApp = () => typeof navigator !== "undefined" && /KAKAOTALK/i.test(navigator.userAgent);
-export const availableLogins = () => Object.keys(LOGIN_PROVIDERS).filter((k) => LOGIN_FLAGS[k] !== false && (k !== "passkey" || passkeySupported()) && (!inLineApp() || k === "line") && (!inKakaoApp() || k === "kakao"));
 const isExternal = (key) => !!LOGIN_PROVIDERS[key]?.external;
 function provider(key = "google") {
   if (key === "github") {
@@ -202,10 +264,11 @@ export function loginsOf(user) {
 //   戻ってきたら、このモジュールを読み込んだときに externalResult でコードを引き換えて、ログインする
 let externalLogins = { uid: null, list: [] };
 
-async function api(path, { method = "GET", body, user } = {}) {
+async function api(path, { method = "GET", body, user, token } = {}) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
-  if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  else if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
   let res;
   try {
     res = await fetch(API_ORIGIN + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -290,7 +353,10 @@ export function loadOf8() {
 function of8Popup() {
   const sdk = window.OF8Account;
   if (!sdk) { const e = new Error("0f8-not-ready"); e.code = "sk/of8-not-ready"; return Promise.reject(e); }
-  return sdk.login().then(
+  // SK Hub のログインのページでは、iframe（埋め込み）の中でログインする（SDK が loginEmbedded を持っているとき）
+  const frame = document.querySelector("[data-acct-of8-frame]");
+  const run = frame && frame.isConnected && !frame.hidden && typeof sdk.loginEmbedded === "function" ? sdk.loginEmbedded(frame) : sdk.login();
+  return run.then(
     (res) => ({ token: res.accessToken, signature: res.signature }),
     (err) => {
       const msg = String(err?.message || "");
@@ -435,16 +501,21 @@ export const externalResult = (async () => {
 let pending = null;
 
 // いまログインしているユーザー（ログイン状態が読み込まれるのを待つ。ログインしていなければ null）
+//   ログイン引き継ぎ（account.sk-hub.jp）が有効なサイトでは、account のログインに先にそろえてから答える（Firebase のセッションを、ここで入れ直すことがある）
 export function currentUser() {
-  return new Promise((resolve) => {
+  const synced = ssoActive() ? ssoSyncRecent() : Promise.resolve();
+  return synced.then(() => new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, (user) => { stop(); resolve(user); });
-  });
+  }));
 }
 
 export async function signIn(key = "google") {
   if (key === "of8") return signInWithOf8();
   if (key === "passkey") return signInWithCustomToken(auth, await passkeyToken());
   if (isExternal(key)) return goExternal(key, "signin");
+  // iPhone・iPad の PWA（ホーム画面のアプリ）では、window.open が開かないので、ポップアップでのログインができない
+  //   ページごとログインの画面に移る（リダイレクト）やり方にする。戻ってきたら redirectResult（下）が結果を受け取る
+  if (isIosStandalone()) return redirectSignIn(key);
   try {
     return await signInWithPopup(auth, provider(key));
   } catch (err) {
@@ -458,9 +529,21 @@ export async function signIn(key = "google") {
       e.email = err.customData?.email || "";
       throw e;
     }
+    // ポップアップが開けないところ（アプリの中のブラウザなど）では、ページを移るやり方に切り替える
+    if (POPUP_UNAVAILABLE.includes(err?.code)) return redirectSignIn(key);
     throw err;
   }
 }
+// ポップアップが開けないときのコード（このどれかなら、リダイレクトに切り替える）
+const POPUP_UNAVAILABLE = ["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/web-storage-unsupported"];
+// ページごとログインの画面に移る（戻ってきたら、下の redirectResult が受け取る）
+//   移った印を残しておき、戻ってきたのにログインしていないときは、ログインのページが案内を出す（iPhone の PWA では、ログインの画面が別に開いて戻らないことがある）
+function redirectSignIn(key) {
+  try { sessionStorage.setItem("sk_redirect_login", "1"); } catch (e) { /* 残せなくても進む */ }
+  return signInWithRedirect(auth, provider(key)).then(() => new Promise(() => {}), (err) => { throw err; });
+}
+// リダイレクトでログインしたときの結果（ページを開いたときに 1 回だけ読む）。{"user":…} か、失敗したときは {"error":…}、リダイレクトでなければ null
+export const redirectResult = getRedirectResult(auth).then((res) => res || null, (error) => ({ error }));
 // 上の続き: 前からある方法でログインしたあと、今回の方法をつなぐ（ボタンを押してから呼ぶ。ポップアップが止められないように）
 export async function signInAndLinkPending(existingKey) {
   const res = await signInWithPopup(auth, provider(existingKey));
@@ -493,10 +576,19 @@ export async function unlinkLogin(user, key) {
 // SK's Toolbox のオンライン同期の、この端末の設定（暗号化の鍵を含む）。ログアウトしたら消す
 const TOOLBOX_SYNC_KEY = "sk_toolbox_sync";
 
-export function signOutAccount() {
+export async function signOutAccount() {
+  // 引き継ぎが有効なサイトか（止める前に確かめる）。ログアウトを始めたら、account のログアウトが終わるまで、引き継ぎの同期は止める
+  //   （止めないと、手元のセッションを消した直後に currentUser() などが呼ばれて、まだログイン中の account から入り直してしまう）
+  const viaAccount = ssoActive();
+  if (viaAccount) ssoPause();
   clearHint();
-  try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); } catch (e) { /* 同上 */ }
-  return signOut(auth);
+  try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
+  await signOut(auth);
+  // ログイン引き継ぎが有効なサイトでは、account.sk-hub.jp のログインも消してから戻ってくる（そうしないと、次に開いたときに引き継ぎで戻ってしまう）
+  if (viaAccount) {
+    location.assign(`${SSO_ORIGIN}/?signout=1&next=${encodeURIComponent(location.href)}`);
+    return new Promise(() => {});
+  }
 }
 
 // 大事な操作（アカウントの削除）の前に、もう一度確認する（つないでいる方法で。Google があれば Google）
@@ -675,9 +767,100 @@ async function recordSeen(user, account) {
 export function watchAccount(callback) {
   let stopped = false, stop = () => { stopped = true; };
   // LINE・Kakao から戻ってきたときは、ログインし終わってから知らせる（一瞬「ログインしていない」と出ないように）
-  externalResult.finally(() => { if (!stopped) stop = watchAuth(callback); });
+  // ログイン引き継ぎ（account.sk-hub.jp）がある場合は、それも確かめてから。いまログイン中らしい（ヒントがある）ときは待たずに始める
+  const sso = ssoActive() ? ssoSync().catch(() => {}) : Promise.resolve();
+  const wait = readHint() ? Promise.resolve() : sso;
+  // ポップアップが開けないところ（iPhone の PWA）では、ページを移ってログインする。その結果（redirectResult）も、確かめてから知らせる
+  //   （結果を受け取る前に「ログインしていない」と出すと、ログインしたのに未ログインの画面が一瞬見えてしまう）
+  Promise.all([externalResult.catch(() => {}), wait, redirectResult.catch(() => {})]).then(() => { if (!stopped) stop = watchAuth(callback); });
+  if (ssoActive()) {
+    // 別のタブでログイン・ログアウトしたあと、このタブに戻ってきたときにそろえる
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ssoLastCheck > 5000) ssoSync().catch(() => {}); });
+    // 戻る・進む（ページがそのまま復元される）で戻ってきたとき
+    window.addEventListener("pageshow", (event) => { if (event.persisted) ssoSync().catch(() => {}); });
+  }
   return () => stop();
 }
+
+// ---------- ログイン引き継ぎ（account.sk-hub.jp） ----------
+// 設計は /_account-sso-design.md。account.sk-hub.jp が本物のログインを持ち、sk-hub.jp は同じ UID の写し（カスタムトークン）で動く。
+//   SSO_ENABLED が true のときだけ動く。sso.sk-hub.jp の POST /exchange（_workers/sso。sk-api とは別の Worker）と、account.sk-hub.jp の /assets/hub/sso.html が要る。
+//   確かめられなかったとき（iframe が開けない・api がまだない）は、手元のセッションをそのまま使う（止めない）
+import { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, isIosStandalone, isStandalonePwa, ssoActive, ssoAsk, ssoPause } from "/assets/hub/sso-client.js";
+// 切り替え（SSO_ENABLED）・許可するサイトの一覧・account.sk-hub.jp への問い合わせ・PWA かの判定は、Firebase を読み込まない assets/hub/sso-client.js にある
+export { SSO_ENABLED, SSO_ORIGIN, SSO_RP_ORIGINS, isIosStandalone, isStandalonePwa, ssoActive };
+const SSO_API = "https://sso.sk-hub.jp";
+const SSO_SIGNOUT = "skhub_signout"; // "1" … 「ログアウト」を押して account に移った（戻ってきたら、手元のセッションも外す）
+const SSO_FLAG = "skhub_sso"; // "1" … このブラウザのセッションは、引き継ぎで入ったもの
+let ssoLastCheck = 0;
+
+// account.sk-hub.jp に、ログイン中か聞く。{ uid, token }（ログイン中）| null（ログインしていない）| undefined（確かめられなかった）
+async function ssoSession() {
+  const value = await ssoAsk("session");
+  return value && value.uid && value.token ? value : value === null ? null : undefined;
+}
+
+// account.sk-hub.jp のログインに、このブラウザのセッションをそろえる
+//   ログイン中 → 同じ UID でなければ、api.sk-hub.jp からカスタムトークンをもらって入る（別の UID なら入れ替える）
+//   ログインしていない → 引き継ぎで入ったセッションなら、ログアウトする（最初から sk-hub.jp にだけあったセッションは、そのまま）
+// 同時に何度も呼ばれても、確認は 1 回（currentUser・watchAccount・別のタブから戻ったとき）。直前（5 秒以内）に済んでいれば、もう一度は聞かない
+let ssoInflight = null;
+function ssoSync() {
+  if (!ssoInflight) ssoInflight = ssoSyncRun().finally(() => { ssoInflight = null; });
+  return ssoInflight;
+}
+function ssoSyncRecent() {
+  if (ssoInflight) return ssoInflight.catch(() => {});
+  if (Date.now() - ssoLastCheck < 5000) return Promise.resolve();
+  return ssoSync().catch(() => {});
+}
+async function ssoSyncRun() {
+  ssoLastCheck = Date.now();
+  const session = await ssoSession();
+  if (session === undefined) return;
+  const current = auth.currentUser;
+  // 「ログアウト」を押して account に行った印（assets/i18n.js）。印が付く前から sk-hub.jp にあったセッション（SSO_FLAG なし）も、account のログアウトに従って外す
+  let signedOutHere = false;
+  try { signedOutHere = localStorage.getItem(SSO_SIGNOUT) === "1"; localStorage.removeItem(SSO_SIGNOUT); } catch (e) { /* 読めなければ今までどおり */ }
+  if (session === null) {
+    if (current && (signedOutHere || localStorage.getItem(SSO_FLAG) === "1")) {
+      clearHint();
+      try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); } catch (e) { /* 同上 */ }
+      await signOut(auth);
+    }
+    return;
+  }
+  if (current && current.uid === session.uid) {
+    // 前から sk-hub.jp にあった同じ UID のセッションも、これからは account.sk-hub.jp に従う（印を付ける。付けないと、account でログアウトしても外れない）
+    try { localStorage.setItem(SSO_FLAG, "1"); } catch (e) { /* 立てられなくても動く */ }
+    return;
+  }
+  // ID トークンを渡して、同じ UID のカスタムトークンをもらう（断られたとき・届かないときは、手元のセッションのまま）
+  const reply = await fetch(SSO_API + "/exchange", { method: "POST", headers: { Authorization: `Bearer ${session.token}` } });
+  if (!reply.ok) return;
+  const res = await reply.json().catch(() => ({}));
+  if (!res.token) return;
+  if (current) await signOut(auth);
+  await signInWithCustomToken(auth, res.token);
+  try { localStorage.setItem(SSO_FLAG, "1"); } catch (e) { /* 立てられなくても動く */ }
+}
+function coded(code, message) { const e = new Error(message); e.code = code; return e; }
+// 外部のサイト用: ログイン中のアカウントのカスタムトークンを、sso Worker からもらう（rp は RP_GRANT_ORIGINS のどれか）
+export async function requestRpGrant(user, rp, service = "") {
+  if (!RP_GRANT_ORIGINS.includes(rp)) throw coded("sk/rp-invalid", "rp");
+  const token = await user.getIdToken();
+  let reply;
+  try { reply = await fetch(SSO_API + "/grant", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(service ? { rp, service } : { rp }) }); }
+  catch (e) { throw coded("sk/rp-failed", "network"); }
+  const res = await reply.json().catch(() => ({}));
+  if (!reply.ok || !res.token) throw coded("sk/rp-failed", res.error || String(reply.status));
+  return res.token;
+}
+// 外部のサイト側（search3958.github.io）で、もらったトークンでログインする
+export async function signInWithGrant(token) {
+  return signInWithCustomToken(auth, token);
+}
+
 function watchAuth(callback) {
   return onAuthStateChanged(auth, async (user) => {
     if (!user) {
@@ -692,6 +875,12 @@ function watchAuth(callback) {
         return;
       }
       const account = snap.data();
+      // 提供していない地域のアカウントは、使えない（ログインしても「この地域ではまだ使えません」と出す）
+      if (!regionProvided(account)) {
+        clearHint();
+        callback({ status: "unavailable", user, account });
+        return;
+      }
       saveHint(user, account);
       const ready = account.termsVersion === ACCOUNT_TERMS_VERSION;
       if (ready) {
@@ -717,7 +906,7 @@ export function backgroundSync() {
       if (!user) { clearHint(); resolve(null); return; }
       try {
         const snap = await getDoc(accountRef(user.uid));
-        if (!snap.exists() || snap.data().termsVersion !== ACCOUNT_TERMS_VERSION) { resolve(null); return; }
+        if (!snap.exists() || !accountUsable(snap.data())) { clearHint(); resolve(null); return; }
         const account = snap.data();
         saveHint(user, account);
         const result = await syncSettings(user, account);
@@ -731,12 +920,20 @@ export function backgroundSync() {
 }
 
 // アカウントを作る（規約に同意する）
-export async function register(user) {
-  await setDoc(accountRef(user.uid), {
-    createdAt: serverTimestamp(),
-    termsVersion: ACCOUNT_TERMS_VERSION,
-    termsAgreedAt: serverTimestamp()
-  });
+export async function register(user, region = "") {
+  const base = { createdAt: serverTimestamp(), termsVersion: ACCOUNT_TERMS_VERSION, termsAgreedAt: serverTimestamp() };
+  if (REGIONS[region]) {
+    rememberRegion(region);
+    try {
+      await setDoc(accountRef(user.uid), { ...base, region });
+      saveHint(user, null);
+      return;
+    } catch (e) {
+      // ルールが地域の項目に対応する前でも、アカウントは作れるようにする
+      if (!(e && e.code === "permission-denied")) throw e;
+    }
+  }
+  await setDoc(accountRef(user.uid), base);
   saveHint(user, null);
 }
 
@@ -748,13 +945,24 @@ export async function agreeLatestTerms(user) {
 // サービスのページから、ログイン・アカウントの作成・サービスの接続を頼むときの URL（終わったら戻ってくる）
 //   connect … サービスの key（SERVICES）。アカウントが使えるようになったあと、そのサービスに接続するか確かめる
 export function accountPageUrl(next = location.pathname + location.search + location.hash, connect = "") {
+  // PWA（ホーム画面のアプリ）のときは、別のホストの account.sk-hub.jp ではなく、同じ sk-hub.jp の /login/ を使う
+  //   （iPhone の PWA では、別のホストに移ると Safari のシートが開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  const pwa = !ssoActive() && isStandalonePwa();
   // いまの言語のアカウントのページ（assets/i18n.js があれば）
-  const base = window.SKI18N ? window.SKI18N.path("/account/") : "/account/";
-  return `${base}?${connect ? `connect=${encodeURIComponent(connect)}&` : ""}next=${encodeURIComponent(next)}`;
+  const base = ssoActive() ? `${SSO_ORIGIN}/` : pwa ? "/login/" : window.SKI18N ? window.SKI18N.path("/account/") : "/account/";
+  // account.sk-hub.jp から戻ってくるので、戻り先は絶対 URL にする
+  const back = ssoActive() && next.startsWith("/") ? location.origin + next : next;
+  return `${base}?${connect ? `connect=${encodeURIComponent(connect)}&` : ""}next=${encodeURIComponent(back)}`;
 }
 
 // ?next= で受け取った戻り先。このサイトの中のページだけ許可する
+//   ログイン引き継ぎ（SSO_RP_ORIGINS）の、許可したサイトの絶対 URL（https://sk-hub.jp/…）も通す。許可リストとの完全一致だけ（部分一致・ワイルドカードは使わない）
 export function safeNext(raw) {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "";
-  return raw;
+  if (!raw) return "";
+  if (raw.startsWith("/")) return raw.startsWith("//") || raw.startsWith("/\\") ? "" : raw;
+  try {
+    const u = new URL(raw);
+    if (u.protocol === "https:" && SSO_RP_ORIGINS.includes(u.origin) && u.username === "" && u.password === "") return u.href;
+  } catch (e) { /* 絶対 URL ではない */ }
+  return "";
 }

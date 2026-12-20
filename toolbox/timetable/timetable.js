@@ -1119,7 +1119,7 @@
     if (embed || !hint()) return Promise.resolve();
     return loadShare().then(function (m) { return m.receive(); }).then(function (res) {
       if (res.status !== "ready") {
-        if (manual) say(res.status === "unregistered" ? t("SK Hub Systems アカウントの作成（規約への同意）がまだです") : t("ログインし直してください"));
+        if (manual) say(res.status === "unregistered" ? t("SK Hub Account の作成（規約への同意）がまだです") : t("ログインし直してください"));
         return;
       }
       var next = {};
@@ -1195,7 +1195,7 @@
       if (adminView) renderAdmin();
     }, function (e) {
       console.warn("[Timetable share]", e);
-      say(t("配信できませんでした。管理者の SK Hub Systems アカウントでログインしているか確認してください。"));
+      say(t("配信できませんでした。管理者の SK Hub Account でログインしているか確認してください。"));
     });
   }
   function openShare() {
@@ -1203,7 +1203,7 @@
     var tb = data.table;
     var box = el("div", "tt-edit tt-share");
     var info = el("p", "tt-info");
-    info.append(icon("info"), el("span", "", t("自分の時間割を、メールアドレスを入れた人に配信します。受け取る人は、そのメールアドレスの SK Hub Systems アカウントでログインすると、時間割が表示されます（見るだけ）。メールアドレスは配信する相手を決めるためだけに使い、受け取る人どうしには見えません。")));
+    info.append(icon("info"), el("span", "", t("自分の時間割を、メールアドレスを入れた人に配信します。受け取る人は、そのメールアドレスの SK Hub Account でログインすると、時間割が表示されます（見るだけ）。メールアドレスは配信する相手を決めるためだけに使い、受け取る人どうしには見えません。")));
     box.appendChild(info);
     var title = input((tb.share && tb.share.title) || tb.name, 60, t("例: 2 年 3 組"));
     box.appendChild(field(t("配信する名前（クラス名など）"), title));
@@ -1268,7 +1268,7 @@
         if (adminView) renderAdmin();
       }, function (e) {
         console.warn("[Timetable share]", e);
-        say(t("配信できませんでした。管理者の SK Hub Systems アカウントでログインしているか確認してください。"));
+        say(t("配信できませんでした。管理者の SK Hub Account でログインしているか確認してください。"));
       });
     });
   }
@@ -1326,7 +1326,7 @@
   function doJoin(code) {
     // LINE の中では、LINE でログインしてから参加する（/toolbox/shared/line.js）
     if (!hint() && window.SKLine && SKLine.inLine) {
-      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", t("招待コードで参加するには、SK Hub Systems アカウントにログインします。LINE でログインできます。")),
+      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", t("招待コードで参加するには、SK Hub Account にログインします。LINE でログインできます。")),
         actions: [{ label: t("キャンセル"), value: null }, { label: t("LINE でログイン"), primary: true, value: "login" }] })
         .then(function (v) {
           if (v !== "login") return;
@@ -1337,7 +1337,7 @@
     if (!hint()) {
       // KakaoTalk の中では Kakao でログインする（/account/ が Kakao だけを出す。/toolbox/shared/kakao.js）
       var kakao = window.SKKakao && SKKakao.inKakao;
-      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", kakao ? t("招待コードで参加するには、SK Hub Systems アカウントにログインします。Kakao でログインできます。") : t("招待コードで参加するには、SK Hub Systems アカウント（Google・GitHub）でログインします。ログインしたあと、もう一度招待のリンクを開いてください。")),
+      window.M3.dialog({ title: t("ログインしてください"), icon: "login", body: el("p", "tbs-dialog__text", kakao ? t("招待コードで参加するには、SK Hub Account にログインします。Kakao でログインできます。") : t("招待コードで参加するには、SK Hub Account（Google・GitHub）でログインします。ログインしたあと、もう一度招待のリンクを開いてください。")),
         actions: [{ label: t("キャンセル"), value: null }, { label: kakao ? t("Kakao でログイン") : t("ログイン"), primary: true, value: "login" }] })
         .then(function (v) { if (v === "login") location.href = loginUrl(location.pathname + "?join=" + encodeURIComponent(code)); });
       return;
@@ -1346,7 +1346,7 @@
     loadShare().then(function (m) {
       return m.checkInvite(code).then(function (info) {
         if (info.status === "signed-out") { say(t("ログインし直してください")); return; }
-        if (info.status === "unregistered") { say(t("SK Hub Systems アカウントの作成（規約への同意）がまだです")); return; }
+        if (info.status === "unregistered") { say(t("SK Hub Account の作成（規約への同意）がまだです")); return; }
         if (info.status === "not-found") { say(t("招待コードが見つかりません。もう一度確かめてください")); return; }
         if (info.status === "expired") { say(t("この招待コードは期限が切れています。配信している人に新しいコードをもらってください")); return; }
         if (info.joined) { say(t("「{title}」にはもう参加しています", { title: info.title })); receive(true); return; }
@@ -1375,41 +1375,56 @@
   // ================================================================
   // 管理者の画面（#admin。管理者だけ）: 配信・連絡・特別な日程・招待コード・参加している人をまとめて
   // ================================================================
-  var adminView = false, adminCache = { tid: null, invites: null, joins: null, members: null, loading: false };
+  // again … 読み込み中に読み込み直しを頼まれた（終わったら、もう一度読み込む）
+  var adminView = false, adminPushed = false, adminCache = { tid: null, invites: null, joins: null, members: null, loading: false, again: false };
   function openAdmin() {
     if (!admin) return;
     if (data.view !== "mine") { data.view = "mine"; save(); }
     adminView = true;
     root.classList.add("is-admin-view");
-    if (location.hash !== "#admin") history.pushState(null, "", location.pathname + "#admin");
+    if (location.hash !== "#admin") { history.pushState(null, "", location.pathname + "#admin"); adminPushed = true; }
     adminCache.tid = null;
     render();
     window.scrollTo(0, 0);
   }
   function closeAdmin() {
     adminView = false;
+    adminPushed = false;
     root.classList.remove("is-admin-view");
     if (location.hash === "#admin") history.replaceState(null, "", location.pathname);
     firstRender = true;
     render();
   }
+  // 画面の「戻る」: 開いたときに履歴を足したなら、ブラウザの戻ると同じに（履歴に #admin を残さない）
+  function leaveAdmin() {
+    if (adminPushed && location.hash === "#admin") history.back();
+    else closeAdmin();
+  }
   window.addEventListener("popstate", function () { if (adminView && location.hash !== "#admin") closeAdmin(); else if (!adminView && location.hash === "#admin" && admin) openAdmin(); });
   // 招待コード・参加している人・メールアドレスの配信先を読み込む（管理者の画面を開いたとき・変えたとき）
   function loadAdminData(force) {
     var tb = data.table;
-    if (!tb.share || adminCache.loading) return;
-    if (!force && adminCache.tid === tb.share.tid) return;
+    if (!tb.share) return;
+    var tid = tb.share.tid;
+    if (adminCache.loading) { if (force || adminCache.tid !== tid) adminCache.again = true; return; }
+    if (!force && adminCache.tid === tid) return;
+    // ちがう配信になったら、前の配信の招待コード・参加している人は出さない
+    if (adminCache.tid !== tid) adminCache.invites = adminCache.joins = adminCache.members = null;
     adminCache.loading = true;
-    adminCache.tid = tb.share.tid;
+    adminCache.tid = tid;
     loadShare().then(function (m) {
       return Promise.all([
-        m.listInvites(tb.share.tid).catch(function () { return null; }),
-        m.listJoins(tb.share.tid).catch(function () { return null; }),
-        m.loadMembers(tb.share.tid).catch(function () { return null; })
+        m.listInvites(tid).catch(function () { return null; }),
+        m.listJoins(tid).catch(function () { return null; }),
+        m.loadMembers(tid).catch(function () { return null; })
       ]);
     }).then(function (r) {
-      adminCache.invites = r[0]; adminCache.joins = r[1]; adminCache.members = r[2];
-    }).catch(function () { /* 読めなかった */ }).then(function () { adminCache.loading = false; if (adminView) renderAdmin(); });
+      if (adminCache.tid === tid) { adminCache.invites = r[0]; adminCache.joins = r[1]; adminCache.members = r[2]; }
+    }).catch(function () { /* 読めなかった */ }).then(function () {
+      adminCache.loading = false;
+      if (adminCache.again) { adminCache.again = false; loadAdminData(true); }
+      if (adminView) renderAdmin();
+    });
   }
   function adminSection(title, iconName, actions) {
     var sec = el("section", "ad-section");
@@ -1435,7 +1450,7 @@
     back.type = "button";
     back.setAttribute("aria-label", t("時間割に戻る"));
     back.appendChild(icon("arrow_back"));
-    back.addEventListener("click", closeAdmin);
+    back.addEventListener("click", leaveAdmin);
     var tt = el("div", "ad-top__text");
     tt.append(el("h1", "head__title", t("管理者の画面")), el("p", "head__sub", t("配信・連絡・特別な日程・招待コード・参加している人")));
     top.append(back, tt);
@@ -1455,7 +1470,7 @@
       function count(n, label) { var c = el("div", "ad-count"); c.append(el("b", "", n === null ? (adminCache.loading ? "…" : "—") : String(n)), el("span", "", label)); counts.appendChild(c); }
       var ppl = peopleOf();
       count(ppl ? ppl.length : null, t("参加している人"));
-      count(ppl ? ppl.filter(function (p) { return p.pending; }).length : null, t("まだ開いていない"));
+      count(ppl && adminCache.joins ? ppl.filter(function (p) { return p.pending; }).length : null, t("まだ開いていない"));
       count((tb.notices || []).filter(function (n) { return noticeActive(n, today); }).length, t("出している連絡"));
       card.append(icon(stale ? "sync_problem" : "cloud_done"), tx, counts);
     }
@@ -1504,6 +1519,7 @@
       else if (!people.length) mem.appendChild(el("p", "specials__empty", t("まだだれもいません。メールアドレスか招待コードで届けると、ここに出ます。")));
       else {
         mem.appendChild(el("p", "ad-note ad-note--top", t("{n} 人 · 名前とアイコンは、その人が時間割を開くと出ます。ほかの参加者には見えません。", { n: people.length })));
+        if (!adminCache.loading && (!adminCache.joins || !adminCache.members)) mem.appendChild(el("p", "ad-note ad-note--top", t("一部を読み込めませんでした。「読み込み直す」を押してください。")));
         var rows = el("div", "ad-rows");
         people.forEach(function (p) {
           var r = el("div", "ad-row" + (p.pending ? " is-pending" : ""));
@@ -1519,12 +1535,14 @@
     loadAdminData(false);
   }
   // 参加している人の一覧: 名前・アイコンのある人（joins）と、まだ開いていないメールアドレスの配信先
+  //   片方だけ読めたときは、読めたほうだけで出す（どちらも読めなければ null）
   function peopleOf() {
-    if (!adminCache.joins || !adminCache.members) return adminCache.joins && !adminCache.members ? adminCache.joins.map(function (j) { return personOf(j); }) : null;
+    var joins = adminCache.joins, members = adminCache.members;
+    if (!joins && !members) return null;
     var byEmail = {}, out = [];
-    adminCache.joins.forEach(function (j) { byEmail[j.email] = true; out.push(personOf(j)); });
-    adminCache.members.forEach(function (e) { if (!byEmail[e]) out.push({ email: e, name: "", photo: "", color: "", via: "email", pending: true, member: true }); });
-    out.forEach(function (p) { if (adminCache.members.indexOf(p.email) >= 0) p.member = true; });
+    (joins || []).forEach(function (j) { if (j.email) byEmail[j.email] = true; out.push(personOf(j)); });
+    (members || []).forEach(function (e) { if (!byEmail[e]) out.push({ email: e, name: "", photo: "", color: "", via: "email", pending: true, member: true }); });
+    if (members) out.forEach(function (p) { if (p.email && members.indexOf(p.email) >= 0) p.member = true; });
     return out.sort(function (a, b) { return (a.pending - b.pending) || (a.name || a.email).localeCompare(b.name || b.email, locale); });
   }
   function personOf(j) { return { uid: j.uid, email: j.email, name: j.name, photo: j.photo, color: j.color, via: j.code ? "code" : "email", joinedAt: j.joinedAt, pending: false }; }
@@ -1696,8 +1714,9 @@
   render();
   if (embed) return;
   // 1 分ごとに、いまの授業を新しく
-  setInterval(function () { if (document.visibilityState === "visible" && !document.querySelector(".tbs-dialog-scrim")) render(); }, 30000);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") render(); });
+  //   管理者の画面では作り直さない（押そうとしたボタンやフォーカスが入れかわるため。中身が変わったときは、そのたびに作り直す）
+  setInterval(function () { if (document.visibilityState === "visible" && !adminView && !document.querySelector(".tbs-dialog-scrim")) render(); }, 30000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && !adminView) render(); });
   window.addEventListener("storage", function (e) { if (e.key === STORE) { load(); render(); } });
 
   // 招待のリンク（?join=コード）で開いたとき

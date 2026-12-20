@@ -11,7 +11,8 @@
 const MALU = window.MALU || null;
 const t = MALU ? MALU.t : (s) => s;
 const FIRESTORE = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const CONNECT_URL = `/account/?connect=malu&next=${encodeURIComponent("/dictionary/")}`;
+// ログイン・接続のページ（assets/i18n.js の path を通す。PWA のときは /login/ になる）
+const connectUrl = () => (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + `?connect=malu&next=${encodeURIComponent("/dictionary/")}`;
 const HISTORY_MAX = 60;
 const CLEARED_KEY = "malu_history_cleared_at";
 
@@ -39,7 +40,14 @@ function hasHint() {
 
 // ---------- 読み込み ----------
 
+// ログイン引き継ぎ（account.sk-hub.jp）: ヒントがまだないとき（ログインして戻ってきた直後など）は、account のログインに表示をそろえてから判断する
+//   （assets/hub/sso-client.js。SSO_ENABLED が false なら、すぐ戻る）
+async function syncHintFromAccount() {
+  try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 読めなければ今までどおり */ }
+}
+
 async function init() {
+  if (!hasHint()) await syncHintFromAccount();
   if (!hasHint()) {
     state.status = "signed-out";
     render();
@@ -73,7 +81,7 @@ async function refresh() {
     return;
   }
   const account = state.account;
-  if (!account || account.termsVersion !== hub.ACCOUNT_TERMS_VERSION) state.status = "unregistered";
+  if (!hub.accountUsable(account)) state.status = "unregistered";
   else if (!hub.isConnected(account, "malu")) state.status = "not-connected";
   else state.status = "connected";
   if (state.status !== "unregistered") hub.rememberAccount(user, account);
@@ -286,7 +294,7 @@ function profileRow() {
   text.appendChild(el("p", "settings-item__title", p.name || t("（名前なし）")));
   text.appendChild(el("p", "settings-item__description", user.email || ""));
   row.appendChild(text);
-  row.appendChild(linkButton(t("アカウント"), "/account/"));
+  row.appendChild(linkButton(t("アカウント"), window.SKI18N ? window.SKI18N.path("/account/") : "/account/"));
   return row;
 }
 
@@ -295,14 +303,14 @@ function renderAccount() {
   const nodes = [];
   const s = state.status;
   if (s === "loading") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("読み込み中…")));
+    nodes.push(item(t("SK Hub Account"), t("読み込み中…")));
   } else if (s === "signed-out") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("ログインして MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("ログイン"), CONNECT_URL)));
+    nodes.push(item(t("SK Hub Account"), t("ログインして MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("ログイン"), connectUrl())));
   } else if (s === "offline") {
-    nodes.push(item(t("SK Hub Systems アカウント"), t("オフラインのため、アカウントを確認できません。")));
+    nodes.push(item(t("SK Hub Account"), t("オフラインのため、アカウントを確認できません。")));
   } else if (s === "unregistered" || s === "not-connected") {
     nodes.push(profileRow());
-    nodes.push(item(t("MALU に接続"), t("このアカウントを MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("接続する"), CONNECT_URL)));
+    nodes.push(item(t("MALU に接続"), t("このアカウントを MALU に接続すると、単語帳と、検索履歴の端末のあいだの同期が使えます。"), linkButton(t("接続する"), connectUrl())));
   } else {
     nodes.push(profileRow());
     const open = el("button", "settings-action", t("開く"));
@@ -321,7 +329,7 @@ function renderAccount() {
 
     const since = state.account.services.malu.connectedAt;
     const date = since && since.toDate ? (window.SKI18N ? window.SKI18N.date(since.toDate()) : since.toDate().toLocaleDateString()) : "";
-    nodes.push(item(t("接続"), date ? t("{date} に接続しました。解除は、アカウントのページの「サービス」からできます。", { date }) : "", linkButton(t("接続を管理"), "/account/#services")));
+    nodes.push(item(t("接続"), date ? t("{date} に接続しました。解除は、アカウントのページの「サービス」からできます。", { date }) : "", linkButton(t("接続を管理"), (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + "#services")));
   }
   accountBox.replaceChildren(...nodes);
 }
@@ -341,9 +349,9 @@ function renderWordbook() {
     const box = el("div", "wordbook-prompt");
     box.appendChild(el("p", "wordbook-prompt__title", t("単語帳を使うには")));
     box.appendChild(el("p", "wordbook-prompt__text", s === "signed-out"
-      ? t("SK Hub Systems アカウントでログインして、MALU に接続してください。保存した言葉は、あなただけが見られます。")
-      : t("この SK Hub Systems アカウントを MALU に接続してください。保存した言葉は、あなただけが見られます。")));
-    box.appendChild(linkButton(s === "signed-out" ? t("ログインして接続") : t("MALU に接続"), CONNECT_URL));
+      ? t("SK Hub Account でログインして、MALU に接続してください。保存した言葉は、あなただけが見られます。")
+      : t("この SK Hub Account を MALU に接続してください。保存した言葉は、あなただけが見られます。")));
+    box.appendChild(linkButton(s === "signed-out" ? t("ログインして接続") : t("MALU に接続"), connectUrl()));
     wordbookContent.replaceChildren(box);
     return;
   }

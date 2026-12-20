@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <script src="/assets/coming-soon.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多言語: /lang/ で選んだ言語で表示する（URL は変わらない）。ページの最後の translatePage() で訳す -->
+  <script src="/assets/i18n.js"></script>
+  <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
+  <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
+  <title>Sky Gureum | SK</title>
+  <meta name="description" content="SK のプロダクトに共通するデザインとことばのきまり「Sky Gureum」。大切にしていること・ロゴ・色・文字・形と動き・使う人との約束。">
+  <meta name="theme-color" content="#ffffff" data-theme-color>
+  <link rel="canonical" href="https://sk-hub.jp/brand/sky-gureum/">
+  <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SK">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="Sky Gureum | SK">
+  <meta property="og:description" content="SK のプロダクトに共通するデザインとことばのきまり「Sky Gureum」。大切にしていること・ロゴ・色・文字・形と動き・使う人との約束。">
+  <meta property="og:url" content="https://sk-hub.jp/brand/sky-gureum/">
+  <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <link rel="stylesheet" href="/assets/header.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="/assets/brand/notice-panel.css">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&family=M+PLUS+1:wght@400;700;800&family=M+PLUS+1+Code:wght@400;500;700&display=swap"></script>
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script>(function(){var d=document.documentElement;d.classList.add("bx-js");setTimeout(function(){if(!window.__bxReady)d.classList.remove("bx-js");},3000);})();</script>
+  <script src="/brand/brand.js" defer></script>
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
+  <script src="/assets/brand/acct-menu.js" defer></script>
+  <script src="/assets/brand/lang-dialog.js" defer></script>
+  <link rel="stylesheet" href="/brand/brand-shell.css">
+</head>
+<body class="brand-shell brand-page">
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+    </div>
+    <a class="hd-logo" href="/" aria-label="ホーム">
+      <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">SK Hub</span>
+    </a>
+    <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item" href="/about/" data-menu="sk">SK</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main">
+    <!-- Sky Gureum: デザインとことばのきまり（見た目は /brand/brand.css、動きは /brand/brand.js） -->
+
+    <!-- ロゴの部品（色と切り抜き）。ページのあちこちの <svg> から使う -->
+    <svg class="bx-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="bx-g-top" gradientUnits="userSpaceOnUse" x1="22.34" y1="67" x2="233.66" y2="67"><stop offset="0" stop-color="#0037b8"/><stop offset=".5" stop-color="#3e82ff"/><stop offset="1" stop-color="#8ccfff"/></linearGradient>
+        <linearGradient id="bx-g-right" gradientUnits="userSpaceOnUse" x1="233.66" y1="67" x2="128" y2="250"><stop offset="0" stop-color="#0037b8"/><stop offset=".5" stop-color="#3e82ff"/><stop offset="1" stop-color="#8ccfff"/></linearGradient>
+        <linearGradient id="bx-g-left" gradientUnits="userSpaceOnUse" x1="128" y1="250" x2="22.34" y2="67"><stop offset="0" stop-color="#0037b8"/><stop offset=".5" stop-color="#3e82ff"/><stop offset="1" stop-color="#8ccfff"/></linearGradient>
+        <clipPath id="bx-ring"><path clip-rule="evenodd" d="M 114.14 14 Q 128 6 141.86 14 L 219.8 59 Q 233.66 67 233.66 83 L 233.66 173 Q 233.66 189 219.8 197 L 141.86 242 Q 128 250 114.14 242 L 36.2 197 Q 22.34 189 22.34 173 L 22.34 83 Q 22.34 67 36.2 59 Z M 120.21 85.5 Q 128 81 135.79 85.5 L 160.91 100 Q 168.7 104.5 168.7 113.5 L 168.7 142.5 Q 168.7 151.5 160.91 156 L 135.79 170.5 Q 128 175 120.21 170.5 L 95.09 156 Q 87.3 151.5 87.3 142.5 L 87.3 113.5 Q 87.3 104.5 95.09 100 Z"/></clipPath>
+        <radialGradient id="bx-fade"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <mask id="bx-grid-mask" maskUnits="userSpaceOnUse" x="-60" y="-60" width="376" height="376"><rect x="-60" y="-60" width="376" height="376" fill="url(#bx-fade)"/></mask>
+        <pattern id="bx-iso" width="26.415" height="45.75" patternUnits="userSpaceOnUse" x="128" y="6"><path d="M0 0 L26.415 15.25 M0 15.25 L26.415 30.5 M0 30.5 L26.415 45.75 M0 -15.25 L26.415 0 M26.415 0 L0 15.25 M26.415 15.25 L0 30.5 M26.415 30.5 L0 45.75 M26.415 45.75 L0 61 M0 0 V45.75" fill="none" stroke="currentColor" stroke-width=".6"/></pattern>
+      </defs>
+    </svg>
+
+    <!-- 表紙 -->
+    <section class="bx-hero" id="top">
+      <div class="bx-hero-grid" aria-hidden="true"></div>
+      <div class="wrap bx-hero-inner">
+        <div class="bx-hero-text">
+          <span class="eyebrow">Brand Guidelines</span>
+          <h1 class="bx-title"><span class="bx-title-line"><span>Sky</span></span> <span class="bx-title-line"><span class="bx-title-accent">Gureum</span></span></h1>
+          <p class="bx-lead">SK のプロダクトに共通する、デザインとことばのきまり。見た目だけでなく、使う人への約束も、ここにまとめています。</p>
+          <dl class="bx-hero-meta">
+            <div><dt>章</dt><dd>7</dd></div>
+            <div><dt>色</dt><dd>8</dd></div>
+            <div><dt>最後に直した日</dt><dd>2026-12-19</dd></div>
+          </dl>
+        </div>
+        <div class="bx-hero-mark" data-bx-tilt aria-hidden="true">
+          <svg class="bx-mark bx-mark--hero" viewBox="-40 -40 336 336">
+            <g class="bx-hero-guides">
+              <circle cx="128" cy="128" r="122" />
+              <circle cx="128" cy="128" r="47" />
+              <path d="M128 -30 V286 M-8 49.5 L264 206.5 M-8 206.5 L264 49.5" />
+            </g>
+            <g class="bx-face bx-face--top"><g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-top)" points="22.34 67 128 6 233.66 67 168.7 104.5 128 81 87.3 104.5"/></g></g>
+            <g class="bx-face bx-face--right"><g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-right)" points="233.66 67 233.66 189 128 250 128 175 168.7 151.5 168.7 104.5"/></g></g>
+            <g class="bx-face bx-face--left"><g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-left)" points="128 250 22.34 189 22.34 67 87.3 104.5 87.3 151.5 128 175"/></g></g>
+          </svg>
+          <div class="bx-hero-shadow"></div>
+        </div>
+      </div>
+      <a class="bx-scroll" href="#statement"><span>スクロール</span><i aria-hidden="true"></i></a>
+    </section>
+
+    <!-- ページの中の目次（スクロールしても上に残る） -->
+    <nav class="bx-nav" aria-label="このページの目次" data-bx-nav>
+      <div class="wrap">
+        <a class="bx-nav-title" href="#top">Sky Gureum</a>
+        <div class="bx-nav-links">
+          <a href="#principles"><b>01</b>大切にしていること</a>
+          <a href="#logo"><b>02</b>ロゴ</a>
+          <a href="#color"><b>03</b>色</a>
+          <a href="#type"><b>04</b>文字</a>
+          <a href="#shape"><b>05</b>形と動き</a>
+          <a href="#voice"><b>06</b>ことば</a>
+          <a href="#promise"><b>07</b>約束</a>
+        </div>
+      </div>
+      <span class="bx-nav-progress" data-bx-progress></span>
+    </nav>
+
+    <!-- ひとこと（スクロールに合わせて 1 文ずつ光る） -->
+    <section class="bx-statement" id="statement">
+      <div class="wrap">
+        <p class="bx-statement-text" data-bx-statement>
+          <span>毎日のネットを、もう少し安心で便利に。</span>
+          <span>そのために、色も、文字も、動きも、ことばも、ひとつの考え方でそろえています。</span>
+          <span>気づかれないところにこそ、手をかけます。</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- 01 大切にしていること -->
+    <section class="bx-chapter" id="principles">
+      <div class="wrap">
+        <header class="bx-chapter-head" data-reveal>
+          <span class="bx-chapter-num" aria-hidden="true">01</span>
+          <div>
+            <span class="eyebrow">Principles</span>
+            <h2>大切にしていること</h2>
+            <p>どのプロダクトを作るときも、迷ったらこの 4 つに戻ります。</p>
+          </div>
+        </header>
+        <div class="bx-principles">
+          <article class="bx-principle" data-reveal>
+            <div class="bx-principle-ico is-safe" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="40" rx="10"/><circle class="bx-dot d1" cx="24" cy="28" r="3"/><circle class="bx-dot d2" cx="38" cy="36" r="3"/><circle class="bx-dot d3" cx="30" cy="42" r="3"/></svg>
+            </div>
+            <span class="bx-principle-num">01</span>
+            <h3>安心</h3>
+            <p class="bx-principle-sub">集めない・送らない</p>
+            <p>必要なものだけを、必要なときに。閲覧履歴や検索語は集めません。できることは、ブラウザの中で済ませます。</p>
+          </article>
+          <article class="bx-principle" data-reveal>
+            <div class="bx-principle-ico is-kind" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><path d="M14 12 h36 a8 8 0 0 1 8 8 v16 a8 8 0 0 1 -8 8 h-18 l-10 8 v-8 h-8 a8 8 0 0 1 -8 -8 v-16 a8 8 0 0 1 8 -8 z"/><path class="bx-smile" d="M24 26 v2 M40 26 v2 M24 34 q8 6 16 0"/></svg>
+            </div>
+            <span class="bx-principle-num">02</span>
+            <h3>やさしい</h3>
+            <p class="bx-principle-sub">だれにでもわかる</p>
+            <p>専門用語をなるべく使わず、小学生にも伝わることばで。説明がなくても、さわればわかる形に。</p>
+          </article>
+          <article class="bx-principle" data-reveal>
+            <div class="bx-principle-ico is-quiet" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><path class="bx-wave" d="M4 32 C 10 14, 16 14, 22 32 S 34 50, 40 32 S 52 14, 60 32"/></svg>
+            </div>
+            <span class="bx-principle-num">03</span>
+            <h3>静か</h3>
+            <p class="bx-principle-sub">じゃましない</p>
+            <p>通知や動きは控えめに。広告は出しません。使う人の時間と集中を、うばわないように。</p>
+          </article>
+          <article class="bx-principle" data-reveal>
+            <div class="bx-principle-ico is-care" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><g class="bx-px"><rect x="16" y="16" width="7" height="7"/><rect x="23" y="16" width="7" height="7"/><rect x="16" y="23" width="7" height="7"/><rect x="23" y="23" width="7" height="7"/></g><circle cx="26" cy="26" r="15"/><path d="M37 37 L52 52"/></svg>
+            </div>
+            <span class="bx-principle-num">04</span>
+            <h3>ていねい</h3>
+            <p class="bx-principle-sub">細かいところまで</p>
+            <p>0.3 秒の動き、1px の線、白い面の余白まで。気づかれないところにこそ、手をかけます。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 ロゴ -->
+    <section class="bx-chapter" id="logo">
+      <div class="wrap">
+        <header class="bx-chapter-head" data-reveal>
+          <span class="bx-chapter-num" aria-hidden="true">02</span>
+          <div>
+            <span class="eyebrow">Logo</span>
+            <h2>ロゴ</h2>
+            <p>青いキューブのマークと、「SK」の文字。明るい背景でも、暗い背景でも、そのままの形と色で使います。</p>
+          </div>
+        </header>
+
+        <!-- かたち（組み立て図） -->
+        <div class="bx-anatomy" data-reveal data-bx-anatomy>
+          <div class="bx-anatomy-stage">
+            <svg class="bx-mark bx-mark--anatomy" viewBox="-60 -60 376 376" role="img" aria-label="SK のマークの組み立て図">
+              <rect class="bx-anatomy-grid" x="-60" y="-60" width="376" height="376" fill="url(#bx-iso)" mask="url(#bx-grid-mask)"/>
+              <g class="bx-face bx-face--top"><g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-top)" points="22.34 67 128 6 233.66 67 168.7 104.5 128 81 87.3 104.5"/></g></g>
+              <g class="bx-face bx-face--right"><g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-right)" points="233.66 67 233.66 189 128 250 128 175 168.7 151.5 168.7 104.5"/></g></g>
+              <g class="bx-face bx-face--left"><g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-left)" points="128 250 22.34 189 22.34 67 87.3 104.5 87.3 151.5 128 175"/></g></g>
+              <g class="bx-anatomy-lines">
+                <polygon points="128 6 233.66 67 233.66 189 128 250 22.34 189 22.34 67"/>
+                <polygon points="128 81 168.7 104.5 168.7 151.5 128 175 87.3 151.5 87.3 104.5"/>
+                <path d="M22.34 67 L87.3 104.5 M233.66 67 L168.7 104.5 M128 250 V175"/>
+              </g>
+              <g class="bx-anatomy-dims">
+                <path d="M22.34 290 H233.66 M22.34 282 V298 M233.66 282 V298"/>
+                <text x="128" y="310" text-anchor="middle">1</text>
+                <path d="M87.3 -24 H168.7 M87.3 -32 V-16 M168.7 -32 V-16"/>
+                <text x="128" y="-34" text-anchor="middle">0.39</text>
+              </g>
+            </svg>
+          </div>
+          <div class="bx-anatomy-text">
+            <h3>3 つの面で、ひとつの箱</h3>
+            <p>マークは、六角形のキューブを 3 つの面に分けたもの。どの面も、同じ 3 つの青の濃淡でできています。濃い青から明るい青へ、時計回りに流れます。</p>
+            <ol class="bx-anatomy-points">
+              <li><b>上の面</b>左から右へ、明るくなる</li>
+              <li><b>右の面</b>上から下へ、明るくなる</li>
+              <li><b>左の面</b>下から上へ、明るくなる</li>
+              <li><b>まん中</b>同じ向きの六角形の窓。幅は全体の約 4 割</li>
+            </ol>
+            <div class="bx-stops">
+              <span style="--c:#0037b8"><i></i><code data-copy="#0037b8">#0037b8</code></span>
+              <span style="--c:#3e82ff"><i></i><code data-copy="#3e82ff">#3e82ff</code></span>
+              <span style="--c:#8ccfff"><i></i><code data-copy="#8ccfff">#8ccfff</code></span>
+            </div>
+            <div class="bx-toggles" role="group" aria-label="組み立て図の表示">
+              <button type="button" class="bx-toggle" aria-pressed="false" data-bx-toggle="explode">分けて見る</button>
+              <button type="button" class="bx-toggle" aria-pressed="false" data-bx-toggle="grid">方眼を出す</button>
+              <button type="button" class="bx-toggle" aria-pressed="false" data-bx-toggle="lines">線だけにする</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bx-logo-grid">
+          <!-- 余白 -->
+          <div class="bx-panel bx-clear" data-reveal>
+            <div class="bx-clear-stage">
+              <div class="bx-clear-box">
+                <span class="bx-clear-x is-t">x</span><span class="bx-clear-x is-r">x</span><span class="bx-clear-x is-b">x</span><span class="bx-clear-x is-l">x</span>
+                <img src="/assets/logo.svg" alt="" width="120" height="120">
+              </div>
+            </div>
+            <h3>まわりに余白を</h3>
+            <p>マークの幅の 4 分の 1（x）以上の余白を、上下左右にあけます。ほかの文字や絵を、この中に入れません。</p>
+          </div>
+          <!-- 小さくするとき -->
+          <div class="bx-panel bx-sizes" data-reveal>
+            <div class="bx-sizes-stage">
+              <figure><img src="/assets/logo.svg" alt="" width="96" height="96"><figcaption>96</figcaption></figure>
+              <figure><img src="/assets/logo.svg" alt="" width="48" height="48"><figcaption>48</figcaption></figure>
+              <figure><img src="/assets/logo.svg" alt="" width="32" height="32"><figcaption>32</figcaption></figure>
+              <figure><img src="/assets/logo.svg" alt="" width="16" height="16"><figcaption>16</figcaption></figure>
+            </div>
+            <h3>いちばん小さくて 16px</h3>
+            <p>ブラウザのタブのアイコンが、いちばん小さい大きさです。これより小さくすると、まん中の窓がつぶれて見えます。</p>
+          </div>
+        </div>
+
+        <!-- 背景 -->
+        <h3 class="bx-h3">どの背景でも、同じ色で</h3>
+        <div class="bx-backs" data-reveal>
+          <div class="bx-back is-white"><img src="/assets/logo.svg" alt="SK のマーク（白い背景）" width="72" height="72"><svg class="bx-back-word" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)"/></g></svg><small>白</small></div>
+          <div class="bx-back is-night"><img src="/assets/logo.svg" alt="SK のマーク（黒い背景）" width="72" height="72"><svg class="bx-back-word" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)"/></g></svg><small>黒</small></div>
+          <div class="bx-back is-tint"><img src="/assets/logo.svg" alt="SK のマーク（空色のうすい背景）" width="72" height="72"><svg class="bx-back-word" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)"/></g></svg><small>Sky のうすい色</small></div>
+          <div class="bx-back is-outline"><svg class="bx-back-outline" viewBox="0 0 112.22 74.90" aria-hidden="true" focusable="false"><g transform="translate(-2.733 73.250) scale(0.050000 -0.050000)" fill="none" stroke="currentColor"><path d="M574.7 -33.0Q395.8 -33.0 262.5 59.5Q129.2 152.0 54.7 354.3Q54.7 354.3 54.7 354.3Q54.7 354.3 54.7 354.3L253.3 431.8Q253.3 431.8 253.3 431.8Q253.3 431.8 253.3 431.8Q310.5 291.8 389.5 227.8Q468.5 163.8 582.2 163.8Q700.5 163.8 774.7 225.4Q848.8 287.0 848.8 387.7Q848.8 472.2 779.7 532.7Q710.7 593.2 525.0 656.0Q292.7 734.3 200.8 832.5Q109.0 930.7 109.0 1065.8Q109.0 1239.0 239.9 1352.0Q370.8 1465.0 569.7 1465.0Q727.8 1465.0 842.3 1392.2Q956.8 1319.5 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3Q1027.0 1169.3 1027.0 1169.3L836.2 1088.2Q836.2 1088.2 836.2 1088.2Q836.2 1088.2 836.2 1088.2Q788.5 1184.0 724.6 1226.8Q660.7 1269.7 561.3 1269.7Q469.0 1269.7 397.1 1215.8Q325.2 1161.9 325.2 1077.2Q325.2 1007.7 379.7 957.2Q434.2 906.7 657.7 835.3Q869.3 768.3 968.1 660.2Q1066.8 552.0 1066.8 393.7Q1066.8 196.5 917.6 81.8Q768.3 -33.0 574.7 -33.0Z" transform="translate(0.0 0.0)" vector-effect="non-scaling-stroke"/><path d="M279.7 307.7V605.8L976.7 1432.0Q976.7 1432.0 976.7 1432.0Q976.7 1432.0 976.7 1432.0H1256.7Q1256.7 1432.0 1256.7 1432.0Q1256.7 1432.0 1256.7 1432.0L656.2 740.8ZM155.8 0.0Q155.8 0.0 155.8 0.0Q155.8 0.0 155.8 0.0V1432.0Q155.8 1432.0 155.8 1432.0Q155.8 1432.0 155.8 1432.0H374.2Q374.2 1432.0 374.2 1432.0Q374.2 1432.0 374.2 1432.0V0.0Q374.2 0.0 374.2 0.0Q374.2 0.0 374.2 0.0ZM1026.2 0.0Q1026.2 0.0 1026.2 0.0Q1026.2 0.0 1026.2 0.0L532.8 712.5L676.8 878.8L1290.0 0.0Q1290.0 0.0 1290.0 0.0Q1290.0 0.0 1290.0 0.0Z" transform="translate(1009.0 0.0)" vector-effect="non-scaling-stroke"/></g></svg><small>フッターの大きな文字（線だけの SK）</small></div>
+        </div>
+
+        <!-- してはいけないこと -->
+        <h3 class="bx-h3">してはいけないこと</h3>
+        <div class="bx-donts" data-reveal>
+          <figure class="bx-dont"><div class="bx-dont-stage"><img class="is-stretch" src="/assets/logo.svg" alt="" width="64" height="64"></div><figcaption><b>のばさない</b>縦横の比を変えない</figcaption></figure>
+          <figure class="bx-dont"><div class="bx-dont-stage"><img class="is-rotate" src="/assets/logo.svg" alt="" width="64" height="64"></div><figcaption><b>回さない</b>まっすぐ立てて使う</figcaption></figure>
+          <figure class="bx-dont"><div class="bx-dont-stage"><img class="is-recolor" src="/assets/logo.svg" alt="" width="64" height="64"></div><figcaption><b>色を変えない</b>どの背景でも、決まった色のまま</figcaption></figure>
+          <figure class="bx-dont"><div class="bx-dont-stage"><img class="is-shadow" src="/assets/logo.svg" alt="" width="64" height="64"></div><figcaption><b>影をつけない</b>光る効果やふちどりもなし</figcaption></figure>
+          <figure class="bx-dont"><div class="bx-dont-stage"><img class="is-crop" src="/assets/logo.svg" alt="" width="64" height="64"></div><figcaption><b>切らない</b>はみ出させない</figcaption></figure>
+          <figure class="bx-dont"><div class="bx-dont-stage is-busy"><img src="/assets/logo.svg" alt="" width="64" height="64"></div><figcaption><b>うるさい背景に置かない</b>形が見えにくくなる</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 色 -->
+    <section class="bx-chapter" id="color">
+      <div class="wrap">
+        <header class="bx-chapter-head" data-reveal>
+          <span class="bx-chapter-num" aria-hidden="true">03</span>
+          <div>
+            <span class="eyebrow">Color</span>
+            <h2>色</h2>
+            <p>白と SK Navy が中心。空色（Sky・Wash）で面をつくり、Signal の青は線と点にだけ使います。色のコードを押すと、コピーできます。</p>
+          </div>
+        </header>
+
+        <div class="bn-palette" data-reveal><div class="bn-tile" data-copy="#051766"><i style="background:#051766"></i><span><strong>SK Navy</strong><small>文字・ボタン・濃い面</small></span><code>#051766</code></div><div class="bn-tile" data-copy="#ffffff"><i style="background:#ffffff"></i><span><strong>White</strong><small>背景</small></span><code>#ffffff</code></div><div class="bn-tile" data-copy="#c3e1f5"><i style="background:#c3e1f5"></i><span><strong>Sky</strong><small>面・画像の帯</small></span><code>#c3e1f5</code></div><div class="bn-tile" data-copy="#e1eff9"><i style="background:#e1eff9"></i><span><strong>Wash</strong><small>うすい面・カード</small></span><code>#e1eff9</code></div><div class="bn-tile" data-copy="#3a9fe0"><i style="background:#3a9fe0"></i><span><strong>Signal</strong><small>線と点だけ。文字や面には使わない</small></span><code>#3a9fe0</code></div><div class="bn-tile" data-copy="#1d6fb8"><i style="background:#1d6fb8"></i><span><strong>Link</strong><small>リンクの文字</small></span><code>#1d6fb8</code></div><div class="bn-tile" data-copy="#52618f"><i style="background:#52618f"></i><span><strong>Mute</strong><small>説明の文字</small></span><code>#52618f</code></div><div class="bn-tile" data-copy="#d5deee"><i style="background:#d5deee"></i><span><strong>Line</strong><small>1px の線</small></span><code>#d5deee</code></div></div>
+
+        <h3 class="bx-h3">色の割合の目安</h3>
+        <div class="bx-ratio-wrap" data-reveal>
+          <div class="bn-ratio" aria-hidden="true"><span style="flex:60;background:#fff"></span><span style="flex:25;background:#e1eff9"></span><span style="flex:10;background:#051766"></span><span style="flex:5;background:#3a9fe0"></span></div>
+          <ul class="bn-legend"><li><i style="background:#fff"></i><b>白</b><small>60%</small></li><li><i style="background:#e1eff9"></i><b>Sky・Wash</b><small>25%</small></li><li><i style="background:#051766"></i><b>SK Navy</b><small>10%</small></li><li><i style="background:#3a9fe0"></i><b>Signal</b><small>5%</small></li></ul>
+        </div>
+        <p class="bx-note">Signal は「ここを見て」の合図。使いすぎると、合図にならなくなります。</p>
+
+        <h3 class="bx-h3">文字の読みやすさ</h3>
+        <div class="bn-pairs" data-reveal><div class="bn-pair"><span class="bn-aa" style="background:#ffffff;color:#051766">Aa</span><div><small>SK Navy の文字 ／ White の上</small><strong>15.9 : 1 <em>AAA</em></strong></div></div><div class="bn-pair"><span class="bn-aa" style="background:#c3e1f5;color:#051766">Aa</span><div><small>SK Navy の文字 ／ Sky の上</small><strong>11.7 : 1 <em>AAA</em></strong></div></div><div class="bn-pair"><span class="bn-aa" style="background:#e1eff9;color:#051766">Aa</span><div><small>SK Navy の文字 ／ Wash の上</small><strong>13.6 : 1 <em>AAA</em></strong></div></div><div class="bn-pair"><span class="bn-aa" style="background:#051766;color:#ffffff">Aa</span><div><small>White の文字 ／ SK Navy の上</small><strong>15.9 : 1 <em>AAA</em></strong></div></div><div class="bn-pair"><span class="bn-aa" style="background:#ffffff;color:#1d6fb8">Aa</span><div><small>Link の文字 ／ White の上</small><strong>5.2 : 1 <em>AA</em></strong></div></div><div class="bn-pair"><span class="bn-aa" style="background:#ffffff;color:#52618f">Aa</span><div><small>Mute の文字 ／ White の上</small><strong>6.1 : 1 <em>AA</em></strong></div></div></div>
+        <p class="bx-note">AA は 4.5 以上、AAA は 7 以上が目安です。説明の文字（Mute）は、白の上でも AA を保ちます。</p>
+
+        <h3 class="bx-h3">色の使い方</h3>
+        <ul class="bn-rules" data-reveal>
+          <li><b>影とグラデーションは使いません</b><span>面は単色。線は 1px。ただし、用意した背景の画像（空色の帯）だけは例外です。</span></li>
+          <li><b>白い面を、広くとります</b><span>色をつけるのは、見てほしいところだけ。</span></li>
+          <li><b>ライトだけ</b><span>ダークモードは用意していません。</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 04 文字 -->
+    <section class="bx-chapter" id="type">
+      <div class="wrap">
+        <header class="bx-chapter-head" data-reveal>
+          <span class="bx-chapter-num" aria-hidden="true">04</span>
+          <div>
+            <span class="eyebrow">Typography</span>
+            <h2>文字</h2>
+            <p>英数字は Google Sans Flex、日本語は Noto Sans JP（韓国語は Noto Sans KR）。細い文字（300）を基本に、見出しも太くしません。</p>
+          </div>
+        </header>
+
+        <div class="bx-tester" data-reveal data-bx-tester>
+          <div class="bx-tester-controls">
+            <label class="bx-tester-input"><span>試す文字</span><input type="text" value="Sky Gureum 2026 — 毎日のネットを、もう少し安心で便利に。" maxlength="80" data-bx-tester-text></label>
+            <label class="bx-tester-range"><span>大きさ</span><input type="range" min="14" max="96" value="40" data-bx-tester-size><output data-bx-tester-size-out>40px</output></label>
+            <div class="bx-tester-weights" role="group" aria-label="太さ">
+              <button type="button" aria-pressed="true" data-bx-weight="300">細い</button>
+              <button type="button" aria-pressed="false" data-bx-weight="400">ふつう</button>
+              <button type="button" aria-pressed="false" data-bx-weight="500">やや太い</button>
+            </div>
+          </div>
+          <div class="bx-tester-rows">
+            <div class="bx-tester-row" style="--ff:'Google Sans Flex', 'Noto Sans JP', sans-serif"><div class="bx-tester-label"><strong>Google Sans Flex ＋ Noto Sans JP</strong><small>サイト全体の文字（英数字は Google Sans Flex、日本語は Noto Sans JP）</small></div><p class="bx-tester-out" data-bx-tester-out></p></div><div class="bx-tester-row" style="--ff:'Google Sans Flex', 'Noto Sans KR', sans-serif"><div class="bx-tester-label"><strong>Google Sans Flex ＋ Noto Sans KR</strong><small>韓国語のページの文字</small></div><p class="bx-tester-out" data-bx-tester-out></p></div><div class="bx-tester-row is-code" style="--ff:'M PLUS 1 Code', ui-monospace, monospace"><div class="bx-tester-label"><strong>M PLUS 1 Code</strong><small>ひみつのターミナル</small></div><p class="bx-tester-out" data-bx-tester-out></p></div>
+          </div>
+        </div>
+
+        <h3 class="bx-h3">文字の大きさ</h3>
+        <div class="bx-scale" data-reveal>
+          <div class="bx-scale-row"><span class="bx-scale-meta"><b>表紙</b>84 / 300</span><span class="bx-scale-sample is-display">Sky Gureum</span></div>
+          <div class="bx-scale-row"><span class="bx-scale-meta"><b>見出し</b>44 / 300</span><span class="bx-scale-sample is-h2">大切にしていること</span></div>
+          <div class="bx-scale-row"><span class="bx-scale-meta"><b>小見出し</b>20 / 500</span><span class="bx-scale-sample is-h3">白い面と、細い線</span></div>
+          <div class="bx-scale-row"><span class="bx-scale-meta"><b>本文</b>16 / 300・行間 1.95</span><span class="bx-scale-sample is-body">専門用語をなるべく使わず、小学生にも読める言葉で書きます。</span></div>
+          <div class="bx-scale-row"><span class="bx-scale-meta"><b>説明</b>14 / 300・Mute</span><span class="bx-scale-sample is-label">Typography</span></div>
+        </div>
+
+        <!-- 日本語と英数字を混ぜるとき（見本は日本語のまま見せる） -->
+        <h3 class="bx-h3">日本語と英数字を混ぜるとき</h3>
+        <div class="bx-mix" data-reveal>
+          <div class="bx-mix-card">
+            <strong>英数字の前後には、半角スペース</strong>
+            <p class="bx-mix-ng" data-i18n-skip>SKのプロダクト</p>
+            <p class="bx-mix-ok" data-i18n-skip>SK<span class="bx-sp"> </span>のプロダクト</p>
+          </div>
+          <div class="bx-mix-card">
+            <strong>数字と単位のあいだも、半角スペース</strong>
+            <p class="bx-mix-ng" data-i18n-skip>0.3秒・8文字</p>
+            <p class="bx-mix-ok" data-i18n-skip>0.3<span class="bx-sp"> </span>秒・8<span class="bx-sp"> </span>文字</p>
+          </div>
+          <div class="bx-mix-card">
+            <strong>押すところの名前は「」で</strong>
+            <p class="bx-mix-ng" data-i18n-skip>表示を押す</p>
+            <p class="bx-mix-ok" data-i18n-skip>「表示」を押す</p>
+          </div>
+          <div class="bx-mix-card">
+            <strong>句読点は「、」と「。」</strong>
+            <p class="bx-mix-ng" data-i18n-skip>保存しました．次へ進みます，</p>
+            <p class="bx-mix-ok" data-i18n-skip>保存しました。次へ進みます、</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 形と動き -->
+    <section class="bx-chapter" id="shape">
+      <div class="wrap">
+        <header class="bx-chapter-head" data-reveal>
+          <span class="bx-chapter-num" aria-hidden="true">05</span>
+          <div>
+            <span class="eyebrow">Shape &amp; Motion</span>
+            <h2>形と動き</h2>
+            <p>ボタンは丸い錠剤、アイコンは角の丸い四角、面は 1px の線。動きは短く、気づかれないくらいがちょうどいい。</p>
+          </div>
+        </header>
+
+        <div class="bn-shapes" data-reveal>
+          <figure><div class="bn-shape-stage"><span class="bn-app"><img src="/assets/logo.svg" alt="" width="64" height="64"></span></div><figcaption><b>アプリのアイコン</b>角の丸み 22.4%（辺の長さに対する割合）。どの大きさでも同じ形</figcaption></figure>
+          <figure><div class="bn-shape-stage"><span class="bn-card"></span></div><figcaption><b>カード</b>白い面に 1px の線。角は 24〜28px。影はつけない</figcaption></figure>
+          <figure><div class="bn-shape-stage"><span class="bn-pill">ボタン</span><span class="bn-pill is-fill">ボタン</span></div><figcaption><b>ボタン</b>丸い錠剤。主なものは SK Navy で塗る</figcaption></figure>
+        </div>
+
+        <h3 class="bx-h3">角の丸みの大きさ</h3>
+        <div class="bx-radii" data-reveal>
+          <div style="--r:22.4%"><i></i><b>22.4%</b><small>アイコン</small></div>
+          <div style="--r:20px"><i></i><b>20</b><small>リスト</small></div>
+          <div style="--r:24px"><i></i><b>24</b><small>カード</small></div>
+          <div style="--r:28px"><i></i><b>28</b><small>大きな帯</small></div>
+          <div style="--r:999px"><i></i><b>∞</b><small>ボタン</small></div>
+        </div>
+
+        <!-- 動きのカーブ -->
+        <h3 class="bx-h3">動きのカーブ</h3>
+        <div class="bx-curves" data-reveal>
+          <button type="button" class="bx-curve" data-bx-curve=".22, 1, .36, 1" data-bx-dur="600">
+            <svg viewBox="-14 -64 128 180" aria-hidden="true"><path class="bx-curve-axis" d="M0 0 V100 H100"/><path class="bx-curve-handle"/><path class="bx-curve-path"/><circle class="bx-curve-dot" r="5" cx="0" cy="100"/></svg>
+            <span class="bx-curve-track" aria-hidden="true"><i></i></span>
+            <strong>すっと止まる</strong>
+            <small>出てくるもの・広がるもの</small>
+            <code>cubic-bezier(.22, 1, .36, 1)</code>
+          </button>
+          <button type="button" class="bx-curve" data-bx-curve=".34, 1.56, .64, 1" data-bx-dur="450">
+            <svg viewBox="-14 -64 128 180" aria-hidden="true"><path class="bx-curve-axis" d="M0 0 V100 H100"/><path class="bx-curve-handle"/><path class="bx-curve-path"/><circle class="bx-curve-dot" r="5" cx="0" cy="100"/></svg>
+            <span class="bx-curve-track" aria-hidden="true"><i></i></span>
+            <strong>ポンと弾む</strong>
+            <small>選んだもの</small>
+            <code>cubic-bezier(.34, 1.56, .64, 1)</code>
+          </button>
+          <button type="button" class="bx-curve" data-bx-curve=".4, .04, 0, 1" data-bx-dur="300">
+            <svg viewBox="-14 -64 128 180" aria-hidden="true"><path class="bx-curve-axis" d="M0 0 V100 H100"/><path class="bx-curve-handle"/><path class="bx-curve-path"/><circle class="bx-curve-dot" r="5" cx="0" cy="100"/></svg>
+            <span class="bx-curve-track" aria-hidden="true"><i></i></span>
+            <strong>ページの移動</strong>
+            <small>画面ごと入れかわるとき</small>
+            <code>cubic-bezier(.4, .04, 0, 1)</code>
+          </button>
+        </div>
+        <div class="bx-curves-foot">
+          <div class="bx-durations"><span><b>0.15 秒</b>押したとき</span><span><b>0.2 秒</b>色が変わるとき</span><span><b>0.3 秒</b>ページの移動</span><span><b>0.45 秒</b>弾むとき</span></div>
+          <p class="bx-note">カーブを押すと動きます（見やすいように、3 倍ゆっくり）。</p>
+        </div>
+
+        <!-- 動きの見本 -->
+        <h3 class="bx-h3">動きの見本</h3>
+        <div class="bx-motions" data-reveal>
+          <div class="bx-motion">
+            <div class="bx-motion-stage"><span class="bx-motion-page" data-motion="page"><i></i><i></i><i></i></span></div>
+            <div><strong>ページの移動</strong><p>0.3 秒。前のページが少し小さくなって消え、次のページが出てきます。</p></div>
+            <button type="button" class="btn btn-tonal" data-play="page">動かしてみる</button>
+          </div>
+          <div class="bx-motion">
+            <div class="bx-motion-stage"><span class="bx-motion-pop" data-motion="pop"></span></div>
+            <div><strong>選んだとき</strong><p>選んだものが、ポンと小さく弾みます。</p></div>
+            <button type="button" class="btn btn-tonal" data-play="pop">動かしてみる</button>
+          </div>
+        </div>
+        <p class="bx-note">動きを減らす設定にしている人には、動きを出しません。</p>
+      </div>
+    </section>
+
+    <!-- 06 ことば -->
+    <section class="bx-chapter" id="voice">
+      <div class="wrap">
+        <header class="bx-chapter-head" data-reveal>
+          <span class="bx-chapter-num" aria-hidden="true">06</span>
+          <div>
+            <span class="eyebrow">Voice</span>
+            <h2>ことば</h2>
+            <p>画面のことばは、となりで話しかけるように。短く、やさしく、相手をせめない。</p>
+          </div>
+        </header>
+
+        <div class="bx-voice" data-reveal>
+          <div class="bx-voice-rules">
+            <div><b>1</b><strong>です・ます</strong><p>ていねいに、でもかたくなりすぎずに。</p></div>
+            <div><b>2</b><strong>むずかしいことばを使わない</strong><p>「認証」ではなく「ログイン」。「同期処理」ではなく「同期」。</p></div>
+            <div><b>3</b><strong>次にすることを伝える</strong><p>うまくいかなかったときは、理由と、次に何をすればいいかを書く。</p></div>
+            <div><b>4</b><strong>相手をせめない</strong><p>「無効な入力です」ではなく、どう入れればいいかを伝える。</p></div>
+          </div>
+
+          <!-- 同じ場面を、2 つの書き方で -->
+          <div class="bx-dialog-demo" data-bx-voice="sk">
+            <div class="bx-seg" role="group" aria-label="書き方">
+              <button type="button" aria-pressed="false" data-bx-voice-set="plain">よくある書き方</button>
+              <button type="button" aria-pressed="true" data-bx-voice-set="sk">SK の書き方</button>
+            </div>
+            <div class="bx-dialog">
+              <div class="bx-dialog-body is-plain">
+                <span class="bx-dialog-ico" aria-hidden="true">!</span>
+                <strong>エラー</strong>
+                <p>認証に失敗しました。（エラーコード: 401）</p>
+                <div class="bx-dialog-btns"><span>OK</span></div>
+              </div>
+              <div class="bx-dialog-body is-sk">
+                <span class="bx-dialog-ico" aria-hidden="true">?</span>
+                <strong>ログインできませんでした</strong>
+                <p>パスワードがちがうようです。もう一度入れるか、「パスワードを忘れた」から作り直してください。</p>
+                <div class="bx-dialog-btns"><span class="is-sub">パスワードを忘れた</span><span>もう一度</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bx-voice-table" data-reveal>
+          <div class="bx-voice-row is-head"><span>こうは書かない</span><span>こう書く</span></div>
+          <div class="bx-voice-row"><span>認証に失敗しました</span><span>ログインできませんでした</span></div>
+          <div class="bx-voice-row"><span>同期処理を実行中</span><span>同期しています…</span></div>
+          <div class="bx-voice-row"><span>無効な入力です</span><span>8 文字のコードを入力してください</span></div>
+          <div class="bx-voice-row"><span>ネットワークエラー</span><span>通信できませんでした。インターネットの接続を確認してください。</span></div>
+          <div class="bx-voice-row"><span>削除しますか？</span><span>このメモを削除しますか？削除すると、元に戻せません。</span></div>
+          <div class="bx-voice-row"><span>処理が完了しました</span><span>保存しました</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 約束 -->
+    <section class="bx-chapter" id="promise">
+      <div class="wrap">
+        <div class="bx-promise" data-reveal>
+          <div class="bx-promise-head">
+            <span class="bx-chapter-num" aria-hidden="true">07</span>
+            <span class="eyebrow">Promise</span>
+            <h2>使う人との約束</h2>
+            <p>デザインのきまりと同じくらい、大切にしていることです。</p>
+          </div>
+          <ul>
+            <li>閲覧履歴や検索語を集めません。</li>
+            <li>集めた情報を、広告や販売に使いません。</li>
+            <li>アクセス解析は、許可した人だけ。</li>
+            <li>自分のデータは、いつでもダウンロード・削除できます。</li>
+          </ul>
+          <p class="bx-promise-links"><a href="/policies/privacy/">SK プライバシーポリシー</a><a href="/credits/">使わせてもらっているもの</a><a href="/products/">すべてのプロダクト</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 使うときの素材 -->
+    <section class="bx-chapter bx-chapter--last" id="resources">
+      <div class="wrap">
+        <div class="bx-resources" data-reveal>
+          <div class="bx-resources-head">
+            <span class="eyebrow">Resources</span>
+            <h2>使うときの素材</h2>
+            <p>SK を紹介してくれるときは、ここの素材を使ってください。</p>
+          </div>
+          <div class="bx-resource-list">
+            <a class="bx-resource" href="/assets/logo.svg" download="sk-logo.svg"><img src="/assets/logo.svg" alt="" width="40" height="40"><span><strong>マーク（SVG）</strong><small>大きくしてもきれいに見える</small></span><i class="msr" aria-hidden="true">arrow_downward</i></a>
+            <a class="bx-resource" href="/assets/apple-touch-icon.png" download="sk-icon.png"><img src="/assets/apple-touch-icon.png" alt="" width="40" height="40"><span><strong>アイコン（PNG）</strong><small>角の丸い四角に入ったもの</small></span><i class="msr" aria-hidden="true">arrow_downward</i></a>
+            <button type="button" class="bx-resource" data-bx-copy-tokens><span class="bx-resource-ico" aria-hidden="true">{ }</span><span><strong>色のコード（CSS）</strong><small>SK Navy・Sky・Wash・Signal などをコピー</small></span><i aria-hidden="true">⧉</i></button>
+            <a class="bx-resource" href="/assets/brand/img/bg-sky.webp" download="sk-bg-sky.webp"><img class="bn-thumb" src="/assets/brand/img/bg-sky.webp" alt="" width="40" height="40"><span><strong>背景の画像：空色（WebP）</strong><small>ページの上の帯に使う。ほかに navy・hub・pale・deep もあります</small></span><i class="msr" aria-hidden="true">arrow_downward</i></a>
+            <a class="bx-resource" href="https://fonts.google.com/specimen/Google+Sans+Flex" target="_blank" rel="noopener"><span class="bx-resource-ico" aria-hidden="true">Aa</span><span><strong>Google Sans Flex</strong><small>英数字の書体（Google Fonts）</small></span><i class="msr" aria-hidden="true">arrow_outward</i></a>
+            <a class="bx-resource" href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener"><span class="bx-resource-ico" aria-hidden="true">あ</span><span><strong>Noto Sans JP</strong><small>日本語の書体（Google Fonts）</small></span><i class="msr" aria-hidden="true">arrow_outward</i></a>
+            <a class="bx-resource" href="/press/brand-renewal/"><span class="bx-resource-ico" aria-hidden="true">i</span><span><strong>ブランド刷新のお知らせ</strong><small>新しいデザインに変えた理由と、これからのこと</small></span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+            <a class="bx-resource" href="/brand/material/"><span class="bx-resource-ico is-material" aria-hidden="true">M3</span><span><strong>SK Material</strong><small>MALU・Nagi・Toolbox の部品と配色（Material Design 3 がもと）</small></span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+          </div>
+        </div>
+        <div class="bx-outro" data-reveal>
+          <svg class="bx-mark bx-mark--outro" viewBox="0 0 256 256" aria-hidden="true">
+            <g clip-path="url(#bx-ring)"><polygon fill="url(#bx-g-top)" points="22.34 67 128 6 233.66 67 168.7 104.5 128 81 87.3 104.5"/><polygon fill="url(#bx-g-right)" points="233.66 67 233.66 189 128 250 128 175 168.7 151.5 168.7 104.5"/><polygon fill="url(#bx-g-left)" points="128 250 22.34 189 22.34 67 87.3 104.5 87.3 151.5 128 175"/></g>
+          </svg>
+          <p>きまりは、使う人のためにあります。<br>よりよい形が見つかったら、ここも変えていきます。</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="brand-toast" data-brand-toast role="status" aria-live="polite"></div>
+  </main>
+
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
+      </div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
+
+  <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
+  <script>window.SKI18N && SKI18N.translatePage();</script>
+  <script src="/support/articles.js" defer></script>
+  <script src="/assets/site.js" defer></script>
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル。SK's Brand） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
+  <script src="/assets/region-hint.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <script src="/assets/maintenance.js" defer></script>
+  <!-- SK Hub Systems アカウントの設定の同期（ログイン中だけ） -->
+  <script src="/assets/hub/sync-loader.js" defer></script>
+  <script src="/frameworks/check.js" defer></script>
+  <!-- アクセス解析（Google アナリティクス。許可した人だけ） -->
+  <script src="/assets/analytics.js" defer></script>
+</body>
+</html>

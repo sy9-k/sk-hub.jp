@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,116 +26,102 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
   <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
   <link rel="stylesheet" href="support.css">
+  <link rel="stylesheet" href="/assets/brand/brand.css">
+  <link rel="stylesheet" href="support-brand.css">
+  <script src="side.js" defer></script>
   <script src="help.js" defer></script>
 </head>
-<body class="sp-page" data-sp-page="articles">
+<body class="sp-page sp-brand" data-sp-page="articles">
   <a class="skip" href="#main">本文へ移動</a>
-  <!-- ヘッダーは sk-hub.jp と同じもの（header.css・site.js）。項目だけサポート向け（「SK のサイト」のメニューは support.js の SK_HEADER） -->
-  <header class="site-header">
+  <!-- ヘッダーは sk-hub.jp と同じもの（header.css・site.js）。項目だけサポート向け（サポート記事・お知らせ・お問い合わせ・「SK のサイト」のメニューは support.js の SK_HEADER） -->
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news"><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+    </div>
     <a class="hd-logo" href="./" aria-label="SK Hub Support ホーム">
       <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
-      <span class="hd-logo-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">SK Support</span>
     </a>
-    <a class="hd-item" href="./">サポート記事</a>
-    <a class="hd-item" href="./?type=news">お知らせ</a>
-    <a class="hd-item" href="contact/">お問い合わせ</a>
+    <a class="hd-item" href="./" data-menu="guides">サポート記事</a>
+    <a class="hd-item" href="./?type=news" data-menu="news">お知らせ</a>
+    <a class="hd-item" href="contact/" data-menu="contact">お問い合わせ</a>
     <a class="hd-item" href="https://sk-hub.jp/" data-menu="sk" data-no-navigation="true">SK のサイト</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
     <a class="hd-item hd-account" href="https://sk-hub.jp/account/" data-menu="account" data-account-link>アカウント</a>
-    <a class="hd-item hd-lang" href="https://sk-hub.jp/lang/" data-lang-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span class="hd-lang-label">言語</span></a>
+    <a class="hd-item hd-lang" href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
     <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
   </header>
   <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
   <div class="hd-backdrop" id="hd-backdrop"></div>
 
-  <main id="main">
-    <section class="sp-hero help-hero">
-      <div class="sp-wrap">
-        <p class="sp-hero-kicker">SK Hub Support</p>
-        <h1>お困りのことはありますか？</h1>
-        <p class="sp-hero-lead">MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Systems の使い方と、困ったときの記事を探せます。</p>
-        <label class="sp-search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" placeholder="記事を検索（例: ポップアップ、ペアリング、同意）" data-help-search aria-label="記事を検索">
-        </label>
-        <div class="sp-topics" data-help-topics aria-label="トピックから探す"></div>
-      </div>
-    </section>
-
-    <section class="sp-section help" data-help>
-      <div class="sp-wrap">
+  <main id="main" class="sp">
+    <div class="sp-wrap"><div class="sp-grid">
+      <aside class="sp-side" data-sp-side aria-label="サポートのメニュー"></aside>
+      <div class="sp-main" data-help>
         <!-- 記事一覧 -->
         <div data-help-list-view id="articles">
-          <div class="help-toolbar">
-            <div class="help-tabs" role="tablist" aria-label="記事の種類">
-              <button type="button" role="tab" data-help-type="" aria-selected="true">すべて</button>
-              <button type="button" role="tab" data-help-type="news" aria-selected="false">お知らせ</button>
-              <button type="button" role="tab" data-help-type="guide" aria-selected="false">サポート記事</button>
-            </div>
-            <div class="help-cats" data-help-cats aria-label="カテゴリ"></div>
+          <p class="crumb">SK Hub Support</p>
+          <h1>お困りのことは、<br class="sp">ありますか？</h1>
+          <p class="lead">MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Systems の使い方と、困ったときの記事を探せます。</p>
+          <form class="sp-search" role="search">
+            <span class="msr" aria-hidden="true">search</span>
+            <input type="search" placeholder="記事を検索（例: ポップアップ、ペアリング、同意）" data-help-search aria-label="記事を検索">
+            <button type="submit">検索</button>
+          </form>
+          <h2 class="sec">トピックから探す</h2>
+          <div class="ca-grid three" data-help-topics aria-label="トピックから探す"></div>
+          <h2 class="sec" data-help-title>サポート記事</h2>
+          <div class="tabs" role="tablist" aria-label="記事の種類">
+            <button type="button" role="tab" data-help-type="" aria-selected="true">すべて</button>
+            <button type="button" role="tab" data-help-type="guide" aria-selected="false">サポート記事</button>
+            <button type="button" role="tab" data-help-type="news" aria-selected="false">お知らせ</button>
           </div>
-          <p class="help-count" data-help-count aria-live="polite"></p>
-          <div class="help-list" data-help-list>
-            <p class="update-empty">読み込み中…</p>
-          </div>
+          <p class="cnt" data-help-count aria-live="polite"></p>
+          <ul class="rows" data-help-list><li class="empty">読み込み中…</li></ul>
           <noscript><p>記事の一覧は <a href="articles.json">articles.json</a> でも読めます。</p></noscript>
         </div>
 
         <!-- 記事 -->
         <article class="help-article" data-help-article hidden></article>
-      </div>
-    </section>
 
-    <section class="sp-section sp-more">
-      <div class="sp-wrap">
-        <h2 class="sp-section-title">解決しないときは</h2>
-        <div class="sp-more-grid">
-          <a class="sp-more-card sp-more-card--contact" href="contact/">
-            <span class="sp-more-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5Z"/><path d="M8 10h8M8 13h5"/></svg></span>
-            <strong>お問い合わせ</strong>
-            <span>不具合の報告・質問・要望を送れます。サポートIDを添えると、調査がスムーズです。</span>
-          </a>
-          <a class="sp-more-card" href="https://sk-hub.online/">
-            <span class="sp-more-ico sp-more-ico--green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
-            <strong>システム稼働状況</strong>
-            <span>障害やメンテナンスが起きていないかを確認できます。</span>
-          </a>
-          <div class="sp-more-card sp-id-card" id="support-id">
-            <span class="sp-more-ico sp-more-ico--ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="12" r="2.2"/><path d="M14 10h4M14 14h3"/></svg></span>
-            <strong>あなたのサポートID</strong>
-            <span>お問い合わせのときに伝えていただくと、調査がスムーズになります。</span>
-            <div class="id-box">
-              <code data-support-id>読み込み中…</code>
-              <button class="btn btn-tonal" type="button" data-copy-id hidden>コピー</button>
-            </div>
-          </div>
+        <h2 class="sec">解決しないときは</h2>
+        <div class="ca-grid three">
+          <a class="ca" href="contact/"><span class="ic big"><span class="msr" aria-hidden="true">chat_bubble</span></span><span class="tx"><b>お問い合わせ</b><small>不具合の報告・質問・要望を送れます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></a>
+          <a class="ca" href="https://status.sk-hub.jp/"><span class="ic big"><span class="msr" aria-hidden="true">monitoring</span></span><span class="tx"><b>システム稼働状況</b><small>障害やメンテナンスが起きていないかを確認できます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></a>
+          <div class="ca id" id="support-id"><span class="tx"><b>あなたのサポートID</b><small>お問い合わせのときに伝えていただくと、調査がスムーズになります。</small>
+            <span class="id-box"><code data-support-id>読み込み中…</code><button class="idcopy" type="button" data-copy-id hidden>コピー</button></span></span></div>
         </div>
       </div>
-    </section>
+    </div></div>
   </main>
 
-  <footer class="sp-footer">
-    <div class="sp-wrap sp-footer-inner">
-      <div class="sp-footer-brand">
-        <span class="sp-brand"><img src="/assets/logo.svg" alt="" width="24" height="24"><span class="sp-brand-name">SK Hub</span><span class="sp-brand-tag">Support</span></span>
-        <p>SK のプロダクトのサポートサイトです。</p>
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="https://sk-hub.jp/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="https://sk-hub.jp/products/">すべてのプロダクト</a></li><li><a href="https://sk-hub.jp/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="https://sk-hub.jp/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="https://sk-hub.jp/products/malu/">MALU</a></li><li data-product="nagi"><a href="https://sk-hub.jp/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="https://sk-hub.jp/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="https://sk-hub.jp/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://sk-hub.jp/lab/">SK's Lab</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="./">サポート記事</a></li><li><a href="./?type=news">お知らせ</a></li><li><a href="./contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="https://sk-hub.jp/about/">私について</a></li><li><a href="https://sk-hub.jp/updates/">アップデート</a></li><li><a href="https://sk-hub.jp/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="https://sk-hub.jp/newsroom/">Newsroom</a></li><li><a href="https://sk-hub.jp/brand/">SK's Brand</a></li><li><a href="https://sk-hub.jp/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
       </div>
-      <ul class="sp-footer-links">
-        <li><a href="https://sk-hub.jp/">SK ホーム</a></li>
-        <li><a href="https://sk-hub.jp/products/">プロダクト</a></li>
-        <li><a href="https://sk-hub.jp/account/">アカウント</a></li>
-        <li><a href="https://sk-hub.online/">システム稼働状況</a></li>
-        <li><a href="https://sk-hub.jp/updates/">アップデート</a></li>
-        <li><a href="https://sk-hub.jp/policies/">利用規約</a></li>
-        <li><a href="https://sk-hub.jp/policies/privacy/">プライバシーポリシー</a></li>
-        <li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li>
-      </ul>
-      <p class="sp-footer-legal">© 2026 SK</p>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
     </div>
   </footer>
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
 
   <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
   <script>window.SKI18N && SKI18N.translatePage();</script>

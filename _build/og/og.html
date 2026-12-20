@@ -20,8 +20,9 @@
   }
   .wrap { position: relative; z-index: 1; padding: 72px 80px; height: 100%; display: flex; flex-direction: column; }
   .brand { display: flex; align-items: center; gap: 18px; }
-  .brand img { width: 72px; height: 72px; }
-  .brand span { font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+  .brand .mark { width: 72px; height: 72px; }
+  /* ワードマーク（SK）は Google Sans Flex の字形をパスにした SVG（assets/sk/）。44px の文字と同じインクの高さ */
+  .brand .wordmark { width: auto; height: 32px; }
   h1 { margin-top: 44px; font-size: 76px; line-height: 1.18; font-weight: 800; letter-spacing: -.04em; }
   .mark { background: linear-gradient(transparent 62%, #cfe0ff 62%, #cfe0ff 92%, transparent 92%); }
   .chips { margin-top: auto; display: flex; gap: 14px; }
@@ -35,7 +36,7 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="brand"><img src="REPO/assets/logo.svg" alt=""><span>SK</span></div>
+    <div class="brand"><img class="mark" src="REPO/assets/logo.svg" alt=""><img class="wordmark" src="REPO/assets/sk/sk-wordmark.svg" alt="SK"></div>
     <div class="url">sk-hub.jp</div>
     <h1>毎日のネットを、<br>もう少し<span class="mark">安心</span>で<span class="mark">便利</span>に。</h1>
     <div class="chips">

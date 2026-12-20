@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <script src="/assets/coming-soon.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多言語: /lang/ で選んだ言語で表示する（URL は変わらない）。ページの最後の translatePage() で訳す -->
+  <script src="/assets/i18n.js"></script>
+  <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
+  <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
+  <title>SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub</title>
+  <meta name="description" content="SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub Account」に改めます。">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff" data-theme-color>
+  <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SK">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="SK Hub のデザインを、新しいブランドに刷新します | お知らせ | SK Hub">
+  <meta property="og:description" content="SK Hub は、サイト・サポート・アカウントのデザインを新しいブランドにそろえて、2026年12月19日から段階的に切り替えます。あわせて、アカウントの名前を「SK Hub Account」に改めます。">
+  <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <link rel="stylesheet" href="/assets/header.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="/assets/brand/notice-panel.css">
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
+  <script src="/assets/brand/acct-menu.js" defer></script>
+  <script src="/assets/brand/lang-dialog.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+    </div>
+    <a class="hd-logo" href="/" aria-label="ホーム">
+      <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">SK Hub</span>
+    </a>
+    <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item" href="/about/" data-menu="sk">SK</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main" class="bp">
+<section class="bp-info-head"><div class="bp-wrap"><div class="bp-badges"><span class="bp-badge"><span class="msr" aria-hidden="true">arrow_back</span>Newsroom</span><span class="bp-badge">SK Hub</span><span class="bp-badge">お知らせ</span><span class="bp-badge">2026年12月18日</span></div><h1>SK Hub のデザインを、新しいブランドに刷新します</h1><p class="bp-sub">サイト・サポート・アカウントを、ひとつの見た目に</p><div class="bp-banner"><div class="pic"><img src="/assets/logo.svg" alt="" style="width:96px;height:96px"></div><div class="txt"><p>SK Hub は、サイト全体のデザインを「Sky Gureum」の新しい考え方にそろえて、作り直します。</p><p>サイトのすべてのページに加え、サポート（support.sk-hub.jp）、ログイン、アカウントのページも、新しいデザインにします。2026年12月19日から、段階的に切り替えていきます。</p><p>あわせて、アカウントの名前を「SK Hub Systems アカウント」から「SK Hub Account」に改めます。「SK Hub ID」の名前と、これまでのログイン方法は変わりません。</p></div></div></div></section><div class="bp-wrap bp-info"><nav class="bp-side" aria-label="このページの内容"><b>このページの内容</b><a href="#s1">変わること</a><a href="#s2">アカウントの名前を変えます</a><a href="#s3">変わらないこと</a><a href="#s4">公開の予定</a><a href="#s5">各所コメント</a><a href="#s6">本件に関するお問い合わせ先</a><a href="#s7">概要</a></nav><div class="bp-main"><section class="bp-sec"><div class="bp-wrap"><div class="bp-prose"><p>SK Hub は、サイト・サポート・アカウントの見た目を、新しいブランドにそろえて刷新します。目指したのは、使う人が迷わずに、使いたいものへたどり着けること。余計な飾りを減らし、白い背景と深い紺の文字を軸に、読みやすさと分かりやすさを優先しました。</p></div></div></section><section class="bp-sec" id="s1"><div class="bp-wrap"><h2>変わること</h2><div class="bp-prose"><ol>
+        <li><b>サイト全体のデザイン</b>　ホーム、プロダクトの紹介、SK+、SK's Lab、Newsroom、アップデートなど、サイトのすべてのページを新しいデザインにします。プロダクトの紹介では、画面の写真のかわりに、図形で描いた画面で使い方を伝えます。</li>
+        <li><b>サポート</b>　support.sk-hub.jp の記事一覧と記事のページを、探しやすく、読みやすい作りに改めます。トピックごとのアイコンで探せて、記事の中の手順も、番号つきで追いやすくなります。</li>
+        <li><b>ログインとアカウント</b>　ログインのページを新しくします。アカウントのページは、個人情報・セキュリティ・サービス・プランなど、項目ごとに独立したページになります。ヘッダーの「アカウント」から、すぐに開けるメニューも加わります。</li>
+        <li><b>アプリの中のアカウントパネル</b>　MALU・Nagi など、SK Hub のアカウントでログインして使うアプリの中に出るアカウントのパネルも、新しいデザインに合わせます。同期の状態や、よく使う操作を、ひと目で分かるようにします。</li>
+      </ol></div></div></section><section class="bp-sec" id="s2"><div class="bp-wrap"><h2>アカウントの名前を変えます</h2><div class="bp-prose"><p>これまで「SK Hub Systems アカウント」と呼んでいた、SK のサービスで共通に使えるアカウントの名前を、「SK Hub Account」に改めます。名前が長く、ほかの名前と見分けにくかったためです。「SK Hub ID」の名前は、そのまま使います。</p>
+      <ul>
+        <li>ログイン方法、保存している情報、いまお使いのデータは、名前が変わっても、そのまま引き継がれます。お客様側での手続きは、必要ありません。</li>
+        <li>サイト内の表記や、アカウントの規約などの名前も、順次、新しい名前に改めます。</li>
+      </ul></div></div></section><section class="bp-sec" id="s3"><div class="bp-wrap"><h2>変わらないこと</h2><div class="bp-prose"><ul>
+        <li>各プロダクト（Y-FILTER.、MALU、Nagi、SK's Toolbox、SK Study など）の機能と、ご利用の条件は変わりません。</li>
+        <li>個人情報の取り扱いは、これまでどおり、SK プライバシーポリシーに従います。ほかのサイトの閲覧履歴や検索語を集めないことも、変わりません。</li>
+      </ul></div></div></section><section class="bp-sec" id="s4"><div class="bp-wrap"><h2>公開の予定</h2><div class="bp-prose"><p>2026年12月19日から、新しいデザインを公開し、段階的に切り替えていきます。ページや機能によって、切り替わる日は前後します。切り替えの状況は、アップデートでお知らせします。お気づきの点があれば、お問い合わせからお知らせください。</p></div></div></section><section class="bp-sec" id="s5"><div class="bp-wrap"><h2>各所コメント</h2><div class="bp-prose"><p>SK Hub　【運営者　SK】</p><p>SK Hub のデザインを、いちから見直しました。飾りを減らして、使いたいものにすぐ着けること、読みやすいことを大切にしています。アカウントの名前も、短く分かりやすい「SK Hub Account」にしました。これからも、使ってくださるみなさんが迷わない SK Hub をつくっていきます。</p></div></div></section><section class="bp-sec" id="s6"><div class="bp-wrap"><h2>本件に関するお問い合わせ先</h2><div class="bp-prose"><p>SK Hub</p><p><a href="https://sk-hub.jp/contact/">https://sk-hub.jp/contact/</a></p></div></div></section><section class="bp-sec" id="s7"><div class="bp-wrap"><h2>概要</h2><div class="bp-prose"><p>SK Hub</p><p>SK のサービスで共通に使えるアカウントと、Y-FILTER.・MALU・Nagi・SK's Toolbox などを提供しています。</p><p><a href="https://sk-hub.jp/">https://sk-hub.jp/</a></p><p>以上</p></div></div></section></div></div>
+  </main>
+
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
+      </div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
+
+  <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
+  
+  <script src="/support/articles.js" defer></script>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル。SK's Brand） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
+  <script src="/assets/region-hint.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <script src="/assets/maintenance.js" defer></script>
+  <!-- SK Hub Systems アカウントの設定の同期（ログイン中だけ） -->
+  <script src="/assets/hub/sync-loader.js" defer></script>
+  <script src="/frameworks/check.js" defer></script>
+  <!-- アクセス解析（Google アナリティクス。許可した人だけ） -->
+  <script src="/assets/analytics.js" defer></script>
+</body>
+</html>

@@ -4,23 +4,137 @@
 import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loadOf8, checkOf8, loginsOf, markNoticesSeen,
-  profileOf, register, rememberAccount,
-  safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
+  REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
+  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount
 } from "/assets/hub/account.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// account.sk-hub.jp は、SK のサイトの一部ではなく、アカウントだけのページ（Search3958 など、ほかのサイトからも開く）。
+//   上のメニュー（私について・プロダクト・SK+・サポート・アカウント）と、フッターのプロダクトの列・SK の紹介文は出さない。
+// どのサイトから来たか（Search3958 など）。上のヘッダーは、どこから来ても SK のもの。来たサイトは、ヘッダーの下の細い帯で知らせる（下の FROM_SITES）
+//   ・ポップアップ（?rp=）　・ふつうに移ってきた（?next=https://search3958.github.io/…）
+//   ・Search3958 のページのメニュー（アカウント・お知らせなど）のリンクから来た（リンク元。document.referrer の origin）
+const hdQuery = new URLSearchParams(location.search);
+function fromSiteOrigin() {
+  const rp = hdQuery.get("rp") || "";
+  if (RP_GRANT_ORIGINS.includes(rp)) return rp;
+  try {
+    const o = new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin;
+    if (RP_GRANT_ORIGINS.includes(o)) return o;
+  } catch (e) { /* 読めなければ、来たサイトなし */ }
+  try {
+    if (document.referrer) {
+      const o = new URL(document.referrer).origin;
+      if (RP_GRANT_ORIGINS.includes(o)) return o;
+    }
+  } catch (e) { /* 読めなければ、来たサイトなし */ }
+  return "";
+}
+if (location.hostname === "account.sk-hub.jp") {
+  document.documentElement.classList.add("acct-host");
+  // 上のヘッダーは、どこから来ても SK のもの。リンクは、このホストにはないページなので、sk-hub.jp の絶対 URL にする
+  document.querySelectorAll(".site-header a[href^='/']").forEach((el) => {
+    if (!el.hasAttribute("data-account-link")) el.setAttribute("href", "https://sk-hub.jp" + el.getAttribute("href"));
+  });
+  const columns = document.querySelectorAll(".site-footer .cols > div");
+  if (columns[1]) columns[1].remove(); // プロダクト
+  document.querySelectorAll(".site-footer .about, .site-footer .wordmark").forEach((el) => el.remove());
+  // SK の紹介・ブランド・アップデートなど、SK のサイトの項目は外す（規約・プライバシー・アクセス解析の設定・サポートは残す）
+  document.querySelectorAll(".site-footer li a").forEach((a) => {
+    const href = a.getAttribute("href") || "";
+    if (["/updates/", "/brand/", "/credits/", "/about/"].includes(href) || href.startsWith("https://github.com/")) (a.closest("li") || a).remove();
+  });
+}
+
 const root = document.querySelector("[data-acct]");
 const $ = (sel) => root.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
+// /login/（PWA のアカウントのページ。<html data-account-home="/login/">）では、ページの中の /account/?… のリンクも、このページに向ける
+//   （/account/ は Cloudflare が account.sk-hub.jp に移す。iPhone の PWA では、そこは Safari のシートで開き、ログインが PWA に戻らない）
+(function retargetAccountLinks() {
+  const home = document.documentElement.getAttribute("data-account-home");
+  if (!home) return;
+  document.querySelectorAll('a[href^="/account/"]').forEach((a) => {
+    const href = a.getAttribute("href") || "";
+    if (href.indexOf("/account/invites") === 0) return; // 招待の状況のページは /login/ にない（account.sk-hub.jp のまま）
+    a.setAttribute("href", home + href.slice("/account/".length));
+  });
+})();
 let next = safeNext(new URLSearchParams(location.search).get("next"));
 // サービスを最初に使うとき（?connect=yfilter）: アカウントが使えるようになったら、接続するか確かめる
+// SK Hub Office のデスクトップ版から外部ブラウザで来たとき（?desktop=ポート&state=確認用の文字列）:
+//   ログインできたら、そのパソコンの 127.0.0.1:ポート（デスクトップ版が待っている）に、ログイン中かのヒント（skhub_account）だけを渡す
+//   ポートは 1024〜65535、state は 16 文字以上の英数字だけ許可する（ほかの場所へは渡さない）
+const desktopQuery = new URLSearchParams(location.search);
+const desktopPort = /^\d{4,5}$/.test(desktopQuery.get("desktop") || "") && +desktopQuery.get("desktop") >= 1024 && +desktopQuery.get("desktop") <= 65535 ? desktopQuery.get("desktop") : "";
+const desktopState = /^[A-Za-z0-9_-]{16,128}$/.test(desktopQuery.get("state") || "") ? desktopQuery.get("state") : "";
+// アプリの中の小さなログイン用のウィンドウ（&inapp=1）では、ポップアップでログインする方法（Google・GitHub・Microsoft）は使えない
+//   （Google は組み込みの画面でのログインを断る）ので、そのボタンを押したら、アプリが待っている 127.0.0.1 の /switch に移って、いつものブラウザに切りかえてもらう
+const desktopInApp = !!desktopPort && !!desktopState && desktopQuery.get("inapp") === "1";
+const POPUP_LOGINS = ["google", "github", "microsoft"];
+//   SK Hub Office は招待制なので、招待されているか（assets/hub/invite.js）も渡す: invited=office / invite=not-invited・not-google
+//   （確かめられなかったときは何も付けない。デスクトップ版は、招待されていないものとして扱う）
+async function handoffToDesktop(user, account) {
+  rememberAccount(user, account);
+  let hint = "";
+  try { hint = localStorage.getItem("skhub_account") || ""; } catch (e) { /* 渡せない */ }
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(hint))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  $("[data-acct-next]").textContent = t("ログインしました。SK Hub Office に戻ります…");
+  $("[data-acct-next]").hidden = false;
+  let invite = "";
+  try {
+    const { inviteStatus } = await import("/assets/hub/invite.js");
+    const r = await inviteStatus(user, "office");
+    invite = r.ok ? "&invited=office" : `&invite=${encodeURIComponent(r.reason)}`;
+  } catch (e) { /* 確かめられなかった */ }
+  location.replace(`http://127.0.0.1:${desktopPort}/callback?state=${encodeURIComponent(desktopState)}&hint=${b64}${invite}`);
+}
 let connectKey = SERVICES[new URLSearchParams(location.search).get("connect")] ? new URLSearchParams(location.search).get("connect") : "";
+// 外部のサイト（Search3958 など）のログイン用のポップアップ（?rp=<サイトの origin>&state=<確認用の文字列>）:
+//   ログインして、そのアプリとの接続（services.<アプリ>。&connect=<アプリ> のとき）に同意できたら、カスタムトークンを window.opener に postMessage で渡して閉じる
+//   rp は許可した origin（RP_GRANT_ORIGINS）だけ。window.opener がないとき（ふつうに開いたとき）は、この動きはしない
+const rpQuery = new URLSearchParams(location.search);
+let rpOrigin = RP_GRANT_ORIGINS.includes(rpQuery.get("rp") || "") && /^[A-Za-z0-9_-]{8,80}$/.test(rpQuery.get("state") || "") && window.opener ? rpQuery.get("rp") : "";
+const rpState = rpOrigin ? rpQuery.get("state") : "";
+if (rpOrigin) connectKey = RP_SERVICE_KEYS.includes(rpQuery.get("connect") || "") ? rpQuery.get("connect") : "";
+async function finishRp(user) {
+  $("[data-acct-next]").textContent = t("ログインしました。Search3958 に戻ります…");
+  $("[data-acct-next]").hidden = false;
+  const token = await requestRpGrant(user, rpOrigin, connectKey);
+  window.opener.postMessage({ sk: "rp-grant", state: rpState, token }, rpOrigin);
+  setTimeout(() => window.close(), 150);
+}
+function cancelRp() {
+  try { window.opener.postMessage({ sk: "rp-cancel", state: rpState }, rpOrigin); } catch (e) { /* 渡せない */ }
+  rpOrigin = "";
+  window.close();
+}
 // 多言語（assets/i18n.js）
 const I18N = window.SKI18N;
 const t = I18N.t;
+
+// 来たサイトの帯: 「Search3958 からアクセスしています」。色は、そのサイトの色（Search3958 は緑 #2f9e63）
+const FROM_SITES = { "https://search3958.github.io": { name: "Search3958", color: "#2f9e63" } };
+{
+  const site = FROM_SITES[fromSiteOrigin()];
+  if (site) {
+    const bar = document.createElement("div");
+    bar.className = "acct-from";
+    bar.setAttribute("role", "note");
+    bar.style.setProperty("--from", site.color);
+    const dot = document.createElement("i");
+    dot.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.textContent = t("{site} からアクセスしています", { site: site.name });
+    bar.append(dot, text);
+    root.before(bar);
+    // 別のウィンドウ（ポップアップ）で開かれたときは、フッターなどを出さず、ログインだけに集中できる画面にする
+    if (window.opener) document.documentElement.classList.add("acct-popup");
+  }
+}
 
 let current = { status: "loading", user: null, account: null };
 let busy = false;
@@ -29,31 +143,37 @@ const errText = (err) => {
   const code = err?.code || "";
   if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return t("ログインの画面が閉じられました。");
   if (code === "auth/popup-blocked") return t("ポップアップがブロックされました。ブラウザの設定でこのサイトのポップアップを許可してください。");
+  // ホーム画面から開いたアプリ（PWA）では、ポップアップが開けないので、ページを移るやり方にしている（それもできなかったとき）
+  if (code === "auth/operation-not-supported-in-this-environment") return t("このブラウザでは、このログインの方法が使えません。Safari など、ほかのブラウザで開いてお試しください。");
+  if (code === "auth/redirect-cancelled-by-user") return t("ログインの画面が閉じられました。");
+  if (code === "auth/web-storage-unsupported") return t("このブラウザでは、ログインの状態を保存できません。プライベートブラウズをやめて、もう一度お試しください。");
   if (code === "auth/network-request-failed" || code === "unavailable") return t("通信できませんでした。インターネットの接続を確認してください。");
   if (code === "permission-denied") return t("SK Hub Systems がこの操作を受け付けませんでした。時間をおいて再度お試しください。");
   if (code === "auth/operation-not-allowed") return t("このログインの方法は、まだ使えません。");
-  if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") return t("そのアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
+  if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") return t("そのアカウントは、ほかの SK Hub Account につながっています。");
   if (code === "auth/provider-already-linked") return t("その方法は、もうつながっています。");
   if (code === "auth/requires-recent-login") return t("安全のため、もう一度ログインしてからお試しください。");
   if (code === "sk/last-login") return t("ログインの方法は、少なくとも 1 つ残す必要があります。");
   if (code === "sk/api-unreachable") return t("SK Hub のログインのサーバー（api.sk-hub.jp）に接続できませんでした。フィルタリングや広告ブロックのアプリ・設定が止めていないか確かめてください。");
   if (code === "sk/signed-out") return t("ログインが切れました。ページを開き直してから、もう一度お試しください。");
   if (code === "sk/unknown-provider") return t("このログインの方法は、まだ使えません。");
+  if (code === "sk/rp-failed") return t("Search3958 に、ログインの結果を渡せませんでした。もう一度お試しください。");
+  if (code === "sk/rp-invalid") return t("このサイトからのログインは、受け付けていません。");
   if (code === "sk/cancelled") return t("ログインをやめました。");
   if (code === "sk/passkey-exists") return t("この端末のパスキーは、もう登録されています。");
-  if (code === "sk/unknown-passkey") return t("このパスキーは、SK Hub Systems アカウントに登録されていません。ほかの方法でログインしてから、パスキーを登録してください。");
+  if (code === "sk/unknown-passkey") return t("このパスキーは、SK Hub Account に登録されていません。ほかの方法でログインしてから、パスキーを登録してください。");
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-not-ready") return t("0F8 の準備がまだです。少し待ってから、もう一度お試しください。");
-  if (code === "sk/of8-failed") return t("0F8 のログインを確かめられませんでした。もう一度お試しください。");
-  if (code === "sk/of8-invalid") return t("0F8 のログインを確かめられませんでした。もう一度ログインしてください。");
-  if (code === "sk/of8-upstream") return t("0F8 に接続できませんでした。時間をおいて、もう一度お試しください。");
+  if (code === "sk/of8-not-ready") return t("SK Hub IDのログインの準備がまだです。少し待ってから、もう一度お試しください。");
+  if (code === "sk/of8-failed") return t("SK Hub IDのログインを確かめられませんでした。もう一度お試しください。");
+  if (code === "sk/of8-invalid") return t("SK Hub IDのログインを確かめられませんでした。もう一度ログインしてください。");
+  if (code === "sk/of8-upstream") return t("SK Hub IDのログインに接続できませんでした。時間をおいて、もう一度お試しください。");
   if (code === "sk/of8-too-many") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
-  if (code === "sk/of8-in-use") return t("その 0F8 のアカウントは、ほかの SK Hub Systems アカウントにつながっています。");
-  if (code === "sk/of8-already-linked") return t("このアカウントには、別の 0F8 のアカウントがつながっています。先に 0F8 を外してください。");
-  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている 0F8 のアカウントで、もう一度ログインしてください。");
-  if (code === "sk/of8-unknown-account") return t("0F8 のアカウントを確かめられませんでした。");
+  if (code === "sk/of8-in-use") return t("その SK Hub IDのアカウントは、ほかの SK Hub Account につながっています。");
+  if (code === "sk/of8-already-linked") return t("このアカウントには、別の SK Hub IDのアカウントがつながっています。先に SK Hub IDを外してください。");
+  if (code === "sk/of8-mismatch") return t("このアカウントにつながっている SK Hub IDのアカウントで、もう一度ログインしてください。");
+  if (code === "sk/of8-unknown-account") return t("SK Hub IDのアカウントを確かめられませんでした。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   if (code === "TypeError" || err instanceof TypeError) return t("通信できませんでした。インターネットの接続を確認してください。");
   return t("うまくいきませんでした（{code}）", { code: code || err?.message || err });
@@ -95,7 +215,7 @@ function showView(name) {
 
 // ---------- 項目の切り替え（左の一覧 → 右の中身。URL の # で開く項目を決める） ----------
 // ヘッダーのメニューの「お知らせ」「データのダウンロード・削除」は /account/#notices・#privacy に来る
-const SECTIONS = ["overview", "profile", "security", "notices", "services", "settings", "privacy", "developer"];
+const SECTIONS = ["overview", "profile", "security", "notices", "services", "plan", "settings", "privacy", "developer"];
 let section = "";
 
 function sectionFromHash() {
@@ -124,6 +244,49 @@ window.addEventListener("hashchange", () => {
   if (window.matchMedia("(max-width: 860px)").matches) $(".acct-main").scrollIntoView({ block: "start" });
 });
 
+// ---------- 項目の検索（上の帯の検索欄。入力に合う項目を出して、選ぶとその項目へ） ----------
+const SEARCH_INDEX = [
+  ["overview", "概要", "ホーム 安全度 おすすめ"],
+  ["profile", "個人情報", "名前 アイコン プロフィール メールアドレス アカウント ID 作成日"],
+  ["security", "サインインとセキュリティ", "ログイン パスキー Google GitHub LINE Kakao 0F8 ID パスワード ログアウト 安全"],
+  ["notices", "お知らせ", "通知 返事 お問い合わせ 未読"],
+  ["services", "サービス", "接続 解除 Y-FILTER MALU Nagi Toolbox Study"],
+  ["plan", "プラン", "SK+ For Teachers 無料 会員"],
+  ["settings", "設定", "言語 表示言語 地域 同期 テーマ"],
+  ["privacy", "プライバシー", "データ ダウンロード 削除 アカウントの削除 アクセス解析 規約 サポートID ポリシー"],
+  ["developer", "開発者", "管理画面 管理者"]
+];
+(() => {
+  const input = $("[data-acct-search]");
+  const box = $("[data-acct-search-results]");
+  if (!input || !box) return;
+  const close = () => { box.hidden = true; box.replaceChildren(); };
+  const go = (name) => { close(); input.value = ""; location.hash = "#" + name; };
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { close(); return; }
+    const hits = SEARCH_INDEX.filter(([name, label, words]) => {
+      if (name === "developer" && $('[data-acct-nav="developer"]').hidden) return false;
+      return (t(label) + " " + label + " " + words).toLowerCase().includes(q);
+    });
+    box.replaceChildren(...(hits.length ? hits.map(([name, label]) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.tabIndex = 0;
+      li.textContent = t(label);
+      li.addEventListener("click", () => go(name));
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter") go(name); });
+      return li;
+    }) : (() => { const li = document.createElement("li"); li.className = "is-empty"; li.textContent = t("見つかりませんでした"); return [li]; })()));
+    box.hidden = false;
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { input.value = ""; close(); }
+    if (e.key === "Enter") box.querySelector("li:not(.is-empty)")?.click();
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("[data-acct-search-box]")) close(); });
+})();
+
 // 表示中の画面のメッセージ欄に出す
 function message(text) {
   root.querySelectorAll("[data-acct-msg]").forEach((el) => {
@@ -131,11 +294,36 @@ function message(text) {
   });
 }
 
+const busyButtons = new Set(); // いま「処理中」にしたボタン（LINE・Kakao の画面から戻ってきたときに、元に戻す）
 function setBusy(on, button) {
   busy = on;
-  if (button) button.disabled = on;
+  if (button) {
+    button.disabled = on;
+    if (on) busyButtons.add(button);
+    else busyButtons.delete(button);
+  }
   root.classList.toggle("is-busy", on);
 }
+
+// 処理中の表示を、その場で解除する（もう一度押せるようにする）
+function resetBusy() {
+  busy = false;
+  busyButtons.forEach((b) => { b.disabled = false; });
+  busyButtons.clear();
+  root.classList.remove("is-busy");
+}
+
+// LINE・Kakao の画面に移ってから、ブラウザの「戻る」でこのページに戻ったとき（ページがそのまま復元されたとき）は、
+//   押したログインのボタンが「処理中」のまま（busy・disabled）で残り、どれを押しても何も起きなくなる。戻ってきたら解除する。
+//   タブを切り替えただけのときに、本当に処理中のものを解除しないよう、しばらく隠れていたとき（１秒以上）だけにする
+let hiddenAt = 0;
+window.addEventListener("pageshow", (event) => { if (event.persisted) resetBusy(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (busy && away > 1000) resetBusy();
+});
 
 function userChip(user) {
   const wrap = document.createElement("div");
@@ -165,7 +353,7 @@ const RETURN_ERRORS = {
   cancelled: "ログインをやめました。",
   expired: "時間がたちすぎました。もう一度お試しください。",
   failed: "{name} で本人を確かめられませんでした。時間をおいて、もう一度お試しください。",
-  "in-use": "その {name} アカウントは、ほかの SK Hub Systems アカウントにつながっています。",
+  "in-use": "その {name} アカウントは、ほかの SK Hub Account につながっています。",
   "already-linked": "このアカウントには、すでに別の {name} アカウントがつながっています。外してから、もう一度つないでください。",
   mismatch: "このアカウントにつながっている {name} アカウントで確認してください。"
 };
@@ -225,19 +413,31 @@ function renderView(state) {
     $("[data-acct-error]").textContent = errText(state.error);
     return;
   }
+  if (status === "unavailable") {
+    // 提供していない地域のアカウント: 使えないことを知らせる（ログアウトか、お問い合わせだけ）
+    showView("unavailable");
+    $("[data-acct-user-unavailable]").replaceChildren(userChip(user));
+    const r = regionOf(account);
+    $("[data-acct-unavailable-lead]").textContent = t("「{region}」では、いまは SK Hub Account を使えません。提供する地域は、これから広げていく予定です。", { region: t(REGIONS[r].name) });
+    return;
+  }
   if (status === "unregistered" || status === "outdated") {
     showView("register");
     $("[data-acct-user]").replaceChildren(userChip(user));
     const outdated = status === "outdated";
     $("[data-acct-register-title]").textContent = outdated ? t("規約が新しくなりました") : t("アカウントを作成");
     $("[data-acct-register-lead]").textContent = outdated
-      ? t("SK Hub Systems アカウント規約が新しくなりました。引き続き使うには、内容を確認して同意してください。")
+      ? t("SK Hub Account 規約が新しくなりました。引き続き使うには、内容を確認して同意してください。")
       : signinMode === "login"
         // 「ログイン」から入ったが、まだアカウントがない人
-        ? t("このアカウントでは、まだ SK Hub Systems アカウントが作られていません。作成するには、内容を確認して同意してください。")
-        : t("このアカウントで SK Hub Systems アカウントを作成します。内容を確認して、同意してください。");
+        ? t("このアカウントでは、まだ SK Hub Account が作られていません。作成するには、内容を確認して同意してください。")
+        : t("このアカウントで SK Hub Account を作成します。内容を確認して、同意してください。");
     $("[data-acct-register]").textContent = outdated ? t("同意して続ける") : t("アカウントを作成");
     $("[data-acct-agree]").checked = false;
+    // 地域の選択は、アカウントを作るときだけ（はじめは、タイムゾーンから推し量った地域）
+    $("[data-acct-region-row]").hidden = outdated;
+    if (!outdated) fillRegionSelect($("[data-acct-region]"), true, guessRegion());
+    updateRegionNote();
     // 年齢の確認は、アカウントを作るときだけ
     $("[data-acct-age-row]").hidden = outdated;
     $("[data-acct-age]").checked = false;
@@ -253,7 +453,13 @@ function renderView(state) {
     $("[data-acct-connect-user]").replaceChildren(userChip(user));
     return;
   }
-  if (next) {
+  if (rpOrigin) {
+    showView("ready");
+    finishRp(user).catch((err) => { message(errText(err)); });
+    return;
+  }
+  if (desktopPort && desktopState) handoffToDesktop(user, account);
+  else if (next) {
     $("[data-acct-next]").hidden = false;
     location.replace(next);
   }
@@ -261,13 +467,16 @@ function renderView(state) {
   renderProfile(user, account);
   // LINE・Kakao だけの人はメールアドレスがない
   $("[data-acct-email]").textContent = user.email || "";
+  { const c = $("[data-acct-card-email]"); if (c) c.textContent = user.email || "-"; }
   $("[data-acct-email-tile]").textContent = user.email || t("なし（{name} でログイン）", { name: loginsOf(user).map((k) => LOGIN_PROVIDERS[k].name).join("・") || "-" });
   $("[data-acct-uid]").textContent = user.uid;
   $("[data-acct-created]").textContent = formatDate(toDate(account.createdAt) || toDate(user.metadata?.creationTime));
+  { const c = $("[data-acct-card-created]"); if (c) c.textContent = formatDate(toDate(account.createdAt) || toDate(user.metadata?.creationTime)); }
   $("[data-acct-terms]").textContent = t("{version} 版に {date} に同意", { version: account.termsVersion, date: formatDate(toDate(account.termsAgreedAt)) });
   showSection(sectionFromHash());
   renderServices(user, account);
   renderNotices(user, account);
+  renderPlan(user);
   renderSettings();
   renderOverview(user, account);
   renderPrivacyTiles();
@@ -302,7 +511,7 @@ function checkOf8Link(user) {
       if (r.valid || current.user !== user) return;
       await loadExternalLogins(user);
       renderLogins(user);
-      message(t("0F8 の連携が切れました。「サインインとセキュリティ」の 0F8 の「つなぐ」から、もう一度つないでください。"));
+      message(t("SK Hub IDの連携が切れました。「サインインとセキュリティ」の SK Hub IDの「つなぐ」から、もう一度つないでください。"));
     } catch (err) {
       // 通信できなかったときは、次の確認で
     }
@@ -320,39 +529,42 @@ function renderLogins(user) {
   box.replaceChildren(...keys.map((key) => {
     const info = LOGIN_PROVIDERS[key], on = linked.includes(key);
     const row = document.createElement("div");
-    row.className = "acct-login-row";
-    const logo = document.createElement("span");
-    logo.className = "acct-login-logo acct-login-logo--" + key;
+    row.className = "pv" + (on ? " on" : "");
+    const logo = document.createElement("i");
+    logo.className = "pv-i acct-login-logo--" + key;
     logo.setAttribute("aria-hidden", "true");
-    const text = document.createElement("div");
-    text.className = "acct-login-text";
-    const name = document.createElement("strong");
+    const name = document.createElement("b");
     name.textContent = info.name;
-    const state = document.createElement("small");
+    const state = document.createElement("em");
+    state.className = on ? "on" : "";
     // パスキーは、いくつ登録しているか
     const passkeys = key === "passkey" ? (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0) : 0;
-    state.textContent = key === "passkey" && on ? t("{n} 個登録しています", { n: passkeys }) : on ? t("つながっています") : t("つないでいません");
-    text.append(name, state);
-    row.append(logo, text);
+    state.textContent = key === "passkey" && on ? t("{n} 個登録しています", { n: passkeys }) : on ? t("ログインに使っています") : t("未追加");
+    row.append(logo, name, state);
+    const acts = document.createElement("div");
+    acts.className = "pv-acts";
     if (on && info.security) {
       const sec = document.createElement("a");
-      sec.className = "acct-login-link";
+      sec.className = "lnk";
       sec.href = info.security;
       sec.target = "_blank";
       sec.rel = "noopener";
+      // SK Hub ID のページは、送り元（リファラ）が *.sk-hub.jp のときだけ中身を出す。
+      // ブラウザ任せにせず、origin を送ると明示しておく（地域のサブドメインから開いても案内ページにならないように）
+      sec.referrerPolicy = "origin";
       sec.textContent = t("セキュリティ");
       row.appendChild(sec);
     }
     // パスキーは、登録したあとも別の端末の分を足せる
-    if (key === "passkey" && on) row.appendChild(loginButton(t("追加"), "", async () => {
+    if (key === "passkey" && on) acts.appendChild(loginButton(t("追加"), "", async () => {
       await linkLogin(current.user, key);
       renderLogins(current.user);
       message(t("この端末のパスキーを登録しました。次からパスキーでもログインできます。"));
     }));
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "acct-login-btn" + (on ? " is-unlink" : "");
-    btn.textContent = on ? t("外す") : key === "passkey" ? t("登録") : t("つなぐ");
+    btn.className = "pill sm" + (on ? "" : " solid");
+    btn.textContent = on ? t("解除") : t("追加");
     btn.disabled = on && linked.length <= 1;
     if (btn.disabled) btn.title = t("ログインの方法は、少なくとも 1 つ残す必要があります。");
     btn.addEventListener("click", async () => {
@@ -375,7 +587,8 @@ function renderLogins(user) {
         setBusy(false, btn);
       }
     });
-    row.appendChild(btn);
+    acts.appendChild(btn);
+    row.appendChild(acts);
     return row;
   }));
 }
@@ -384,7 +597,7 @@ function renderLogins(user) {
 function loginButton(label, extraClass, action) {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = "acct-login-btn" + (extraClass ? " " + extraClass : "");
+  b.className = "pill sm" + (extraClass ? " " + extraClass : "");
   b.textContent = label;
   b.addEventListener("click", async () => {
     if (busy) return;
@@ -414,7 +627,12 @@ function renderProfile(user, account) {
   const p = profileOf(user, account);
   paintAvatar($("[data-acct-photo]"), $("[data-acct-letter]"), p);
   $("[data-acct-name]").textContent = p.name || t("（名前なし）");
-  $("[data-acct-profile-summary]").textContent = `${p.name || t("（名前なし）")} · ${p.photo ? t("ログインに使っているアカウントの写真") : t("名前の頭文字")}`;
+  { const c = $("[data-acct-card-name]"); if (c) c.textContent = p.name || "-"; }
+  paintAvatar($("[data-acct-pf-photo]"), $("[data-acct-pf-letter]"), p);
+  $("[data-acct-pf-name]").textContent = p.name || t("（名前なし）");
+  $("[data-acct-pf-name2]").textContent = p.name || t("（名前なし）");
+  { const r = regionOf(account); const label = r && REGIONS[r] ? t(REGIONS[r].name) : "-"; $("[data-acct-region-view]").textContent = label; const c = $("[data-acct-card-region]"); if (c) c.textContent = label; }
+  $("[data-acct-profile-summary]").textContent = (p.photo ? t("ログインに使っているアカウントの写真") : t("名前の頭文字"));
 }
 
 const profileDialog = document.querySelector("[data-acct-profile-dialog]");
@@ -453,7 +671,7 @@ function previewProfile() {
   colorsEl.classList.toggle("is-off", profileForm.elements.avatar.value !== "letter");
 }
 
-$("[data-acct-edit-profile]").addEventListener("click", () => {
+const openProfileEditor = () => {
   const { user, account } = current;
   if (busy || !user) return;
   const saved = (account && account.profile) || {};
@@ -467,7 +685,8 @@ $("[data-acct-edit-profile]").addEventListener("click", () => {
   previewProfile();
   profileDialog.returnValue = "";
   profileDialog.showModal();
-});
+};
+root.querySelectorAll("[data-acct-edit-profile]").forEach((b) => b.addEventListener("click", openProfileEditor));
 profileForm.addEventListener("input", previewProfile);
 
 profileDialog.addEventListener("close", async () => {
@@ -520,11 +739,8 @@ async function renderNotices(user, account) {
   ]);
 
   const items = [...personal, ...news].sort((a, b) => b.at - a.at).slice(0, NOTICE_MAX);
-  if (!items.length) {
-    list.replaceChildren(el("li", "acct-notice-empty", t("お知らせはまだありません。")));
-  } else {
-    list.replaceChildren(...items.map((n) => noticeItem(user, n)));
-  }
+  noticeItems = items.map((n) => ({ source: n.source, node: noticeItem(user, n) }));
+  paintNotices();
   const unread = items.filter((n) => n.unread).length;
   const badge = $("[data-acct-unread]");
   badge.hidden = !unread;
@@ -537,6 +753,31 @@ async function renderNotices(user, account) {
   noticesToMark = unread || !seen ? user : null;
   if (section === "notices") noticesOpened();
 }
+
+// お知らせの一覧: 「すべて・お問い合わせ・サポート」の絞り込みと、空のときの表示
+let noticeItems = null;
+let noticeFilter = "all";
+function paintNotices() {
+  const list = $("[data-acct-notices]");
+  if (!noticeItems) return;
+  const shown = noticeItems.filter((n) => noticeFilter === "all" || n.source === noticeFilter);
+  if (!shown.length) {
+    const li = el("li", "acct-notice-empty");
+    const icon = el("span", "ai big");
+    icon.innerHTML = '<span class="msr msr--fill" aria-hidden="true">notifications</span>';
+    const link = el("a", "pill sm", t("お問い合わせ"));
+    link.href = "https://support.sk-hub.jp/contact/";
+    li.append(icon, el("b", null, t("新しいお知らせはありません")), el("small", null, t("お問い合わせへの返事などが届くと、ここに表示されます。")), link);
+    list.replaceChildren(li);
+  } else {
+    list.replaceChildren(...shown.map((n) => n.node));
+  }
+  root.querySelectorAll("[data-acct-notice-filter]").forEach((b) => b.classList.toggle("on", b.dataset.acctNoticeFilter === noticeFilter));
+}
+root.querySelectorAll("[data-acct-notice-filter]").forEach((b) => b.addEventListener("click", () => {
+  noticeFilter = b.dataset.acctNoticeFilter;
+  paintNotices();
+}));
 
 let noticesToMark = null;
 function noticesOpened() {
@@ -585,8 +826,8 @@ function noticeItem(user, n) {
     del.disabled = true;
     try {
       await deleteDoc(doc(db, "accounts", user.uid, "notices", n.id));
-      li.remove();
-      if (!$("[data-acct-notices]").children.length) $("[data-acct-notices]").appendChild(el("li", "acct-notice-empty", t("お知らせはまだありません。")));
+      noticeItems = noticeItems.filter((x) => x.node !== li);
+      paintNotices();
     } catch (err) {
       del.disabled = false;
       message(errText(err));
@@ -600,6 +841,174 @@ function noticeItem(user, n) {
 
 // ---------- 概要 ----------
 
+// プラン（SK+・For Teachers）。hub_entitlements を assets/hub/plan.js で読む。読めなかったときは Free として出さず、確認できなかったと出す
+// 申し込み・支払いの管理は billing.sk-hub.jp の Worker（_workers/billing/）。公開スイッチ（config/billing.publicOpen）が false のあいだは、
+// 開発者（Worker が config/developers で見分ける）だけに、テストモードとして購入ボタンを出す
+const BILLING_API = "https://billing.sk-hub.jp";
+const PLAN_STATE = {
+  none: "ご利用中ではありません", active: "ご利用中です", ending: "ご利用中です（解約の予約済み）", grace: "ご利用中です（お支払いの確認待ち）", expired: "期限が切れました"
+};
+
+// billing.sk-hub.jp を呼ぶ。返事の JSON と、HTTP の状態（エラーのときは中身の error を code に入れる）
+async function billingCall(path, { method = "GET", body, user } = {}) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
+  const res = await fetch(BILLING_API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new Error(data.error || `billing-${res.status}`);
+    e.code = data.error || `billing-${res.status}`;
+    throw e;
+  }
+  return data;
+}
+
+// 期間の選択肢と金額は、Worker が返す価格の一覧（Stripe の Price と合わせてある）から作る
+function planOffers(catalog) {
+  const out = {};
+  PLAN_KEYS.forEach((plan) => {
+    const prices = (catalog || []).filter((p) => p.plan === plan && p.available);
+    if (prices.length) out[plan] = { plan, prices };
+  });
+  return out;
+}
+const yen = (n) => `¥${Number(n).toLocaleString("ja-JP")}`;
+// 地域で通貨が変わる（kr の人はウォン。_workers/billing/ の /billing/status が決める）
+const money = (amount, currency) => (currency === "krw" ? `₩${Number(amount).toLocaleString("ko-KR")}` : yen(amount));
+
+// 操作列: 1 つのプランのカードに、そのプランの操作だけを出す（SK+ と For Teachers を 1 か所に詰めない）
+//   申し込める（公開中・開発者のテスト）… 期間の切り替え（月額・年額）と「申し込む」
+//   いま契約中（購読）…　「お支払いの管理・解約」だけ（公開前でも、解約できないと困る）
+//   それ以外（公開前の一般の人）… 「まもなく公開予定です。」の 1 行だけ
+// 状態（/billing/status）を取れないときは、押せないボタンを出さず、契約がある人にだけ管理のボタンを出す
+async function renderPlanActions(user, plan) {
+  const boxes = {};
+  PLAN_KEYS.forEach((key) => { boxes[key] = $(`[data-acct-plan-${key}-actions]`); });
+  const devTag = $("[data-acct-plan-test]");
+  if (!boxes.plus || !boxes.teacher) return;
+  const subscribed = (key) => plan.plans[key] && plan.plans[key].source === "subscription";
+  let st = null;
+  try {
+    st = await billingCall("/billing/status", { user });
+  } catch (err) {
+    // 取れなかった（通信できない・公開スイッチを読めない）。押せないボタンを出さず、下でカードごとに案内する
+    st = null;
+  }
+  if (current.user?.uid !== user.uid) return;
+  const offers = st ? planOffers(st.catalog) : {};
+  const buyDone = new URLSearchParams(location.search).get("billing") === "done";
+  PLAN_KEYS.forEach((key) => {
+    const offer = st && st.canPurchase ? offers[key] : null;
+    boxes[key].replaceChildren(...planActionRow({ user, key, offer, subscribed: subscribed(key), status: st, buyDone }));
+  });
+  // テストモードの札は、見出しの横に 1 つだけ（長い説明文はカードに出さない）
+  devTag.hidden = !(st && st.testMode);
+}
+
+// お試しと、申し込みのあとの案内
+function buysLine(trialDays, buyDone) {
+  if (buyDone) return t("お申し込みありがとうございます。反映まで少し時間がかかることがあります。表示が変わらないときは、少し待ってから開き直してください。");
+  if (trialDays > 0) return t("はじめてのお申し込みは {days} 日間無料です（カードを先に登録します）。いつでも解約でき、期間の終わりまでは使えます。", { days: trialDays });
+  return t("いつでも解約でき、期間の終わりまでは使えます。");
+}
+
+// 1 つのプランの操作列の中身（要素の配列）
+function planActionRow({ user, key, offer, subscribed, status: st, buyDone }) {
+  const rows = [];
+  if (subscribed) {
+    const btn = el("button", "acct-plan-btn acct-plan-btn--portal", t("お支払いの管理・解約"));
+    btn.type = "button";
+    btn.dataset.acctPlanPortal = "";
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const r = await billingCall("/billing/portal", { method: "POST", user });
+        if (r.url) location.href = r.url;
+        else btn.disabled = false;
+      } catch (err) {
+        btn.disabled = false;
+        message(err.code === "no-customer"
+          ? t("お支払いの管理を開けませんでした。お申し込みの記録が見つかりません。")
+          : t("お支払いの管理を開けませんでした（{code}）", { code: err.code || "-" }));
+      }
+    });
+    rows.push(btn);
+    if (!st) rows.push(el("p", "acct-plan-hint", t("お申し込みの状態を確認できませんでした。時間をおいて開き直してください。")));
+    return rows;
+  }
+  if (!offer) {
+    // 公開前・一般の人（と、状態を取れなかった人）。大きな枠は作らず、1 行だけ
+    const line = el("p", "acct-plan-closed", t("まもなく公開予定です。"));
+    line.dataset.acctPlanClosed = "";
+    rows.push(line);
+    return rows;
+  }
+  const row = el("div", "acct-plan-offer");
+  const seg = el("div", "acct-plan-seg");
+  seg.setAttribute("role", "group");
+  seg.setAttribute("aria-label", t("{name} の支払いの期間", { name: PLAN_NAMES[key] }));
+  const label = (p) => `${t(p.label)} ${money(p.amount, p.currency)}`;
+  offer.prices.forEach((p, i) => {
+    const b = el("button", "acct-plan-seg-btn", label(p));
+    b.type = "button";
+    b.dataset.interval = p.interval;
+    b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    b.addEventListener("click", () => {
+      seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    });
+    seg.append(b);
+  });
+  row.append(seg);
+  const go = el("button", "acct-plan-btn", t("申し込む"));
+  go.type = "button";
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    const picked = seg.querySelector('button[aria-pressed="true"]');
+    try {
+      const r = await billingCall("/billing/checkout", { method: "POST", user, body: { plan: offer.plan, interval: picked ? picked.dataset.interval : offer.prices[0].interval } });
+      if (r.url) location.href = r.url;
+      else go.disabled = false;
+    } catch (err) {
+      go.disabled = false;
+      const map = { "not-open": t("お申し込みはまだ始まっていません。"), disabled: t("このアカウントでは、お申し込みを続けられません。") };
+      message(map[err.code] || t("お申し込みの画面を開けませんでした（{code}）", { code: err.code || "-" }));
+    }
+  });
+  row.append(go);
+  rows.push(row);
+  // お試しの案内は、メインの SK+ のカードにだけ 1 回出す（テストモードでは出さない）
+  if (key === "plus" && st && !st.testMode && st.canPurchase) rows.push(el("p", "acct-plan-hint", buysLine(st.trialDays, buyDone)));
+  return rows;
+}
+
+const PLAN_KEYS = ["plus", "teacher"];
+const PLAN_NAMES = { plus: "SK+", teacher: "For Teachers" };
+
+async function renderPlan(user) {
+  const set = (key, text, note) => {
+    $(`[data-acct-plan-${key}]`).textContent = text;
+    $(`[data-acct-plan-${key}-note]`).textContent = note || "";
+  };
+  try {
+    const { myPlan } = await import("/assets/hub/plan.js");
+    const plan = await myPlan(user);
+    if (current.user?.uid !== user.uid) return;
+    $("[data-acct-plan-card]").dataset.state = plan.plans.plus.status;
+    $("[data-acct-plan-teacher-card]").dataset.state = plan.plans.teacher.status;
+    PLAN_KEYS.forEach((key) => {
+      const p = plan.plans[key];
+      const until = p.until ? t("{date} まで", { date: formatDate(new Date(p.until)) }) : p.status === "none" ? "" : t("期限なし");
+      set(key, t(PLAN_STATE[p.status]), until);
+    });
+    $("[data-acct-ov-plan]").textContent = plan.plus ? t("SK+ をご利用中です") : plan.teacher ? t("For Teachersをご利用中です") : t("無料プラン（Free）");
+    await renderPlanActions(user, plan);
+  } catch (err) {
+    ["plus", "teacher"].forEach((key) => set(key, t("確認できませんでした")));
+    $("[data-acct-ov-plan]").textContent = t("確認できませんでした");
+  }
+}
+
 function renderOverview(user, account) {
   const p = profileOf(user, account);
   $("[data-acct-greeting]").textContent = p.name ? t("こんにちは、{name} さん", { name: p.name }) : t("概要");
@@ -608,6 +1017,74 @@ function renderOverview(user, account) {
     ? t("{names} に接続しています", { names: connected.join("・") })
     : t("接続しているサービスはありません");
   renderOverviewSettings();
+  renderSafety(user, account);
+  // 接続中のサービスのアイコンと数、ログイン方法のアイコンと数
+  const keys = Object.keys(SERVICES).filter((key) => isConnected(account, key));
+  const stack = $("[data-acct-ov-stack]");
+  stack.replaceChildren(...keys.slice(0, 5).map((key) => {
+    const src = root.querySelector(`[data-acct-service="${key}"] img`);
+    const img = document.createElement("img");
+    img.alt = "";
+    if (src) { img.src = src.getAttribute("src"); if (src.classList.contains("yf")) img.className = "yf"; }
+    return img;
+  }));
+  stack.hidden = !keys.length;
+  $("[data-acct-ov-services-n]").textContent = String(keys.length);
+  const logins = loginsOf(user);
+  $("[data-acct-ov-chips]").replaceChildren(...logins.map((key) => {
+    const chip = document.createElement("i");
+    chip.className = "acct-login-logo--" + key;
+    chip.title = LOGIN_PROVIDERS[key].name;
+    return chip;
+  }));
+  $("[data-acct-ov-logins-n]").textContent = String(logins.length);
+}
+
+// アカウントの安全度: やることの一覧（済んでいるものは ✓、まだのものは「#security」などへのリンク）
+function renderSafety(user, account) {
+  const items = [
+    { done: loginsOf(user).length > 0, label: t("ログイン方法を設定済み"), href: "#security" },
+    { done: !!account.termsAgreedAt, label: t("規約に同意済み"), href: "#privacy" },
+    { done: !!regionOf(account), label: t("地域を設定済み"), href: "#settings" }
+  ];
+  if (availableLogins().includes("passkey")) {
+    const has = (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0) > 0;
+    items.push({ done: has, label: has ? t("パスキーを登録済み") : t("パスキーを登録する"), href: "#security", tag: t("おすすめ") });
+  }
+  const done = items.filter((i) => i.done).length;
+  const left = items.length - done;
+  const box = $("[data-acct-safety]");
+  box.dataset.state = left ? "todo" : "done";
+  $("[data-acct-safety-ring]").style.setProperty("--p", String(Math.round((done / items.length) * 100)));
+  $("[data-acct-safety-arc]").setAttribute("stroke-dasharray", `${Math.round((done / items.length) * 327)} 327`);
+  $("[data-acct-safety-count]").textContent = left ? `${done}/${items.length}` : t("良好");
+  $("[data-acct-safety-bar]").style.width = `${Math.round((done / items.length) * 100)}%`;
+  $("[data-acct-safety-sub]").textContent = left ? t("あと {n} つで完了です", { n: left }) : t("すべて設定済みです");
+  const list = $("[data-acct-safety-list]");
+  list.replaceChildren(...items.map((i) => {
+    const li = document.createElement("li");
+    li.className = i.done ? "ok" : "";
+    const mark = document.createElement("i");
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML = '<span class="msr" aria-hidden="true">check</span>';
+    const text = document.createElement("span");
+    text.textContent = i.label;
+    li.append(mark, text);
+    if (!i.done) {
+      if (i.tag) {
+        const tag = document.createElement("em");
+        tag.className = "tl-tag";
+        tag.textContent = i.tag;
+        text.append(" ", tag);
+      }
+      const go = document.createElement("a");
+      go.className = "lnk";
+      go.href = i.href;
+      go.textContent = t("設定する");
+      li.appendChild(go);
+    }
+    return li;
+  }));
 }
 
 function renderOverviewSettings() {
@@ -651,12 +1128,82 @@ $("[data-acct-support-id]").addEventListener("click", async () => {
   }
 });
 
+// ---------- 地域 ----------
+// 地域の選択肢を並べる。提供していない地域は「まだ提供していません」と添える（設定では選べない）
+function fillRegionSelect(select, withPlaceholder, guess) {
+  select.replaceChildren();
+  if (withPlaceholder) {
+    const ph = new Option(t("地域を選んでください"), "");
+    ph.disabled = true;
+    select.appendChild(ph);
+  }
+  Object.keys(REGIONS).forEach((code) => {
+    const r = REGIONS[code];
+    const label = r.provided ? t(r.name) : `${t(r.name)}（${t("まだ提供していません")}）`;
+    const opt = new Option(label, code);
+    if (!r.provided && !withPlaceholder) opt.disabled = true;
+    select.appendChild(opt);
+  });
+  select.value = withPlaceholder ? (REGIONS[guess] ? guess : "") : select.value;
+}
+function regionChoiceOk() {
+  const code = $("[data-acct-region]").value;
+  return !!REGIONS[code] && REGIONS[code].provided;
+}
+function updateRegionNote() {
+  const code = $("[data-acct-region]").value;
+  const note = $("[data-acct-region-note]");
+  if (code && REGIONS[code] && !REGIONS[code].provided) {
+    note.textContent = t("この地域では、いまは SK Hub Account を作れません。提供する地域は、これから広げていく予定です。");
+    note.classList.add("is-error");
+  } else {
+    note.textContent = t("地域によって、使えるサービスがちがいます。");
+    note.classList.remove("is-error");
+  }
+}
+$("[data-acct-region]").addEventListener("change", () => {
+  updateRegionNote();
+  $("[data-acct-register]").disabled = !canRegister() || busy;
+});
+$("[data-acct-region-set]").addEventListener("change", async (e) => {
+  const select = e.currentTarget;
+  const code = select.value;
+  if (busy || !current.user || !REGIONS[code]) return;
+  setBusy(true, select);
+  try {
+    await saveRegion(current.user, code);
+    current.account = { ...current.account, region: code };
+    message(t("地域を変えました。"));
+  } catch (err) {
+    message(errText(err));
+    select.value = regionOf(current.account) || "";
+  } finally {
+    setBusy(false, select);
+  }
+});
+
 function renderSettings() {
   const select = $("[data-acct-lang]");
   if (!select.options.length) {
     I18N.LANGS.forEach((l) => select.appendChild(new Option(l.name, l.code)));
   }
   select.value = I18N.stored() || "ja";
+  const seg = $("[data-acct-lang-seg]");
+  seg.replaceChildren(...I18N.LANGS.map((l) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = l.name;
+    b.className = l.code === select.value ? "on" : "";
+    b.addEventListener("click", () => {
+      if (b.classList.contains("on")) return;
+      select.value = l.code;
+      select.dispatchEvent(new Event("change"));
+    });
+    return b;
+  }));
+  const regionSelect = $("[data-acct-region-set]");
+  fillRegionSelect(regionSelect, false, "");
+  regionSelect.value = regionOf(current.account) || localRegion() || "";
   let at = 0;
   try { at = Number(localStorage.getItem(SYNC_AT_KEY) || 0); } catch (e) { at = 0; }
   $("[data-acct-sync-at]").textContent = at ? new Date(at).toLocaleString(I18N.locale) : "-";
@@ -701,7 +1248,7 @@ $("[data-acct-sync]").addEventListener("click", async (e) => {
 // ---------- サービス（接続しているものだけ出す） ----------
 
 // サービスごとの文言（接続の確認・接続の解除）
-const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox" };
+const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", saetab: t("SaeTab 7"), zhisight: t("ZhiSight 統計"), zhiboxsummary: t("Zhibox 要約") };
 const SERVICE_TEXT = {
   yfilter: {
     lead: t("このアカウントを管理コンソールに接続すると、端末の設定をまとめて管理できるようになります。"),
@@ -742,8 +1289,33 @@ const SERVICE_TEXT = {
     disconnect: t("解除すると、Toolbox の同期が止まります。アカウントに保存した暗号化されたデータは、そのまま残ります。"),
     wipe: t("アカウントに保存した Toolbox の同期のデータも削除する"),
     wipeNote: t("元に戻せません。端末に保存されている Toolbox のデータは消えません")
+  },
+  study: {
+    lead: t("このアカウントを SK Study に接続すると、先生（指導者）のクラスに参加して、配られた単語帳・小テスト・プリントに取り組み、提出できるようになります。"),
+    usesTitle: t("SK Study が使う情報"),
+    uses: [t("表示名（参加したクラスの先生に表示されます）"), t("参加しているクラスと、提出した答え・点数・試験中の記録（そのクラスの先生が見られます）")],
+    note: t("ひとりで使う単語学習やプリントの記録は、この端末の中だけに保存します。接続は、アカウントのページの「サービス」からいつでも解除できます。"),
+    termsName: t("SK 利用規約"),
+    disconnect: t("解除すると、新しくクラスに参加したり、提出したりできなくなります。参加しているクラスと提出した答えは、そのまま残ります。"),
+    wipe: t("参加しているクラスから抜けて、クラスの一覧も削除する"),
+    wipeNote: t("元に戻せません。提出した答えは、先生のクラスに残ります")
   }
 };
+// Search3958 のアプリ（アプリごとに接続する）。文面は共通で、アプリの名前だけ入れる
+for (const key of RP_SERVICE_KEYS) {
+  if (SERVICE_TEXT[key]) continue; // Toolbox は、Toolbox の文面（記録メモも、Toolbox と連携してログインする）
+  const name = SERVICE_NAMES[key];
+  SERVICE_TEXT[key] = {
+    lead: t("このアカウントを {name} に接続すると、{name} に SK Hub Account でログインできるようになります。", { name }),
+    usesTitle: t("{name} が使う情報", { name }),
+    uses: [t("アカウントの ID と表示名（アプリの中でのあなたの名前として使います）"), t("アプリで保存する設定やデータを、このアカウントに結びつけます")],
+    note: t("Search3958 のアプリは、SK Hub Systems とは別の運営（Search3958）のサービスです。接続は、アカウントのページの「サービス」からいつでも解除できます。"),
+    termsName: t("Search3958 の利用規約・個人情報政策"),
+    disconnect: t("解除すると、{name} は、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。", { name }),
+    wipe: "",
+    wipeNote: ""
+  };
+}
 
 function fillConnect(key) {
   const s = SERVICES[key];
@@ -751,13 +1323,13 @@ function fillConnect(key) {
   const icon = $("[data-acct-connect-icon]");
   icon.src = s.icon;
   icon.classList.toggle("yf-tile", key === "yfilter");
-  $("[data-acct-connect-title]").textContent = t("{name} で SK Hub Systems アカウントを使いますか？", { name: SERVICE_NAMES[key] });
+  $("[data-acct-connect-title]").textContent = t("{name} で SK Hub Account を使いますか？", { name: SERVICE_NAMES[key] });
   $("[data-acct-connect-lead]").textContent = text.lead;
   $("[data-acct-connect-uses-title]").textContent = text.usesTitle;
   $("[data-acct-connect-uses]").replaceChildren(...text.uses.map((u) => el("li", null, u)));
   $("[data-acct-connect-note]").textContent = text.note;
   const link = `<a href="${s.terms}" target="_blank" rel="noopener">${text.termsName}</a>`;
-  $("[data-acct-connect-terms]").innerHTML = t("「続ける」を選ぶと、{terms}に同意したことになります。", { terms: link });
+  $("[data-acct-connect-terms]").innerHTML = t("「許可する」を選ぶと、{terms}に同意したことになります。", { terms: link });
 }
 
 function renderServices(user, account) {
@@ -772,10 +1344,24 @@ function renderServices(user, account) {
     if (at) at.textContent = since ? t("{date} に接続", { date: formatDate(since) }) : "";
   });
   $("[data-acct-no-services]").hidden = count > 0;
+  $("[data-acct-connected-title]").hidden = count === 0;
   if (isConnected(account, "yfilter")) renderConsole(user);
   if (isConnected(account, "malu")) renderMalu(user, account);
   if (isConnected(account, "nagi")) renderNagi(user);
   if (isConnected(account, "toolbox")) renderToolbox(user);
+  if (isConnected(account, "study")) renderStudy(user);
+}
+
+// SK Study: 参加しているクラスの数
+async function renderStudy(user) {
+  const elStudy = $("[data-acct-study]");
+  try {
+    const classes = await getCountFromServer(collection(db, "accounts", user.uid, "studyClasses"));
+    const n = classes.data().count;
+    elStudy.textContent = n ? t("{n} クラスに参加", { n }) : t("まだクラスに参加していません");
+  } catch (e) {
+    elStudy.textContent = t("クラスを確認できませんでした");
+  }
 }
 
 // SK's Toolbox: 同期を始めているか（中身は暗号化されているので、ここでは読めない）
@@ -827,6 +1413,7 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
   setBusy(true, btn);
   try {
     await connectService(user, connectKey);
+    if (rpOrigin) { await finishRp(user); return; }
     location.replace(next || SERVICES[connectKey].url);
   } catch (err) {
     message(errText(err));
@@ -835,6 +1422,7 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
 });
 
 $("[data-acct-connect-cancel]").addEventListener("click", () => {
+  if (rpOrigin) { cancelRp(); return; }
   connectKey = "";
   next = "";
   history.replaceState(null, "", `${I18N.path("/account/")}#services`);
@@ -853,6 +1441,7 @@ root.querySelectorAll("[data-acct-disconnect]").forEach((btn) => btn.addEventLis
   disconnectDialog.querySelector("[data-acct-disconnect-text]").textContent = text.disconnect;
   disconnectDialog.querySelector("[data-acct-disconnect-wipe-label]").textContent = text.wipe;
   disconnectDialog.querySelector("[data-acct-disconnect-wipe-note]").textContent = text.wipeNote;
+  disconnectDialog.querySelector("[data-acct-disconnect-wipe]").closest("label").hidden = !text.wipe;
   disconnectWipe.checked = false;
   disconnectDialog.returnValue = "";
   disconnectDialog.showModal();
@@ -870,6 +1459,7 @@ disconnectDialog.addEventListener("close", async () => {
     if (wipe && disconnectKey === "malu") await deleteMaluData(user.uid);
     if (wipe && disconnectKey === "nagi") await deleteNagiData(user.uid);
     if (wipe && disconnectKey === "toolbox") await deleteToolboxData(user.uid);
+    if (wipe && disconnectKey === "study") await deleteStudyData(user.uid);
     await disconnectService(user, disconnectKey);
     const services = { ...(account.services || {}) };
     delete services[disconnectKey];
@@ -911,10 +1501,12 @@ async function renderConsole(user) {
 // ---------- 操作 ----------
 
 // ログインのボタン（data-acct-signin="google" | "github" | "microsoft"）。使える方法（/assets/hub/account.js の availableLogins）だけ出す
+// 地域のサイトでは、LINE などでのログインは sk-hub.jp で行う、と案内する
+if (REGIONAL_HOST) $("[data-acct-regional-note]").hidden = false;
 const logins = availableLogins();
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => { btn.hidden = !logins.includes(btn.dataset.acctSignin || "google"); });
 // 0F8 のポップアップは、ボタンを押した瞬間に開く必要があるので、SDK は先に読んでおく（このページだけ）
-if (logins.includes("of8")) loadOf8().catch(() => {});
+if (logins.includes("of8")) { loadOf8().catch(() => {}); const of8Note = root.querySelector("[data-acct-of8-note]"); if (of8Note) of8Note.hidden = false; }
 // ---------- ログインと新規登録 ----------
 // 画面は分けるが、どちらから入っても同じ流れ（はじめての人は「アカウントを作成」、前からある人はそのまま使える）。
 // 新規登録ではパスキー（アカウントを作ったあとに登録するもの）と準備中のボタンを出さない。?signup で新規登録から開く
@@ -931,11 +1523,16 @@ function setSigninMode(mode, updateUrl) {
   signedOutView.querySelectorAll(".acct-mode-tab").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.acctModeTab === signinMode)));
   const signup = signinMode === "signup";
   $("[data-acct-signin-lead]").textContent = signup
-    ? t("いつもの {names} のアカウントで、SK Hub Systems アカウントを作れます。パスワードを新しく作る必要はありません。", { names: accountList })
+    ? t("いつもの {names} のアカウントで、SK Hub Account を作れます。パスワードを新しく作る必要はありません。", { names: accountList })
     : t("SK のサービスを、ひとつのアカウントで。前に使った方法でログインしてください。");
+  // 地域のサイトでは、パスキーは使えないので、説明にも入れない
   $("[data-acct-signin-note]").textContent = signup
-    ? t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。パスキーは、アカウントを作ったあとに登録できます。")
-    : t("{names} のアカウントか、登録したパスキーでログインします。", { names: accountList });
+    ? (REGIONAL_HOST
+      ? t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。")
+      : t("選んだアカウントでログインしたあと、規約を確認して同意すると、アカウントができます。パスキーは、アカウントを作ったあとに登録できます。"))
+    : (REGIONAL_HOST
+      ? t("{names} のアカウントでログインします。", { names: accountList })
+      : t("{names} のアカウントか、登録したパスキーでログインします。", { names: accountList }));
   $("[data-acct-link]").hidden = true;
   message("");
   if (updateUrl) {
@@ -956,6 +1553,11 @@ $("[data-acct-security-lead]").textContent = accountNames.length <= 1 && (accoun
   : t("このアカウントには、{names} のアカウントでログインします。SK がパスワードを発行・保存することはありません。2 段階認証などは、それぞれのアカウントで設定します。", { names: accountList });
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => btn.addEventListener("click", async () => {
   if (busy) return;
+  // アプリの中の小さなウィンドウでは、ポップアップのログインを使わず、いつものブラウザに切りかえてもらう
+  if (desktopInApp && POPUP_LOGINS.includes(btn.dataset.acctSignin || "google")) {
+    location.assign(`http://127.0.0.1:${desktopPort}/switch`);
+    return;
+  }
   setBusy(true, btn);
   $("[data-acct-link]").hidden = true;
   try {
@@ -970,7 +1572,7 @@ root.querySelectorAll("[data-acct-signin]").forEach((btn) => btn.addEventListene
 // 同じメールアドレスで、別の方法の SK Hub Systems アカウントがあるとき: 前に使った方法でログインしてもらい、今回の方法をつなぐ
 function showLinkNeeded(key, others) {
   const box = $("[data-acct-link]");
-  $("[data-acct-link-text]").textContent = t("このメールアドレスの SK Hub Systems アカウントは、前に別の方法で作られています。前に使った方法でログインすると、{name} もつないで、次からどちらでもログインできるようにします。", { name: LOGIN_PROVIDERS[key].name });
+  $("[data-acct-link-text]").textContent = t("このメールアドレスの SK Hub Account は、前に別の方法で作られています。前に使った方法でログインすると、{name} もつないで、次からどちらでもログインできるようにします。", { name: LOGIN_PROVIDERS[key].name });
   const wrap = $("[data-acct-link-buttons]");
   wrap.replaceChildren(...others.map((k) => {
     const b = document.createElement("button");
@@ -998,7 +1600,8 @@ $$("[data-acct-signout], [data-acct-cancel]").forEach((btn) => btn.addEventListe
 $("[data-acct-retry]").addEventListener("click", () => location.reload());
 
 // 規約への同意と（アカウントを作るときは）年齢の確認の両方がそろったら押せる
-const canRegister = () => $("[data-acct-agree]").checked && ($("[data-acct-age-row]").hidden || $("[data-acct-age]").checked);
+const canRegister = () => $("[data-acct-agree]").checked && ($("[data-acct-age-row]").hidden || $("[data-acct-age]").checked)
+  && ($("[data-acct-region-row]").hidden || regionChoiceOk());
 $$("[data-acct-agree], [data-acct-age]").forEach((box) => box.addEventListener("change", () => {
   $("[data-acct-register]").disabled = !canRegister() || busy;
 }));
@@ -1009,7 +1612,7 @@ $("[data-acct-register]").addEventListener("click", async (e) => {
   setBusy(true, btn);
   try {
     if (current.status === "outdated") await agreeLatestTerms(current.user);
-    else await register(current.user);
+    else await register(current.user, $("[data-acct-region]").value);
     const snap = await getDoc(doc(db, "accounts", current.user.uid));
     render({ status: "ready", user: current.user, account: snap.data() });
   } catch (err) {
@@ -1026,7 +1629,7 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
   if (busy || !user) return;
   setBusy(true, btn);
   try {
-    const [teams, devices, notices, maluWords, maluHistory, backups, nagiData, timetableInbox, timetableUserInbox, ...toolboxDocs] = await Promise.all([
+    const [teams, devices, notices, maluWords, maluHistory, backups, nagiData, timetableInbox, timetableUserInbox, studyClasses, ...toolboxDocs] = await Promise.all([
       getDocs(query(collection(db, "teams"), where("members", "array-contains", user.uid))),
       getDocs(query(collection(db, "devices"), where("ownerUid", "==", user.uid))),
       getDocs(collection(db, "accounts", user.uid, "notices")),
@@ -1036,6 +1639,7 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
       getDoc(doc(db, "accounts", user.uid, "nagi", "data")),
       getDoc(inboxRef()).catch(() => null),
       getDoc(doc(db, "timetableUserInbox", user.uid)).catch(() => null),
+      getDocs(collection(db, "accounts", user.uid, "studyClasses")),
       ...TOOLBOX_DOCS.map((id) => getDoc(doc(db, "accounts", user.uid, "toolbox", id)))
     ]);
     // 日時は ISO 8601、バイト列（Toolbox の暗号文）は Base64 にする
@@ -1047,7 +1651,7 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
     }));
     const data = {
       exportedAt: new Date().toISOString(),
-      service: "SK Hub Systems アカウント",
+      service: "SK Hub Account",
       login: {
         uid: user.uid,
         name: user.displayName,
@@ -1067,6 +1671,8 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
       // Nagi の集中の記録（s = 始めた時刻（ミリ秒）、m = 集中した分）と 1 日の目標
       nagi: nagiData.exists() ? plain(nagiData.data()) : null,
       // SK's Toolbox の同期のデータ（端末で暗号化したもの。同期用のパスフレーズがないと読めません）
+      // SK Study で参加しているクラス（提出した答えは、それぞれのクラスの先生のところにあります）
+      studyClasses: studyClasses.docs.map((d) => ({ id: d.id, ...plain(d.data()) })),
       toolbox: Object.fromEntries(toolboxDocs.filter((d) => d.exists()).map((d) => [d.id, plain(d.data())])),
       // SK's Toolbox の時間割の配信で、このアカウントのメールアドレスあてに配信された時間割の ID
       timetableInbox: timetableInbox && timetableInbox.exists() ? plain(timetableInbox.data()) : null,
@@ -1140,6 +1746,7 @@ async function deleteServiceData(uid) {
   await deleteMaluData(uid);
   await deleteNagiData(uid);
   await deleteToolboxData(uid);
+  await deleteStudyData(uid);
   await deleteTimetableInbox();
   await deleteConsoleData(uid);
 }
@@ -1157,6 +1764,14 @@ async function deleteTimetableInbox() {
 const TOOLBOX_DOCS = ["key", "settings", "todo", "memo", "countdown", "calc", "timetable", "roulette"];
 async function deleteToolboxData(uid) {
   await deleteRefs(TOOLBOX_DOCS.map((id) => doc(db, "accounts", uid, "toolbox", id)));
+}
+
+// SK Study のデータ: 参加しているクラスから抜けて（クラスの名簿から自分を消す）、クラスの一覧を消す
+//   クラスが消されている・外されているときは、名簿はもうないので気にしない。提出した答えは先生のクラスに残る
+async function deleteStudyData(uid) {
+  const classes = await getDocs(collection(db, "accounts", uid, "studyClasses"));
+  for (const c of classes.docs) await deleteRefs([doc(db, "studyClasses", c.id, "members", uid)]).catch(() => {});
+  await deleteRefs(classes.docs.map((d) => d.ref));
 }
 
 // Nagi のデータ: 同期した集中の記録と目標
@@ -1200,8 +1815,20 @@ async function deleteConsoleData(uid) {
 
 // ヘッダーのメニューの「ログアウト」（/account/?signout=1）
 if (new URLSearchParams(location.search).has("signout")) {
-  history.replaceState(null, "", I18N.path("/account/"));
-  signOutAccount().finally(() => watchAccount(render));
+  history.replaceState(null, "", location.hostname === "account.sk-hub.jp" ? "/" : I18N.path("/account/")); // account.sk-hub.jp では / がアカウントのページ（/account/ だと二重になる）
+  // sk-hub.jp から ?signout=1&next=… で来たとき（ログイン引き継ぎ）は、ログアウトしたあと next に戻す（next は safeNext が許可したものだけ）
+  const back = next;
+  signOutAccount().finally(() => { if (back && /^https:/.test(back)) { location.replace(back); return; } watchAccount(render); });
 } else {
   watchAccount(render);
 }
+
+// ページを移ってログインした（iPhone の PWA など）ときの結果。失敗していれば、その理由を出す
+redirectResult.then((r) => { if (r && r.error) message(errText(r.error)); }).catch(() => {});
+// ログインの画面に移ったのに、戻ってきたときログインしていない（iPhone の PWA では、ログインの画面が別に開いて、ログインがこのアプリに戻らないことがある）
+try {
+  if (sessionStorage.getItem("sk_redirect_login") === "1") {
+    sessionStorage.removeItem("sk_redirect_login");
+    setTimeout(() => { if (current.status === "signed-out") message(t("ログインが、このアプリに戻りませんでした。Safari で sk-hub.jp を開いてログインするか、もう一度お試しください。")); }, 2500);
+  }
+} catch (e) { /* 読めなくてもよい */ }

@@ -94,7 +94,7 @@
                 "/policies/",
             // 右下に出すアイコン（暗い背景のボタンなので、白〜水色の SK アイコン。64px を 22px で表示）
             ICON_URL:
-                "/assets/sk-dark.png",
+                window.SK_CHECK_ICON || "/assets/sk-dark.png", // ブランドごとに変えるときは、読み込む前に window.SK_CHECK_ICON を入れる（yeorm・OBANG）
             UUID_KEY:
                 "skhub_uuid",
             TERMS_ACCEPTED_KEY:
@@ -628,7 +628,7 @@
                     backdrop-filter:blur(4px);
                     -webkit-backdrop-filter:blur(4px);
                     font-family:Inter,"Noto Sans JP",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-                    overflow:hidden;
+                    cursor:pointer;
                 }
                 .RedCheckOSS-info-widget:hover{background:rgba(0,0,0,.8)}
                 .RedCheckOSS-info-widget__toggle{
@@ -649,37 +649,73 @@
                     height:22px;
                     border-radius:6px;
                 }
+                /* 横に伸びるのではなく、アイコンの上にカードがふわっと開く（右下から） */
                 .RedCheckOSS-info-widget__links{
+                    position:absolute;
+                    right:0;
+                    bottom:100%;
+                    margin-bottom:10px;
                     display:flex;
-                    gap:4px;
-                    max-width:0;
-                    max-height:0;
-                    opacity:0;
-                    overflow:hidden;
-                    transform:translateY(3px);
-                    transition:max-width .2s ease,max-height .2s ease,opacity .2s ease,transform .2s ease;
-                }
-                .RedCheckOSS-info-widget:hover .RedCheckOSS-info-widget__links,
-                .RedCheckOSS-info-widget:focus-within .RedCheckOSS-info-widget__links{
-                    max-width:280px;
-                    max-height:120px;
-                    opacity:1;
-                    transform:translateY(0);
-                }
-                .RedCheckOSS-info-widget__link{
-                    display:block;
+                    flex-direction:column;
+                    gap:2px;
+                    min-width:244px;
                     padding:6px;
-                    border-radius:99px;
+                    background:rgba(28,28,30,.94);
+                    border-radius:20px;
+                    corner-shape:superellipse(1.5);
+                    box-shadow:0 12px 36px rgba(0,0,0,.28);
+                    -webkit-backdrop-filter:blur(14px);
+                    backdrop-filter:blur(14px);
+                    opacity:0;
+                    visibility:hidden;
+                    pointer-events:none;
+                    transform:translateY(8px) scale(.94);
+                    transform-origin:100% 100%;
+                    transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s linear .22s;
+                }
+                /* アイコンとカードのすき間でも、閉じないように */
+                .RedCheckOSS-info-widget__links::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px}
+                .RedCheckOSS-info-widget:hover .RedCheckOSS-info-widget__links,
+                .RedCheckOSS-info-widget:focus-within .RedCheckOSS-info-widget__links,
+                .RedCheckOSS-info-widget.is-open .RedCheckOSS-info-widget__links{
+                    opacity:1;
+                    visibility:visible;
+                    pointer-events:auto;
+                    transform:none;
+                    transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s;
+                }
+                .RedCheckOSS-info-widget__head{
+                    display:flex;
+                    align-items:center;
+                    gap:10px;
+                    padding:8px 10px 10px;
+                    color:#fff;
+                }
+                .RedCheckOSS-info-widget__head img{width:28px;height:28px;border-radius:8px;flex:none}
+                .RedCheckOSS-info-widget__head b{display:block;font-size:13px;font-weight:600;line-height:1.3}
+                .RedCheckOSS-info-widget__head small{display:block;font-size:11px;font-weight:400;line-height:1.4;color:#a8a8ae}
+                .RedCheckOSS-info-widget__link{
+                    display:flex;
+                    align-items:center;
+                    gap:10px;
+                    width:100%;
+                    padding:11px 10px;
+                    border-radius:12px;
                     corner-shape:superellipse(1.6);
                     background:#0000;
                     color:#e3e3e3;
                     text-decoration:none;
+                    text-align:left;
                     white-space:nowrap;
-                    font-size:12px;
+                    font-size:13px;
                     font-weight:500;
                     line-height:1 !important;
                     transition:background-color .15s ease,color .15s ease;
                 }
+                .RedCheckOSS-info-widget__link svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+                .RedCheckOSS-info-widget__link span{flex:1}
+                .RedCheckOSS-info-widget__link .chev{width:14px;height:14px;opacity:.5}
+                button.RedCheckOSS-info-widget__link{border:0;font-family:inherit;cursor:pointer}
                 .RedCheckOSS-info-widget__link:hover,
                 .RedCheckOSS-info-widget__link:focus-visible{
                     background:#fff3;
@@ -691,7 +727,6 @@
                         right:10px;
                         bottom:10px;
                     }
-                    .RedCheckOSS-info-widget__link{font-size:11px}
                 }
                 @media(prefers-reduced-motion:reduce){
                     .RedCheckOSS-info-widget,
@@ -717,22 +752,68 @@
             const links = document.createElement("div");
             links.className = "RedCheckOSS-info-widget__links";
 
+            // yeorm・OBANG のサブドメインでは、SKについて・規約は sk-hub.jp のページを開く
+            const main = /^(yeorm|obang)\.sk-hub\.jp$/.test(location.hostname) ? "https://sk-hub.jp" : "";
             const aboutLink = document.createElement("a");
             aboutLink.className = "RedCheckOSS-info-widget__link";
             const tw = (s) => (window.SKI18N ? window.SKI18N.t(s) : s);
             const lw = (u) => (window.SKI18N ? window.SKI18N.path(u) : u);
-            aboutLink.href = lw(this.CONFIG.ABOUT_URL);
+            aboutLink.href = main + lw(this.CONFIG.ABOUT_URL);
             aboutLink.textContent = tw("SKについて");
             aboutLink.setAttribute("aria-label", tw("SKについて"));
 
             const policyLink = document.createElement("a");
             policyLink.className = "RedCheckOSS-info-widget__link";
-            policyLink.href = lw(this.CONFIG.POLICIES_URL);
+            policyLink.href = main + lw(this.CONFIG.POLICIES_URL);
             policyLink.textContent = tw("利用規約・プライバシー");
             policyLink.setAttribute("aria-label", tw("利用規約・プライバシーポリシー"));
 
+            // 設定: アカウントがなくても、このブラウザの同意（規約・プライバシー、アクセス解析）を見直せる
+            const settingsLink = document.createElement("button");
+            settingsLink.type = "button";
+            settingsLink.className = "RedCheckOSS-info-widget__link";
+            settingsLink.textContent = tw("設定");
+            settingsLink.setAttribute("aria-label", tw("設定"));
+            settingsLink.addEventListener("click", () => this.openSettings());
+
+            // 各項目に、アイコン・名前・矢印をつける
+            const svg = (d, cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + d + "</svg>";
+            const decorate = (el, d) => {
+                const label = el.textContent;
+                el.textContent = "";
+                el.insertAdjacentHTML("beforeend", svg(d) + "<span></span>" + svg("<path d=\"M9 6l6 6-6 6\"/>", "chev"));
+                el.querySelector("span").textContent = label;
+            };
+            decorate(aboutLink, "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 8h.01M11 12h1v4h1\"/>");
+            decorate(policyLink, "<path d=\"M14 3v4a1 1 0 0 0 1 1h4\"/><path d=\"M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z\"/><path d=\"M9 13h6M9 17h6\"/>");
+            decorate(settingsLink, "<path d=\"M4 6h8m4 0h4M4 12h2m4 0h10M4 18h10m4 0h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>");
+
+            // 見出し: ブランドのアイコンと、同意・アクセス解析の今の状態
+            const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+            const head = document.createElement("div");
+            head.className = "RedCheckOSS-info-widget__head";
+            const headIcon = document.createElement("img");
+            headIcon.src = this.CONFIG.ICON_URL;
+            headIcon.alt = "";
+            headIcon.width = 28;
+            headIcon.height = 28;
+            const headText = document.createElement("div");
+            const headTitle = document.createElement("b");
+            headTitle.textContent = tw("サイト情報");
+            const headState = document.createElement("small");
+            const refreshState = () => {
+                headState.textContent = (readKey(this.CONFIG.TERMS_ACCEPTED_KEY) ? tw("同意済み") : tw("未同意")) + " ・ " + (readKey("sk_analytics") === "granted" ? tw("アクセス解析 オン") : tw("アクセス解析 オフ"));
+            };
+            refreshState();
+            headText.appendChild(headTitle);
+            headText.appendChild(headState);
+            head.appendChild(headIcon);
+            head.appendChild(headText);
+
+            links.appendChild(head);
             links.appendChild(aboutLink);
             links.appendChild(policyLink);
+            links.appendChild(settingsLink);
 
             const widget = document.createElement("div");
             widget.className = "RedCheckOSS-info-widget";
@@ -744,11 +825,199 @@
             widget.appendChild(toggle);
             widget.appendChild(links);
 
+            // スマホなど、カーソルを乗せられない端末では、アイコンを押して開く・閉じる
+            widget.addEventListener("mouseenter", () => refreshState());
+            widget.addEventListener("click", (event) => {
+                if (links.contains(event.target)) return;
+                event.stopPropagation();
+                refreshState();
+                widget.classList.toggle("is-open");
+            });
+            document.addEventListener("click", (event) => {
+                if (!widget.contains(event.target)) widget.classList.remove("is-open");
+            });
+
             document.head.appendChild(style);
             document.body.appendChild(widget);
 
+            // 明るい背景のマーク（SK Hub のブランドのページなど）では、白いアイコンが薄く見えるので、色つきのアイコンにする
+            if (!window.SK_CHECK_ICON) {
+                const m = (getComputedStyle(widget).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+                const light = m.length >= 3 && (m[3] === undefined || m[3] > 0.5) && (m[0] * 299 + m[1] * 587 + m[2] * 114) / 1000 > 160;
+                if (light) {
+                    toggleIcon.src = "/assets/sk-64.png";
+                    headIcon.src = "/assets/sk-64.png";
+                }
+            }
+
             this.setupLogoDiagnostic();
             return true;
+        },
+
+        // 設定のパネル。アカウントとは関係なく、このブラウザの同意だけを変える
+        openSettings() {
+            if (document.querySelector('[data-RedCheckOSS-settings="true"]')) {
+                return;
+            }
+
+            const tw = (s) => (window.SKI18N ? window.SKI18N.t(s) : s);
+            const lw = (u) => (window.SKI18N ? window.SKI18N.path(u) : u);
+
+            if (!document.querySelector('[data-RedCheckOSS-style="settings"]')) {
+                const style = document.createElement("style");
+                style.setAttribute("data-RedCheckOSS-style", "settings");
+                style.textContent = `
+                    .RedCheckOSS-set{
+                        --bg:#fff;--fg:#1d1d1f;--sub:#6e6e73;--line:#0000001a;--soft:#f2f2f7;--acc:#2563eb;
+                        position:fixed;inset:0;z-index:2147483647;display:flex;align-items:flex-end;justify-content:center;
+                        padding:16px;background:rgba(0,0,0,.35);
+                        -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+                        font:14px/1.5 Inter,"Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+                        animation:RedCheckOSS-set-fade .18s ease;
+                    }
+                    @media(min-width:600px){.RedCheckOSS-set{align-items:center}}
+                    @media(prefers-color-scheme:dark){
+                        :root:not([data-theme="light"]) .RedCheckOSS-set{--bg:#1c1c1e;--fg:#f5f5f7;--sub:#98989f;--line:#ffffff1f;--soft:#2c2c2e}
+                    }
+                    :root[data-theme="dark"] .RedCheckOSS-set{--bg:#1c1c1e;--fg:#f5f5f7;--sub:#98989f;--line:#ffffff1f;--soft:#2c2c2e}
+                    .RedCheckOSS-set__card{
+                        width:min(400px,100%);padding:6px 6px 16px;border-radius:28px;corner-shape:superellipse(1.5);
+                        background:var(--bg);color:var(--fg);box-shadow:0 20px 60px rgba(0,0,0,.35);
+                        animation:RedCheckOSS-set-rise .22s cubic-bezier(.2,.8,.2,1);
+                    }
+                    .RedCheckOSS-set__head{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 6px 18px}
+                    .RedCheckOSS-set__title{font-size:18px;font-weight:700;letter-spacing:.01em}
+                    .RedCheckOSS-set__x{
+                        width:32px;height:32px;border:0;border-radius:50%;background:var(--soft);color:var(--sub);
+                        font-size:18px;line-height:1;cursor:pointer;transition:filter .15s;
+                    }
+                    .RedCheckOSS-set__x:hover{filter:brightness(.94)}
+                    .RedCheckOSS-set__x .msr{display:none}
+                    @media(max-width:680px){
+                        .RedCheckOSS-set__head{padding-right:6px}
+                        .RedCheckOSS-set__x.sk-close{
+                            display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;
+                            background:transparent;color:#051766;font-size:24px;line-height:1;cursor:pointer;
+                            -webkit-appearance:none;appearance:none;transition:background-color .15s ease;
+                        }
+                        .RedCheckOSS-set__x.sk-close .rcset-x-mark{display:none}
+                        .RedCheckOSS-set__x.sk-close .msr{display:inline-block}
+                        .RedCheckOSS-set__x.sk-close:hover,.RedCheckOSS-set__x.sk-close:active{background:#e1eff9;filter:none}
+                    }
+                    .RedCheckOSS-set__lead{margin:0;padding:0 18px 12px;color:var(--sub);font-size:12.5px}
+                    .RedCheckOSS-set__group{margin:0 10px;border-radius:18px;background:var(--soft);overflow:hidden}
+                    .RedCheckOSS-set__row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px}
+                    .RedCheckOSS-set__row + .RedCheckOSS-set__row{border-top:1px solid var(--line)}
+                    .RedCheckOSS-set__text{flex:1;min-width:0}
+                    .RedCheckOSS-set__name{display:block;font-size:14px;font-weight:600}
+                    .RedCheckOSS-set__desc{display:block;margin-top:1px;color:var(--sub);font-size:12px}
+                    .RedCheckOSS-set__ok{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:99px;background:#16a34a22;color:#16a34a;font-size:11.5px;font-weight:600}
+                    .RedCheckOSS-set__go{
+                        flex:none;padding:7px 12px;border-radius:99px;background:var(--bg);color:#dc2626;
+                        font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;
+                    }
+                    .RedCheckOSS-set__go:hover{filter:brightness(.95)}
+                    .RedCheckOSS-set__switch{position:relative;flex:none;width:46px;height:28px;cursor:pointer}
+                    .RedCheckOSS-set__switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+                    .RedCheckOSS-set__switch i{position:absolute;inset:0;border-radius:99px;background:#78788052;transition:background-color .18s}
+                    .RedCheckOSS-set__switch i::after{
+                        content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+                        background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s;
+                    }
+                    .RedCheckOSS-set__switch input:checked + i{background:var(--acc)}
+                    .RedCheckOSS-set__switch input:checked + i::after{transform:translateX(18px)}
+                    .RedCheckOSS-set__switch input:focus-visible + i{outline:2px solid var(--acc);outline-offset:2px}
+                    .RedCheckOSS-set__foot{padding:12px 18px 0;font-size:12.5px}
+                    .RedCheckOSS-set__foot a{color:var(--acc);text-decoration:none}
+                    .RedCheckOSS-set__foot a:hover{text-decoration:underline}
+                    @keyframes RedCheckOSS-set-fade{from{opacity:0}}
+                    @keyframes RedCheckOSS-set-rise{from{opacity:0;transform:translateY(12px) scale(.98)}}
+                    @media(prefers-reduced-motion:reduce){
+                        .RedCheckOSS-set,.RedCheckOSS-set__card{animation:none}
+                        .RedCheckOSS-set__switch i,.RedCheckOSS-set__switch i::after{transition:none}
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
+            const el = (tag, cls, text) => {
+                const e = document.createElement(tag);
+                e.className = "RedCheckOSS-set" + cls;
+                if (text !== undefined) e.textContent = text;
+                return e;
+            };
+
+            const overlay = el("div", "");
+            overlay.setAttribute("data-RedCheckOSS-settings", "true");
+            overlay.setAttribute("role", "dialog");
+            overlay.setAttribute("aria-modal", "true");
+            overlay.setAttribute("aria-label", tw("設定"));
+
+            const card = el("div", "__card");
+
+            const close = () => {
+                overlay.remove();
+                document.removeEventListener("keydown", onKey);
+            };
+            const onKey = (e) => { if (e.key === "Escape") close(); };
+
+            const head = el("div", "__head");
+            // 共通ヘッダー（#hd-menu）があるページだけ、閉じるを他のパネルと同じ統一仕様（Material Symbols の close。モバイル）に
+            const siteChrome = !!document.getElementById("hd-menu");
+            const x = el("button", siteChrome ? "__x sk-close" : "__x", siteChrome ? undefined : "×");
+            if (siteChrome) x.innerHTML = '<span class="rcset-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span>';
+            x.type = "button";
+            x.setAttribute("aria-label", tw("閉じる"));
+            x.addEventListener("click", close);
+            head.append(el("span", "__title", tw("設定")), x);
+            card.append(head, el("p", "__lead", tw("アカウントがなくても使えます。このブラウザだけの設定です。")));
+
+            const group = el("div", "__group");
+
+            // 利用規約・プライバシー: 撤回は、案内のページ（/usercheck/entry.html → terms_not_accepted.html）に移る
+            const terms = el("div", "__row");
+            const termsText = el("div", "__text");
+            termsText.append(
+                el("span", "__name", tw("利用規約・プライバシーポリシー")),
+                el("span", "__ok", "✓ " + tw("同意しています"))
+            );
+            const revoke = el("a", "__go", tw("同意を撤回する"));
+            revoke.href = lw(this.CONFIG.ENTRY_URL);
+            terms.append(termsText, revoke);
+            group.appendChild(terms);
+
+            // アクセス解析（assets/analytics.js があるページだけ）
+            const analytics = window.SKAnalytics;
+            if (analytics && analytics.enabled()) {
+                const row = el("label", "__row");
+                const text = el("span", "__text");
+                text.append(
+                    el("span", "__name", tw("アクセス解析")),
+                    el("span", "__desc", tw("見られたページなどを、Google アナリティクスで集計します。広告には使いません。"))
+                );
+                const sw = el("span", "__switch");
+                const box = document.createElement("input");
+                box.type = "checkbox";
+                box.checked = analytics.choice() === "granted";
+                box.addEventListener("change", () => analytics.set(box.checked ? "granted" : "denied"));
+                sw.append(box, document.createElement("i"));
+                row.append(text, sw);
+                group.appendChild(row);
+            }
+            card.appendChild(group);
+
+            const foot = el("div", "__foot");
+            const policy = document.createElement("a");
+            policy.href = lw(this.CONFIG.POLICIES_URL);
+            policy.textContent = tw("利用規約・プライバシーを読む");
+            foot.appendChild(policy);
+            card.appendChild(foot);
+
+            overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+            document.addEventListener("keydown", onKey);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            x.focus();
         },
 
         removeInfoWidget() {

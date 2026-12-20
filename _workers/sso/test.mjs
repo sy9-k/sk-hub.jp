@@ -1,0 +1,154 @@
+// node _workers/sso/test.mjs  （鍵を作り、Firebase・Google への問い合わせを差し替えて、/exchange の振る舞いを確かめる）
+import crypto from "node:crypto";
+import assert from "node:assert/strict";
+import worker from "./src/worker.js";
+
+const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+const env = {
+  FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT: "proj", SA_EMAIL: "sa@proj.iam.gserviceaccount.com",
+  // シークレットに \n の文字のまま入っていた場合も読めること
+  SA_PRIVATE_KEY: pem.split("\n").join("\\n")
+};
+
+let users = {
+  good: { localId: "uid-1" }, off: { localId: "uid-2", disabled: true }, noacct: { localId: "uid-3" },
+  // 本物のログインが Google の人（招待制のプロダクトを開ける）。メールアドレスは大文字小文字を混ぜて、小文字にして載せることを見る
+  google: { localId: "uid-1", email: "Sakuei@Example.com", emailVerified: true, providerUserInfo: [{ providerId: "password" }, { providerId: "google.com" }] },
+  // Google 以外（LINE など）の人（招待制のプロダクトは開けない）
+  line: { localId: "uid-1", email: "sakuei@example.com", emailVerified: true, providerUserInfo: [{ providerId: "line.com" }] },
+  // Google だがメールアドレスを確かめていない人
+  unverified: { localId: "uid-1", email: "sakuei@example.com", emailVerified: false, providerUserInfo: [{ providerId: "google.com" }] }
+};
+let accounts = new Set(["uid-1", "uid-2"]);
+const calls = [];
+globalThis.fetch = async (url, init) => {
+  url = String(url);
+  calls.push(url);
+  if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup")) {
+    const { idToken } = JSON.parse(init.body);
+    const u = users[idToken];
+    if (!u) return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
+    return new Response(JSON.stringify({ users: [u] }));
+  }
+  if (url === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
+  if (url.startsWith("https://firestore.googleapis.com/")) {
+    const uid = decodeURIComponent(url.split("/accounts/")[1]);
+    return accounts.has(uid) ? new Response(JSON.stringify({ fields: { services: { mapValue: { fields: uid === "uid-1" ? { saetab: {} } : {} } } } })) : new Response("{}", { status: 404 });
+  }
+  throw new Error("unexpected fetch " + url);
+};
+
+const call = (init = {}, path = "/exchange") => worker.fetch(new Request("https://sso.sk-hub.jp" + path, init), env);
+const post = (token, origin = "https://sk-hub.jp") => call({ method: "POST", headers: { ...(origin ? { Origin: origin } : {}), ...(token ? { Authorization: "Bearer " + token } : {}) } });
+
+// 正常: 同じ UID のカスタムトークン。署名が検証でき、claims が正しい
+let r = await post("good");
+assert.equal(r.status, 200);
+assert.equal(r.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
+assert.equal(r.headers.get("cache-control"), "no-store");
+const { token } = await r.json();
+const [h, b, s] = token.split(".");
+assert.ok(crypto.verify("sha256", Buffer.from(h + "." + b), publicKey, Buffer.from(s, "base64url")), "署名");
+const claims = JSON.parse(Buffer.from(b, "base64url"));
+assert.equal(claims.uid, "uid-1");
+assert.equal(claims.iss, env.SA_EMAIL);
+assert.equal(claims.sub, env.SA_EMAIL);
+assert.equal(claims.aud, "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit");
+assert.deepEqual(claims.claims, { sso: true });
+assert.ok(claims.exp - claims.iat <= 3600);
+assert.equal(JSON.parse(Buffer.from(h, "base64url")).alg, "RS256");
+
+// 本物のログインが Google でメールアドレスが確認済みのとき: 招待制のプロダクト用に、google・email（小文字）・email_verified も載せる
+const claimsOf = async (which) => JSON.parse(Buffer.from((await (await post(which)).json()).token.split(".")[1], "base64url")).claims;
+assert.deepEqual(await claimsOf("google"), { sso: true, google: true, email: "sakuei@example.com", email_verified: true });
+// Google 以外のログイン・メールアドレスを確かめていないときは載せない（招待制のプロダクトは開けない）
+assert.deepEqual(await claimsOf("line"), { sso: true });
+assert.deepEqual(await claimsOf("unverified"), { sso: true });
+
+// サブドメインのブランドサイト（yeorm・obang）も /exchange を呼べる（CORS もそのサイトに返す）
+for (const o of ["https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]) {
+  r = await post("good", o);
+  assert.equal(r.status, 200, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), o);
+  r = await call({ method: "OPTIONS", headers: { Origin: o, "Access-Control-Request-Method": "POST" } });
+  assert.equal(r.status, 204, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), o);
+}
+
+// 使えないトークン・無効化・アカウント未登録
+r = await post("bad"); assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-token");
+r = await post("off"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "disabled");
+r = await post("noacct"); assert.equal(r.status, 404); assert.equal((await r.json()).error, "no-account");
+r = await post(""); assert.equal(r.status, 401);
+
+// Origin: 許可していないもの・ないものは断る（CORS ヘッダーも付けない）
+for (const o of ["https://evil.example", "https://sk-hub.jp.evil.example", "http://sk-hub.jp", "https://account.sk-hub.jp", "https://yeorm.sk-hub.jp.evil.example", "http://yeorm.sk-hub.jp", "https://obang.sk-hub.jp.evil.example", ""]) {
+  r = await post("good", o);
+  assert.equal(r.status, 403, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), null, o);
+}
+
+// プリフライト
+r = await call({ method: "OPTIONS", headers: { Origin: "https://sk-hub.jp", "Access-Control-Request-Method": "POST" } });
+assert.equal(r.status, 204);
+assert.equal(r.headers.get("access-control-allow-origin"), "https://sk-hub.jp");
+assert.match(r.headers.get("access-control-allow-headers"), /Authorization/);
+r = await call({ method: "OPTIONS", headers: { Origin: "https://evil.example" } }); assert.equal(r.status, 403);
+
+// /grant（Search3958 など、別のサイトに SK Hub ID のログインを渡す）。呼べるのは account.sk-hub.jp だけ
+const grant = (token, rp, origin = "https://account.sk-hub.jp", body) => call({
+  method: "POST",
+  headers: { ...(origin ? { Origin: origin } : {}), ...(token ? { Authorization: "Bearer " + token } : {}), "Content-Type": "application/json" },
+  body: body === undefined ? JSON.stringify({ rp }) : body
+}, "/grant");
+r = await grant("good", "https://search3958.github.io");
+assert.equal(r.status, 200);
+assert.equal(r.headers.get("access-control-allow-origin"), "https://account.sk-hub.jp");
+{
+  const [gh, gb, gs] = (await r.json()).token.split(".");
+  assert.ok(crypto.verify("sha256", Buffer.from(gh + "." + gb), publicKey, Buffer.from(gs, "base64url")), "grant の署名");
+  const gc = JSON.parse(Buffer.from(gb, "base64url"));
+  assert.equal(gc.uid, "uid-1");
+  assert.deepEqual(gc.claims, { sso: true, rp: "https://search3958.github.io" });
+}
+// service: 連携しているアプリだけ。していない・一覧にないものは断る
+const grantSvc = (service) => call({ method: "POST", headers: { Origin: "https://account.sk-hub.jp", Authorization: "Bearer good", "Content-Type": "application/json" }, body: JSON.stringify({ rp: "https://search3958.github.io", service }) }, "/grant");
+r = await grantSvc("saetab"); assert.equal(r.status, 200);
+assert.deepEqual(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).claims, { sso: true, rp: "https://search3958.github.io", service: "saetab" });
+r = await grantSvc("toolbox"); assert.equal(r.status, 403); assert.equal((await r.json()).error, "not-connected"); // 記録メモは Toolbox と連携してログインする
+r = await grantSvc("girog"); assert.equal(r.status, 400); // 記録メモ専用の連携は、もうない
+// rp: 一覧にないもの・部分一致・なし・壊れた中身は断る（完全一致だけ）
+for (const rp of ["https://evil.example", "https://search3958.github.io.evil.example", "http://search3958.github.io", "https://search3958.github.io/", "https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp", "", undefined]) {
+  r = await grant("good", rp); assert.equal(r.status, 400, String(rp));
+}
+r = await grant("good", "", "https://account.sk-hub.jp", "not json"); assert.equal(r.status, 400);
+// Origin: account.sk-hub.jp 以外は断る（sk-hub.jp からも、RP のサイトからも呼べない）
+for (const o of ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp", "https://search3958.github.io", "https://evil.example", "https://account.sk-hub.jp.evil.example", ""]) {
+  r = await grant("good", "https://search3958.github.io", o);
+  assert.equal(r.status, 403, o);
+  assert.equal(r.headers.get("access-control-allow-origin"), null, o);
+}
+r = await grant("bad", "https://search3958.github.io"); assert.equal(r.status, 401);
+r = await grant("off", "https://search3958.github.io"); assert.equal(r.status, 403);
+r = await grant("noacct", "https://search3958.github.io"); assert.equal(r.status, 404);
+r = await grant("", "https://search3958.github.io"); assert.equal(r.status, 401);
+r = await call({ method: "OPTIONS", headers: { Origin: "https://account.sk-hub.jp" } }, "/grant"); assert.equal(r.status, 204);
+r = await call({ method: "OPTIONS", headers: { Origin: "https://sk-hub.jp" } }, "/grant"); assert.equal(r.status, 403);
+// /exchange は、account.sk-hub.jp からは呼べないまま
+r = await post("good", "https://account.sk-hub.jp"); assert.equal(r.status, 403);
+
+// そのほか
+r = await call({ method: "GET" }); assert.equal(r.status, 405, "GET は断る");
+r = await call({}, "/health"); assert.equal(r.status, 200);
+r = await call({}, "/nope"); assert.equal(r.status, 404);
+
+// 回数制限
+const limited = { ...env, RATE_LIMIT: { limit: async () => ({ success: false }) } };
+r = await worker.fetch(new Request("https://sso.sk-hub.jp/exchange", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer good" } }), limited);
+assert.equal(r.status, 429);
+
+// アクセストークンは使い回す（oauth の問い合わせが 1 回だけ）
+assert.equal(calls.filter((u) => u === "https://oauth2.googleapis.com/token").length, 1);
+
+console.log("sso worker: all tests passed");

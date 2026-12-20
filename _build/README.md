@@ -8,9 +8,9 @@
 python _build/build.py
 ```
 
-- 型は **トップページの `index.html`** です。`<main id="main">` の外側（`<head>`・ヘッダー・フッター）が全ページ共通になります。
+- 型は **`_build/template.html`**（もとはトップの `index.html`）です。`<main id="main">` の外側（`<head>`・ヘッダー・フッター）が全ページ共通になります。
 - 各ページの中身は `_build/pages/*.html` です。ページを直すときは、ここを編集してから build します（書き出された `about/index.html` などを直接直しても、次の build で上書きされます）。
-- トップページだけは `index.html` を直接編集します（編集したら build して、ほかのページのヘッダー・フッターにも反映します）。
+- トップページの中身は `_build/pages/home.html` です（`index.html` は build の出力。直接は直さない）。ヘッダー・フッターを直すときは `_build/template.html`（新しい見た目のページは `build.py` の `BRAND_FOOTER`）を直して build します。
 - ページの一覧・タイトル・説明・追加で読み込むファイルは `build.py` の `pages` と `EXTRA` にあります。
 - `sitemap.xml` も build で作り直されます。
 
@@ -63,8 +63,10 @@ URL は変えずに、`/lang/` で選んだ言語でページを訳して表示�
 - `qr-prj/`・`smart-dash/`（SK's Lab）
 - `news/`（サポートへの転送）・`usercheck/`（同意・アクセス制限の画面）
 - `view/`（SK Share。マテリアルデザイン）
+- `office/`（SK Hub Office。開発中。**開くのは https://office.sk-hub.jp/**。`_workers/office/` の Worker が sk-hub.jp/office/ を中継する（admin.sk-hub.jp と同じしくみ。くわしくは `_workers/office/README.md`）。入り口の `/` と、Doc・Sheet・Slide の `/doc/`・`/sheet/`・`/slide/`。画面の形は Microsoft Office（スタート画面・リボン）、見た目は SK Material。共通の部分は `office/shared/`（`office.js`・`office.css`・保存の `store.js`・テンプレートの `templates.js`）で、ページからは相対パスで読む。ファイルは PC の選んだフォルダに 1 つずつ保存する（`名前.skdoc`・`.sksheet`・`.skslide`。Chrome・Edge のパソコンの File System Access API）。フォルダに保存できないブラウザは、ブラウザの localStorage の `sk_office_files`。オプション（ユーザー名・テーマ・自動保存など）は `sk_office_settings`。PWA は `office/manifest.json`（アプリ全体を 1 つの「SK Hub Office」として入れる。Doc・Sheet・Slide はショートカット。入れたあとは .skdoc などをダブルクリックで開ける）と `office/sw.js`（オフライン。部品を大きく変えたら `VERSION` を上げる）。アイコンは `python _build/office/icons.py` で `office/icons/` に作り直す。検索には載せない（noindex）。紹介ページは build で作る `/products/office/`）
 - `inbox/`・`studio/`・`view/editor/`（管理画面 https://admin.sk-hub.jp/ へ転送するだけのページ）
 - `admin/`（管理画面。下の「管理画面」）
+- `develop/`（SK Hub Develop。開発者向けのドキュメント。**開くのは https://develop.sk-hub.jp/**。`_workers/develop/` の Worker が sk-hub.jp/develop/ を中継する（admin と同じしくみ）。ページは build で作る（元は `_build/pages/develop*.html`。ヘッダーの項目は `build.py` の `DEV_NAV`、ヘッダー・フッターの形はサイトと同じ。本文の見た目は `develop/develop.css`）。見た目は SK Material の `develop/develop.css`）
 
 ## 管理画面（admin.sk-hub.jp）
 
@@ -106,14 +108,14 @@ URL は変えずに、`/lang/` で選んだ言語でページを訳して表示�
 - 閉じているあいだに自分で確かめるときは、URL の最後に `?maintenance=skip` を付けて開きます（そのタブだけ、閉じずに帯になります）。
 - 文字は M PLUS 1（`/assets/fonts.js` と同じく、EU・英国・スイスなどのタイムゾーンでは Google Fonts を読み込みません）。
 
-- build のページはトップ（`index.html`）の型から入ります。build で作らないアプリ（SK's Toolbox・Nagi・MALU・SK's Lab・SK Share）は `/assets/domain-snack.js` の隣、Y-FILTER. の管理コンソール（`/y-filter/`・`/y-filter/link/`）は `site.js` の隣で読み込みます。
+- build のページは `_build/template.html` の型から入ります。build で作らないアプリ（SK's Toolbox・Nagi・MALU・SK's Lab・SK Share）は `/assets/domain-snack.js` の隣、Y-FILTER. の管理コンソール（`/y-filter/`・`/y-filter/link/`）は `site.js` の隣で読み込みます。
 - 結果は 5 分だけ覚えておくので、管理画面で変えてから出る・消えるまで最大 5 分かかります。
 - 管理画面の「メンテナンスの告知」のプレビューも、このファイルを使います（`data-manual`）。`sy9-k/sy9-k.github.io` にも古い版があります（旧ドメインのページ用）。
 
-## システム稼働状況（sk-hub.online）
+## システム稼働状況（status.sk-hub.jp）
 
-システム稼働状況は https://sk-hub.online/ です。sk-hub.jp とは別の場所（Cloudflare Workers）で動くので、sk-hub.jp が落ちていても見られます。5 分ごとに各システムを確かめて、いまの状態・過去 90 日の記録・停止の履歴を出します。メンテナンス・障害のお知らせ（`config/maintenance`）もそこに出ます。
+システム稼働状況は https://status.sk-hub.jp/ です。sk-hub.jp とは別の場所（Cloudflare Workers）で動くので、sk-hub.jp が落ちていても見られます。5 分ごとに各システムを確かめて、いまの状態・過去 90 日の記録・停止の履歴を出します。メンテナンス・障害のお知らせ（`config/maintenance`）もそこに出ます。
 
 - リポジトリはローカルの `~/Documents/GitHub/sk-status`（GitHub には置かない。公開は手元から `npm run deploy`）。確かめるものを増やすときは、その `src/worker.js` を直します
-- サイト内のリンクはすべて `https://sk-hub.online/` です（フッター・ヘッダーのメニュー・トップ・お問い合わせ・サポート・プロダクト・SK Hub Systems・404・メンテナンスの画面・ターミナル・管理コンソールのヘッダー）。`/status/` は sk-hub.online への転送だけ（build では作らない）
-- sk-hub.online は 2027 年 10 月で手放して `status.sk-hub.jp` に移す予定です。そのときは `https://sk-hub.online/` をまとめて置き換えます
+- サイト内のリンクはすべて `https://status.sk-hub.jp/` です（フッター・ヘッダーのメニュー・トップ・お問い合わせ・サポート・プロダクト・SK Hub Systems・404・メンテナンスの画面・ターミナル・管理コンソールのヘッダー）。`/status/` は status.sk-hub.jp への転送だけ（build では作らない）
+- 2026-12 に sk-hub.online が引けなくなったため、前倒しで status.sk-hub.jp に移した。Worker（sk-status）のカスタムドメインを status.sk-hub.jp にする必要がある

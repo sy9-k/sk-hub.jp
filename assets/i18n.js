@@ -6,6 +6,8 @@
 //   ・訳の単位と見つけ方は _build/i18n.py と同じ（リンクなどを含む文はタグごと 1 つの文。辞書のキーは key() の形）
 (function () {
   "use strict";
+  // 別のアドレス（office.sk-hub.jp など）から絶対 URL で読まれても、辞書はこのファイルと同じ場所から取る
+  var ORIGIN = (function () { try { return new URL(document.currentScript.src).origin; } catch (e) { return ""; } })();
 
   var LANGS = [
     { code: "ja", name: "日本語", locale: "ja-JP" },
@@ -19,6 +21,19 @@
   function byCode(code) { for (var i = 0; i < LANGS.length; i++) if (LANGS[i].code === code) return LANGS[i]; return null; }
   function stored() { try { return localStorage.getItem(STORAGE_KEY) || ""; } catch (e) { return ""; } }
 
+  // ?hl=ko … まだ言語を選んでいない人の言語を決める（kr.sk-hub.jp から sk-hub.jp のアプリに移ったときに、韓国語のまま開く。選んだ言語は変えない）
+  try { var hl = new URLSearchParams(location.search).get("hl"); if (byCode(hl) && !stored()) localStorage.setItem(STORAGE_KEY, hl); } catch (e) {}
+
+  // ?setlang=ko … /lang/ で地域を切りかえたとき、選んだ言語を移した先のアドレスにも引き継ぐ（保存済みの言語より優先。URL からは消す）
+  try {
+    var qs = new URLSearchParams(location.search), sl = qs.get("setlang");
+    if (sl) {
+      if (byCode(sl)) localStorage.setItem(STORAGE_KEY, sl);
+      qs.delete("setlang");
+      history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : "") + location.hash);
+    }
+  } catch (e) {}
+
   var root = document.documentElement;
   var lang = byCode(stored()) ? stored() : "ja";
   // ページが対応する言語を絞っているとき（例: <html data-i18n-langs="ja en">。SK's Lab のツール）、それ以外の言語は英語で出す
@@ -29,7 +44,7 @@
   if (lang !== "ja") {
     root.lang = lang;
     if (!window.SK_I18N_DICT && document.readyState === "loading") {
-      document.write('<script src="/assets/i18n/' + lang + '.js"><\/script>');
+      document.write('<script src="' + ORIGIN + '/assets/i18n/' + lang + '.js"><\/script>');
       document.write('<style id="sk-i18n-hide">html.sk-i18n-pending body{opacity:0!important}</style>');
       root.classList.add("sk-i18n-pending");
       // 万一訳せなくても、日本語のまま見せる
@@ -129,8 +144,8 @@
     if (hasText && hasElement && inlineOnly(el)) {
       // 文の中にリンクなどがある: タグごと 1 つの文として訳す
       var tr = lookup(keyOf(el));
-      if (tr) el.innerHTML = tr;
-      return;
+      if (tr) { el.innerHTML = tr; return; }
+      // アイコン（<span class="msr">）が混ざって 1 つの文として当たらないときは、子ごとに訳す
     }
     Array.prototype.slice.call(el.childNodes).forEach(function (c) {
       if (c.nodeType === 3) translateText(c);
@@ -164,7 +179,78 @@
   }
 
   // URL は言語で変わらない（以前の /en/ 方式の名残の呼び出しのため、そのまま返す）
-  function path(url) { return url; }
+  // アカウントのページ（/account/ と /account/invites/。?query・#hash 付きも）の行き先だけは、ACCOUNT_SUBDOMAIN が true のとき account.sk-hub.jp にする。
+  //   アプリ内の「アカウントを管理」などのリンクは、ここを通す（/_account-sso-design.md）。ログインの引き継ぎ（SSO。assets/hub/sso-client.js の SSO_ENABLED）と同じ値にする（戻すときは、どちらも false）
+  //   （account.sk-hub.jp は sk-hub.jp とログイン状態が別なので、先に向けると、ログイン中の人がログアウト状態の画面を見ることになる）
+  // ホーム画面から開いたアプリ（PWA）のときは、account.sk-hub.jp ではなく、同じ sk-hub.jp の /login/ に向ける
+  //   （iPhone の PWA では、別のホストに移ると PWA の中ではなく Safari のシートが開き、ログインしても PWA に戻らない。assets/hub/sso-client.js の isStandalonePwa）
+  // iPhone・iPad の Safari のタブも同じ（別ホストの見えない iframe の中のログインを読めず、引き継ぎができない。assets/hub/sso-client.js の isIos）
+  //   /login/ のページは <html data-account-home="/login/"> を持ち、そこではこのページ自身を使う
+  var ACCOUNT_SUBDOMAIN = true;
+  var PWA_LOGIN = "/login/";
+  function iosDevice() {
+    try {
+      var ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod/.test(ua)) return true;
+      return /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1; // iPadOS 13 以降
+    } catch (e) { return false; }
+  }
+  function pwaStandalone() {
+    try {
+      if (iosDevice()) return true; // iPhone・iPad は、PWA でも Safari のタブでも /login/（上の isIos と同じ）
+      if (navigator.standalone === true) return true;
+      return !!(window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches);
+    } catch (e) { return false; }
+  }
+  function path(url) {
+    var m = /^\/account(\/invites)?\/?([?#].*)?$/.exec(url);
+    if (!m) return url;
+    var home = document.documentElement.getAttribute("data-account-home");
+    if (home) {
+      // /login/（PWA のログインのページ）の中: アカウントのページはこのページ。招待の状況のページはここにないので account.sk-hub.jp のまま
+      if (m[1]) return "https://account.sk-hub.jp/invites/" + (m[2] || "");
+      return home + (m[2] || "");
+    }
+    if (!ACCOUNT_SUBDOMAIN || location.hostname !== "sk-hub.jp") return url;
+    if (pwaStandalone()) {
+      if (m[1]) return "https://account.sk-hub.jp/invites/" + (m[2] || "");
+      return PWA_LOGIN + (m[2] || "");
+    }
+    return "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "");
+  }
+
+  // 「ログアウト」のリンク（account.sk-hub.jp/?signout=1。PWA では /login/?signout=1）を押したとき: この場所の「ログイン中らしい」表示（ヒント）を先に消し、
+  //   ログアウトしたあと、いまのページに戻ってこられるように next を付ける。Firebase のセッションは、戻ってきたページが account のログアウトに合わせて外す
+  //   （assets/hub/account.js の ssoSync）。アカウントのページ自身では何もしない
+  // 押した場所から、いちばん近い a[href] を探す。アカウントのボタン（assets/hub/account-button.js）のように Shadow DOM の中の
+  //   リンクは、e.target では外側の要素（ホスト）に置き換わってしまうので、e.composedPath() から探す
+  function linkFromEvent(e) {
+    var path = typeof e.composedPath === "function" ? e.composedPath() : null;
+    if (path) {
+      for (var i = 0; i < path.length; i++) {
+        var n = path[i];
+        if (n === document) break; // document より外は、このページの要素ではない
+        if (n && n.nodeType === 1 && n.matches && n.matches("a[href]")) return n;
+      }
+    }
+    return e.target && e.target.closest ? e.target.closest("a[href]") : null;
+  }
+
+  if (ACCOUNT_SUBDOMAIN && typeof document !== "undefined" && location.hostname !== "account.sk-hub.jp") {
+    document.addEventListener("click", function (e) {
+      var a = linkFromEvent(e);
+      if (!a) return;
+      // account.sk-hub.jp のログアウトと、PWA の /login/ のログアウトの両方を見る（/login/ のページ自身では何もしない）
+      var href = a.href || "";
+      var isSignout = href.indexOf("https://account.sk-hub.jp/?signout=1") === 0 ||
+        (!document.documentElement.getAttribute("data-account-home") && href.indexOf(location.origin + PWA_LOGIN + "?signout=1") === 0);
+      if (!isSignout) return;
+      if (a.href.indexOf("&next=") < 0) a.href += "&next=" + encodeURIComponent(location.href);
+      try { localStorage.removeItem("skhub_account"); localStorage.setItem("skhub_signout", "1"); } catch (err) { /* 消せなくても進む */ }
+      // ヘッダーなどをすぐ書き替えると、押したリンク（アカウントのボタンの画面の中のリンク）が消えて、移動できなくなることがある。次の番で知らせる
+      setTimeout(function () { try { document.dispatchEvent(new CustomEvent("skhub:account")); } catch (err) { /* 伝えられなくても動く */ } }, 0);
+    }, true);
+  }
 
   window.SKI18N = { LANGS: LANGS, lang: lang, locale: byCode(lang).locale, t: t, date: date, path: path, setLang: setLang, stored: stored, translatePage: translatePage, apply: translatePage };
 })();

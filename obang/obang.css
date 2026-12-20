@@ -1,0 +1,136 @@
+/* obang の見た目。ヘッダー・フッターは obang と同じ作り（sk-hub.jp の header.css）で、色と名前の字だけ obang にする。
+   きまり: _mockups/brand-renewal/p-obang-rules.html（見出しは明朝・本文はゴシック・左そろえ・細い線・オレンジは使う場所を絞る） */
+:root{
+  --y-paper:#f5efe3;--y-paper2:#ebe3d2;--y-ink:#14110f;--y-mute:#6f675d;--y-line:#d6ccb8;--y-or:#b8402f;
+  color-scheme:light;
+  --hd-bg:rgba(245,239,227,.94)!important;--hd-text:#14110f!important;--hd-menu-bg:#f5efe3!important;--hd-menu-link:#14110f!important;--hd-menu-muted:#6f675d!important;--hd-backdrop:rgba(20,17,15,.18)!important;
+}
+html,body{background:var(--y-paper)!important;color:var(--y-ink)}
+body{margin:0;font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;font-size:16px;line-height:1.95;font-feature-settings:"palt"}
+.y-serif{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700}
+.y-w{max-width:1120px;margin:0 auto;padding:0 40px}
+/* ヘッダー（ロゴは文字） */
+.hd-logo-image{display:none!important}
+.hd-logo-text{font-size:0!important;display:inline-flex;align-items:center}
+.hd-logo-text::after{order:1;content:"OBANG";font:500 17px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.34em;color:var(--y-ink)}
+.site-header .hd-item.hd-account{border-color:var(--y-ink)!important;color:var(--y-ink)!important}
+/* バナー（お知らせの帯。maintenance.js が出す） */
+.skm,.skm--info{background:#efe0cb!important;color:var(--y-ink)!important;border-bottom-color:#e0cfb2!important}
+.skm *{color:inherit}.skm .msr{color:var(--y-or)!important}
+.skm a{color:var(--y-or)!important}
+/* メニューのカードも yeorm の色に */
+.hd-menu-card{background:#ebe3d2!important;color:#14110f!important}.hd-menu-card:hover{background:#efe0cb!important}
+.hd-menu.hd-mobile-mode .hd-menu-card{background:#ebe3d2!important;color:#14110f!important}
+
+/* ヘッダー左上のあき：親ブランド（SK Hub）へ戻るリンク。上段は右そろえなので、これだけ左へ寄せる */
+.hd-v2 .hd-util a.hd-parent{order:-1;margin-right:auto;padding-left:0;font:400 13px/1.4 "Google Sans Flex","Google Sans",Inter,"Noto Sans JP",sans-serif;color:var(--y-mute)}
+.hd-v2 .hd-util a.hd-parent:hover{background:none;color:var(--y-or)}
+.hd-parent img{display:block}
+/* 検索のパネル */
+.hd-search-logo span{font:500 22px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.3em}
+
+/* ここから obang 独自（ヘッダー・フッター以外は自由）: 中央そろえ、幅 640px の 1 本の列、細いセリフ、縞は 1 本 */
+body{font-weight:400;line-height:2}
+/* 中央そろえは本文（main）だけ。ヘッダー・メニュー・検索・アカウントのパネル・フッターは、yeorm と同じ左そろえ */
+main{text-align:center}
+.site-header,.hd-menu,.hd-search,.am-root,.np-panel{text-align:left}
+.o-serif{font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:300}
+.o-latin{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500;letter-spacing:.34em;text-transform:uppercase}
+.o-saek{display:flex;height:10px}.o-saek i{display:block}
+.o-saek i:nth-child(1){flex:10;background:#b8402f}.o-saek i:nth-child(2){flex:4;background:#d9a441}.o-saek i:nth-child(3){flex:7;background:#2e5a8c}
+.o-saek i:nth-child(4){flex:3;background:#f5efe3;box-shadow:inset 0 0 0 1px #d6ccb8}.o-saek i:nth-child(5){flex:5;background:#4a7a5a}.o-saek i:nth-child(6){flex:12;background:#14110f}
+.o-saek i:nth-child(7){flex:5;background:#b8402f}.o-saek i:nth-child(8){flex:3;background:#d9a441}
+.o-hero{padding:15vh 0 0;overflow:hidden}.o-hero h1,.o-hero p,.o-hero .o-rule,.o-hero .o-btn{margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}.o-hero .o-btn{padding-left:44px;padding-right:44px}
+.o-hero h1{margin:0;font-size:clamp(32px,5vw,60px);line-height:1.7;letter-spacing:.08em}
+.o-hero p{max-width:30em;margin:34px auto 0;color:var(--y-mute)}
+.o-rule{width:56px;height:1px;background:var(--y-ink);margin:44px auto 0}
+.o-btn{display:inline-block;margin-top:44px;padding:14px 44px;border:1px solid var(--y-ink);font-size:13px;letter-spacing:.2em;text-decoration:none;color:var(--y-ink)}
+.o-btn.fill{background:var(--y-ink);color:var(--y-paper)}
+.o-sec{padding:104px 24px;border-top:1px solid var(--y-line)}
+.o-w{max-width:640px;margin:0 auto}
+.o-sec h2{margin:0 0 28px;font-size:clamp(24px,3vw,34px);line-height:1.8;letter-spacing:.08em}
+.o-sec p{margin:0 auto 1.2em}
+.o-three{margin:36px 0 0;padding:0;list-style:none}
+.o-three li{padding:26px 0;border-top:1px solid var(--y-line)}.o-three li:last-child{border-bottom:1px solid var(--y-line)}
+.o-three b{display:block;font-weight:500;letter-spacing:.06em}.o-three span{display:block;color:var(--y-mute);font-size:14px;margin-top:4px}
+.o-five{display:flex;justify-content:center;gap:34px;flex-wrap:wrap;margin:38px 0 6px}
+.o-five div{width:92px}.o-five b{display:block;width:44px;height:44px;margin:0 auto 12px;border-radius:50%}
+.o-five span{display:block;font-size:12px;color:var(--y-mute);line-height:1.7}
+.o-dark{background:#14110f;color:#f5efe3;padding:120px 24px;border-top:0}
+.o-dark h2{margin:0 0 24px;font-size:clamp(28px,3.6vw,44px);line-height:1.8;letter-spacing:.08em}.o-dark p{color:#cfc6b6;max-width:30em;margin:0 auto 32px}
+.o-dark .o-btn{border-color:#f5efe3;color:#f5efe3;margin-top:8px}
+.o-news{max-width:640px;margin:0 auto;text-align:left}
+.o-news a{display:grid;grid-template-columns:110px 1fr 20px;gap:18px;padding:20px 0;border-top:1px solid var(--y-line);color:inherit;text-decoration:none;align-items:baseline}
+.o-news a:last-child{border-bottom:1px solid var(--y-line)}.o-news time{color:var(--y-mute);font-size:13px}.o-news a:hover strong{color:var(--y-or)}.o-news strong{font-weight:400}
+/* フッター: yeorm と同じ組み（左に名前と一言、右に 3 列）。色と名前の字だけ obang */
+.y-foot{background:#14110f;color:#f5efe3;padding:96px 0 40px;text-align:left;position:relative}
+.y-foot::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(90deg,#b8402f 0 20%,#d9a441 20% 28%,#2e5a8c 28% 42%,#f5efe3 42% 45%,#4a7a5a 45% 55%,#14110f 55% 79%,#b8402f 79% 89%,#d9a441 89% 100%)}
+.y-foot .y-top{display:grid;grid-template-columns:260px 1fr;gap:0 40px}
+.y-foot .y-mark{font:500 20px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.34em;text-transform:uppercase;color:#f5efe3;margin:0 0 20px;display:flex;text-decoration:none}
+.y-foot .y-tag{font-size:24px;line-height:1.7;margin:0;font-family:"Noto Serif JP",serif;font-weight:300;letter-spacing:.06em}
+.y-foot .y-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.y-foot h3{margin:0 0 14px;font-size:13px;font-weight:500;color:#d9a441}
+.y-foot ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:14px}
+.y-foot a{color:#f0e8d8;text-decoration:none}.y-foot a:hover{color:#d9a441}
+.y-foot .y-legal{margin-top:80px;padding-top:24px;border-top:1px solid rgba(245,239,227,.25);font-size:12px;color:#b9ae9d;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+/* Artichoke Development Group のメンバー表示（SK のトップと同じ。ページのいちばん下の黒い帯） */
+.y-black{background:#000;padding:22px 0;text-align:center}.y-black a{display:inline-block;opacity:.92}.y-black a:hover{opacity:1}.y-black img{display:block;height:38px;width:auto}
+@media(max-width:820px){.y-foot .y-top{grid-template-columns:1fr}.y-foot .y-cols{grid-template-columns:1fr 1fr}.o-news a{grid-template-columns:1fr}.o-sec{padding:80px 24px}.y-black img{height:32px}}
+
+/* 色の重なり（ページの顔。ヒーローに 1 つだけ）: 五方色の半透明の帯を、少し傾けて重ねる。重なったところに、新しい色が生まれる */
+.o-layers{position:relative;height:clamp(220px,34vh,340px);margin-top:12vh;isolation:isolate}
+.o-layers i{position:absolute;top:-30%;bottom:-30%;transform:skewX(-16deg);mix-blend-mode:multiply}
+.o-layers .b1{left:4%;width:24%;background:#2e5a8c;opacity:.9}
+.o-layers .b2{left:20%;width:28%;background:#b8402f;opacity:.88}
+.o-layers .b3{left:40%;width:24%;background:#d9a441;opacity:.92}
+.o-layers .b4{left:56%;width:22%;background:#4a7a5a;opacity:.88}
+.o-layers .b5{left:72%;width:18%;background:#14110f;opacity:.92}
+@media(max-width:820px){.o-layers .b1{left:-4%}.o-layers .b5{left:78%}}
+
+/* 韓紙の背景（ヒーロー）。紙の質感と、左右の端ににじむ染料 */
+.o-hero{background:#f5efe3 url("img/obang-bg.webp") center/100% 100% no-repeat}
+
+/* ---- 同意のカード（初回の「ようこそ！」）と、右下の情報ボタン（frameworks/check.js）。Sky Gureum と同じ。白い面・細い線・ネイビー・丸いボタン・影なし ---- */
+html body .RedCheckOSS-consent-card { left: 16px; right: 16px; bottom: 16px; font-family: inherit; font-weight: 300; }
+html body .RedCheckOSS-consent-card__panel { max-width: 1080px; margin: 0 auto; padding: 18px 20px 18px 28px; gap: 12px 28px; background: #fbf7ee; color: #14110f; border: 1px solid #ded3bd; border-radius: 28px; box-shadow: none; }
+html body .RedCheckOSS-consent-card__text { color: #14110f; font-size: 14px; line-height: 1.8; font-weight: 300; }
+html body .RedCheckOSS-consent-card__title { display: block; margin: 0 0 2px; color: #14110f; font-size: 17px; font-weight: 400; }
+html body .RedCheckOSS-consent-card__text a { color: #2e5a8c; text-underline-offset: 3px; }
+html body .RedCheckOSS-consent-card__actions { gap: 10px; }
+html body .RedCheckOSS-consent-card__button { min-height: 44px; padding: 0 26px; border-radius: 999px; font-size: 14px; font-weight: 400; }
+html body .RedCheckOSS-consent-card__button--deny { background: #fbf7ee; color: #14110f; box-shadow: inset 0 0 0 1px #ded3bd; }
+html body .RedCheckOSS-consent-card__button--deny:hover { background: #fbf7ee; box-shadow: inset 0 0 0 1px #14110f; }
+html body .RedCheckOSS-consent-card__button--agree { background: #14110f; color: #fbf7ee; }
+html body .RedCheckOSS-consent-card__button--agree:hover { background: #2e5a8c; }
+html body .RedCheckOSS-consent-card__button:focus-visible { outline: 2px solid #2e5a8c; outline-offset: 2px; }
+html body .sk-analytics-opt { color: #14110f; font-size: 13px; font-weight: 300; }
+html body .sk-analytics-opt input:checked + .sw { background: #14110f; }
+html body .sk-analytics-opt .sw { background: #ded3bd; }
+html body .sk-analytics-opt a { color: #2e5a8c; }
+@media (max-width: 720px) { html body .RedCheckOSS-consent-card { left: 8px; right: 8px; bottom: 8px; } html body .RedCheckOSS-consent-card__panel { padding: 18px 18px 16px; border-radius: 24px; } }
+
+html body .RedCheckOSS-info-widget { right: 16px; bottom: 16px; padding: 4px; background: #fbf7ee; border: 1px solid #ded3bd; border-radius: 999px; backdrop-filter: none; -webkit-backdrop-filter: none; font-family: inherit; }
+html body .RedCheckOSS-info-widget:hover { background: #fbf7ee; border-color: #14110f; }
+html body .RedCheckOSS-info-widget__toggle { flex-basis: 28px; width: 28px; height: 28px; margin: 0; color: #14110f; }
+html body .RedCheckOSS-info-widget__toggle img { width: 28px; height: 28px; border-radius: 22.4%; }
+html body .RedCheckOSS-info-widget__link { padding: 9px 12px; color: #14110f; font-size: 12.5px; font-weight: 400; }
+html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #efe7d6; color: #14110f; }
+html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #2e5a8c; outline-offset: -2px; }
+
+/* ---- Redflag Checker の設定のダイアログ（frameworks/check.js の .RedCheckOSS-set）。Sky Gureum と同じ。白いカード・SK Navy・丸いボタン。ライトだけ ---- */
+html body .RedCheckOSS-set { --bg: #fbf7ee; --fg: #14110f; --sub: #6b6254; --line: #ded3bd; --soft: #efe7d6; --acc: #14110f; background: rgba(5, 23, 102, .32); -webkit-backdrop-filter: none; backdrop-filter: none; font-family: inherit; font-weight: 300; }
+html body .RedCheckOSS-set__card { border-radius: 28px; box-shadow: none; border: 1px solid #ded3bd; }
+html body .RedCheckOSS-set__title { font-size: 18px; font-weight: 400; }
+html body .RedCheckOSS-set__name { font-weight: 400; }
+html body .RedCheckOSS-set__group { border-radius: 20px; background: #efe7d6; }
+html body .RedCheckOSS-set__ok { background: #dfe7ef; color: #14110f; font-weight: 400; }
+html body .RedCheckOSS-set__go { color: #14110f; box-shadow: inset 0 0 0 1px #14110f; font-weight: 400; }
+html body .RedCheckOSS-set__foot a { color: #2e5a8c; }
+html body .RedCheckOSS-set .RedCheckOSS-set__card { --bg: #fbf7ee; --fg: #14110f; --sub: #6b6254; --line: #ded3bd; --soft: #efe7d6; --acc: #14110f; background: #fbf7ee; color: #14110f; }
+
+/* 右下のマークを押すと開くカード（frameworks/check.js）。白い面・細い線・影なし・丸いボタン */
+html body .RedCheckOSS-info-widget__links { background: #fbf7ee; border: 1px solid #ded3bd; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 24px; padding: 8px; }
+html body .RedCheckOSS-info-widget__head { color: #14110f; padding: 8px 10px 10px; }
+html body .RedCheckOSS-info-widget__head small { color: #6b6254; }
+html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 10px; font-size: 13px; color: #14110f; border-top: 1px solid #e6dcc6; border-radius: 0; }
+html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #efe7d6; border-radius: 14px; }

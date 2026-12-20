@@ -1,30 +1,22 @@
-// 言語を選ぶページ（/lang/?next=戻り先）。選んだ言語は localStorage の sk_lang に保存し、戻り先の同じ言語のページへ移る
+// 地域と言語を選ぶページ（/lang/?next=戻り先）。地域をカードで選ぶと、その地域の言語のボタンが出て、押したらそのまま移る
+//   ・同じ地域の言語を選んだら、localStorage の sk_lang に保存して、戻り先の同じ言語のページへ移る
+//   ・別の地域を選んだら、その地域の専用サイト（sk-hub.jp・kr / cn / tw / eu / global.sk-hub.jp）へ、?setlang= で言語を引き継いで移る
+//   地域ごとに出すプロダクトは _workers/kr/src/worker.js の REGIONS で決める（ここに出す説明は、それに合わせる）
 //   どこから開いたかは、<head> の小さなスクリプト（_build/build.py の EXTRA）が <html> に付けている
 //     data-lang-from="malu|nagi|lab" … 戻り先のアプリ（Toolbox のときは、<head> で Toolbox の言語の画面 /toolbox/lang/ に移っている）
 //     data-lang-app … アプリ（MALU・Nagi・SK's Lab・LINE の中・アプリとして入れたもの）から開いた。
 //                     サイトのヘッダー・フッター・お知らせを隠し、上に戻るボタンとアプリの名前の帯を出す（/assets/site.css）
+//   ※ 要素の印は data-loc（data-region は、Worker が地域版で消す印なので、ここでは使わない）
 (function () {
   "use strict";
 
   const card = document.querySelector("[data-lang-card]");
   if (!card || !window.SKI18N) return;
   const root = document.documentElement;
-  const title = card.querySelector("[data-lang-title]");
-  const desc = card.querySelector("[data-lang-desc]");
-  const note = card.querySelector("[data-lang-note]");
-  const globe = card.querySelector("[data-lang-globe]");
-  const next = card.querySelector("[data-lang-continue]");
-  const items = [...card.querySelectorAll("[data-lang]")];
+  const buttons = [...card.querySelectorAll(".loc-link")];
   const backs = [...document.querySelectorAll("[data-lang-back]")];
 
-  // 選んだ言語で、確かめの文を出す
-  const TEXT = {
-    ja: { title: "言語", desc: "日本語でよろしいですか？", btn: "続行", back: "戻る", note: "SK のサイトとすべてのアプリの言語が変わります" },
-    en: { title: "Language", desc: "Is English correct?", btn: "Continue", back: "Back", note: "Applies to the SK website and all SK apps" },
-    "zh-CN": { title: "语言", desc: "确定使用简体中文吗？", btn: "继续", back: "返回", note: "将应用于 SK 网站和所有 SK 应用" },
-    "zh-TW": { title: "語言", desc: "確定使用繁體中文嗎？", btn: "繼續", back: "返回", note: "將套用至 SK 網站與所有 SK 應用程式" },
-    ko: { title: "언어", desc: "한국어로 설정할까요?", btn: "계속", back: "뒤로", note: "SK 웹사이트와 모든 SK 앱에 적용됩니다" }
-  };
+  const BACK = { ja: "戻る", en: "Back", "zh-CN": "返回", "zh-TW": "返回", ko: "뒤로" };
 
   // 開いていたアプリ（上の帯に出す）
   const APPS = {
@@ -53,7 +45,7 @@
     if (fromBack && history.length > 1) history.back();
     else location.replace(back);
   }
-  const backLabel = (TEXT[window.SKI18N.lang] || TEXT.en).back;
+  const backLabel = BACK[window.SKI18N.lang] || BACK.en;
   backs.forEach((a) => {
     a.href = back;
     if (a.getAttribute("aria-label")) a.setAttribute("aria-label", backLabel);
@@ -67,34 +59,54 @@
   // アプリから開いたときは Esc でも戻る
   if (inApp) document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented) goBack(); });
 
-  let chosen = "";
-  let timer = null;
+  // 地域ごとの専用サイト。日本は sk-hub.jp。本番のアドレスで開いているときだけ地域を切りかえる（手元の確認などでは、言語だけ）
+  const SITES = {
+    jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn",
+    tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global"
+  };
+  const onProd = /(^|\.)sk-hub\.jp$/.test(location.hostname);
+  // いまの地域は、戻り先のアドレスの頭（/kr/ など）で分かる
+  const REGION_PREFIX = /^\/(kr|cn|tw|eu|global)(?=\/|$)/;
+  const hereRegion = (back.match(REGION_PREFIX) || [])[1] || "jp";
+  // どの地域のサイトでも、そのまま開けるページ。それ以外（プロダクトのページなど）は、地域のトップへ
+  const GENERIC = /^\/(policies|updates|brand|credits)(\/|$)/;
 
-  function choose(code) {
-    chosen = code;
-    items.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.lang === code)));
-    const text = TEXT[code];
-    card.classList.add("is-switching");
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      title.textContent = text.title;
-      desc.textContent = text.desc;
-      note.textContent = text.note;
-      title.lang = desc.lang = note.lang = next.lang = code;
-      next.textContent = text.btn;
-      next.disabled = false;
-      card.classList.remove("is-switching");
-      card.classList.add("is-chosen");
-    }, 220);
+  // 別の地域のサイトへ移る（選んだ言語は ?setlang= で引き継ぐ）
+  function switchRegion(region, lang) {
+    const rel = back.replace(REGION_PREFIX, "") || "/";
+    const pathname = new URL(rel, location.origin).pathname;
+    const path = pathname === "/" || GENERIC.test(pathname) ? rel : "/";
+    const u = new URL(SITES[region] + path);
+    u.searchParams.set("setlang", lang);
+    u.searchParams.set("nohint", "1");
+    // 日本のサイトは、その国から開くと地域サイトへ移される。日本を選んだことを覚えさせる（30 日）
+    if (region === "jp") u.searchParams.set("site", "jp");
+    location.href = u.toString();
   }
 
-  items.forEach((b) => b.addEventListener("click", () => choose(b.dataset.lang)));
-  next.addEventListener("click", () => { if (chosen) window.SKI18N.setLang(chosen, back); });
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    const lang = b.dataset.lang;
+    const region = b.dataset.loc;
+    if (onProd && region !== hereRegion) switchRegion(region, lang);
+    else window.SKI18N.setLang(lang, back);
+  }));
 
-  // いま使っている言語を選んだ状態から始める（選んだことがある人だけ）
-  const current = window.SKI18N.stored();
-  if (current && TEXT[current]) {
-    items.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.lang === current)));
+  // いま使っている地域と言語に印を付ける
+  const cur = window.SKI18N.stored() || window.SKI18N.lang;
+  buttons.forEach((b) => {
+    const on = b.dataset.loc === hereRegion && b.dataset.lang === cur;
+    b.classList.toggle("is-current", on);
+    if (on) b.setAttribute("aria-current", "true");
+  });
+
+  // 地域のカード: 選ぶと、その地域の言語のボタンを出す（いまの地域から始める）
+  const cards = [...card.querySelectorAll(".loc-card")];
+  const panels = [...card.querySelectorAll(".loc-panel")];
+  function showRegion(code) {
+    cards.forEach((c) => c.setAttribute("aria-checked", String(c.dataset.loc === code)));
+    panels.forEach((p) => { p.hidden = p.dataset.panel !== code; });
   }
-  globe.classList.add("is-in");
+  cards.forEach((c) => c.addEventListener("click", () => showRegion(c.dataset.loc)));
+  cards.forEach((c) => c.classList.toggle("is-current", c.dataset.loc === hereRegion));
+  showRegion(hereRegion);
 })();

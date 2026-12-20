@@ -1,6 +1,6 @@
 {
   "id": "/toolbox/timetable/",
-  "name": "Timetable — SK's Toolbox",
+  "name": "Timetable",
   "short_name": "Timetable",
   "description": "曜日と時限の時間割。いまの授業と次の授業がすぐ分かります。クラスの時間割の配信にも対応。",
   "start_url": "/toolbox/timetable/",

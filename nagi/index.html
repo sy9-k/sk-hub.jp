@@ -11,6 +11,7 @@
 <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}");if(t.mode==="light"||t.mode==="dark")document.documentElement.setAttribute("data-theme",t.mode);}catch(e){}})();</script>
 <!-- 文字は M PLUS 1（M+）。アイコンは Material Symbols -->
 <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;800&display=swap" data-icons="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"></script>
+<link rel="stylesheet" href="/assets/icons.css">
 <link rel="stylesheet" href="styles.css" />
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="ico/icon-192.png" />
@@ -139,7 +140,7 @@
           <nav class="settings-nav">
             <button type="button" class="settings-nav__item active" data-settings-target="settings-general"><span class="ms" aria-hidden="true">tune</span><span class="settings-nav__text"><span>基本設定</span><small>集中・休憩の長さ・1日の目標</small></span></button>
             <button type="button" class="settings-nav__item" data-settings-target="settings-flow"><span class="ms" aria-hidden="true">notifications</span><span class="settings-nav__text"><span>進め方と知らせ方</span><small>自動ではじめる・音・通知</small></span></button>
-            <button type="button" class="settings-nav__item" data-settings-target="settings-account"><span class="ms" aria-hidden="true">person</span><span class="settings-nav__text"><span>アカウント</span><small>SK Hub Systems アカウントで同期</small></span></button>
+            <button type="button" class="settings-nav__item" data-settings-target="settings-account"><span class="ms" aria-hidden="true">person</span><span class="settings-nav__text"><span>アカウント</span><small>SK Hub Account で同期</small></span></button>
             <button type="button" class="settings-nav__item" data-settings-target="settings-data"><span class="ms" aria-hidden="true">storage</span><span class="settings-nav__text"><span>データ</span><small>記録・キャッシュ・引っ越し</small></span></button>
             <button type="button" class="settings-nav__item" data-settings-target="settings-about"><span class="ms" aria-hidden="true">info</span><span class="settings-nav__text"><span>このアプリについて</span><small>更新・バージョン・規約</small></span></button>
           </nav>
@@ -203,7 +204,7 @@
             <label class="settings-item">
               <div>
                 <p class="settings-item__title">終わったら音を鳴らす</p>
-                <p class="settings-item__description">集中のあとは鉄琴、休憩のあとは風鈴の音</p>
+                <p class="settings-item__description">飛行機の「ポーン」という音</p>
               </div>
               <input type="checkbox" id="set-sound" class="switch" role="switch">
             </label>
@@ -228,7 +229,7 @@
             <div class="settings-item">
               <div>
                 <p class="settings-item__title">集中の記録</p>
-                <p class="settings-item__description">集中の記録と設定は、このブラウザの中に保存します。SK Hub Systems アカウントで同期しているときは、アカウントにも保存します。</p>
+                <p class="settings-item__description">集中の記録と設定は、このブラウザの中に保存します。SK Hub Account で同期しているときは、アカウントにも保存します。</p>
               </div>
               <button type="button" id="clear-button" class="settings-action settings-action--danger">このブラウザの記録を消す</button>
             </div>

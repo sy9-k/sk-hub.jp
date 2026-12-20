@@ -1,6 +1,9 @@
 // メンテナンス・障害のお知らせ（帯と、ページを閉じる画面）
 //   中身は SK Hub Systems の config/maintenance（管理画面 /admin/maintenance/ で変える。だれでも読める）
-//     { active, close, level: info|warning|maintenance, message, services: [], startsAt, endsAt, updatedAt, updatedBy }
+//     { items: [ { id, active, close, level: info|warning|maintenance, message, services: [], startsAt, endsAt } ], updatedAt, updatedBy,
+//       ＋ 古い読み手のために、先頭の 1 件と同じ active・close・level・message・services・startsAt・endsAt }
+//     items が複数あるときは、いま出せるものを全部出す（帯は何本でも重ねる。ページを閉じるのは、そのページに当てはまる最初の 1 件）
+//     items がない（古い形）ときは、ドキュメント全体を 1 件として扱う
 //     close: false … ページのいちばん上に帯を出す（閉じるボタンで消せる。同じお知らせはこのタブでは出さない）
 //     close: true  … ページ全体を「ただいまメンテナンス中です」の画面でおおって、使えなくする（閉じられない）
 //                    1 分ごとに確かめ直し、終わったらページを開き直す。稼働状況・規約・同意と制限の画面（NEVER_CLOSE）は閉じない
@@ -8,12 +11,13 @@
 //     services が空ならすべてのページ。指定があれば、そのサービスのページと、ホーム・稼働状況・サポートにだけ出す（閉じるのはそのサービスのページだけ）
 //   読み込みはログインなしの REST（support/articles.js と同じ）。結果は 5 分だけ sessionStorage に取っておく
 //   読めない・ない・期間の外のときは、何もしない
-//   文字は M PLUS 1（/assets/fonts.js と同じく、EU・英国・スイスなどのタイムゾーンでは Google Fonts を読み込まず端末の文字で出す）
+//   文字は Google Sans Flex・Noto Sans JP（/assets/fonts.js と同じく、EU・英国・スイスなどのタイムゾーンでは Google Fonts を読み込まず端末の文字で出す）
 //   sy9-k/sy9-k.github.io と sy9-k/sk-hub.jp の 2 つのリポジトリに、同じファイルを置く（直すときは両方を同じに）
 //   管理画面のプレビュー: <script src="/assets/maintenance.js" data-manual> で読み込むと自分では出さず、
 //     window.SKMaintenance.render(data, closable)（帯）・renderClosed(data)（閉じた画面）を使える
 (function () {
   "use strict";
+  var ORIGIN = (function () { try { return new URL(document.currentScript.src).origin; } catch (e) { return ""; } })();
   var HUB = { projectId: "y-filter-systems", apiKey: "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI" }; // frameworks/check.js と同じ
   var URL_ = "https://firestore.googleapis.com/v1/projects/" + HUB.projectId + "/databases/(default)/documents/config/maintenance?key=" + HUB.apiKey;
   var CACHE_KEY = "sk_maintenance";
@@ -21,8 +25,8 @@
   var SKIP_KEY = "sk_maintenance_skip";
   var CACHE_MS = 5 * 60 * 1000;
   var RECHECK_MS = 60 * 1000;
-  var FONT_URL = "https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;800&display=swap";
-  var FONT = "\"M PLUS 1\",\"Hiragino Sans\",\"Hiragino Kaku Gothic ProN\",\"Noto Sans JP\",\"Yu Gothic UI\",Meiryo,system-ui,sans-serif";
+  var FONT_URL = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap";
+  var FONT = "\"Google Sans Flex\",\"Noto Sans JP\",\"Noto Sans KR\",\"Hiragino Sans\",\"Yu Gothic UI\",Meiryo,system-ui,sans-serif";
   var SERVICE_PATHS = {
     "y-filter": ["/y-filter/", "/products/y-filter/"],
     malu: ["/dictionary/", "/products/malu/"],
@@ -34,10 +38,11 @@
   };
   var ALWAYS = /^\/(status\/|support\/)?$/;                    // 帯は、ホーム・稼働状況・サポートにはいつも出す
   var NEVER_CLOSE = /^\/(status|policies|usercheck|admin)\//;  // 閉じない（いまの状況・規約・同意と制限の画面・管理画面）
+  // アイコンの名前（Material Symbols Rounded。assets/icons.css の .msr）
   var LEVEL = {
-    info: { label: "お知らせ", title: "ただいま使えません", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z" },
-    warning: { label: "障害", title: "ただいま障害のため使えません", icon: "M1 21h22L12 2 1 21Zm12-3h-2v-2h2v2Zm0-4h-2v-4h2v4Z" },
-    maintenance: { label: "メンテナンス", title: "ただいまメンテナンス中です", icon: "M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z" }
+    info: { label: "お知らせ", title: "ただいま使えません", icon: "info" },
+    warning: { label: "障害", title: "ただいま障害のため使えません", icon: "warning" },
+    maintenance: { label: "メンテナンス", title: "ただいまメンテナンス中です", icon: "build" }
   };
   var t = function (s) { return window.SKI18N ? window.SKI18N.t(s) : s; };
 
@@ -50,6 +55,7 @@
     if ("timestampValue" in v) return Date.parse(v.timestampValue);
     if ("nullValue" in v) return null;
     if ("arrayValue" in v) return (v.arrayValue.values || []).map(plain);
+    if ("mapValue" in v) return fromRest(v.mapValue);
     return null;
   }
   function fromRest(doc) {
@@ -57,6 +63,23 @@
     var out = {};
     Object.keys(f).forEach(function (k) { out[k] = plain(f[k]); });
     return out;
+  }
+  // ドキュメントを、お知らせ 1 件ずつの並びにする（古い形は全体で 1 件）
+  function list(data) {
+    if (!data) return [];
+    if (Array.isArray(data.items)) {
+      return data.items.filter(function (x) { return x && typeof x === "object"; }).map(function (x, i) {
+        var o = {};
+        Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+        o.id = o.id || String(i);
+        o.updatedAt = data.updatedAt;
+        return o;
+      });
+    }
+    var one = {};
+    Object.keys(data).forEach(function (k) { one[k] = data[k]; });
+    one.id = one.id || "0";
+    return [one];
   }
   function ms(v) { return v == null ? null : typeof v === "number" ? v : v.toMillis ? v.toMillis() : Date.parse(v); }
 
@@ -74,9 +97,11 @@
   var SUPPORT_SITE = location.hostname === "support.sk-hub.jp";
   function forThisPage(m, path) { return SUPPORT_SITE || ALWAYS.test(path) || inService(m, path); }
   function closesThisPage(m, path) { return !!m.close && !SUPPORT_SITE && !NEVER_CLOSE.test(path) && inService(m, path); }
+  function key(m) { return m.id + ":" + (ms(m.updatedAt) || m.message); }
+  function dismissed() { try { var v = JSON.parse(sessionStorage.getItem(CLOSED_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function skipping() { try { return sessionStorage.getItem(SKIP_KEY) === "1"; } catch (e) { return false; } }
 
-  // M PLUS 1（Google Fonts。EU などでは読み込まない）
+  // 文字（Noto Sans JP・KR。Google Fonts。EU などでは読み込まない）
   function loadFont() {
     if (document.getElementById("skm-font")) return;
     var zone = "";
@@ -89,40 +114,38 @@
     document.head.appendChild(link);
   }
 
-  var STYLE = ".skm{position:relative;z-index:60;display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));font:500 14px/1.6 " + FONT + ";color:#1b1b1f;background:#dbe4ff}" +
-    ".skm--warning{background:#ffe2a8}.skm--maintenance{background:#ffd8c2}" +
-    ".skm svg{flex:none;width:20px;height:20px;margin-top:1px;fill:currentColor}" +
+  // 見た目は SK's Brand（白・SK Navy・Sky・細い線・丸いボタン。影・グラデーションなし。ライトだけ）
+  var STYLE = ".skm{position:relative;z-index:60;display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));border-bottom:1px solid #d5deee;font:300 14px/1.7 " + FONT + ";color:#051766;background:#e1eff9;color-scheme:light}" +
+    ".skm--warning,.skm--maintenance{background:#f3f7fb}" +
+    ".skm .msr{flex:none;font-size:20px;margin-top:2px;color:#051766}" +
     ".skm p{flex:1;min-width:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}" +
-    ".skm strong{margin-right:8px;font-weight:800}.skm small{display:block;font-size:12.5px;opacity:.8}" +
-    ".skm button{flex:none;width:32px;height:32px;margin:-4px -6px -4px 0;border:0;border-radius:16px;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}" +
-    ".skm button:hover{background:rgba(0,0,0,.08)}" +
-    // 閉じた画面（Material 3 の見た目。色は SK's Blue）
-    ".skm-closed{position:fixed;z-index:2147483000;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#faf8ff;color:#191b23;font:400 15px/1.7 " + FONT + ";text-align:center;-webkit-font-smoothing:antialiased}" +
-    ".skm-closed__card{width:100%;max-width:480px;padding:36px 28px 28px;border-radius:28px;background:#f3f3fe;animation:skm-rise .5s cubic-bezier(.2,0,0,1) both}" +
-    ".skm-closed__icon{display:inline-grid;place-items:center;width:80px;height:80px;border-radius:28px;background:#ffdbcc;color:#7a2e00}" +
-    ".skm-closed--warning .skm-closed__icon{background:#ffdad6;color:#93000a}.skm-closed--info .skm-closed__icon{background:#dce2ff;color:#394c84}" +
-    ".skm-closed__icon svg{width:40px;height:40px;fill:currentColor}" +
-    ".skm-closed__logo{display:block;width:32px;height:32px;margin:0 auto 20px;border-radius:9px}" +
-    ".skm-closed h1{margin:22px 0 0;font-size:clamp(21px,5.6vw,28px);font-weight:800;line-height:1.4;text-wrap:balance;word-break:auto-phrase}" +
-    ".skm-closed__msg{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:auto-phrase;color:#434655}" +
-    ".skm-closed__when{display:inline-block;margin:18px 0 0;padding:6px 14px;border-radius:10px;background:#dce2ff;color:#394c84;font-size:13.5px;font-weight:500}" +
-    ".skm-closed__actions{display:flex;flex-direction:column;gap:8px;margin-top:24px}" +
-    ".skm-closed__actions a,.skm-closed__actions button{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 24px;border:0;border-radius:24px;font:500 15px/1 " + FONT + ";text-decoration:none;cursor:pointer}" +
-    ".skm-closed__reload{background:#004ac6;color:#fff}.skm-closed__status{background:none;color:#004ac6}" +
-    ".skm-closed__foot{margin:16px 0 0;font-size:12.5px;color:#737686}" +
+    ".skm strong{display:inline-block;margin-right:10px;padding:0 10px;border-radius:999px;background:#c3e1f5;font-size:12px;font-weight:500;line-height:22px;vertical-align:1px}" +
+    ".skm--warning strong{background:#051766;color:#fff}.skm--maintenance strong{background:#fff;border:1px solid #051766;line-height:20px}" +
+    ".skm small{display:block;font-size:12.5px;color:#52618f}" +
+    ".skm button{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:none;color:#051766;font:300 20px/1 " + FONT + ";cursor:pointer}" +
+    ".skm button .msr{font-size:20px;margin:0}" +
+    ".skm button:hover{background:rgba(5,23,102,.08)}.skm button:focus-visible,.skm-closed a:focus-visible,.skm-closed button:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}" +
+    // 共通ヘッダーのページでは、閉じるを他のパネルと同じ統一仕様に（モバイルだけ。44×44・円・Navy・hover で Wash・Material Symbols の close）
+    ".skm button .msr{display:none}" +
+    "@media (max-width:680px){.skm button.sk-close{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-6px -4px -6px 0;padding:0;border:0;border-radius:50%;background:transparent;color:#051766;cursor:pointer;-webkit-appearance:none;appearance:none;transition:background-color .15s ease}.skm button.sk-close .skm-x-mark{display:none}.skm button.sk-close .msr{display:inline-block}.skm button.sk-close:hover,.skm button.sk-close:active{background:#e1eff9}}" +
+    // 閉じた画面（空の背景に、白いカード）
+    ".skm-closed{position:fixed;z-index:2147483000;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#e1eff9 url(\"" + ORIGIN + "/assets/brand/img/bg-sky.webp\") center / cover no-repeat;color:#051766;color-scheme:light;font:300 15px/1.8 " + FONT + ";text-align:center;-webkit-font-smoothing:antialiased}" +
+    ".skm-closed__card{width:100%;max-width:480px;padding:40px 32px 32px;border:1px solid #d5deee;border-radius:28px;background:#fff;animation:skm-rise .5s cubic-bezier(.2,0,0,1) both}" +
+    ".skm-closed__logo{display:block;width:32px;height:32px;margin:0 auto 24px;border-radius:22.4%}" +
+    ".skm-closed__icon{display:inline-grid;place-items:center;width:72px;height:72px;border-radius:22.4%;background:#e1eff9;color:#051766}" +
+    ".skm-closed__icon .msr{font-size:36px}" +
+    ".skm-closed h1{margin:24px 0 0;font-size:clamp(21px,5.6vw,26px);font-weight:400;line-height:1.5;text-wrap:balance;word-break:auto-phrase}" +
+    ".skm-closed__msg{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:auto-phrase;color:#52618f}" +
+    ".skm-closed__when{display:inline-block;margin:20px 0 0;padding:4px 16px;border-radius:999px;background:#c3e1f5;color:#051766;font-size:13px;font-weight:400}" +
+    ".skm-closed__actions{display:flex;flex-direction:column;gap:8px;margin-top:28px}" +
+    ".skm-closed__actions a,.skm-closed__actions button{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 28px;border:0;border-radius:999px;font:400 15px/1 " + FONT + ";text-decoration:none;cursor:pointer}" +
+    ".skm-closed__reload{background:#051766;color:#fff}.skm-closed__reload:hover{background:#0a2288}.skm-closed__status{background:none;color:#1d6fb8}.skm-closed__status:hover{text-decoration:underline}" +
+    ".skm-closed__foot{margin:20px 0 0;font-size:12.5px;color:#52618f}" +
     "html.skm-locked,html.skm-locked body{overflow:hidden!important}" +
     // 閉じているあいだは、同意のカードと右下のマーク（frameworks/check.js）も出さない（閉じた画面の上に重なるため）
     "html.skm-locked .RedCheckOSS-consent-card,html.skm-locked .RedCheckOSS-info-widget{display:none!important}" +
     "@keyframes skm-rise{from{opacity:0;transform:translateY(16px)}}" +
-    "@media (prefers-reduced-motion:reduce){.skm-closed__card{animation:none}}" +
-    "@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .skm{color:#e4e1e6;background:#24365e}:root:not([data-theme=light]) .skm--warning{background:#5a4300}:root:not([data-theme=light]) .skm--maintenance{background:#6a2f12}" +
-    ":root:not([data-theme=light]) .skm-closed{background:#11131b;color:#e1e2ed}:root:not([data-theme=light]) .skm-closed__card{background:#191b23}:root:not([data-theme=light]) .skm-closed__msg{color:#c3c6d7}" +
-    ":root:not([data-theme=light]) .skm-closed__icon{background:#7a2e00;color:#ffdbcc}:root:not([data-theme=light]) .skm-closed--warning .skm-closed__icon{background:#93000a;color:#ffdad6}:root:not([data-theme=light]) .skm-closed--info .skm-closed__icon{background:#33467e;color:#dce2ff}" +
-    ":root:not([data-theme=light]) .skm-closed__when{background:#33467e;color:#dce2ff}:root:not([data-theme=light]) .skm-closed__reload{background:#b4c5ff;color:#002a78}:root:not([data-theme=light]) .skm-closed__status{color:#b4c5ff}}" +
-    ":root[data-theme=dark] .skm{color:#e4e1e6;background:#24365e}:root[data-theme=dark] .skm--warning{background:#5a4300}:root[data-theme=dark] .skm--maintenance{background:#6a2f12}" +
-    ":root[data-theme=dark] .skm-closed{background:#11131b;color:#e1e2ed}:root[data-theme=dark] .skm-closed__card{background:#191b23}:root[data-theme=dark] .skm-closed__msg{color:#c3c6d7}" +
-    ":root[data-theme=dark] .skm-closed__icon{background:#7a2e00;color:#ffdbcc}:root[data-theme=dark] .skm-closed--warning .skm-closed__icon{background:#93000a;color:#ffdad6}:root[data-theme=dark] .skm-closed--info .skm-closed__icon{background:#33467e;color:#dce2ff}" +
-    ":root[data-theme=dark] .skm-closed__when{background:#33467e;color:#dce2ff}:root[data-theme=dark] .skm-closed__reload{background:#b4c5ff;color:#002a78}:root[data-theme=dark] .skm-closed__status{color:#b4c5ff}";
+    "@media (prefers-reduced-motion:reduce){.skm-closed__card{animation:none}}";
 
   function addStyle() {
     loadFont();
@@ -136,14 +159,12 @@
     var d = new Date(ms(v));
     return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
   }
-  function svgIcon(level) {
-    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", LEVEL[level].icon);
-    svg.appendChild(path);
-    return svg;
+  function levelIcon(level) {
+    var span = document.createElement("span");
+    span.className = "msr msr--fill";
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = LEVEL[level].icon;
+    return span;
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -157,15 +178,20 @@
     p.appendChild(el("strong", null, t(LEVEL[level].label)));
     p.appendChild(document.createTextNode(m.message || ""));
     if (m.startsAt || m.endsAt) p.appendChild(el("small", null, (m.startsAt ? fmt(m.startsAt) : "") + " 〜 " + (m.endsAt ? fmt(m.endsAt) : "")));
-    box.appendChild(svgIcon(level));
+    box.appendChild(levelIcon(level));
     box.appendChild(p);
     if (closable) {
-      var close = el("button", null, "×");
+      // 共通ヘッダー（#hd-menu）があるページだけ、閉じるボタンを統一仕様（Material Symbols の close）にする。
+      // ヘッダーを持たないアプリのページ（header.css を読まない）は、これまでどおり「×」の文字
+      var siteChrome = !!document.getElementById("hd-menu");
+      var close = el("button", siteChrome ? "sk-close" : null);
+      if (siteChrome) close.innerHTML = '<span class="skm-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span>';
+      else close.textContent = "×";
       close.type = "button";
       close.setAttribute("aria-label", t("閉じる"));
       close.addEventListener("click", function () {
         box.remove();
-        try { sessionStorage.setItem(CLOSED_KEY, String(ms(m.updatedAt) || m.message)); } catch (e) { /* 何もしない */ }
+        try { sessionStorage.setItem(CLOSED_KEY, JSON.stringify(dismissed().concat(key(m)))); } catch (e) { /* 何もしない */ }
       });
       box.appendChild(close);
     }
@@ -182,10 +208,10 @@
     wrap.setAttribute("aria-labelledby", "skm-closed-title");
     var card = el("div", "skm-closed__card");
     var logo = el("img", "skm-closed__logo");
-    logo.src = "/assets/logo.svg";
+    logo.src = ORIGIN + "/assets/logo.svg";
     logo.alt = "SK";
     var icon = el("span", "skm-closed__icon");
-    icon.appendChild(svgIcon(level));
+    icon.appendChild(levelIcon(level));
     var h1 = el("h1", null, t(LEVEL[level].title));
     h1.id = "skm-closed-title";
     card.appendChild(logo);
@@ -201,7 +227,7 @@
       location.reload();
     });
     var status = el("a", "skm-closed__status", t("稼働状況を見る"));
-    status.href = "https://sk-hub.online/"; // sk-hub.jp とは別の場所で動くステータスページ
+    status.href = "https://status.sk-hub.jp/"; // sk-hub.jp とは別の場所で動くステータスページ
     actions.appendChild(reload);
     actions.appendChild(status);
     card.appendChild(actions);
@@ -238,22 +264,26 @@
     var timer = setInterval(function () {
       load(true).then(function (next) {
         if (next === undefined) return; // つながらないときは、閉じたまま次を待つ
-        if (!next || !live(next, Date.now()) || !closesThisPage(next, location.pathname)) { clearInterval(timer); location.reload(); }
+        var still = list(next).some(function (x) { return live(x, Date.now()) && closesThisPage(x, location.pathname); });
+        if (!still) { clearInterval(timer); location.reload(); }
       });
     }, RECHECK_MS);
   }
 
-  function show(m) {
-    var path = location.pathname;
-    if (!live(m, Date.now())) return;
-    if (closesThisPage(m, path) && !skipping()) { close(m); return; }
-    if (!forThisPage(m, path) || (!m.message)) return;
-    try { if (sessionStorage.getItem(CLOSED_KEY) === String(ms(m.updatedAt) || m.message)) return; } catch (e) { /* 出す */ }
-    if (document.querySelector(".skm")) return;
-    document.body.insertBefore(render(m, true), document.body.firstChild);
+  function show(data) {
+    var path = location.pathname, now = Date.now();
+    var items = list(data).filter(function (m) { return live(m, now); });
+    var closing = skipping() ? null : items.filter(function (m) { return closesThisPage(m, path); })[0];
+    if (closing) { close(closing); return; }
+    var gone = dismissed();
+    var banners = items.filter(function (m) { return m.message && forThisPage(m, path) && gone.indexOf(key(m)) < 0; });
+    if (!banners.length || document.querySelector(".skm")) return;
+    var frag = document.createDocumentFragment();
+    banners.forEach(function (m) { frag.appendChild(render(m, true)); });
+    document.body.insertBefore(frag, document.body.firstChild);
   }
 
-  window.SKMaintenance = { render: render, renderClosed: renderClosed, live: live, SERVICE_PATHS: SERVICE_PATHS };
+  window.SKMaintenance = { render: render, renderClosed: renderClosed, live: live, list: list, SERVICE_PATHS: SERVICE_PATHS };
   var me = document.currentScript;
   if (me && me.hasAttribute("data-manual")) return;
   // LINE のミニアプリ・埋め込みでは出さない

@@ -41,6 +41,10 @@ export const NAV = [
   { heading: "ユーザー" },
   { id: "accounts", href: "/accounts/", icon: "manage_search", label: "アカウントを探す" },
   { id: "access", href: "/access/", icon: "shield_person", label: "アクセスの制限" },
+  { id: "invites", href: "/invites/", icon: "mail_lock", label: "招待と早期アクセス" },
+  { id: "plans", href: "/plans/", icon: "workspace_premium", label: "プランの付与" },
+  { id: "teachers", href: "/teachers/", icon: "school", label: "SK Study の指導者" },
+  { id: "editors", href: "/editors/", icon: "edit_note", label: "SK認定コンテンツの編集者" },
   { heading: "コンテンツ" },
   { id: "share", href: "/share/", icon: "lock_open", label: "SK Share" },
   { id: "files", href: "/files/", icon: "folder_open", label: "試作品のファイル" },
@@ -142,7 +146,7 @@ export function explain(err) {
   const code = (err && err.code) || "";
   if (code === "permission-denied") return "読み書きする権限がありません。Firestore のルール（y-filter リポジトリの systems/firestore.rules）が反映されているか確かめてください。";
   if (code === "failed-precondition") return `インデックスが必要です（${err.message || code}）。Firebase コンソールのエラーのリンクから作れます。`;
-  if (code === "unavailable") return "SK Hub Systems に接続できませんでした。ネットワークを確かめてください。";
+  if (code === "unavailable") return "SK Hub Account に接続できませんでした。ネットワークを確かめてください。";
   return `うまくいきませんでした（${code || (err && err.message) || err}）`;
 }
 export function errorNote(err) {
@@ -222,7 +226,22 @@ export const LOG_LABEL = {
   "block.remove": "アクセスの制限を解除した",
   "maintenance.save": "メンテナンスの告知を変えた",
   "cleanup.run": "期限切れのデータを消した",
-  "cleanup.auto": "期限切れのデータを自動で消した"
+  "cleanup.auto": "期限切れのデータを自動で消した",
+  "teacher.approve": "SK Study の指導者を承認した",
+  "teacher.reject": "SK Study の指導者の申し込みを却下した",
+  "teacher.revoke": "SK Study の指導者を取り消した",
+  "editor.grant": "SK認定コンテンツの編集者の権限を付けた",
+  "editor.revoke": "SK認定コンテンツの編集者の権限を外した",
+  "content.publish": "SK認定コンテンツの申請を公開した",
+  "content.reject": "SK認定コンテンツの申請を差し戻した",
+  "invite.add": "SK Study・SK Office に招待した",
+  "invite.mail": "招待のメールを送った",
+  "invite.remove": "招待を取り消した",
+  "waitlist.remove": "早期アクセスから消した",
+  "plan.grant": "プランを付けた",
+  "plan.revoke": "プランを外した",
+  "plan.flag": "招待の旗を変えた",
+  "billing.public": "Stripe 決済の一般公開を変えた"
 };
 let currentUser = null;
 let logWarned = false;
@@ -249,7 +268,7 @@ function buildShell(page) {
   const main = $("[data-ad-ready]");
   const app = el("div", "ad-app");
   const bar = el("header", "ad-bar");
-  const menu = iconButton("menu", "メニュー", () => app.classList.toggle("is-nav-open"));
+  const menu = iconButton("menu", "メニュー", () => setNav(!app.classList.contains("is-nav-open")));
   menu.classList.add("ad-bar__menu");
   const brand = el("a", "vw-brand m3-state");
   brand.href = "/";
@@ -272,7 +291,18 @@ function buildShell(page) {
   out.hidden = true;
   bar.append(menu, brand, el("span", "vw-bar__space"), who, site, out);
 
+  // SK's Brand「Sky Band」: 全幅の空色の帯に見出し（ページの .ad-head を移す）→ 白いシート（左のナビ＋中身）を -46px 重ねる
   const body = el("div", "ad-body is-gate");
+  const band = el("div", "ad-heroband");
+  const bandIn = el("div", "ad-heroband__in");
+  band.append(bandIn);
+  const head = main.querySelector(".ad-head");
+  if (head) {
+    const headText = head.querySelector(".ad-head__text");
+    if (headText && !head.querySelector(".ad-head__eyebrow")) headText.prepend(el("p", "ad-head__eyebrow", "管理画面"));
+    bandIn.append(head);
+  }
+  const sheet = el("div", "ad-sheet");
   const nav = el("nav", "ad-nav");
   nav.setAttribute("aria-label", "管理画面のメニュー");
   NAV.forEach((n) => {
@@ -286,7 +316,51 @@ function buildShell(page) {
     nav.append(a);
   });
   const scrim = el("div", "ad-scrim");
-  scrim.addEventListener("click", () => app.classList.remove("is-nav-open"));
+  const setNav = (open) => {
+    app.classList.toggle("is-nav-open", open);
+    document.documentElement.classList.toggle("ad-lock", open);
+  };
+  scrim.addEventListener("click", () => setNav(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setNav(false); });
+  // 左へスワイプでドロワーを閉じる／画面の左はしから右へスワイプで開く
+  let sx = 0, sy = 0, tracking = false;
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY;
+    tracking = app.classList.contains("is-nav-open") || (sx < 24 && window.innerWidth <= 900);
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0 && app.classList.contains("is-nav-open")) setNav(false);
+    else if (dx > 0 && !app.classList.contains("is-nav-open") && sx < 24 && !app.classList.contains("is-gate")) setNav(true);
+  }, { passive: true });
+
+  // せまい画面の下のタブバー（親指でよく使うページに届く）
+  const tabbar = el("nav", "ad-tabbar");
+  tabbar.setAttribute("aria-label", "よく使うページ");
+  [["dashboard", "ホーム"], ["inbox", "お問い合わせ"], ["accounts", "アカウント"]].forEach(([id, label]) => {
+    const n = NAV.find((x) => x.id === id);
+    const a = el("a", "ad-tabbar__item m3-state");
+    a.href = n.href;
+    if (id === page) a.setAttribute("aria-current", "page");
+    const b = el("span", "ad-nav__badge");
+    b.dataset.adBadge = id;
+    const ic = el("span", "ad-tabbar__icon");
+    ic.append(icon(n.icon), b);
+    a.append(ic, el("span", "ad-tabbar__label", label));
+    tabbar.append(a);
+  });
+  const more = el("button", "ad-tabbar__item m3-state");
+  more.type = "button";
+  const moreIcon = el("span", "ad-tabbar__icon");
+  moreIcon.append(icon("menu"));
+  more.append(moreIcon, el("span", "ad-tabbar__label", "メニュー"));
+  more.addEventListener("click", () => setNav(true));
+  tabbar.append(more);
 
   // ゲート
   const loading = el("div", "ad-gate");
@@ -322,22 +396,22 @@ function buildShell(page) {
   main.classList.add("ad-main");
   main.dataset.adView = "ready";
   main.hidden = true;
-  body.append(nav, scrim, loading, signedOut, denied);
   main.replaceWith(app);
-  body.append(main);
-  app.append(bar, body);
+  sheet.append(nav, main);
+  body.append(band, sheet, scrim, loading, signedOut, denied);
+  app.append(bar, body, tabbar);
   return { app, body };
 }
 
 function showView(shell, name) {
   $$("[data-ad-view]").forEach((v) => { v.hidden = v.dataset.adView !== name; });
   shell.body.classList.toggle("is-gate", name !== "ready");
+  shell.app.classList.toggle("is-gate", name !== "ready");
   $("[data-ad-signout]").hidden = name !== "ready";
 }
 
 export function setBadge(id, n) {
-  const b = $(`[data-ad-badge="${id}"]`);
-  if (b) b.textContent = n ? (n > 99 ? "99+" : String(n)) : "";
+  $$(`[data-ad-badge="${id}"]`).forEach((b) => { b.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; });
 }
 
 // ページを始める。onReady({ user }) は管理者だと分かったときに呼ばれる（後始末の関数を返せる。ログアウトしたときに呼ぶ）

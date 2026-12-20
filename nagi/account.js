@@ -9,7 +9,8 @@
 const NAGI = window.NAGI || null;
 const t = NAGI ? NAGI.t : (s) => s;
 const FIRESTORE = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const CONNECT_URL = `/account/?connect=nagi&next=${encodeURIComponent("/nagi/")}`;
+// ログイン・接続のページ（assets/i18n.js の path を通す。PWA のときは /login/ になる）
+const connectUrl = () => (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + `?connect=nagi&next=${encodeURIComponent("/nagi/")}`;
 const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
@@ -68,21 +69,21 @@ function render() {
   } else if (state.status === "signed-out") {
     box.append(
       el("strong", null, t("記録をほかの端末と同期できます")),
-      el("p", "support", t("SK Hub Systems アカウントでログインすると、スマホとパソコンの集中の記録と目標をまとめられます。")),
-      linkButton(t("ログインして同期する"), CONNECT_URL, true)
+      el("p", "support", t("SK Hub Account でログインすると、スマホとパソコンの集中の記録と目標をまとめられます。")),
+      linkButton(t("ログインして同期する"), connectUrl(), true)
     );
   } else if (state.status === "offline") {
     box.appendChild(el("p", "support", t("アカウントを確認できませんでした。インターネットの接続を確認してください。")));
   } else if (state.status === "unregistered") {
     box.append(
-      el("p", "support", t("SK Hub Systems アカウントの作成（規約への同意）がまだです。")),
-      linkButton(t("アカウントのページを開く"), CONNECT_URL, true)
+      el("p", "support", t("SK Hub Account の作成（規約への同意）がまだです。")),
+      linkButton(t("アカウントのページを開く"), connectUrl(), true)
     );
   } else if (state.status === "not-connected") {
     box.append(
       userChip(),
       el("p", "support", t("このアカウントを Nagi に接続すると、集中の記録と目標をほかの端末と同期できます。")),
-      linkButton(t("Nagi に接続する"), CONNECT_URL, true)
+      linkButton(t("Nagi に接続する"), connectUrl(), true)
     );
   } else {
     const when = state.lastSyncAt ? t("最後に同期: {time}", { time: new Date(state.lastSyncAt).toLocaleTimeString() }) : t("同期しています…");
@@ -101,8 +102,15 @@ function render() {
 
 // ---------- 読み込み ----------
 
+// ログイン引き継ぎ（account.sk-hub.jp）: ヒントがまだないとき（ログインして戻ってきた直後など）は、account のログインに表示をそろえてから判断する
+//   （assets/hub/sso-client.js。SSO_ENABLED が false なら、すぐ戻る）
+async function syncHintFromAccount() {
+  try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 読めなければ今までどおり */ }
+}
+
 async function init() {
   if (!NAGI) return; // 更新の直後で app.js が古いときは何もしない（次に開いたときに動く）
+  if (!hasHint()) await syncHintFromAccount();
   if (!hasHint()) {
     state.status = "signed-out";
     render();
@@ -137,7 +145,7 @@ async function refresh() {
     return;
   }
   const account = state.account;
-  if (!account || account.termsVersion !== hub.ACCOUNT_TERMS_VERSION) state.status = "unregistered";
+  if (!hub.accountUsable(account)) state.status = "unregistered";
   else if (!hub.isConnected(account, "nagi")) state.status = "not-connected";
   else state.status = "connected";
   if (state.status !== "unregistered") hub.rememberAccount(user, account);

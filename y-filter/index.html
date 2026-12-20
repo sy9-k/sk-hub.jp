@@ -8,6 +8,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="shared/icon-32.png">
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap"></script>
   <link rel="stylesheet" href="/assets/header.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
   <link rel="stylesheet" href="shared/admin.css">
   <link rel="stylesheet" href="console.css">
 </head>
@@ -16,7 +18,7 @@
   <header class="site-header console-header">
     <a class="hd-logo" href="/y-filter/" aria-label="管理コンソールのトップ">
       <span class="hd-logo-image" aria-hidden="true"><img src="shared/icon.svg" alt="" width="26" height="26"></span>
-      <span class="hd-logo-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
     </a>
     <a class="hd-item hd-console-name" href="/y-filter/">管理コンソール</a>
     <a class="hd-item" href="/y-filter/" data-menu="devices" data-no-navigation="true" data-console-only hidden>端末</a>
@@ -51,12 +53,12 @@
         <div><div class="brand-name">Y-FILTER.</div><div class="brand-sub brand-sk"><img src="shared/sk-icon.svg" alt="">SK Hub Systems</div></div>
       </div>
       <h1>管理コンソールにログイン</h1>
-      <p>SK Hub Systems アカウント（Google アカウント）でログインすると、このアカウントに接続した端末の設定をまとめて管理できます。</p>
+      <p>SK Hub Account（Google アカウント）でログインすると、このアカウントに接続した端末の設定をまとめて管理できます。</p>
       <button id="signin-btn" class="btn btn-primary btn-block" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#fff" stroke="none"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.5-1.7-5.3-3.9H3.5v2.5a9.5 9.5 0 0 0 8.5 5.2z" fill="#fff" stroke="none" opacity=".8"/></svg>
         Google でログイン
       </button>
-      <p class="hint signin-terms">はじめての方は、ログインのあとに <a href="/account/" target="_blank" rel="noopener">SK Hub Systems アカウント</a>を作成し、このアカウントを管理コンソールに接続するか確認します。接続するときに、<a href="/policies/#sk-hub-systems" target="_blank" rel="noopener">SK Hub Systems 利用規約</a>に同意していただきます。</p>
+      <p class="hint signin-terms">はじめての方は、ログインのあとに <a href="/account/" target="_blank" rel="noopener">SK Hub Account</a>を作成し、このアカウントを管理コンソールに接続するか確認します。接続するときに、<a href="/policies/#sk-hub-systems" target="_blank" rel="noopener">SK Hub Systems 利用規約</a>に同意していただきます。</p>
       <div id="signin-msg" class="gate-msg"></div>
     </div>
   </div>
@@ -74,10 +76,10 @@
         <div class="page-actions">
           <select id="team-select" class="btn-select" aria-label="管理グループ" hidden></select>
           <button id="team-btn" class="btn btn-tonal" type="button">
-            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>管理者
+            <span class="msr" aria-hidden="true">group</span>管理者
           </button>
           <button id="add-device" class="btn btn-primary" type="button">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>端末を追加
+            <span class="msr" aria-hidden="true">add</span>端末を追加
           </button>
         </div>
       </div>
@@ -162,7 +164,7 @@
 
   <!-- 端末を追加（ペアリングコード） -->
   <dialog id="dlg-pair" class="dlg">
-    <div class="dlg-head"><h2>端末を追加</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>端末を追加</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <p class="hint">管理したい端末の Y-FILTER. で「設定 → セキュリティ → SK Hub Systems」（または最初の welcome 画面）を開き、このコードを入力してください。有効期限内なら何台でも登録できます。自分のブラウザをつなぐときは、コードではなく、そのブラウザの Y-FILTER. の設定画面の「自分の端末としてつなぐ」を使ってください（自分の端末は、あなたにだけ見えます）。</p>
       <div class="pair-code" id="pair-code">----</div>
@@ -179,7 +181,7 @@
 
   <!-- 設定を変更 -->
   <dialog id="dlg-edit" class="dlg dlg-wide">
-    <div class="dlg-head"><h2 id="edit-title">設定を変更</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2 id="edit-title">設定を変更</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <div class="notice" id="edit-note"></div>
       <div id="edit-form"></div>
@@ -193,7 +195,7 @@
 
   <!-- ほかの端末の設定をコピー -->
   <dialog id="dlg-copy" class="dlg">
-    <div class="dlg-head"><h2>ほかの端末の設定をコピー</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>ほかの端末の設定をコピー</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <label class="field-label" for="copy-source">コピー元の端末</label>
       <select id="copy-source"></select>
@@ -210,7 +212,7 @@
 
   <!-- 端末の詳細 -->
   <dialog id="dlg-detail" class="dlg">
-    <div class="dlg-head"><h2>端末の詳細</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>端末の詳細</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <label class="field-label" for="detail-name">端末名</label>
       <div class="inline">
@@ -231,14 +233,14 @@
 
   <!-- 管理者（共同管理者） -->
   <dialog id="dlg-team" class="dlg">
-    <div class="dlg-head"><h2>管理者</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>管理者</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <p class="hint" id="team-lead"></p>
       <div id="team-members" class="member-list"></div>
 
       <div id="team-invite-box" hidden>
         <div class="field-label" style="margin-top:18px;">共同管理者を招待</div>
-        <p class="hint">招待コードを相手に伝えてください。相手がこの管理コンソールに SK Hub Systems アカウント（Google）でログインし、「招待コードで参加」に入力すると、このグループの端末を一緒に管理できるようになります（24 時間有効・1 回だけ使えます）。</p>
+        <p class="hint">招待コードを相手に伝えてください。相手がこの管理コンソールに SK Hub Account（Google）でログインし、「招待コードで参加」に入力すると、このグループの端末を一緒に管理できるようになります（24 時間有効・1 回だけ使えます）。</p>
         <div class="inline">
           <button id="team-invite-new" class="btn btn-tonal" type="button">招待コードを発行</button>
           <span class="invite-code" id="team-invite-code"></span>
@@ -262,7 +264,7 @@
 
   <!-- 利用レポート -->
   <dialog id="dlg-report" class="dlg dlg-wide">
-    <div class="dlg-head"><h2>利用レポート（直近 7 日）</h2><button class="dlg-x" data-close type="button" aria-label="閉じる">×</button></div>
+    <div class="dlg-head"><h2>利用レポート（直近 7 日）</h2><button class="dlg-x sk-close" data-close type="button" aria-label="閉じる"><span class="dlg-x-mark" aria-hidden="true">×</span><span class="msr" aria-hidden="true">close</span></button></div>
     <div class="dlg-body">
       <p class="hint">各端末が Web ページを見ていた時間です（操作がなく音も出ていない時間は含みません）。どのサイトを見たかは記録していません。赤い数字はその日の上限に達した日です。</p>
       <div class="table-wrap"><table class="data report" id="report-table"></table></div>

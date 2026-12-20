@@ -15,33 +15,380 @@
   const BRIDGE_ORIGIN = "https://sk-hub.jp";
   const MAIN = "https://sk-hub.jp";
 
-  // ---------- ヘッダーのメニュー（site.js）。「SK」の中身を sk-hub.jp へのリンクにする ----------
+  // ---------- ヘッダーのメニュー（site.js）。サポート記事・お知らせ・お問い合わせと、「SK のサイト」（sk-hub.jp へのリンク） ----------
+  // 記事の分類は help.js の HASH_CATEGORY と同じ #malu など
+  const SUPPORT = ON_SUBDOMAIN ? "/" : "/support/";
+  // スマホのメニューの右の面のいちばん下の小さな補助（site.js の mobileFoot）。サポートのサイトから見た行き先
+  const S_MOBILE_FOOT = {
+    copy: "© 2026 SK",
+    links: [
+      [t("利用規約とプライバシーポリシー"), `${MAIN}/policies/`],
+      [t("お問い合わせ"), `${SUPPORT}contact/`],
+      [t("言語"), `${MAIN}/lang/`, "lang"]
+    ]
+  };
   window.SK_HEADER = {
     menus: {
+      guides: {
+        title: t("サポート記事"),
+        groups: [
+          {
+            title: t("サポート記事"), href: SUPPORT,
+            items: [
+              [t("すべての記事"), SUPPORT],
+              [t("アカウント"), `${SUPPORT}#account`],
+              [t("このサイト"), `${SUPPORT}#site`],
+              [t("情報と規約"), `${SUPPORT}#privacy`]
+            ]
+          },
+          {
+            title: t("プロダクトごと"), href: SUPPORT,
+            items: [
+              ["Y-FILTER.", `${SUPPORT}#y-filter`],
+              ["MALU", `${SUPPORT}#malu`],
+              ["Nagi", `${SUPPORT}#nagi`],
+              ["SK Hub Systems", `${SUPPORT}#hub`],
+              ["SK's Toolbox", `${SUPPORT}#toolbox`],
+              ["SK Hub Office", `${SUPPORT}#office`],
+              ["SK's Lab", `${SUPPORT}#lab`]
+            ]
+          },
+          {
+            title: t("お知らせ"), href: `${SUPPORT}?type=news`,
+            items: [
+              [t("すべてのお知らせ"), `${SUPPORT}?type=news`],
+              [t("アップデート"), `${MAIN}/updates/`],
+              ["Newsroom", `${MAIN}/newsroom/`]
+            ]
+          },
+          {
+            title: t("お問い合わせ"), href: `${SUPPORT}contact/`,
+            items: [
+              [t("お問い合わせフォーム"), `${SUPPORT}contact/`],
+              [t("データの削除（アカウント）"), `${MAIN}/account/#privacy`]
+            ]
+          }
+        ],
+        cards: [
+          { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" },
+          { label: t("お知らせを見る"), href: `${SUPPORT}?type=news`, icon: "bell" }
+        ]
+      },
+      news: {
+        title: t("お知らせ"),
+        groups: [
+          {
+            title: t("お知らせ"), href: `${SUPPORT}?type=news`,
+            items: [
+              [t("すべてのお知らせ"), `${SUPPORT}?type=news`],
+              [t("アップデート"), `${MAIN}/updates/`],
+              ["Newsroom", `${MAIN}/newsroom/`]
+            ]
+          },
+          {
+            title: t("あわせて見る"), href: "https://status.sk-hub.jp/",
+            items: [
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
+              [t("サポート記事"), SUPPORT]
+            ]
+          }
+        ],
+        cards: [
+          { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" }
+        ]
+      },
+      contact: {
+        title: t("お問い合わせ"),
+        groups: [
+          {
+            title: t("お問い合わせ"), href: `${SUPPORT}contact/`,
+            items: [
+              [t("お問い合わせフォーム"), `${SUPPORT}contact/`],
+              [t("データの削除（アカウント）"), `${MAIN}/account/#privacy`]
+            ]
+          },
+          {
+            title: t("先に確かめると早いこと"), href: SUPPORT,
+            items: [
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
+              [t("お知らせ"), `${SUPPORT}?type=news`],
+              [t("サポート記事"), SUPPORT]
+            ]
+          }
+        ],
+        cards: [
+          { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/", icon: "pulse" }
+        ]
+      },
       sk: {
         title: t("SK のサイト"),
         groups: [
           {
-            title: t("SK"),
+            title: t("SK"), href: `${MAIN}/`,
             items: [
               [t("SK のホーム"), `${MAIN}/`],
               [t("すべてのプロダクト"), `${MAIN}/products/`],
               ["SK Hub Systems", `${MAIN}/sk-hub-systems/`],
+              ["Brands", `${MAIN}/brand/`],
               ["SK's Toolbox", `${MAIN}/toolbox/`]
             ]
           },
           {
-            title: t("情報"),
+            title: "SK's Products", href: `${MAIN}/products/`,
             items: [
-              [t("システム稼働状況"), "https://sk-hub.online/"],
+              ["Y-FILTER.", `${MAIN}/products/y-filter/`],
+              ["MALU", `${MAIN}/products/malu/`],
+              ["Nagi", `${MAIN}/products/nagi/`]
+            ]
+          },
+          {
+            title: "yeorm's Products", href: `https://yeorm.sk-hub.jp/products/`,
+            items: [
+              ["QR Drop", `https://yeorm.sk-hub.jp/products/#qr-prj`],
+              [t("スマートダッシュボード"), `https://yeorm.sk-hub.jp/products/#smart-dash`],
+              ["Lyrics Flow", `https://yeorm.sk-hub.jp/products/#lyrics`]
+            ]
+          },
+          {
+            title: t("情報"), href: `${MAIN}/updates/`,
+            items: [
+              [t("システム稼働状況"), "https://status.sk-hub.jp/"],
               [t("アップデート"), `${MAIN}/updates/`],
               [t("利用規約とプライバシーポリシー"), `${MAIN}/policies/`],
               [t("私について"), `${MAIN}/about/`]
             ]
           }
+        ],
+        cards: [
+          { label: t("SK+ のご案内"), href: `${MAIN}/plus/`, icon: "spark" }
         ]
       }
-    }
+    },
+    // スマホのメニュー（#hd-menu がモバイル表示のとき）の左の列と右の面。大韓航空のモバイルと同じ、左に大項目 8 こ（アカウントは置かない）、
+    //   右は「丸いアイコン＋太字の見出し＋下線」と「グループ見出し＋文字リンク」だけ。形は assets/site.js の renderMobileCategory と同じ
+    //   （リンクはすべて、sk-hub.jp に実在するページ・アンカー）
+    mobile: [
+      {
+        id: "guides", label: t("サポート記事"), icon: "guides",
+        groups: [
+          {
+            title: t("記事を探す"),
+            href: SUPPORT,
+            items: [
+              { label: t("すべての記事"), href: SUPPORT },
+              { label: t("アカウント"), href: `${SUPPORT}#account` },
+              { label: t("このサイト"), href: `${SUPPORT}#site` },
+              { label: t("情報と規約"), href: `${SUPPORT}#privacy` }
+            ]
+          },
+          {
+            title: t("プロダクトごとの記事"),
+            items: [
+              { label: "Y-FILTER.", href: `${SUPPORT}#y-filter` },
+              { label: "MALU", href: `${SUPPORT}#malu` },
+              { label: "Nagi", href: `${SUPPORT}#nagi` },
+              { label: "SK Hub Systems", href: `${SUPPORT}#hub` },
+              { label: "SK's Toolbox", href: `${SUPPORT}#toolbox` },
+              { label: "SK Hub Office", href: `${SUPPORT}#office` },
+              { label: "SK's Lab", href: `${SUPPORT}#lab` }
+            ]
+          },
+          {
+            title: t("困ったとき"),
+            items: [
+              { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" },
+              { label: t("お知らせ"), href: `${SUPPORT}?type=news` }
+            ]
+          }
+        ]
+      },
+      {
+        id: "news", label: t("お知らせ"), icon: "news",
+        groups: [
+          {
+            title: t("お知らせ"),
+            items: [
+              { label: t("すべてのお知らせ"), href: `${SUPPORT}?type=news` },
+              { label: t("アップデート"), href: `${MAIN}/updates/` }
+            ]
+          },
+          {
+            title: t("プレスリリース"),
+            items: [
+              { label: "Newsroom", href: `${MAIN}/newsroom/` },
+              { label: t("共同開発組織「Artichoke Development Group」を設立"), href: `${MAIN}/press/artichoke-development-group/` },
+              { label: t("yeorm と OBANG を、SK Hub Group の「傘下レーベル」に迎えます"), href: `${MAIN}/press/group-labels/` },
+              { label: t("SK Hub のデザインを、新しいブランドに刷新します"), href: `${MAIN}/press/brand-renewal/` },
+              { label: t("0F8 アカウントを「SK Hub ID」として統合"), href: `${MAIN}/press/0f8-sk-hub-id/` }
+            ]
+          },
+          {
+            title: t("サイトの状況"),
+            items: [
+              { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "contact", label: t("お問い合わせ"), icon: "contact",
+        groups: [
+          {
+            title: t("お問い合わせ"),
+            href: `${SUPPORT}contact/`,
+            items: [
+              { label: t("お問い合わせフォーム"), href: `${SUPPORT}contact/` },
+              { label: t("データの削除（アカウント）"), href: `${MAIN}/account/#privacy` }
+            ]
+          },
+          {
+            title: t("先に確かめると早いこと"),
+            items: [
+              { label: t("サポート記事"), href: SUPPORT },
+              { label: t("お知らせ"), href: `${SUPPORT}?type=news` },
+              { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "apps", label: t("アプリ"), icon: "apps",
+        groups: [
+          {
+            title: t("公開中のアプリ"),
+            items: [
+              { label: "MALU", href: `${MAIN}/products/malu/` },
+              { label: "Nagi", href: `${MAIN}/products/nagi/` },
+              { label: "SK's Toolbox", href: `${MAIN}/toolbox/` }
+            ]
+          },
+          {
+            title: t("招待制・開発中"),
+            items: [
+              { label: "SK Study", href: `${MAIN}/products/study/` },
+              { label: "SK Hub Office", href: `${MAIN}/products/office/` }
+            ]
+          },
+          {
+            title: t("プロダクト一覧"),
+            items: [
+              { label: t("すべてのプロダクト"), href: `${MAIN}/products/` },
+              { label: t("SK のホーム"), href: `${MAIN}/` }
+            ]
+          }
+        ]
+      },
+      {
+        id: "ext", label: t("拡張機能と基盤"), icon: "ext",
+        groups: [
+          {
+            title: t("ブラウザ拡張機能"),
+            items: [
+              { label: "Y-FILTER.", href: `${MAIN}/products/y-filter/` }
+            ]
+          },
+          {
+            title: t("サーバー基盤"),
+            items: [
+              { label: "SK Hub Systems", href: `${MAIN}/sk-hub-systems/` }
+            ]
+          },
+          {
+            title: t("実験中のツール"),
+            items: [
+              { label: "yeorm", href: `https://yeorm.sk-hub.jp/products/` }
+            ]
+          },
+          {
+            title: t("使い方と状況"),
+            items: [
+              { label: t("サポート記事（Y-FILTER.）"), href: `${SUPPORT}#y-filter` },
+              { label: t("サポート記事（SK Hub Systems）"), href: `${SUPPORT}#hub` },
+              { label: t("システム稼働状況"), href: "https://status.sk-hub.jp/" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "plans", label: t("プラン・特典"), icon: "plans",
+        groups: [
+          {
+            title: t("プラン"),
+            items: [
+              { label: t("SK+（有料プラン）"), href: `${MAIN}/plus/` },
+              { label: t("SK Study のプラン"), href: `${MAIN}/plans/study/` },
+              { label: t("Y-FILTER. のプラン"), href: `${MAIN}/plans/y-filter/` }
+            ]
+          },
+          {
+            title: t("早期アクセス"),
+            items: [
+              { label: t("早期アクセス（招待制）"), href: `${MAIN}/waiting/` },
+              { label: t("Y-FILTER. 早期アクセス"), href: `${MAIN}/waiting/?product=yfilter` }
+            ]
+          },
+          {
+            title: t("SK+ の確認"),
+            items: [
+              { label: t("プラン（SK+）"), href: `${MAIN}/account/#plan` }
+            ]
+          }
+        ]
+      },
+      {
+        id: "about", label: t("SK について"), icon: "about",
+        groups: [
+          {
+            title: "SK",
+            href: `${MAIN}/about/`,
+            items: [
+              { label: t("私について"), href: `${MAIN}/about/` },
+              { label: t("私のGitHub"), href: "https://github.com/sy9-k" },
+              { label: "Link & Credit", href: `${MAIN}/credits/` },
+              { label: "Brands", href: `${MAIN}/brand/` }
+            ]
+          },
+          {
+            title: t("提携・共同開発"),
+            items: [
+              { label: t("Sentaro（Search3958）との相互提携"), href: `${MAIN}/partner/sentaro/` },
+              { label: "Artichoke Development Group", href: "https://artichoke-d-g.github.io/" },
+              { label: "Search3958", href: "https://search3958.github.io/" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "policies", label: t("規約と方針"), icon: "policies",
+        groups: [
+          {
+            title: t("共通の規約"),
+            href: `${MAIN}/policies/`,
+            items: [
+              { label: t("利用規約とプライバシーポリシー"), href: `${MAIN}/policies/` },
+              { label: t("SK 利用規約"), href: `${MAIN}/policies/docs/sk-terms.txt` },
+              { label: t("SK プライバシーポリシー"), href: `${MAIN}/policies/privacy/` }
+            ]
+          },
+          {
+            title: t("個別の規約"),
+            items: [
+              { label: t("SK Hub Account 規約"), href: `${MAIN}/policies/docs/sk-hub-account.txt` },
+              { label: t("SK Hub Systems 利用規約"), href: `${MAIN}/policies/docs/sk-hub-systems.txt` },
+              { label: t("Y-FILTER. 利用規約およびプライバシーポリシー"), href: `${MAIN}/policies/docs/y-filter.txt` },
+              { label: t("Newtab in Y-FILTER. 利用規約"), href: `${MAIN}/policies/docs/newtab.txt` }
+            ]
+          },
+          {
+            title: t("同意の撤回"),
+            items: [
+              { label: t("同意の撤回について"), href: `${MAIN}/policies/#withdraw` }
+            ]
+          }
+        ]
+      }
+    ],
+    mobileFooter: S_MOBILE_FOOT
   };
 
   // <html data-theme / data-accent> を保存した表示に合わせる（<head> の小さなスクリプトと同じ）
@@ -62,7 +409,7 @@
   // SKBridge.ready … sk-hub.jp の設定をこのページに写し終わったら解決する（届かなければ 4 秒であきらめる）
   // SKBridge.token() … ログイン中なら { uid, token }（お問い合わせ）
   // SKBridge.set(key, value) … このページで変えたものを sk-hub.jp にも保存する
-  const SYNCED = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown"];
+  const SYNCED = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_region"];
   const bridge = (function () {
     if (!ON_SUBDOMAIN) {
       // sk-hub.jp の /support/ をそのまま開いているとき（手元での確認など）は、同じ保存場所なので何もしない
@@ -126,6 +473,53 @@
     };
   })();
   window.SKBridge = bridge;
+
+  // ---------- 地域（window.SKRegion） ----------
+  // いまの地域: ①?region=（地域のサイトからのリンクが付ける。覚えておく）②覚えておいた地域 ③アカウントの地域（sk-hub.jp の skhub_region を橋渡しで受け取る）
+  // どれもなければ "" （絞り込まない。日本のサイトから来た人もここ）。
+  // 地域ごとに出すプロダクトは _workers/kr/src/worker.js の REGIONS.products と同じ。変えるときは両方そろえる。
+  const REGION_CODES = ["jp", "kr", "cn", "tw", "eu", "global"];
+  const REGION_PRODUCTS = {
+    jp: null, // null = すべて
+    kr: ["nagi", "toolbox", "study", "office", "systems", "invites"],
+    cn: ["nagi", "toolbox"],
+    tw: ["nagi", "toolbox", "systems"],
+    eu: ["nagi", "toolbox", "systems"],
+    global: ["nagi", "toolbox", "systems"]
+  };
+  // 記事のカテゴリ → プロダクト（ここにないカテゴリ = このサイト・情報と規約は、どの地域でも出す）
+  const CATEGORY_PRODUCT = {
+    "MALU": "malu", "Nagi": "nagi", "Y-FILTER.": "y-filter", "SK Hub Systems": "systems", "SK's Toolbox": "toolbox",
+    "SK Hub Office": "office", "アカウント": "systems", "SK's Lab": "lab"
+  };
+  const SKRegion = {
+    codes: REGION_CODES,
+    get() {
+      const fromUrl = new URLSearchParams(location.search).get("region");
+      if (REGION_CODES.includes(fromUrl)) { write("sk_support_region", fromUrl); return fromUrl; }
+      const saved = read("sk_support_region");
+      if (REGION_CODES.includes(saved)) return saved;
+      const account = read("skhub_region");
+      return REGION_CODES.includes(account) ? account : "";
+    },
+    // プロダクト（nagi・study など）をこの地域で出すか
+    hasProduct(region, product) {
+      const list = REGION_PRODUCTS[region];
+      return !list || list.includes(product);
+    },
+    // 記事をこの地域で出すか。記事に regions（["jp","kr"]）があればそれに従い、なければカテゴリのプロダクトで決める
+    showsArticle(region, article) {
+      if (!region) return true;
+      if (Array.isArray(article.regions) && article.regions.length) return article.regions.includes(region);
+      const product = CATEGORY_PRODUCT[article.category];
+      return !product || SKRegion.hasProduct(region, product);
+    },
+    // 橋渡しの答えを少しだけ待ってから地域を決める（アカウントの地域は橋渡しで届く）
+    resolve() {
+      return Promise.race([bridge.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => SKRegion.get());
+    }
+  };
+  window.SKRegion = SKRegion;
 
   // ---------- このページで変えたものを sk-hub.jp にも ----------
   bridge.ready.then((synced) => {

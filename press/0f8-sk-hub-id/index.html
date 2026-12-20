@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <script src="/assets/coming-soon.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多言語: /lang/ で選んだ言語で表示する（URL は変わらない）。ページの最後の translatePage() で訳す -->
+  <script src="/assets/i18n.js"></script>
+  <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
+  <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
+  <title>0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958</title>
+  <meta name="description" content="Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff" data-theme-color>
+  <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SK">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958">
+  <meta property="og:description" content="Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。">
+  <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <link rel="stylesheet" href="/assets/header.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="/assets/brand/notice-panel.css">
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
+  <script src="/assets/brand/acct-menu.js" defer></script>
+  <script src="/assets/brand/lang-dialog.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+    </div>
+    <a class="hd-logo" href="/" aria-label="ホーム">
+      <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">SK Hub</span>
+    </a>
+    <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item" href="/about/" data-menu="sk">SK</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main" class="bp">
+<section class="bp-info-head"><div class="bp-wrap"><div class="bp-badges"><span class="bp-badge"><span class="msr" aria-hidden="true">arrow_back</span>Newsroom</span><span class="bp-badge">Sentaro</span><span class="bp-badge">SK Hub</span><span class="bp-badge">共同リリース</span><span class="bp-badge">2026年12月6日</span></div><h1>0F8 アカウントを「SK Hub ID」として統合</h1><p class="bp-sub">SK Hub と Search3958 のサービスを、ひとつのアカウントで</p><div class="bp-banner"><div class="pic"><img src="/press/0f8-sk-hub-id/integration.jpg" alt=""></div><div class="txt"><p>SK Hub と Search3958（Sentaro 系列）は、Search3958 が提供してきた 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。SK Hub ID は、SK Hub Systems アカウントのログイン方法のひとつとして利用できます。Search3958 のアプリも、SK Hub Systems アカウントでのログインに順次対応します。</p></div></div></div></section><div class="bp-wrap bp-info"><nav class="bp-side" aria-label="このページの内容"><b>このページの内容</b><a href="#s1">変更の内容</a><a href="#s2">ご利用の方への影響</a><a href="#s3">各所コメント</a><a href="#s4">本件に関するお問い合わせ先</a><a href="#s5">会社概要</a></nav><div class="bp-main"><section class="bp-sec"><div class="bp-wrap"><div class="bp-prose"><ul><li>Search3958 が提供してきた 0F8 アカウントを、SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。</li><li>0F8 アカウントの ID とパスワードは、これまでどおりご利用いただけます。再登録は必要ありません。</li><li>ID とパスワードの管理（パスワードの変更、データのダウンロード・削除）は、SK Hub Systems アカウントのページから行います。</li></ul><p>Search3958 のアプリは、これまで 0F8 アカウントでログインし、データを保存してきました。一方、SK Hub は、SK の各サービスで共通して使えるアカウントを提供しています。両社のサービスをひとつのアカウントで使えるようにするため、ふたつのアカウントを統合しました。</p></div></div></section><section class="bp-sec" id="s1"><div class="bp-wrap"><h2>変更の内容</h2><div class="bp-prose"><ol><li>0F8 アカウントの名称を、「SK Hub ID」に変更しました。</li><li>SK Hub ID は、ID とパスワードによるログイン方法として、SK Hub Systems アカウントの Google、LINE、Kakao、パスキーなどと並べて選べます。</li><li>ID とパスワードの管理は、SK Hub Systems アカウントのページ（「サインインとセキュリティ」）から行います。安全のため、管理画面は SK Hub Systems アカウントのページから開いたときのみ表示します。</li><li>Search3958 のアプリは、SK Hub Systems アカウントでログインして利用できるよう、順次切り替えます。</li></ol></div></div></section><section class="bp-sec" id="s2"><div class="bp-wrap"><h2>ご利用の方への影響</h2><div class="bp-prose"><ul><li>0F8 アカウントの ID とパスワードは、そのままご利用いただけます。再登録や、ID・パスワードの変更は必要ありません。</li><li>0F8 に保存済みのデータは、各アプリの案内に従い、ご自身の操作で SK Hub Systems アカウント側へ移せます。移行しても、0F8 側のデータは削除されません。</li><li>パスワードの変更、データのダウンロード・削除の画面は、URL を直接入力しても表示されません。SK Hub Systems アカウントのページからお進みください。</li><li>個人情報の取り扱いは、SK プライバシーポリシーおよび SK Hub Systems アカウント規約、ならびに Search3958 の定めに従います。</li></ul></div></div></section><section class="bp-sec" id="s3"><div class="bp-wrap"><h2>各所コメント</h2><div class="bp-prose"><p>SK Hub　【運営者　SK】</p><p>0F8 アカウントを育ててこられた Search3958 創設者及び代表者の Sentaro 様に、感謝しています。このたびの統合によって、これまでの ID とパスワードはそのままお使いいただけます。データは、ご利用の方ご自身の操作でのみ移し、勝手に消すことはしません。ひとつのアカウントで両社のサービスを安心してお使いいただけるよう、安全の確保を最優先に取り組んでまいります。</p><p>Search3958　【創業者及び代表者　Sentaro】</p><p>今回の統合を通じて、SK Hub とは、お互いの成長に向けて、ご利用のみなさまにとっても、運営する私たちにとっても、よい関係を維持していきたいと考えています。</p></div></div></section><section class="bp-sec" id="s4"><div class="bp-wrap"><h2>本件に関するお問い合わせ先</h2><div class="bp-prose"><p><a href="https://sk-hub.jp/contact/">https://sk-hub.jp/contact/</a></p><p>Search3958（Sentaro）</p><p><a href="https://search3958.github.io/i/sentaro/newsroom/" target="_blank" rel="noopener">https://search3958.github.io/i/sentaro/newsroom/</a></p></div></div></section><section class="bp-sec" id="s5"><div class="bp-wrap"><h2>会社概要</h2><div class="bp-prose"><p>SK のサービスで共通に使えるアカウントと、Y-FILTER.・MALU・Nagi・SK's Toolbox などを提供しています。</p><p><a href="https://sk-hub.jp/">https://sk-hub.jp/</a></p><p>Search3958（Sentaro）</p><p>SaeTab 7、記録メモなどのアプリと、0F8 のサービスを提供しています。</p><p><a href="https://search3958.github.io/" target="_blank" rel="noopener">https://search3958.github.io/</a></p><p>以上</p></div></div></section></div></div>
+  </main>
+
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
+      </div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
+
+  <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
+  
+  <script src="/support/articles.js" defer></script>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル。SK's Brand） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
+  <script src="/assets/region-hint.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <script src="/assets/maintenance.js" defer></script>
+  <!-- SK Hub Systems アカウントの設定の同期（ログイン中だけ） -->
+  <script src="/assets/hub/sync-loader.js" defer></script>
+  <script src="/frameworks/check.js" defer></script>
+  <!-- アクセス解析（Google アナリティクス。許可した人だけ） -->
+  <script src="/assets/analytics.js" defer></script>
+</body>
+</html>

@@ -24,7 +24,7 @@
     box.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;" +
       "max-width:calc(100% - 32px);padding:12px 14px 12px 18px;border-radius:14px;background:#1f2937;color:#fff;font:500 14px/1.5 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)";
     var text = document.createElement("span");
-    text.textContent = t("SK Hub Systems アカウントの設定を読み込みました。");
+    text.textContent = t("SK Hub Account の設定を読み込みました。");
     var btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = t("再読み込み");

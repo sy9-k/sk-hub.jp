@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <script src="/assets/coming-soon.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多言語: /lang/ で選んだ言語で表示する（URL は変わらない）。ページの最後の translatePage() で訳す -->
+  <script src="/assets/i18n.js"></script>
+  <!-- 表示（ライト・ダーク・テーマカラー）。ちらつかないよう、CSS より先に <html> に付ける（選ぶのはヘッダーのアカウントのメニューの「表示」。assets/site.js） -->
+  <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
+  <title>SK Study | SK</title>
+  <meta name="description" content="単語カード・4 択・書き取りで、英語・韓国語・中国語や自分で作った単語帳を覚える学習アプリ「SK Study」（招待制）。プリントと小テスト・クラス・端末のあいだの同期。">
+  <meta name="theme-color" content="#ffffff" data-theme-color>
+  <link rel="canonical" href="https://sk-hub.jp/products/study/">
+  <!-- SNS で共有したときの表示（各ページのタイトル・説明・URL は build で入れ替える） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SK">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="SK Study | SK">
+  <meta property="og:description" content="単語カード・4 択・書き取りで、英語・韓国語・中国語や自分で作った単語帳を覚える学習アプリ「SK Study」（招待制）。プリントと小テスト・クラス・端末のあいだの同期。">
+  <meta property="og:url" content="https://sk-hub.jp/products/study/">
+  <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"></script>
+  <link rel="stylesheet" href="/assets/header.css">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/assets/icons/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/icons.css">
+  <link rel="stylesheet" href="/assets/brand/notice-panel.css">
+  <link rel="alternate" hreflang="ja" href="https://sk-hub.jp/products/study/">
+  <link rel="alternate" hreflang="ko" href="https://sk-hub.jp/kr/products/study/">
+  <link rel="alternate" hreflang="zh-CN" href="https://sk-hub.jp/cn/products/study/">
+  <link rel="alternate" hreflang="zh-TW" href="https://sk-hub.jp/tw/products/study/">
+  <link rel="alternate" hreflang="x-default" href="https://sk-hub.jp/products/study/">
+  <script src="/assets/brand/lock.js"></script>
+  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
+  <link rel="stylesheet" href="/assets/brand/brand.css">
+  <script src="/assets/brand/acct-menu.js" defer></script>
+  <script src="/assets/brand/lang-dialog.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="site-header hd-v2">
+    <div class="hd-util">
+      <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
+      <a href="https://support.sk-hub.jp/?type=news" data-notice-trigger><span class="msr" aria-hidden="true">notifications</span>お知らせ</a>
+      <a href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span>言語</a>
+    </div>
+    <a class="hd-logo" href="/" aria-label="ホーム">
+      <span class="hd-logo-image" aria-hidden="true"><img src="/assets/logo.svg" alt="" width="26" height="26"></span>
+      <span class="hd-logo-back" aria-hidden="true"><span class="msr" aria-hidden="true">arrow_back</span></span>
+      <span class="hd-logo-text" aria-hidden="true">SK Hub</span>
+    </a>
+    <a class="hd-item" href="/products/" data-menu="products">プロダクト</a>
+    <a class="hd-item" href="/about/" data-menu="sk">SK</a>
+    <a class="hd-item" href="https://support.sk-hub.jp/" data-menu="support" data-no-navigation="true">サポートと情報</a>
+    <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
+    <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-lang" href="/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
+    <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
+  </header>
+  <div class="hd-menu" id="hd-menu"><div class="hd-menu-inner"><div class="hd-menu-content"></div></div></div>
+  <div class="hd-backdrop" id="hd-backdrop"></div>
+
+  <main id="main" class="bp">
+<section class="bp-hero"><div class="bp-wrap"><div class="bp-hero-copy"><span class="bp-appicon"><img class="" src="/study/ico/icon-192.png" alt=""></span><div class="bp-badges"><span class="bp-badge">単語学習</span><span class="bp-badge">招待制</span></div><h1>忘れかけた頃に、<br>もう一度。</h1><p class="lead">単語カード・4 択・書き取りで、英語・韓国語・中国語や、自分で作った単語帳を覚える。忘れかけた頃にもう一度出して、しっかり身につけます。</p><div class="bp-actions"><a class="bp-pill fill" href="/waiting/?product=study">早期アクセスに登録する</a><a class="bp-pill" href="/study/">招待された方はこちら</a><a class="bp-pill" href="/plans/study/">プランを見る</a></div></div><div class="bp-vis pv"><div class="bp-ui "><div class="pm-card flash"><div class="top"><small>英語</small><em>3 / 20</em></div><div class="face"><b>apple</b></div><div class="pm-bar"><i style="width:15%"></i></div><div class="pm-btns"><span>もう一度</span><span class="dark">覚えた</span></div></div></div></div></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui "><div class="pm-card flash"><div class="top"><small>英語</small><em>3 / 20</em></div><div class="face"><b>apple</b></div><div class="pm-bar"><i style="width:15%"></i></div><div class="pm-btns"><span>もう一度</span><span class="dark">覚えた</span></div></div></div><div class="bp-chaptext"><h2>単語を、覚える。</h2><p>SK 認定コンテンツと、自分で作る「マイ単語帳」。覚えた度合いに合わせて、出す単語を変えます。</p><ul class="bp-chips"><li>SK 認定コンテンツ</li><li>自分で作る「マイ単語帳」</li><li>覚えた度合いに合わせて出す単語を変える</li></ul></div></div></section><section class="bp-chap rev"><div class="bp-wrap"><div class="bp-ui "><div class="pm-card quiz"><small>4 択</small><b class="q">apple</b><div class="ch"><span class="">みかん</span><span class="on">りんご</span><span class="">ぶどう</span><span class="">もも</span></div></div></div><div class="bp-chaptext"><h2>4 択・書き取り。</h2><p>カードでめくる・4 つから選ぶ・書いて答える。同じ単語を、いろいろな形で練習できます。</p><ul class="bp-chips"><li>カードでめくる</li><li>4 つから選ぶ</li><li>書いて答える</li></ul></div></div></section><section class="bp-chap"><div class="bp-wrap"><div class="bp-ui "><div class="pm-card sheet"><div class="top"><b>小テスト</b><em>自動で採点</em></div><div class="sc"><b>8</b><small>/ 10 点</small></div><div class="r"><i class=""></i><span style="width:70%"></span></div><div class="r"><i class=""></i><span style="width:55%"></span></div><div class="r"><i class="x"></i><span style="width:82%"></span></div><div class="r"><i class=""></i><span style="width:60%"></span></div></div></div><div class="bp-chaptext"><h2>プリントと小テスト。</h2><p>HTML や PDF のプリントに答えると、そのまま自動で採点。答え合わせは下から出るシートで見られます。</p><ul class="bp-chips"><li>HTML・PDF のプリントに答える</li><li>自動で採点</li><li>答え合わせは下から出るシート</li></ul></div></div></section><section class="bp-chap rev"><div class="bp-wrap"><div class="bp-ui "><div class="pm-card class"><div class="top"><b>2 年 A 組</b><em>課題</em></div><div class="r"><span class="d"></span><div><b>Unit 5 単語</b><small>提出まで あと 2 日</small></div><em class="">未提出</em></div><div class="r"><span class="d"></span><div><b>小テスト 4</b><small>先生から</small></div><em class="ok">提出済み</em></div><div class="r"><span class="d"></span><div><b>書き取り</b><small>先生から</small></div><em class="ok">提出済み</em></div></div></div><div class="bp-chaptext"><h2>先生のクラスに、<br>参加する。</h2><p>先生のクラスに参加して、出された課題を提出できます。</p><ul class="bp-chips"><li>クラスに参加</li><li>出された課題を提出</li></ul></div></div></section><section class="bp-sec"><div class="bp-wrap"><div class="bp-trio3"><div><b>ホーム画面に追加</b><p>ホーム画面に追加すると、アプリのようにすぐ開けます。画面の切りかえは Android の動きに合わせています。</p></div><div><b>端末のあいだで同期</b><p>SK Hub Account でログインすると、学習の記録が端末のあいだでそろいます。</p></div><div><b>招待制で、少しずつ</b><p>安心して使ってもらえるように、少しずつ人を増やしています。</p></div></div></div></section><section class="bp-sec"><div class="bp-wrap"><h2>使いはじめるまで</h2><ol class="pm-steps"><li><span>STEP 1</span><b>早期アクセスに登録</b><p>メールアドレスだけ。アカウントは、まだ作らなくて大丈夫です。</p></li><li><span>STEP 2</span><b>招待のメールが届く</b><p>順番がきたら、使いはじめ方を書いたメールをお送りします。</p></li><li><span>STEP 3</span><b>Google でログインして、はじめる</b><p>そのメールアドレスの Google アカウントでログインします。</p></li></ol><div class="bp-prose"><p>登録したメールアドレスは、招待のお知らせにだけ使います。<a href="/policies/privacy/">SK プライバシーポリシー</a></p></div></div></section><section class="bp-band"><div class="bp-wrap"><h2>順番がきたら、お知らせします。</h2><p>SK Study は招待制です。まずは、早期アクセスに登録してください。</p><div class="bp-actions"><a class="bp-pill fill" href="/waiting/?product=study">早期アクセスに登録する</a><a class="bp-pill" href="/plans/study/">プランを見る</a></div></div></section>
+  </main>
+
+  <div class="bx"><footer class="bx-foot">
+    <div class="bx-wrap">
+      <div class="top">
+        <div>
+          <a class="brand" href="/" aria-label="SK ホーム"><img src="/assets/logo.svg" alt="" width="36" height="36">SK</a>
+          <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
+        </div>
+        <div class="cols">
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
+          <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
+          <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
+        </div>
+      </div>
+      <div class="legal"><span>© 2026 SK</span><span>サーバー基盤: SK Hub Systems</span></div>
+    </div>
+  </footer>
+  <!-- 共同開発組織 Artichoke Development Group のメンバーであることを示す（リンク先は組織のサイト） -->
+  <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
+
+  <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
+  <script>window.SKI18N && SKI18N.translatePage();</script>
+  <script src="/support/articles.js" defer></script>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/brand/pages.js" defer></script>
+  <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル。SK's Brand） -->
+  <script src="/assets/brand/notice-panel.js" defer></script>
+  <script src="/assets/region-hint.js" defer></script>
+  <!-- メンテナンス・障害のお知らせの帯（config/maintenance。変えるのは管理画面（admin.sk-hub.jp）） -->
+  <script src="/assets/maintenance.js" defer></script>
+  <!-- SK Hub Systems アカウントの設定の同期（ログイン中だけ） -->
+  <script src="/assets/hub/sync-loader.js" defer></script>
+  <script src="/frameworks/check.js" defer></script>
+  <!-- アクセス解析（Google アナリティクス。許可した人だけ） -->
+  <script src="/assets/analytics.js" defer></script>
+</body>
+</html>

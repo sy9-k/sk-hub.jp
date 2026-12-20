@@ -1,0 +1,399 @@
+/* アカウント・ログインの新しい見た目（SK's Brand）。site.css のあとに読み、色・形だけを上書きする
+   ログイン・データ・同期の仕組み（account-page.js・data-acct-*）は変えない。ライトだけ（/assets/brand/lock.js） */
+body.brand-shell, body.brand-shell .acct, body.brand-shell .acct-dialog {
+  --ink: #051766; --bg: #fff; --surface: #fff; --line: #d5deee; --line-strong: #051766; --muted: #52618f; --link: #1d6fb8;
+  --accent: #051766; --accent-ink: #fff; --tint-blue: #e1eff9; --shadow: none;
+  --acct-ink: #051766; --acct-muted: #52618f; --acct-tile: #f3f7fb; --acct-tile-hover: #e1eff9; --acct-line: #d5deee; --acct-link: #1d6fb8; --acct-bg: #fff;
+}
+body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; font-weight: 300; color: #051766; background: #fff; }
+.brand-shell .btn, .brand-shell .acct-pill { border-radius: 999px; box-shadow: none; font-weight: 400; }
+.brand-shell .acct-pill--primary, .brand-shell .btn-primary { background: #051766; color: #fff; box-shadow: none; }
+
+/* ---- ログイン前: モックと同じ（空色の画像の帯 → 重なる白いカード（左: 案内 / 右: タブ）→ トピックのカード） ---- */
+.brand-shell .acct-login-band, .brand-shell .acct-login-topics { display: none; }
+.brand-shell .acct:has(.acct-center[data-acct-view="signed-out"]:not([hidden])) { background: #fff; }
+.brand-shell .acct:has(.acct-center[data-acct-view="signed-out"]:not([hidden])) .acct-login-band { display: block; padding: 64px max(clamp(20px, 3vw, 40px), calc((100% - 1240px) / 2 + clamp(20px, 3vw, 40px))) 136px; background: #c3e1f5 url(/assets/brand/img/bg-sky.webp) center / cover no-repeat; font-size: clamp(28px, 3.4vw, 44px); font-weight: 300; line-height: 1.25; box-sizing: border-box; }
+.brand-shell .acct-login-band .b-signup, .brand-shell .acct:has([data-acct-mode="signup"]) .acct-login-band .b-login { display: none; }
+.brand-shell .acct:has([data-acct-mode="signup"]) .acct-login-band .b-signup { display: inline; }
+.brand-shell .acct-center[data-acct-view="signed-out"] { display: grid; grid-template-columns: 1fr 1fr; max-width: 1240px; width: calc(100% - 2 * clamp(20px, 3vw, 40px)); margin: -72px auto 0; padding: clamp(28px, 4vw, 56px) 0; background: #fff; border-radius: 28px; box-shadow: 0 30px 70px -40px rgba(5,23,102,.35); position: relative; box-sizing: border-box; text-align: left; }
+.brand-shell .acct-center[hidden] { display: none; }
+.brand-shell .acct-center[data-acct-view="signed-out"] > * { grid-column: auto; grid-row: auto; margin: 0; }
+.brand-shell .acct-login-aside, .brand-shell .acct-login-r { display: block !important; padding: 0 clamp(24px, 4vw, 64px) !important; min-width: 0; }
+.brand-shell .acct-login-aside { border-right: 1px solid #d5deee; }
+.brand-shell .acct-login-aside h2 { margin: 0 0 18px; font-weight: 300; font-size: clamp(26px, 2.6vw, 36px); line-height: 1.45; text-wrap: balance; word-break: auto-phrase; }
+.brand-shell .acct-login-aside > p { margin: 0 0 28px; font-size: 15px; line-height: 1.95; color: #051766; text-wrap: pretty; word-break: auto-phrase; }
+.brand-shell .acct-login-aside ul { list-style: none; margin: 0 0 34px; padding: 0; display: grid; }
+.brand-shell .acct-login-aside li { border-top: 1px solid #d5deee; padding: 16px 0; display: grid; gap: 4px; }
+.brand-shell .acct-login-aside li:last-child { border-bottom: 1px solid #d5deee; }
+.brand-shell .acct-login-aside li b { font-weight: 500; font-size: 15px; }
+.brand-shell .acct-login-aside li span { font-size: 14px; color: #52618f; line-height: 1.8; word-break: auto-phrase; }
+.brand-shell .acct-pill-l { display: inline-flex; justify-content: center; align-items: center; border: 1px solid #051766; color: #051766; background: #fff; border-radius: 999px; padding: 14px 44px; font: inherit; font-size: 15px; cursor: pointer; }
+.brand-shell .acct-pill-l:hover { background: #051766; color: #fff; }
+.brand-shell .acct-pill-l.full { width: 100%; background: #051766; color: #fff; margin-top: 8px; }
+.brand-shell .acct-pill-l.full:hover { background: #0a2288; }
+.brand-shell .acct-center[data-acct-mode="login"] .acct-pill-l[data-acct-for="signup"], .brand-shell .acct-center[data-acct-mode="signup"] .acct-pill-l[data-acct-for="login"] { display: none !important; }
+.brand-shell .acct-ltabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #d5deee; margin-bottom: 26px; }
+.brand-shell .acct-ltabs button { border: 0; background: none; font: inherit; font-size: 16px; color: #52618f; padding: 16px 0; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; box-shadow: none; }
+.brand-shell .acct-ltabs button.on { color: #051766; border-color: #051766; font-weight: 500; }
+.brand-shell .acct-lpane[hidden] { display: none; }
+.brand-shell .acct-hint { margin: 0 0 22px; font-size: 14px; line-height: 1.9; color: #52618f; word-break: auto-phrase; text-align: left; }
+.brand-shell .acct-sns { display: flex; align-items: center; gap: 16px; width: 100%; border: 1px solid #d5deee; background: #fff; border-radius: 999px; padding: 14px 22px; font: inherit; font-size: 15px; color: #051766; margin-bottom: 12px; cursor: pointer; text-align: left; box-shadow: none; }
+.brand-shell .acct-sns[hidden] { display: none; }
+.brand-shell .acct-sns:hover { border-color: #051766; }
+.brand-shell .acct-sns i { font-style: normal; display: grid; place-items: center; flex: none; }
+.brand-shell .acct-sns i svg { width: 22px; height: 22px; }
+.brand-shell .acct-sns i .msr { font-size: 22px; }
+.brand-shell .acct-sep { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #52618f; margin: 26px 0 16px; }
+.brand-shell .acct-sep::before, .brand-shell .acct-sep::after { content: ""; flex: 1; border-top: 1px solid #d5deee; }
+.brand-shell .acct-alts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px; }
+.brand-shell .acct-sns.alt { flex-direction: column; gap: 8px; border-radius: 18px; padding: 16px 8px; font-size: 12px; text-align: center; margin: 0; }
+.brand-shell .acct-sns.alt i svg { width: 26px; height: 26px; }
+.brand-shell .acct-sns.alt i .msr { font-size: 26px; }
+.brand-shell .acct-lmore:not(:has(.acct-sns:not([hidden]))) { display: none; }
+.brand-shell .acct-small { font-size: 12.5px; color: #52618f; line-height: 1.8; margin: 18px 0 0; }
+.brand-shell .acct-small.warn { color: #b3261e; }
+.brand-shell .acct-regional-note { font-size: 12.5px; color: #52618f; line-height: 1.8; margin: 18px 0 0; text-align: left; }
+.brand-shell .acct-login-r .acct-msg { text-align: left; }
+.brand-shell .acct-login-topics { display: block; max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 3vw, 40px) 120px; box-sizing: border-box; }
+.brand-shell .acct:not(:has(.acct-center[data-acct-view="signed-out"]:not([hidden]))) .acct-login-topics { display: none; }
+.brand-shell .acct-login-topics h3 { margin: 96px 0 28px; font-weight: 300; font-size: clamp(24px, 2.6vw, 34px); }
+.brand-shell .acct-lcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.brand-shell .acct-lcards a { display: block; border: 1px solid #d5deee; border-radius: 20px; padding: 26px 28px; color: #051766; text-decoration: none; background: #fff; transition: border-color .2s; }
+.brand-shell .acct-lcards a:hover { border-color: #051766; }
+.brand-shell .acct-lcards b { display: block; font-weight: 400; font-size: 17px; line-height: 1.55; margin-bottom: 6px; }
+.brand-shell .acct-lcards small { display: block; font-size: 13px; color: #52618f; line-height: 1.8; }
+.brand-shell .acct-center:not([data-acct-view="signed-out"]) { max-width: 640px; margin: 72px auto 96px; padding: 40px; background: #fff; border-radius: 28px; box-shadow: none; box-sizing: border-box; }
+@media (max-width: 960px) { .brand-shell .acct-center[data-acct-view="signed-out"] { grid-template-columns: 1fr; gap: 36px; } .brand-shell .acct-login-aside { border-right: 0; border-bottom: 1px solid #d5deee; padding-bottom: 36px !important; } .brand-shell .acct-lcards { grid-template-columns: 1fr; } }
+
+/* ---- ログイン後: 空色のあいさつ（右にアカウントのカード）・重なる項目のカード・概要 ---- */
+.brand-shell .acct-localnav { background: #fff; border-bottom: 1px solid #d5deee; box-shadow: none; }
+.brand-shell .acct-localnav-title { font-weight: 400; }
+.brand-shell .acct-search input { border-radius: 999px; background: #f3f7fb; box-shadow: none; }
+.brand-shell .acct { overflow-x: clip; }
+.brand-shell .acct > .wrap { max-width: none; padding: 0; }
+.brand-shell .acct-center, .brand-shell .acct-loading { margin-left: auto; margin-right: auto; }
+.brand-shell .acct-layout { display: block; max-width: none; margin: 0; padding: 0 0 96px; }
+.brand-shell .acct-next { max-width: 1180px; margin: 16px auto; padding: 0 clamp(20px, 3vw, 56px); }
+.brand-shell .acct-hero { display: block; padding: 56px 0 128px; margin: 0; border-radius: 0; text-align: left; background: #e1eff9 url(/assets/brand/img/bg-pale.webp) center / cover no-repeat; }
+.brand-shell .acct-hero-in { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 3vw, 40px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
+.brand-shell .acct-hero-text { text-align: left; }
+.brand-shell .acct-hero-avatar, .brand-shell .acct-hero .acct-me-name { display: none !important; }
+.brand-shell .acct-hero .acct-section-title { display: block; margin: 0; font-weight: 300; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.3; letter-spacing: 0; text-align: left; }
+.brand-shell .acct-hero-sub { margin: 22px 0 0; font-size: 14px; color: #051766; }
+.brand-shell .acct-hero .acct-me-email { margin: 6px 0 0; font-size: 13px; color: #52618f; text-align: left; }
+.brand-shell .acct-idcard { position: relative; width: min(380px, 40vw); aspect-ratio: 1.586; border-radius: calc(min(380px, 40vw) * .0372); background: #c3e1f5 url(/assets/brand/img/bg-sky.webp) 70% 30% / cover; padding: 24px 26px; display: grid; align-content: start; gap: 8px; overflow: hidden; color: #051766; box-shadow: inset 0 0 0 1px rgba(5,23,102,.08); }
+.brand-shell .acct-idcard .idhex { position: absolute; right: -30px; top: -20px; width: 240px; opacity: .7; }
+.brand-shell .acct-idcard img { width: 30px; height: 30px; position: relative; }
+.brand-shell .acct-idcard b { font-weight: 500; font-size: 16px; position: relative; }
+.brand-shell .acct-idcard .idk { font-size: 12px; letter-spacing: .2em; font-weight: 300; position: relative; }
+.brand-shell .acct-idcard .idf { position: absolute; left: 26px; right: 26px; bottom: 22px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; font-size: 13px; }
+.brand-shell .acct-idcard .idf small { display: block; font-size: 10px; color: #52618f; }
+.brand-shell .acct-idcard .idf em { font-style: normal; overflow-wrap: anywhere; }
+
+.brand-shell .acct-sidebar { position: relative; top: auto; max-width: 1240px; margin: -64px auto 0; padding: 0 clamp(20px, 3vw, 40px); background: none; box-shadow: none; border-radius: 0; }
+.brand-shell .acct-sidebar .acct-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; padding: 10px; background: #fff; border-radius: 24px; box-shadow: 0 30px 70px -40px rgba(5,23,102,.4); }
+.brand-shell .acct-sidebar .acct-nav a { display: grid; justify-items: center; align-content: start; gap: 8px; height: auto; min-height: 0; padding: 16px 6px 14px; margin: 0; border-radius: 16px; text-align: center; font-size: 13px; line-height: 1.4; white-space: normal; color: #52618f; background: none; }
+.brand-shell .acct-sidebar .acct-nav a:hover { background: #f3f7fb; color: #051766; }
+.brand-shell .acct-sidebar .acct-nav a[aria-current="page"] { background: #e1eff9; color: #051766; font-weight: 500; }
+.brand-shell .acct-nav-ico { width: 40px; height: 40px; border-radius: 12px; background: #f3f7fb; color: #051766; }
+.brand-shell .acct-nav a[aria-current="page"] .acct-nav-ico { background: #fff; }
+.brand-shell .acct-nav-ico .msr { font-size: 20px; }
+.brand-shell .acct-nav-label { flex: none; }
+.brand-shell .acct-main { max-width: 1180px; margin: 0 auto; padding: 56px clamp(20px, 3vw, 56px) 0; width: 100%; box-sizing: border-box; }
+.brand-shell .acct-section-title { font-weight: 300; letter-spacing: 0; font-size: clamp(28px, 3.4vw, 44px); }
+.brand-shell .acct-section-lead { color: #52618f; }
+.brand-shell .acct-section { max-width: none; }
+
+.brand-shell .acct-msg { font-weight: 400; }
+@media (max-width: 960px) { .brand-shell .acct-hero-in { grid-template-columns: 1fr; } .brand-shell .acct-idcard { display: none; } }
+.brand-shell .acct-sidebar .acct-nav a[hidden] { display: none; }
+.brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
+.brand-shell .acct-hero .acct-section-title { word-break: auto-phrase; text-wrap: balance; }
+@media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, 1fr); } }
+
+/* ダイアログ（名前とアイコン・削除の確認など） */
+.brand-shell .acct-dialog, .brand-shell dialog.acct-dialog { border: 0; border-radius: 28px; box-shadow: none; background: #fff; color: #051766; }
+.brand-shell dialog.acct-dialog::backdrop { background: rgba(5,23,102,.45); }
+
+.brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+@media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.brand-shell .acct-of8-frame { display: block; width: 100%; height: 360px; border: 0; background: transparent; color-scheme: light; }
+.brand-shell .acct-of8-frame[hidden] { display: none; }
+.brand-shell .acct-lpane.is-embed .acct-of8-fallback { display: none; }
+.brand-shell .acct-lpane.is-embed [data-acct-of8-note] { display: none !important; }
+
+/* =====================================================================
+   ログイン後の各項目: モック（_mockups/brand-renewal/new/account/*）と同じ見た目
+   中身の部品（.ov .pf .pv .dl .sv-card .pl など）は、モックの _bx-account.css と同じ名前・同じ寸法
+   ===================================================================== */
+.brand-shell .acct { --wash: #e1eff9; --card: #f3f7fb; --sky: #c3e1f5; --mute: #52618f; }
+.brand-shell .acct-main [hidden] { display: none !important; }
+.brand-shell .acct-main { max-width: 1240px; padding: 64px clamp(20px, 3vw, 40px) 120px; }
+.brand-shell .acct-section { padding: 0; animation: none; }
+.brand-shell .acct-main .acct-section-title { display: block; margin: 0 0 12px; font-weight: 300; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.4; letter-spacing: 0; color: var(--ink); max-width: 760px; }
+.brand-shell .acct-main .acct-section-lead { margin: 0 0 26px; color: var(--mute); line-height: 1.9; font-size: 15px; max-width: 760px; word-break: auto-phrase; text-wrap: pretty; }
+.brand-shell .acct-main .acct-subtitle { margin: 34px 0 8px; font-weight: 400; font-size: 18px; letter-spacing: 0; color: var(--ink); }
+.brand-shell .acct-main .acct-subtitle.gap { margin-top: 56px; }
+.brand-shell .acct-plan-head { display: flex; align-items: center; gap: 12px; }
+.brand-shell .acct-plan-head .acct-section-title { margin: 0 0 12px; }
+.brand-shell .acct-hero .acct-me-email, .brand-shell .acct-hero .acct-me-name { display: none; }
+.brand-shell .acct-hero { padding: 48px 0 120px; }
+.brand-shell .acct-hero .acct-section-title { font-size: clamp(36px, 4.6vw, 64px); line-height: 1.3; }
+.brand-shell .acct-hero-sub { margin: 18px 0 0; color: var(--mute); }
+.brand-shell .acct-idcard { border-radius: 22px; }
+.brand-shell .acct-idcard .idf { display: flex; gap: 28px; font-size: 14px; }
+.brand-shell .acct-idcard .idf small { font-size: 10.5px; color: #27407f; margin-bottom: 2px; }
+
+/* ボタン・リンク */
+.brand-shell .acct-main .pill { display: inline-flex; justify-content: center; align-items: center; border: 1px solid var(--ink); color: var(--ink); background: #fff; border-radius: 999px; padding: 14px 44px; font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; box-shadow: none; }
+.brand-shell .acct-main .pill:hover:not(:disabled) { background: var(--ink); color: #fff; }
+.brand-shell .acct-main .pill.sm { padding: 8px 24px; font-size: 13px; }
+.brand-shell .acct-main .pill.solid { background: var(--ink); color: #fff; }
+.brand-shell .acct-main .pill.solid:hover:not(:disabled) { background: #0a2288; }
+.brand-shell .acct-main .pill:disabled { opacity: .4; cursor: default; }
+.brand-shell .acct-main .lnk { color: var(--link); font-size: 14px; text-underline-offset: 4px; text-decoration: underline; }
+.brand-shell .acct-main .lnk-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; cursor: pointer; }
+.brand-shell .acct-main .small { font-size: 12.5px; color: var(--mute); line-height: 1.8; margin: 18px 0 0; }
+.brand-shell .acct-main .ai { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--wash); color: var(--ink); }
+.brand-shell .acct-main .ai .msr { font-size: 22px; }
+.brand-shell .acct-main .ai.big { width: 64px; height: 64px; border-radius: 50%; }
+.brand-shell .acct-main .ai.big .msr { font-size: 30px; }
+.brand-shell .acct-main .chev { font-size: 22px; flex: none; }
+
+/* 概要 */
+.brand-shell .ov { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px; margin-top: 30px; }
+.brand-shell .ov-card { border: 1px solid var(--line); border-radius: 22px; padding: 26px 28px; display: grid; gap: 10px; align-content: start; background: #fff; }
+.brand-shell .ov-card small { color: var(--mute); font-size: 13px; }
+.brand-shell .ov-card .big { font-weight: 300; font-size: 56px; line-height: 1; color: var(--ink); }
+.brand-shell .ov-card .big span { font-size: 18px; margin-left: 4px; }
+.brand-shell .ov-card .big span:first-child { font-size: inherit; margin: 0; }
+.brand-shell .ov-safe { background: var(--wash); border-color: var(--wash); grid-template-columns: auto 1fr; gap: 28px; align-items: center; }
+.brand-shell .ov-safe p { margin: 8px 0 12px; font-size: 14px; line-height: 1.8; color: var(--ink); }
+.brand-shell .ringw { position: relative; width: 128px; height: 128px; }
+.brand-shell .ring { width: 100%; height: 100%; }
+.brand-shell .ringw b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 300; font-size: 30px; }
+.brand-shell .stack { display: flex; }
+.brand-shell .stack img { width: 44px; height: 44px; border-radius: 22.4%; background: #fff; box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px var(--line); margin-right: -10px; object-fit: cover; }
+.brand-shell .stack img.yf { object-fit: contain; object-view-box: inset(-22%); }
+.brand-shell .chips { display: flex; gap: 8px; }
+.brand-shell .chips i { font-style: normal; width: 44px; height: 44px; margin: 0; border-radius: 50%; background-color: #fff; background-repeat: no-repeat; background-position: center; background-size: 24px 24px; box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell .chips i.acct-login-logo--passkey { background-image: none; display: grid; place-items: center; font-size: 24px; }
+.brand-shell .tl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); max-width: 760px; }
+.brand-shell .tl li { display: grid; grid-template-columns: 30px 1fr auto; gap: 16px; align-items: center; padding: 18px 4px; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 400; color: var(--mute); }
+.brand-shell .tl li i { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; color: #fff; box-sizing: border-box; }
+.brand-shell .tl li i .msr { font-size: 16px; display: block; opacity: 0; }
+.brand-shell .tl li.ok { color: var(--ink); }
+.brand-shell .tl li.ok i { background: var(--ink); border-color: var(--ink); }
+.brand-shell .tl li.ok i .msr { opacity: 1; }
+.brand-shell .tl .tl-tag { font-style: normal; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-left: 6px; color: var(--mute); }
+
+/* 一覧の行（個人情報・設定・プライバシー） */
+.brand-shell .dl { border-top: 1px solid var(--ink); }
+.brand-shell .dr { display: grid; grid-template-columns: 190px 1fr auto; gap: 20px; align-items: center; padding: 20px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); text-align: left; text-decoration: none; width: 100%; box-sizing: border-box; box-shadow: none; }
+.brand-shell .dr .k { color: var(--mute); font-size: 14px; }
+.brand-shell .dr .v { word-break: auto-phrase; overflow-wrap: anywhere; }
+.brand-shell .dr .v small { display: block; color: var(--mute); font-size: 12.5px; margin-top: 2px; line-height: 1.7; }
+.brand-shell .dr code { font-size: 12.5px; background: var(--card); border-radius: 8px; padding: 2px 8px; }
+.brand-shell button.dr, .brand-shell a.dr { cursor: pointer; }
+.brand-shell button.dr:hover, .brand-shell a.dr:hover { background: var(--card); }
+.brand-shell .dr .acct-select { margin: 0; min-width: 0; max-width: 260px; }
+.brand-shell .tg { width: 46px; height: 28px; border-radius: 999px; background: var(--line); position: relative; display: inline-block; }
+.brand-shell .tg i { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+.brand-shell .tg.on { background: var(--ink); }
+.brand-shell .tg.on i { left: 21px; }
+
+/* 個人情報 */
+.brand-shell .pf { display: grid; grid-template-columns: 280px 1fr; gap: clamp(28px, 4vw, 64px); align-items: start; }
+.brand-shell .pf-av { border: 1px solid var(--line); border-radius: 22px; padding: 32px 24px; display: grid; gap: 8px; justify-items: center; text-align: center; }
+.brand-shell .pf-av .av { width: 104px; height: 104px; border-radius: 22.4%; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; font-weight: 300; color: var(--ink); margin-bottom: 8px; overflow: hidden; }
+.brand-shell .pf-av .av-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand-shell .pf-av .av-letter { width: 100%; height: 100%; display: grid; place-items: center; font-size: 44px; color: #fff; }
+.brand-shell .pf-av b { font-weight: 400; font-size: 20px; }
+.brand-shell .pf-av small { color: var(--mute); margin-bottom: 10px; font-size: 13px; }
+
+/* サインインとセキュリティ */
+.brand-shell .notebox { display: flex; gap: 16px; align-items: center; background: var(--wash); border-radius: 20px; padding: 20px 24px; margin-bottom: 8px; max-width: 760px; }
+.brand-shell .notebox p { margin: 0; font-size: 14px; line-height: 1.9; }
+.brand-shell .pvs.acct-logins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; border: 0; background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; overflow: visible; }
+.brand-shell .pv { border: 1px solid var(--line); border-radius: 22px; padding: 26px 24px; display: grid; gap: 8px; justify-items: start; align-content: start; background: #fff; }
+.brand-shell .pv.on { background: var(--card); border-color: var(--card); }
+.brand-shell .pv-i { font-style: normal; width: 48px; height: 48px; margin: 0 0 6px; border-radius: 50%; background-color: #fff; background-repeat: no-repeat; background-position: center; background-size: 26px 26px; box-shadow: inset 0 0 0 1px var(--line); display: block; }
+.brand-shell .pv.on .pv-i { box-shadow: none; }
+.brand-shell .pv-i.acct-login-logo--passkey { background-image: none; display: grid; place-items: center; font-size: 26px; }
+.brand-shell .pv b { font-weight: 500; font-size: 17px; }
+.brand-shell .pv em { font-style: normal; font-size: 12.5px; color: var(--mute); margin-bottom: 10px; }
+.brand-shell .pv em.on { color: var(--ink); }
+.brand-shell .pv .lnk { font-size: 12.5px; }
+.brand-shell .pv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.brand-shell .pv-acts .pill:disabled { opacity: .4; }
+
+/* カード（ログアウト・ダウンロード・削除など） */
+.brand-shell .cards.two { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 16px 0 0; }
+.brand-shell .card { display: flex; align-items: center; flex-wrap: nowrap; gap: 16px; border: 1px solid var(--line); border-radius: 20px; padding: 26px 28px; color: var(--ink); text-decoration: none; background: #fff; transition: border-color .2s; font: inherit; text-align: left; width: 100%; box-sizing: border-box; cursor: pointer; box-shadow: none; }
+.brand-shell .card:hover { border-color: var(--ink); }
+.brand-shell .card > span:not(.ai) { flex: 1; }
+.brand-shell .card b { display: block; font-weight: 400; font-size: 17px; line-height: 1.55; margin: 0 0 6px; }
+.brand-shell .card small { display: block; font-size: 13px; color: var(--mute); line-height: 1.8; }
+.brand-shell .card.danger:hover { border-color: #b3261e; }
+
+/* お知らせ */
+.brand-shell .seg { display: inline-flex; flex-wrap: wrap; background: var(--card); border-radius: 999px; padding: 4px; gap: 2px; margin: 0 0 28px; }
+.brand-shell .seg button { border: 0; background: none; font: inherit; font-size: 14px; padding: 9px 22px; border-radius: 999px; color: var(--mute); cursor: pointer; box-shadow: none; }
+.brand-shell .seg button.on { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell h3 + .seg { margin-top: 8px; }
+.brand-shell .acct-notice-list { margin: 0; gap: 0; border-top: 1px solid var(--ink); }
+.brand-shell .acct-notice-list > li { padding: 20px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+.brand-shell .acct-notice-list:has(> .acct-notice-empty) { border-top: 0; }
+.brand-shell .acct-notice-list > li.acct-notice-empty { border: 1px dashed var(--line); border-radius: 24px; padding: 64px 24px; display: grid; gap: 10px; justify-items: center; text-align: center; background: none; color: var(--ink); }
+.brand-shell .acct-notice-empty b { font-weight: 400; font-size: 18px; }
+.brand-shell .acct-notice-empty small { color: var(--mute); margin-bottom: 12px; font-size: 13px; }
+.brand-shell .acct-more { color: var(--link); font-size: 14px; }
+.brand-shell .acct-empty { border: 1px dashed var(--line); border-radius: 18px; background: none; padding: 40px; text-align: center; color: var(--mute); font-size: 14px; margin-top: 16px; }
+
+/* サービス */
+.brand-shell .svg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+.brand-shell .sv-card { border: 1px solid var(--line); border-radius: 22px; padding: 24px; display: grid; gap: 6px; align-content: start; background: #fff; color: var(--ink); text-decoration: none; }
+.brand-shell a.sv-card:hover { border-color: var(--ink); }
+.brand-shell .sv-card .t { width: 56px; height: 56px; border-radius: 22.4%; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 10px; display: block; background: #fff; }
+.brand-shell .sv-card .t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand-shell .sv-card .t img.yf { object-fit: contain; object-view-box: inset(-22%); }
+.brand-shell .sv-card b { font-weight: 500; font-size: 16px; }
+.brand-shell .sv-card small { color: var(--mute); font-size: 13px; line-height: 1.7; min-height: 22px; }
+.brand-shell .sv-card .sv-at { min-height: 0; font-size: 12px; }
+.brand-shell .sv-card .sv-at:empty { display: none; }
+.brand-shell .sv-card .ft { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.brand-shell .sv-card .sv-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand-shell .sv-card em { font-style: normal; font-size: 12px; color: var(--mute); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+.brand-shell .sv-card em.on { color: var(--ink); border-color: var(--ink); }
+.brand-shell a.sv-card .pill.solid { pointer-events: none; }
+
+/* プラン */
+.brand-shell .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 880px; margin-top: 8px; }
+.brand-shell .acct-plan { position: relative; overflow: visible; margin: 0; padding: 32px; border: 1px solid var(--line); border-radius: 24px; background: #fff; color: var(--ink); box-shadow: none; display: grid; gap: 8px; align-content: start; }
+.brand-shell .acct-plan::after { display: none; }
+.brand-shell .acct-plan[data-state="active"], .brand-shell .acct-plan[data-state="ending"], .brand-shell .acct-plan[data-state="grace"] { background: var(--wash); border-color: var(--wash); box-shadow: none; }
+.brand-shell .acct-plan-top { display: block; }
+.brand-shell .acct-plan-mark { font-size: 44px; font-weight: 300; line-height: 1.2; letter-spacing: 0; }
+.brand-shell .acct-plan-mark b { margin-left: 1px; background: none; color: inherit; -webkit-text-fill-color: currentColor; }
+.brand-shell .acct-plan-badge, .brand-shell .acct-plan[data-state] .acct-plan-badge { position: absolute; right: 24px; top: 24px; font-size: 12px; font-weight: 400; border: 1px solid var(--ink); border-radius: 999px; padding: 3px 12px; background: none; color: var(--ink); box-shadow: none; }
+.brand-shell .acct-plan-name { margin: 0; font-size: 13px; font-weight: 400; color: var(--mute); letter-spacing: 0; }
+.brand-shell .acct-plan-name--lead { font-size: 36px; font-weight: 300; color: var(--ink); line-height: 1.3; }
+.brand-shell .acct-plan-note, .brand-shell .acct-plan--teacher .acct-plan-note { margin: 0 0 6px; font-size: 14px; line-height: 1.8; color: var(--mute); }
+.brand-shell .acct-plan[data-state="active"] .acct-plan-note { color: var(--ink); }
+.brand-shell .acct-plan-hint, .brand-shell .acct-plan-closed, .brand-shell .acct-plan--teacher .acct-plan-hint, .brand-shell .acct-plan--teacher .acct-plan-closed { color: var(--mute); font-size: 13px; }
+.brand-shell .acct-plan-link { color: var(--link); font-size: 14px; font-weight: 400; margin-top: 8px; text-underline-offset: 4px; }
+.brand-shell .acct-plan-actions { margin-top: 4px; }
+.brand-shell .acct-plan-btn { padding: 8px 24px; border: 0; border-radius: 999px; font-size: 13px; font-weight: 400; color: #fff; background: var(--ink); box-shadow: none; }
+.brand-shell .acct-plan-btn:hover { filter: none; background: #0a2288; }
+.brand-shell .acct-plan-btn--portal, .brand-shell .acct-plan--teacher .acct-plan-btn--portal { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--ink); }
+.brand-shell .acct-plan-btn--portal:hover, .brand-shell .acct-plan--teacher .acct-plan-btn--portal:hover { background: var(--ink); color: #fff; }
+.brand-shell .acct-plan-seg, .brand-shell .acct-plan--teacher .acct-plan-seg { background: var(--card); box-shadow: none; }
+.brand-shell .acct-plan-seg-btn, .brand-shell .acct-plan--teacher .acct-plan-seg-btn { color: var(--mute); font-weight: 400; }
+.brand-shell .acct-plan-seg-btn[aria-pressed="true"], .brand-shell .acct-plan--teacher .acct-plan-seg-btn[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.brand-shell .acct-plan-devtag { background: var(--card); color: var(--mute); font-weight: 400; }
+
+/* プライバシー */
+.brand-shell .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.brand-shell .box { border-radius: 22px; padding: 28px 30px; }
+.brand-shell .box.yes { background: var(--wash); }
+.brand-shell .box.no { background: var(--card); }
+.brand-shell .box h3 { margin: 0 0 14px; font-weight: 400; font-size: 18px; }
+.brand-shell .box ul { margin: 0; padding-left: 1.2em; display: grid; gap: 10px; font-size: 14px; line-height: 1.8; }
+.brand-shell .box.no ul { list-style: "×　"; }
+
+@media (max-width: 1100px) { .brand-shell .pvs.acct-logins { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) {
+  .brand-shell .ov, .brand-shell .pf, .brand-shell .plans, .brand-shell .two, .brand-shell .cards.two, .brand-shell .svg3 { grid-template-columns: 1fr; }
+  .brand-shell .ov-safe { grid-template-columns: 1fr; }
+  .brand-shell .pvs.acct-logins { grid-template-columns: 1fr 1fr; }
+  .brand-shell .dr { grid-template-columns: 1fr auto; }
+  .brand-shell .dr .k { grid-column: 1 / -1; }
+  .brand-shell .acct-main { padding-top: 48px; }
+}
+@media (max-width: 560px) { .brand-shell .pvs.acct-logins { grid-template-columns: 1fr; } }
+
+/* 項目のカード: モックと同じ 8 等分（開発者の項目が出るときだけ 9 等分） */
+.brand-shell .acct-sidebar .acct-nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.brand-shell .acct-sidebar .acct-nav:has(a[data-acct-dev]:not([hidden])) { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+@media (max-width: 960px) { .brand-shell .acct-sidebar .acct-nav, .brand-shell .acct-sidebar .acct-nav:has(a[data-acct-dev]:not([hidden])) { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.brand-shell [data-acct-connected]:has(.sv-card:not([hidden])) { display: grid; }
+.brand-shell .acct-plan-top { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 12px; }
+.brand-shell .acct-plan-badge, .brand-shell .acct-plan[data-state] .acct-plan-badge { position: static; }
+/* 項目のカードの中身: どの項目も、アイコンと文字を、枠の中央にそろえる */
+.brand-shell .acct-sidebar .acct-nav a { grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: center; text-align: center; }
+.brand-shell .acct-sidebar .acct-nav-label { text-align: center; }
+
+/* ---- 来たサイトの帯（Search3958 など）: SK のヘッダーの下に、細く出す ---- */
+.brand-shell .acct-from { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 20px; background: color-mix(in srgb, var(--from, #2f9e63) 16%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--from, #2f9e63) 34%, #fff); font-size: 13px; line-height: 1.5; color: #051766; text-align: center; }
+.brand-shell .acct-from i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--from, #2f9e63); }
+
+/* ---- 別のウィンドウ（ポップアップ）で開いたログイン: 小さい窓に合わせて、ログインだけに絞る ---- */
+.acct-popup .site-footer, .acct-popup .acct-login-topics, .acct-popup .acct-login-aside { display: none !important; }
+.acct-popup.brand-shell .acct-login-band, .acct-popup .brand-shell .acct-login-band { padding-top: 28px; padding-bottom: 96px; font-size: 26px; }
+.acct-popup .brand-shell .acct-center[data-acct-view="signed-out"], .acct-popup body.brand-shell .acct-center[data-acct-view="signed-out"] { display: block; margin-top: -64px; width: calc(100% - 32px); padding: 24px 0; }
+.acct-popup .brand-shell .acct-login-r { padding: 0 22px !important; }
+
+/* =====================================================================
+   接続の同意画面（/account/?connect=…・/login/?connect=…）
+   SK's Brand: 白い面に 1px の線・角は 28px・影なし。SK Navy の主ボタン、白の副ボタン。
+   つなぐ相手のアプリ、使う情報、ログイン中のアカウントを 1 枚のカードにまとめる
+   ===================================================================== */
+.brand-shell .acct-center[data-acct-view="connect"] {
+  width: min(100% - 32px, 560px);
+  max-width: 560px;
+  margin: clamp(24px, 5vw, 56px) auto clamp(48px, 7vw, 96px);
+  padding: clamp(22px, 4vw, 36px) clamp(18px, 4vw, 40px) clamp(24px, 4vw, 36px);
+  background: #fff;
+  border: 1px solid #d5deee;
+  border-radius: 28px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.brand-shell .acct-connect-brand { display: flex; align-items: center; justify-content: center; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid #d5deee; color: #051766; font-size: 14px; font-weight: 500; letter-spacing: .01em; line-height: 1.3; }
+.brand-shell .acct-connect-brand img { width: 24px; height: 24px; display: block; }
+.brand-shell .acct-connect-apps { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 24px; }
+.brand-shell .acct-connect-app { position: relative; width: 60px; height: 60px; flex: none; border-radius: 22.4%; overflow: hidden; background: #fff; }
+.brand-shell .acct-connect-app::after { content: ""; position: absolute; inset: 0; border: 1px solid #d5deee; border-radius: inherit; pointer-events: none; }
+.brand-shell .acct-connect-app img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.brand-shell .acct-connect-app img.yf-tile { padding: 10px; box-sizing: border-box; object-fit: contain; background: #fff; }
+.brand-shell .acct-connect-link { position: relative; width: 44px; height: 1px; flex: none; background: #d5deee; }
+.brand-shell .acct-connect-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: #3a9fe0; transform: translate(-50%, -50%); }
+.brand-shell .acct-connect .acct-connect-title { margin: 22px auto 0; max-width: 440px; color: #051766; font-size: clamp(22px, 3.4vw, 28px); font-weight: 400; line-height: 1.45; letter-spacing: 0; word-break: auto-phrase; text-wrap: balance; }
+.brand-shell .acct-connect .acct-connect-lead { margin: 12px auto 0; max-width: 420px; color: #52618f; font-size: 14.5px; line-height: 1.9; word-break: auto-phrase; text-wrap: pretty; }
+.brand-shell .acct-connect-who { margin-top: 22px; padding: 14px 16px; border: 1px solid #d5deee; border-radius: 18px; text-align: left; }
+.brand-shell .acct-connect-who-label { display: block; margin: 0 0 8px; color: #52618f; font-size: 12px; line-height: 1.4; }
+.brand-shell .acct-connect .acct-user { display: block; margin: 0; text-align: left; }
+.brand-shell .acct-connect .acct-user-chip { display: inline-flex; align-items: center; gap: 12px; padding: 0; border-radius: 0; background: none; }
+.brand-shell .acct-connect .acct-user-chip img { width: 40px; height: 40px; border-radius: 50%; }
+.brand-shell .acct-connect .acct-user-chip strong { color: #051766; font-size: 14.5px; font-weight: 400; }
+.brand-shell .acct-connect .acct-user-chip small { color: #52618f; font-size: 12.5px; }
+.brand-shell .acct-connect-box { margin-top: 14px; padding: 18px 20px; border-radius: 22px; background: #e1eff9; text-align: left; }
+.brand-shell .acct-connect-box h3 { margin: 0; color: #051766; font-size: 14px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
+.brand-shell .acct-connect .acct-list { margin: 12px 0 0; gap: 10px; color: #051766; font-size: 14px; line-height: 1.8; }
+.brand-shell .acct-connect .acct-list li { padding-left: 28px; }
+.brand-shell .acct-connect .acct-list--yes li::before { top: 3.5px; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid #d5deee; border-radius: 50%; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23051766' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); background-size: 11px; }
+.brand-shell .acct-connect-box p { margin: 12px 0 0; color: #52618f; font-size: 13px; line-height: 1.8; }
+.brand-shell .acct-connect-actions { display: flex; gap: 10px; margin-top: 20px; }
+.brand-shell .acct-connect-actions .acct-pill { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 18px; border: 1px solid #d5deee; border-radius: 999px; background: #fff; color: #051766; font-size: 15px; font-weight: 400; transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.brand-shell .acct-connect-actions .acct-pill:hover { border-color: #051766; background: #fff; }
+.brand-shell .acct-connect-actions .acct-pill--primary { border-color: #051766; background: #051766; color: #fff; }
+.brand-shell .acct-connect-actions .acct-pill--primary:hover { border-color: #0a2288; background: #0a2288; }
+.brand-shell .acct-connect-actions .acct-pill:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
+.brand-shell .acct-connect .acct-center-note { margin: 16px auto 0; max-width: 420px; color: #52618f; font-size: 12.5px; line-height: 1.8; }
+.brand-shell .acct-connect .acct-center-note a { color: #1d6fb8; text-underline-offset: 3px; }
+.brand-shell .acct-connect-policies { margin: 10px auto 0; color: #52618f; font-size: 12px; line-height: 1.8; }
+.brand-shell .acct-connect-policies a { color: #52618f; text-decoration: underline; text-underline-offset: 3px; }
+.brand-shell .acct-connect-policies a:hover { color: #1d6fb8; }
+.brand-shell .acct-connect .acct-msg { margin-top: 12px; font-size: 13px; line-height: 1.7; }
+@media (max-width: 480px) {
+  .brand-shell .acct-center[data-acct-view="connect"] { width: calc(100% - 24px); margin-top: 16px; margin-bottom: 56px; padding: 20px 16px 22px; border-radius: 24px; }
+  .brand-shell .acct-connect-brand { padding-bottom: 16px; }
+  .brand-shell .acct-connect-apps { gap: 12px; margin-top: 20px; }
+  .brand-shell .acct-connect-app { width: 54px; height: 54px; }
+  .brand-shell .acct-connect-link { width: 32px; }
+  .brand-shell .acct-connect-who { padding: 12px 14px; }
+  .brand-shell .acct-connect-box { padding: 16px 14px; }
+  .brand-shell .acct-connect-actions { flex-direction: column-reverse; gap: 8px; }
+}
