@@ -2,7 +2,7 @@
 // ログイン → アカウントの作成（規約への同意）→ アカウントの確認・プロフィール・お知らせ・設定の同期・データのダウンロード・削除
 // サービスのページから ?next=/y-filter/ のように来たときは、使えるようになったら戻す。
 import {
-  LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, availableLogins, confirmIdentity,
+  LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, artichokeConnection, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
   RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
@@ -184,6 +184,14 @@ const errText = (err) => {
   if (code === "sk/hub-id-password-too-long") return t("パスワードは 128 文字以下にしてください。");
   if (code === "sk/hub-id-password-same-as-email") return t("パスワードはメールアドレスと同じにしないでください。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
+  // Artichoke Account への接続（SK 系列アダプタ artichoke.sk-hub.jp の /v1/shadow/from-firebase）
+  if (code === "sk/artichoke-token") return t("ログインの確認ができませんでした。ページを開き直してから、もう一度お試しください。");
+  if (code === "sk/artichoke-disabled") return t("この SK Hub Account は、いま使えない状態になっています。");
+  if (code === "sk/artichoke-not-ready") return t("この SK Hub Account は、まだ Artichoke Account と接続できる状態になっていません。アカウントの作成を終えてから、もう一度お試しください。");
+  if (code === "sk/artichoke-conflict") return t("この SK Hub Account は、別の Artichoke Account につながっています。お問い合わせからお知らせください。");
+  if (code === "sk/artichoke-busy") return t("試す回数が多すぎます。少し時間をおいてから、もう一度お試しください。");
+  if (code === "sk/artichoke-unavailable") return t("Artichoke のサーバーに接続できませんでした。時間をおいて、もう一度お試しください。");
+  if (code === "sk/artichoke-failed") return t("Artichoke Account と接続できませんでした。もう一度お試しください。");
   if (code === "TypeError" || err instanceof TypeError) return t("通信できませんでした。インターネットの接続を確認してください。");
   return t("うまくいきませんでした（{code}）", { code: code || err?.message || err });
 };
@@ -451,12 +459,15 @@ function renderView(state) {
     $("[data-acct-age-row]").hidden = outdated;
     $("[data-acct-age]").checked = false;
     $("[data-acct-age-text]").textContent = t("{age}歳以上です。または、保護者の同意を得ています。", { age: consentAge() });
+    // Artichoke Account に接続できるのは、新しくアカウントを作るときだけ（選択だけで用意できる）。規約の同意し直し（outdated）では出さない
+    $("[data-acct-artichoke-row]").hidden = outdated;
+    $("[data-acct-artichoke-connect]").checked = false;
     $("[data-acct-register]").disabled = true;
     return;
   }
 
   // ready
-  if (connectKey && !isConnected(account, connectKey)) {
+  if (connectKey && !isConnected(account, connectKey, user?.uid)) {
     showView("connect");
     fillConnect(connectKey);
     $("[data-acct-connect-user]").replaceChildren(userChip(user));
@@ -1023,14 +1034,14 @@ async function renderPlan(user) {
 function renderOverview(user, account) {
   const p = profileOf(user, account);
   $("[data-acct-greeting]").textContent = p.name ? t("こんにちは、{name} さん", { name: p.name }) : t("概要");
-  const connected = Object.keys(SERVICES).filter((key) => isConnected(account, key)).map((key) => SERVICE_NAMES[key]);
+  const connected = Object.keys(SERVICES).filter((key) => isConnected(account, key, user?.uid)).map((key) => SERVICE_NAMES[key]);
   $("[data-acct-ov-services]").textContent = connected.length
     ? t("{names} に接続しています", { names: connected.join("・") })
     : t("接続しているサービスはありません");
   renderOverviewSettings();
   renderSafety(user, account);
   // 接続中のサービスのアイコンと数、ログイン方法のアイコンと数
-  const keys = Object.keys(SERVICES).filter((key) => isConnected(account, key));
+  const keys = Object.keys(SERVICES).filter((key) => isConnected(account, key, user?.uid));
   const stack = $("[data-acct-ov-stack]");
   stack.replaceChildren(...keys.slice(0, 5).map((key) => {
     const src = root.querySelector(`[data-acct-service="${key}"] img`);
@@ -1259,7 +1270,7 @@ $("[data-acct-sync]").addEventListener("click", async (e) => {
 // ---------- サービス（接続しているものだけ出す） ----------
 
 // サービスごとの文言（接続の確認・接続の解除）
-const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", saetab: t("SaeTab 7"), zhisight: t("ZhiSight 統計"), zhiboxsummary: t("Zhibox 要約") };
+const SERVICE_NAMES = { yfilter: t("Y-FILTER. 管理コンソール"), malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", saetab: t("SaeTab 7"), zhisight: t("ZhiSight 統計"), zhiboxsummary: t("Zhibox 要約"), artichoke: "Artichoke Account" };
 const SERVICE_TEXT = {
   yfilter: {
     lead: t("このアカウントを管理コンソールに接続すると、端末の設定をまとめて管理できるようになります。"),
@@ -1310,6 +1321,17 @@ const SERVICE_TEXT = {
     disconnect: t("解除すると、新しくクラスに参加したり、提出したりできなくなります。参加しているクラスと提出した答えは、そのまま残ります。"),
     wipe: t("参加しているクラスから抜けて、クラスの一覧も削除する"),
     wipeNote: t("元に戻せません。提出した答えは、先生のクラスに残ります")
+  },
+  // Artichoke Account（Artichoke Development Group の共通アカウント）。表のログインは Firebase（SK Hub Account）のまま
+  artichoke: {
+    lead: t("この SK Hub Account を Artichoke Account に接続すると、Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使うアカウントを用意できます。"),
+    usesTitle: t("Artichoke Account が使う情報"),
+    uses: [t("SK Hub Account の ID から作った Artichoke 用の ID"), t("表示名とメールアドレス")],
+    note: t("パスワードを新しく決める必要はありません。ログインは、これまでどおり SK Hub Account の方法（Google・GitHub・SK Hub ID・LINE・Kakao・パスキー）のままです。"),
+    termsName: t("SK 利用規約"),
+    disconnect: t("Artichoke Account との接続を解除します。"),
+    wipe: "",
+    wipeNote: ""
   }
 };
 // Search3958 のアプリ（アプリごとに接続する）。文面は共通で、アプリの名前だけ入れる
@@ -1346,21 +1368,24 @@ function fillConnect(key) {
 function renderServices(user, account) {
   let count = 0;
   Object.keys(SERVICES).forEach((key) => {
-    const on = isConnected(account, key);
+    const on = isConnected(account, key, user?.uid);
     if (on) count += 1;
     root.querySelectorAll(`[data-acct-service="${key}"]`).forEach((e) => { e.hidden = !on; });
     root.querySelectorAll(`[data-acct-available="${key}"]`).forEach((e) => { e.hidden = on; });
-    const since = toDate(account.services?.[key]?.connectedAt);
+    // Artichoke Account は Firestore ではなく、この端末に保存した接続の印（時刻はミリ秒）を使う
+    const since = SERVICES[key].local
+      ? (artichokeConnection(user?.uid)?.connectedAt ? new Date(artichokeConnection(user?.uid).connectedAt) : null)
+      : toDate(account.services?.[key]?.connectedAt);
     const at = $(`[data-acct-connected-at="${key}"]`);
     if (at) at.textContent = since ? t("{date} に接続", { date: formatDate(since) }) : "";
   });
   $("[data-acct-no-services]").hidden = count > 0;
   $("[data-acct-connected-title]").hidden = count === 0;
-  if (isConnected(account, "yfilter")) renderConsole(user);
-  if (isConnected(account, "malu")) renderMalu(user, account);
-  if (isConnected(account, "nagi")) renderNagi(user);
-  if (isConnected(account, "toolbox")) renderToolbox(user);
-  if (isConnected(account, "study")) renderStudy(user);
+  if (isConnected(account, "yfilter", user?.uid)) renderConsole(user);
+  if (isConnected(account, "malu", user?.uid)) renderMalu(user, account);
+  if (isConnected(account, "nagi", user?.uid)) renderNagi(user);
+  if (isConnected(account, "toolbox", user?.uid)) renderToolbox(user);
+  if (isConnected(account, "study", user?.uid)) renderStudy(user);
 }
 
 // SK Study: 参加しているクラスの数
@@ -1423,9 +1448,20 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
   if (busy || !user || !connectKey) return;
   setBusy(true, btn);
   try {
-    await connectService(user, connectKey);
+    const key = connectKey;
+    const result = await connectService(user, key);
     if (rpOrigin) { await finishRp(user); return; }
-    location.replace(next || SERVICES[connectKey].url);
+    // Artichoke Account（local）は、このページの「サービス」に接続中の状態を出して終わる（next があるときはそこへ移る）
+    if (SERVICES[key].local) {
+      if (next) { location.replace(next); return; }
+      connectKey = "";
+      history.replaceState(null, "", `${I18N.path("/account/")}#services`);
+      render(current);
+      message(t("Artichoke Account と接続しました。"));
+      setBusy(false, btn);
+      return;
+    }
+    location.replace(next || SERVICES[key].url);
   } catch (err) {
     message(errText(err));
     setBusy(false, btn);
@@ -1662,10 +1698,20 @@ $("[data-acct-register]").addEventListener("click", async (e) => {
   if (busy || !canRegister() || !current.user) return;
   setBusy(true, btn);
   try {
+    // Artichoke Account は、新しく作るときに「Artichoke Account も用意する」を選んでいれば、選択だけで用意する
+    let artichoke = ""; // "" = 接続しない / "done" / "error"
     if (current.status === "outdated") await agreeLatestTerms(current.user);
-    else await register(current.user, $("[data-acct-region]").value);
+    else {
+      await register(current.user, $("[data-acct-region]").value);
+      if ($("[data-acct-artichoke-connect]").checked) {
+        try { await connectService(current.user, "artichoke"); artichoke = "done"; }
+        catch (err) { artichoke = "error"; }
+      }
+    }
     const snap = await getDoc(doc(db, "accounts", current.user.uid));
     render({ status: "ready", user: current.user, account: snap.data() });
+    if (artichoke === "done") message(t("SK Hub Account を作成し、Artichoke Account も用意しました。"));
+    if (artichoke === "error") message(t("SK Hub Account は作成しましたが、Artichoke Account と接続できませんでした。あとから「サービス」から接続できます。"));
   } catch (err) {
     message(errText(err));
   } finally {

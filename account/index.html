@@ -33,8 +33,9 @@
   <link rel="stylesheet" href="/assets/brand/notice-panel.css">
   <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
        api.sk-hub.jp（LINE・Kakao・パスキー）・sso.sk-hub.jp・Firebase・Google の通信先を含む。hub-id.sk-hub.jp は SK Hub ID の broker（仮・未デプロイ）。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理。
+       artichoke.sk-hub.jp は Artichoke SK 系列アダプタ（POST /v1/shadow/from-firebase だけ。2026-12-20 の Phase 2 フロント統合）。
        0F8（search3958.github.io・sentaro-0f8-accounts…）は 2026-12-20 に切り離した -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; connect-src 'self' https://api.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://hub-id.sk-hub.jp https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://account.sk-hub.jp https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XiQENkzISdPIsi3vIzMd2VxQfoiyw1NPG0eGLvih6bk=' 'sha256-1UE1g57CofSEd1k3LTcAKE/A34fPMr2WMaGuvPBoNj4=' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; connect-src 'self' https://api.sk-hub.jp https://artichoke.sk-hub.jp https://sso.sk-hub.jp https://billing.sk-hub.jp https://hub-id.sk-hub.jp https://status.sk-hub.jp https://support.sk-hub.jp https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; frame-src 'self' https://account.sk-hub.jp https://y-filter-systems.firebaseapp.com https://accounts.google.com https://apis.google.com; form-action 'self'; base-uri 'self'; object-src 'none'">
   <script type="module" src="/account/account-page.js"></script>
   <script src="/assets/brand/lock.js"></script>
   <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap"></script>
@@ -202,6 +203,11 @@
           <label class="acct-agree" data-acct-age-row hidden>
             <input type="checkbox" data-acct-age>
             <span><span data-acct-age-text></span><small>保護者の同意が必要な年齢は、住んでいる地域によって異なります。ここでは、ブラウザのタイムゾーンから判断した地域の年齢を表示しています（SK Hub Account 規約 第六条）。</small></span>
+          </label>
+          <!-- Artichoke Account（Artichoke Development Group の共通アカウント。任意）。新しく作るときは、選ぶだけで用意できる（あとから「サービス」から接続することもできる） -->
+          <label class="acct-agree" data-acct-artichoke-row>
+            <input type="checkbox" data-acct-artichoke-connect>
+            <span>Artichoke Account も用意する<small>Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントです。SK Hub Account の ID・表示名・メールアドレスを使います。あとから「サービス」で接続することもできます。</small></span>
           </label>
           <div class="acct-center-actions">
             <button class="acct-pill acct-pill--primary" type="button" data-acct-register disabled>アカウントを作成</button>
@@ -456,6 +462,14 @@
                   <small class="sv-at" data-acct-connected-at="zhiboxsummary"></small>
                   <div class="ft"><em class="on">接続中</em><span class="sv-acts"><a class="pill sm" href="https://search3958.github.io/namu/zhibox/summary/" target="_blank" rel="noopener">開く</a> <button class="lnk lnk-btn" type="button" data-acct-disconnect="zhiboxsummary">接続を解除</button></span></div>
                 </div>
+                <!-- Artichoke Account（Artichoke Development Group の共通アカウント）。接続の印はこの端末に保存（ローカル） -->
+                <div class="sv-card" data-acct-service="artichoke" hidden>
+                  <span class="t"><img src="/assets/artichoke/artichoke-logo.svg" alt="" width="44" height="44"></span>
+                  <b>Artichoke Account</b>
+                  <small>Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントとつながっています。</small>
+                  <small class="sv-at" data-acct-connected-at="artichoke"></small>
+                  <div class="ft"><em class="on">接続中</em><span class="sv-acts"><a class="pill sm" href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener">Artichoke のサイト</a></span></div>
+                </div>
               </div>
               <p class="acct-empty" data-acct-no-services hidden>まだ接続しているサービスはありません。</p>
 
@@ -501,6 +515,12 @@
                   <span class="t"><img src="https://search3958.github.io/namu/zhibox/summary/favicon.svg" alt="" width="44" height="44"></span>
                   <b>Zhibox 要約</b>
                   <small>このアカウントでログインして、要約を使えます。</small>
+                  <div class="ft"><em>未接続</em><span class="pill sm solid">接続する</span></div>
+                </a>
+                <a class="sv-card" href="/account/?connect=artichoke" data-acct-available="artichoke" hidden>
+                  <span class="t"><img src="/assets/artichoke/artichoke-logo.svg" alt="" width="44" height="44"></span>
+                  <b>Artichoke Account</b>
+                  <small>Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントを用意できます。</small>
                   <div class="ft"><em>未接続</em><span class="pill sm solid">接続する</span></div>
                 </a>
                 </div>
