@@ -3,7 +3,8 @@
 // 設計: /_sk-hub-id-design.md。SK Hub Account のセッション（デフォルトのアプリ）とは混ぜない。
 import {
   hubIdAuth, watchHubId, watchMainAuth, currentUser, signInHubIdSession, sendHubIdPasswordReset, createHubId, resendHubIdVerification,
-  signOutHubId, refreshHubIdUser, changeHubIdPassword, setHubIdPassword, hasPasswordProvider, changeHubIdEmail, deleteHubId, hubIdPasswordProblem, normalizeHubIdEmail
+  signOutHubId, refreshHubIdUser, changeHubIdPassword, setHubIdPassword, hasPasswordProvider, changeHubIdEmail, deleteHubId, hubIdPasswordProblem, normalizeHubIdEmail,
+  createAccountWithHubId
 } from "/assets/hub/account.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -30,6 +31,8 @@ const ID_ERRORS = {
   "sk/hub-id-password-same-as-email": "パスワードはメールアドレスと同じにしないでください。",
   "sk/hub-id-password-mismatch": "パスワード（確認）が一致しません。",
   "sk/hub-id-no-session": "SK Hub ID でログインしてから、もう一度お試しください。",
+  "sk/hub-id-link-needed": "このメールアドレスの SK Hub Account がすでにあります。新しく作らず、前に使った方法（Google など）でログインして、この SK Hub ID と連携してください。",
+  "sk/hub-id-relink": "この SK Hub ID の連携先が変わっています。前に使った方法（Google など）でログインして、もう一度連携してください。",
   "auth/requires-recent-login": "安全のため、いったんログアウトしてから SK Hub ID でもう一度ログインして、もう一度お試しください。",
   "auth/network-request-failed": "通信できませんでした。インターネットの接続を確認してください。"
 };
@@ -141,6 +144,28 @@ function initUnlinked(root) {
     await resendHubIdVerification(user);
     setMsg(m, "確認メールを送りました。メールに書かれたリンクを開いてください。");
   })));
+
+  // SK Hub ID 単体（メール＋パスワード）で新しい SK Hub Account を作って連携する（broker POST /create-account）。
+  //   成功したら SK Hub Account のセッションに切り替わって /account/ へ移る（初回は規約同意の画面から）
+  const createBtn = $("[data-id-create-account]", root);
+  if (createBtn) createBtn.addEventListener("click", () => act(createBtn, m, async () => {
+    setMsg(m, "SK Hub Account を作成しています…");
+    await createAccountWithHubId();
+    location.assign("/account/");
+  }, {
+    // 同じメールアドレスの既存 SK Hub Account があるときは、既存の連携カードを主役にして重複作成の案内を出す
+    onError: (err) => {
+      if (!err || err.code !== "sk/hub-id-link-needed") return;
+      const link = $('[data-id-card="link"]', root);
+      const create = $('[data-id-card="create"]', root);
+      if (link) { link.classList.add("is-main"); link.classList.remove("is-sub"); }
+      if (create) {
+        create.classList.add("is-sub"); create.classList.remove("is-main");
+        const d = $("[data-id-card-desc]", create);
+        if (d) d.textContent = "同じ人の SK Hub Account が増えないよう、新しくは作りません。上の「既存の方法でログインして連携」から進んでください。";
+      }
+    }
+  }));
 
   // SK Hub Account にログインしているとき（SK Hub ID のセッションはない）の案内。
   //   Google などで作った SK Hub Account には SK Hub ID のパスワードが無いので、パスワードを追加する導線を出す

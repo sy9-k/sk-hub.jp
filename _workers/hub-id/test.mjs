@@ -204,8 +204,31 @@ console.log("hub-id identity-core: all tests passed");
       if (!u) return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
       return new Response(JSON.stringify({ users: [{ localId: uid, disabled: !!u.disabled, providerUserInfo: (u.providers || []).map((providerId) => ({ providerId })) }] }));
     }
+    // 管理 API（サービスアカウントのアクセストークン）: /create-account の重複チェックで email 指定で呼ぶ
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/projects/proj/accounts:lookup")) {
+      const b = JSON.parse(init.body || "{}");
+      const emails = Array.isArray(b.email) ? b.email.map((x) => String(x).toLowerCase()) : [];
+      const users = [];
+      for (const [uid, u] of fbUsers) {
+        if (u.email && emails.includes(String(u.email).toLowerCase())) {
+          users.push({ localId: uid, email: u.email, disabled: !!u.disabled, providerUserInfo: (u.providers || []).map((providerId) => ({ providerId })) });
+        }
+      }
+      return new Response(JSON.stringify({ users }));
+    }
     if (url.startsWith("https://firestore.googleapis.com/")) {
       const u = new URL(url);
+      // runQuery（hub_identities を email で引く）
+      if (u.pathname.endsWith("/documents:runQuery")) {
+        const q = JSON.parse(init.body || "{}").structuredQuery || {};
+        const want = q.where && q.where.fieldFilter && q.where.fieldFilter.value ? q.where.fieldFilter.value.stringValue : "";
+        const rows = [];
+        for (const [id, fields] of identities) {
+          const mail = fields.email && fields.email.stringValue ? fields.email.stringValue : "";
+          if (want && mail === want) rows.push({ document: { name: `projects/proj/databases/(default)/documents/hub_identities/${id}`, fields } });
+        }
+        return new Response(JSON.stringify(rows));
+      }
       const docPath = decodeURIComponent(u.pathname.slice(u.pathname.indexOf("/documents/") + "/documents/".length));
       const [collection, id] = docPath.split("/");
       if (collection === "accounts") {
@@ -457,6 +480,121 @@ console.log("hub-id identity-core: all tests passed");
   // 回数制限
   const limitedEnv = { ...wEnv, RATE_LIMIT: { limit: async () => ({ success: false }) } };
   r = await call("/exchange", { token: goodHub1, env: limitedEnv });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).error, "rate-limited");
+
+  // ---------- /create-account: SK Hub ID 単体で新しい SK Hub Account を作る ----------
+  // 成功: 未連携・同じメールの既存 SK Hub Account なし → identity_uid == sk_uid のカスタムトークン・対応表・クレーム
+  const NEWHUB = "hub-new-1";
+  const newHubTok = hubTok(NEWHUB, { email: "Fresh@Example.com" });
+  r = await call("/create-account", { origin: O2, token: newHubTok });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("access-control-allow-origin"), O2);
+  {
+    const body = await r.json();
+    assert.equal(body.destination, "account");
+    const [h, b, s] = body.token.split(".");
+    assert.ok(crypto.verify("sha256", Buffer.from(`${h}.${b}`), saPair.publicKey, Buffer.from(s, "base64url")), "カスタムトークンの署名");
+    const c = JSON.parse(Buffer.from(b, "base64url"));
+    assert.equal(c.uid, NEWHUB, "sk_uid は identity_uid と同じ");
+    assert.deepEqual(c.claims, { sso: true, hub_id: true, email: "fresh@example.com", email_verified: true });
+    assert.equal(c.claims.google, undefined, "google クレームは載せない");
+  }
+  {
+    const f = identities.get(NEWHUB);
+    assert.ok(f, "対応表を作る");
+    assert.equal(f.kind.stringValue, "hub_id");
+    assert.equal(f.email.stringValue, "fresh@example.com");
+    assert.equal(f.emailVerified.booleanValue, true);
+    assert.equal(f.accountUid.stringValue, NEWHUB);
+    assert.equal(f.status.stringValue, "active");
+    assert.ok(f.createdAt.timestampValue && f.updatedAt.timestampValue && f.lastSignInAt.timestampValue);
+  }
+  // 規約同意（accounts/{sk_uid} の作成）前の /exchange は create-account（作成の続きを案内）
+  r = await call("/exchange", { token: newHubTok });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { destination: "hub-id", reason: "create-account" });
+  // 作成の途中でもう一度 /create-account を呼んでも同じ uid のトークンで続けられる
+  r = await call("/create-account", { token: newHubTok });
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).uid, NEWHUB);
+  // クライアントが規約同意で accounts/{sk_uid} を作ったあと、同じ SK Hub ID の /exchange で同じ SK Hub Account に入れる
+  accounts.add(NEWHUB);
+  r = await call("/exchange", { token: newHubTok });
+  assert.equal(r.status, 200);
+  {
+    const body = await r.json();
+    assert.equal(body.destination, "account");
+    assert.equal(JSON.parse(Buffer.from(body.token.split(".")[1], "base64url")).uid, NEWHUB);
+  }
+  // すでに連携済み: 重複作成せず既存 SK Hub Account のトークンを返す（何度呼んでも同じ・対応表は変えない）
+  r = await call("/create-account", { token: goodHub1 }); // HUB1 → sk-1
+  assert.equal(r.status, 200);
+  {
+    const body = await r.json();
+    assert.equal(body.destination, "account");
+    assert.equal(JSON.parse(Buffer.from(body.token.split(".")[1], "base64url")).uid, "sk-1");
+  }
+  assert.equal(identities.get(HUB1).accountUid.stringValue, "sk-1");
+  // 同じ uid の SK Hub Account がすでに実在（既存アカウントにパスワードを足した人）: 重複作成せず対応表をそろえる
+  const SAMEHUB = "acct-same-pw";
+  accounts.add(SAMEHUB);
+  r = await call("/create-account", { token: hubTok(SAMEHUB, { email: "samepw@example.com" }) });
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).uid, SAMEHUB);
+  assert.equal(identities.get(SAMEHUB).accountUid.stringValue, SAMEHUB);
+  assert.equal(identities.get(SAMEHUB).email.stringValue, "samepw@example.com");
+
+  // 同じメールアドレスの別の SK Hub Account がある → 409 link-needed（重複作成しない）
+  fbUsers.set("google-owner", { email: "taken@example.com", providers: ["google.com"] });
+  accounts.add("google-owner");
+  const TAKENHUB = "hub-taken";
+  r = await call("/create-account", { origin: O2, token: hubTok(TAKENHUB, { email: "Taken@Example.com" }) });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "link-needed");
+  assert.equal(identities.has(TAKENHUB), false, "重複する SK Hub Account は作らない");
+  assert.equal(accounts.has(TAKENHUB), false);
+  // 同じメールの Firebase ユーザーがいても、SK Hub Account（accounts/{uid}）が無ければ link-needed にしない
+  fbUsers.set("google-noacct", { email: "noacct@example.com", providers: ["google.com"] });
+  r = await call("/create-account", { token: hubTok("hub-noacct", { email: "noacct@example.com" }) });
+  assert.equal(r.status, 200);
+  accounts.delete("hub-noacct");
+  identities.delete("hub-noacct");
+  // 対応表の別の SK Hub ID（同じメール）が既存 SK Hub Account に紐付いている場合も 409 link-needed
+  seedIdentity("other-hub-mail", { accountUid: "sk-mail-owner", email: "viahub@example.com" });
+  accounts.add("sk-mail-owner");
+  r = await call("/create-account", { token: hubTok("hub-viahub", { email: "viahub@example.com" }) });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "link-needed");
+  assert.equal(identities.has("hub-viahub"), false);
+
+  // トークンの検証: 未確認メール・password 以外・トークンなしを断る
+  for (const [name, opts] of Object.entries({
+    unverified: { token: hubTok("hub-bad-1", { email: "bad1@example.com", emailVerified: false }) },
+    google: { token: hubTok("hub-bad-2", { email: "bad2@example.com", provider: "google.com" }) },
+    invalid: { token: "invalid" },
+    noToken: {}
+  })) {
+    r = await call("/create-account", opts);
+    assert.equal(r.status, 401, name);
+  }
+  assert.equal(identities.has("hub-bad-1") || identities.has("hub-bad-2"), false, "断ったときは何も書かない");
+  // CORS・Origin の確認
+  r = await call("/create-account", { origin: "https://evil.example", token: newHubTok });
+  assert.equal(r.status, 403);
+  assert.equal(r.headers.get("access-control-allow-origin"), null);
+  r = await call("/create-account", { method: "OPTIONS", origin: O1 });
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get("access-control-allow-origin"), O1);
+  r = await call("/create-account", { method: "GET", origin: O1 });
+  assert.equal(r.status, 405);
+  // 無効化された SK Hub ID は断る
+  seedIdentity("hub-disabled-create", { status: "disabled" });
+  r = await call("/create-account", { token: hubTok("hub-disabled-create", { email: "disabled@example.com" }) });
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).error, "disabled");
+  // 回数制限（/exchange と同じく /create-account にも効く）
+  r = await call("/create-account", { token: newHubTok, env: limitedEnv });
   assert.equal(r.status, 429);
   assert.equal((await r.json()).error, "rate-limited");
 

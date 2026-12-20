@@ -4,15 +4,22 @@
 //
 //   POST /exchange   Authorization: Bearer <SK Hub ID の Firebase ID トークン>
 //     → 連携済み: 200 { token, destination: "account" }（sk_uid のカスタムトークン。claims: sso, hub_id, email, email_verified）
-//     → 未連携  : 200 { destination: "hub-id", reason: "unlinked" | "relink" }
+//     → 未連携  : 200 { destination: "hub-id", reason: "unlinked" | "relink" | "create-account" }
+//                （create-account … 同じ uid への連携はあるが accounts/{sk_uid} がまだ無い＝/create-account で作り始めて規約同意の前の状態）
 //     ID トークンは Firebase の公開鍵（JWKS）で署名を確かめ、aud・iss・期限・sign_in_provider == "password"・email_verified == true を見る。
 //     解決順: ① hub_identities/{identity_uid}.accountUid → ② accounts/{identity_uid} が実在（既存アカウントにパスワードを足した人）
 //             → ③ どちらも無ければ未連携
+//   POST /create-account  Authorization: Bearer <SK Hub ID の Firebase ID トークン>
+//     → SK Hub ID 単体（メール＋パスワードのみ）で新しい SK Hub Account を作り始める。sk_uid は identity_uid と同じ（identity_uid == sk_uid）
+//       連携済み・同じ uid の SK Hub Account が実在 → 重複作成せず、そのアカウントのカスタムトークンを返す（200 { token, destination: "account" }）
+//       同じメールアドレスの別の SK Hub Account がある → 重複作成せず 409 link-needed（既存の方法でログインして連携してもらう）
+//       それ以外（未連携・重複なし）→ 対応表 hub_identities/{identity_uid}.accountUid = identity_uid を保存し、同じ uid のカスタムトークンを返す。
+//        クライアントはそのトークンで SK Hub Account のセッションに入り、既存の規約同意画面で accounts/{sk_uid} を作る
 //   POST /link       Authorization: Bearer <SK Hub Account の ID トークン>   body: { "hubIdToken": "<SK Hub ID の ID トークン>" }
 //     → 対応表 hub_identities/{identity_uid} に accountUid を保存。すでに別の accountUid に紐付いていれば 409 already-linked
 //   POST /unlink     Authorization: Bearer <SK Hub Account の ID トークン>   body: { "identityUid": "<identity_uid>" }
 //     → 対応表を削除（ほかのログイン方法が残っているときだけ。判定は identity-core.js の unlinkIdentityFromAccount）
-//   POST /provision  Phase 1 では未実装（501 not-implemented）
+//   POST /provision  Phase 1 では未実装（501 not-implemented）。新規作成は /create-account を使う
 //   GET  /           動いているかだけ（{ ok: true, service: "sk-hub-id" }）
 //
 // 設定（wrangler.jsonc の vars とシークレット）は _workers/sso と同じ
@@ -83,14 +90,16 @@ async function signJwt(env, claims) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-// Firestore を読むための、サービスアカウントのアクセストークン（寿命の半分くらいまで使い回す）
+// Firestore を読み書きするための、サービスアカウントのアクセストークン（寿命の半分くらいまで使い回す）
+//   スコープ: datastore（Firestore REST）と identitytoolkit（/create-account の重複チェックで projects/accounts:lookup を email 指定で呼ぶ）
+const SA_SCOPES = "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit";
 let accessCache = { token: "", exp: 0 };
 async function accessToken(env) {
   const now = Math.floor(Date.now() / 1000);
   if (accessCache.token && accessCache.exp - 300 > now) return accessCache.token;
   const assertion = await signJwt(env, {
     iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/datastore", iat: now, exp: now + 3600
+    scope: SA_SCOPES, iat: now, exp: now + 3600
   });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -336,7 +345,9 @@ async function handleExchange(request, env, origin) {
   // ① hub_identities/{identity_uid}.accountUid（対応表）
   if (existing && existing.accountUid) {
     if (await docExists(env, `accounts/${encodeURIComponent(existing.accountUid)}`)) accountUid = existing.accountUid;
-    else reason = "relink"; // 対応表はあるが本体の accounts/{sk_uid} がない
+    // 同じ uid への連携（/create-account で作り始めた identity_uid == sk_uid）で本体がまだ無いときは、
+    // 規約同意の前で作成が途中（または削除済み）なので、新規作成の案内（create-account）に戻す。別の uid への連携が切れているときは relink
+    else reason = existing.accountUid === hub.uid ? "create-account" : "relink";
   }
   // ② accounts/{identity_uid} が実在（既存の SK Hub Account にパスワードを足した人。identity_uid == sk_uid）
   if (!accountUid && !reason && await docExists(env, `accounts/${encodeURIComponent(hub.uid)}`)) {
@@ -361,6 +372,100 @@ async function handleExchange(request, env, origin) {
   }
   // ③ 未連携
   return json(200, { destination: "hub-id", reason: reason || "unlinked" }, origin);
+}
+
+// 同じメールアドレスの別の SK Hub Account があるか（/create-account の重複作成防止。あれば sk_uid を返す）
+//   ① Firebase Auth（Identity Toolkit の projects/accounts:lookup・email 指定）で同じメールの別ユーザーを探し、accounts/{uid} が実在すれば一致
+//   ② 対応表 hub_identities を email で引き（runQuery）、別の identity_uid に紐付いた accountUid の accounts が実在すれば一致
+//   excludeUid … 呼んでいる SK Hub ID 自身の identity_uid（自分は除く）
+async function findMatchingAccountUid(env, email, excludeUid) {
+  const project = String(env.FIREBASE_PROJECT || "");
+  if (!project) throw new Error("project-required");
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(project)}/accounts:lookup`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: [email] })
+  });
+  if (!res.ok) throw new Error("lookup-" + res.status);
+  const data = await res.json().catch(() => ({}));
+  for (const u of (data.users || [])) {
+    const uid = u && typeof u.localId === "string" ? u.localId : "";
+    if (!uid || uid === excludeUid) continue;
+    if (await docExists(env, `accounts/${encodeURIComponent(uid)}`)) return uid;
+  }
+  // 対応表からも探す（SK Hub ID のメールアドレスを変えた・LINE など Firebase のメールとは別の uid の SK Hub Account に紐付いている場合）
+  const qRes = await fetch(`${fsBase(env)}:runQuery`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "hub_identities" }],
+        where: { fieldFilter: { field: { fieldPath: "email" }, op: "EQUAL", value: { stringValue: email } } }
+      }
+    })
+  });
+  if (!qRes.ok) throw new Error("firestore-" + qRes.status);
+  const rows = await qRes.json().catch(() => []);
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const name = row && row.document && typeof row.document.name === "string" ? row.document.name : "";
+    const docId = name.slice(name.lastIndexOf("/") + 1);
+    if (!docId || docId === excludeUid) continue;
+    const f = fromFsFields(row.document.fields);
+    const linked = typeof f.accountUid === "string" ? f.accountUid : "";
+    if (!linked || linked === excludeUid || !isValidUid(linked)) continue;
+    if (await docExists(env, `accounts/${encodeURIComponent(linked)}`)) return linked;
+  }
+  return null;
+}
+
+// SK Hub ID 単体で新しい SK Hub Account を作り始める
+//   ・sk_uid は identity_uid と同じ（identity_uid == sk_uid）。SK Hub ID の Firebase ユーザーがそのまま SK Hub Account の UID になる（既存の
+//     「既存 SK Hub Account にパスワードを足した人」と同じ状態で、/exchange の ② と /unlink の扱いもそのまま合う。UID を変えないので完全統合時の移行も不要）
+//   ・対応表 hub_identities/{identity_uid}.accountUid = identity_uid を先に書く。accounts/{sk_uid} はクライアントが規約同意の画面で作る
+//     （まだ無いあいだ /exchange は reason: "create-account" を返し、/create-account を呼び直せば続きから進める）
+async function handleCreateAccount(request, env, origin) {
+  const token = bearer(request);
+  if (!token) return json(401, { error: "no-token" }, origin);
+  const hub = await verifyIdToken(env, token, { requirePassword: true });
+  if (!hub) return json(401, { error: "invalid-token" }, origin);
+
+  const existing = await readIdentity(env, hub.uid);
+  if (existing && existing.status === IDENTITY_STATUS.DISABLED) return json(403, { error: "disabled" }, origin);
+
+  const claims = hubIdGrantClaims({ email: hub.email, emailVerified: true });
+  const grant = async (accountUid) => json(200, { token: await customToken(env, accountUid, claims), destination: "account" }, origin);
+
+  // ① すでに連携済み（対応表 → 本体が実在）→ 重複作成せず、その SK Hub Account のカスタムトークンを返す（/exchange と同じ。何度呼んでも同じ）
+  if (existing && existing.accountUid && await docExists(env, `accounts/${encodeURIComponent(existing.accountUid)}`)) {
+    return grant(existing.accountUid);
+  }
+  // 対応表はあるが本体がない。別の uid への連携なら作り直さず relink（既存の方法で連携し直してもらう）。同じ uid なら作成の途中なので続ける
+  if (existing && existing.accountUid && existing.accountUid !== hub.uid) return json(409, { error: "relink" }, origin);
+
+  // ② accounts/{identity_uid} がすでに実在（同じ uid の SK Hub Account。既存 SK Hub Account にパスワードを足した人など）→ 重複作成しないで対応表をそろえる
+  if (await docExists(env, `accounts/${encodeURIComponent(hub.uid)}`)) {
+    const now = new Date().toISOString();
+    const base = existing || newIdentityDoc({ identityUid: hub.uid, email: hub.email, emailVerified: true, now });
+    const doc = linkIdentityToAccount({
+      ...base, kind: HUB_ID_KIND, email: hub.email, emailVerified: true,
+      status: base.status || IDENTITY_STATUS.ACTIVE
+    }, hub.uid, now);
+    await writeIdentity(env, hub.uid, doc);
+    return grant(hub.uid);
+  }
+
+  // ③ 同じメールアドレスの別の SK Hub Account がある → 無断で重複作成しない（既存の方法でログインして連携してもらう）
+  if (await findMatchingAccountUid(env, hub.email, hub.uid)) return json(409, { error: "link-needed" }, origin);
+
+  // ④ 新規作成: identity_uid == sk_uid。対応表に accountUid = identity_uid を保存して、同じ uid のカスタムトークンを返す
+  const now = new Date().toISOString();
+  const base = existing || newIdentityDoc({ identityUid: hub.uid, email: hub.email, emailVerified: true, now });
+  const doc = linkIdentityToAccount({
+    ...base, kind: HUB_ID_KIND, email: hub.email, emailVerified: true,
+    status: base.status || IDENTITY_STATUS.ACTIVE
+  }, hub.uid, now);
+  await writeIdentity(env, hub.uid, doc);
+  return grant(hub.uid);
 }
 
 async function handleLink(request, env, origin) {
@@ -441,7 +546,7 @@ export default {
       return json(200, { ok: true, service: "sk-hub-id" }, allowedHeaderOrigin);
     }
 
-    if (!["/exchange", "/link", "/unlink", "/provision"].includes(path)) return json(404, { error: "not-found" }, allowedHeaderOrigin);
+    if (!["/exchange", "/create-account", "/link", "/unlink", "/provision"].includes(path)) return json(404, { error: "not-found" }, allowedHeaderOrigin);
 
     if (request.method === "OPTIONS") {
       return allowedHeaderOrigin
@@ -458,6 +563,7 @@ export default {
 
     try {
       if (path === "/exchange") return await handleExchange(request, env, allowedHeaderOrigin);
+      if (path === "/create-account") return await handleCreateAccount(request, env, allowedHeaderOrigin);
       if (path === "/link") return await handleLink(request, env, allowedHeaderOrigin);
       if (path === "/unlink") return await handleUnlink(request, env, allowedHeaderOrigin);
       return json(501, { error: "not-implemented" }, allowedHeaderOrigin); // /provision（Phase 1 では未実装）
