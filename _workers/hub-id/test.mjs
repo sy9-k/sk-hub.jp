@@ -1,6 +1,8 @@
 // node _workers/hub-id/test.mjs
 // SK Hub ID × SK Hub Account の判定ロジック（Phase 1 の土台）を確かめる。外部通信なし。
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import worker from "./src/worker.js";
 import {
   HUB_ID_KIND, IDENTITY_STATUS, HUB_ID_PASSWORD_MIN, HUB_ID_PASSWORD_MAX,
   normalizeEmail, isValidEmail, isValidUid, passwordPolicyProblem, identityDocId, newIdentityDoc,
@@ -135,3 +137,328 @@ assert.deepEqual(publicIdentityView(linkedDoc), {
 assert.equal(publicIdentityView(null), null);
 
 console.log("hub-id identity-core: all tests passed");
+
+// ---------- broker Worker（src/worker.js）のテスト ----------
+// 鍵を作り、Google の公開鍵（JWKS）・Firebase・Firestore への問い合わせを差し替えて確かめる（外部通信なし）
+{
+  const saPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const saPem = saPair.privateKey.export({ type: "pkcs8", format: "pem" });
+  const idPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const wrongPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const idJwk = { ...idPair.publicKey.export({ format: "jwk" }), kid: "test-kid", alg: "RS256", use: "sig" };
+
+  const wEnv = {
+    FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT: "proj", SA_EMAIL: "sa@proj.iam.gserviceaccount.com",
+    SA_PRIVATE_KEY: saPem.split("\n").join("\\n") // シークレットに \n の文字のまま入っていても読めること
+  };
+
+  const b64u = (buf) => Buffer.from(buf).toString("base64url");
+  function signJwtRS256(payload, { kid = "test-kid", key = idPair.privateKey } = {}) {
+    const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT", kid }));
+    const body = b64u(JSON.stringify(payload));
+    const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), key);
+    return `${head}.${body}.${b64u(sig)}`;
+  }
+  function payloadOf({ uid, email = "sakuei@example.com", provider = "password", emailVerified = true, ...rest } = {}) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    return {
+      iss: "https://securetoken.google.com/proj", aud: "proj", iat: nowSec, exp: nowSec + 3600, auth_time: nowSec,
+      sub: uid, user_id: uid, email, email_verified: emailVerified,
+      firebase: { sign_in_provider: provider, identities: { email: [email] } },
+      ...rest
+    };
+  }
+  const hubTok = (uid, over = {}) => signJwtRS256(payloadOf({ uid, ...over }));
+  const acctTok = (uid, over = {}) => signJwtRS256(payloadOf({ uid, email: "acct@example.com", provider: "google.com", ...over }));
+
+  // Firestore（hub_identities・accounts）と Firebase Auth の代わりのメモリ
+  const identities = new Map(); // identity_uid -> Firestore REST の fields
+  const accounts = new Set();
+  const fbUsers = new Map(); // uid -> { providers, disabled }
+  let jwksFetches = 0;
+
+  function seedIdentity(uid, { accountUid = null, email = "sakuei@example.com", status = "active" } = {}) {
+    identities.set(uid, {
+      kind: { stringValue: "hub_id" },
+      email: { stringValue: email },
+      emailVerified: { booleanValue: true },
+      accountUid: accountUid ? { stringValue: accountUid } : { nullValue: null },
+      status: { stringValue: status },
+      createdAt: { timestampValue: "2026-12-20T00:00:00.000Z" },
+      updatedAt: { timestampValue: "2026-12-20T00:00:00.000Z" },
+      lastSignInAt: { nullValue: null }
+    });
+  }
+
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    if (url === "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com") {
+      jwksFetches++;
+      return new Response(JSON.stringify({ keys: [idJwk] }), { headers: { "Cache-Control": "public, max-age=3600" } });
+    }
+    if (url === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup")) {
+      let uid = "";
+      try { uid = JSON.parse(Buffer.from(JSON.parse(init.body).idToken.split(".")[1], "base64url")).sub; } catch (e) { /* 不正なら下で null */ }
+      const u = fbUsers.get(uid);
+      if (!u) return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
+      return new Response(JSON.stringify({ users: [{ localId: uid, disabled: !!u.disabled, providerUserInfo: (u.providers || []).map((providerId) => ({ providerId })) }] }));
+    }
+    if (url.startsWith("https://firestore.googleapis.com/")) {
+      const u = new URL(url);
+      const docPath = decodeURIComponent(u.pathname.slice(u.pathname.indexOf("/documents/") + "/documents/".length));
+      const [collection, id] = docPath.split("/");
+      if (collection === "accounts") {
+        if (init.method !== "GET") return new Response("{}", { status: 405 });
+        return accounts.has(id) ? new Response(JSON.stringify({ name: docPath, fields: {} })) : new Response("{}", { status: 404 });
+      }
+      if (collection === "hub_identities") {
+        if (init.method === "GET") {
+          const fields = identities.get(id);
+          return fields ? new Response(JSON.stringify({ name: docPath, fields })) : new Response("{}", { status: 404 });
+        }
+        if (init.method === "PATCH") {
+          const fields = JSON.parse(init.body).fields;
+          identities.set(id, fields);
+          return new Response(JSON.stringify({ name: docPath, fields }));
+        }
+        if (init.method === "DELETE") {
+          const had = identities.delete(id);
+          return had ? new Response("{}") : new Response("{}", { status: 404 });
+        }
+      }
+      return new Response("{}", { status: 404 });
+    }
+    throw new Error("unexpected fetch " + url);
+  };
+
+  const call = (path, { method = "POST", origin, token, body, env = wEnv } = {}) => worker.fetch(new Request("https://hub-id.sk-hub.jp" + path, {
+    method,
+    headers: {
+      ...(origin ? { Origin: origin } : {}),
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body !== undefined ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {})
+  }), env);
+
+  const O1 = "https://sk-hub.jp";
+  const O2 = "https://account.sk-hub.jp";
+  let r;
+
+  // GET / と /health・不明なパス・GET は断る
+  r = await call("/", { method: "GET" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, service: "sk-hub-id" });
+  r = await call("/health", { method: "GET" }); assert.equal(r.status, 200);
+  r = await call("/nope"); assert.equal(r.status, 404);
+  r = await call("/exchange", { method: "GET", origin: O1 }); assert.equal(r.status, 405);
+
+  // Origin: 許可したものだけ CORS を返す。許可外は 403（CORS ヘッダーなし）。Origin なし（curl など）は CORS ヘッダーなしで通す
+  r = await call("/exchange", { origin: O1 });
+  assert.equal(r.status, 401);
+  assert.equal(r.headers.get("access-control-allow-origin"), O1);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  r = await call("/exchange", { origin: O2 });
+  assert.equal(r.headers.get("access-control-allow-origin"), O2);
+  r = await call("/exchange", { method: "OPTIONS", origin: O1 });
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get("access-control-allow-origin"), O1);
+  assert.match(r.headers.get("access-control-allow-headers"), /Authorization/);
+  for (const bad of ["https://evil.example", "https://sk-hub.jp.evil.example", "http://sk-hub.jp", "https://account.sk-hub.jp.evil.example"]) {
+    r = await call("/exchange", { method: "OPTIONS", origin: bad });
+    assert.equal(r.status, 403, bad);
+    assert.equal(r.headers.get("access-control-allow-origin"), null, bad);
+    r = await call("/exchange", { origin: bad, token: "x" });
+    assert.equal(r.status, 403, bad);
+    assert.equal(r.headers.get("access-control-allow-origin"), null, bad);
+  }
+  // Origin なしの curl（デプロイ確認の形）: トークンが不正なら 401
+  r = await call("/exchange", { token: "invalid" });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error, "invalid-token");
+  r = await call("/exchange", {});
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error, "no-token");
+
+  // トークンの検証（署名・aud・iss・期限・sign_in_provider・email_verified）
+  const HUB1 = "hub-uid-1";
+  const goodHub1 = hubTok(HUB1);
+  r = await call("/exchange", { origin: O1, token: goodHub1 }); // 未連携
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { destination: "hub-id", reason: "unlinked" });
+  assert.equal(jwksFetches, 1, "公開鍵は使い回す");
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const badTokens = {
+    expired: hubTok(HUB1, { exp: nowSec - 1 }),
+    futureIat: hubTok(HUB1, { iat: nowSec + 600 }),
+    wrongAud: hubTok(HUB1, { aud: "other-project" }),
+    wrongIss: hubTok(HUB1, { iss: "https://securetoken.google.com/other-project" }),
+    google: hubTok(HUB1, { provider: "google.com" }),
+    unverified: hubTok(HUB1, { emailVerified: false }),
+    badEmail: hubTok(HUB1, { email: "not-an-email" }),
+    wrongSig: signJwtRS256(payloadOf({ uid: HUB1 }), { key: wrongPair.privateKey }),
+    algNone: `${b64u(JSON.stringify({ alg: "none", typ: "JWT", kid: "test-kid" }))}.${b64u(JSON.stringify(payloadOf({ uid: HUB1 })))}.`
+  };
+  for (const [name, token] of Object.entries(badTokens)) {
+    r = await call("/exchange", { token });
+    assert.equal(r.status, 401, name);
+  }
+  // 知らない kid は 1 回だけ鍵を取り直す（鍵が回った直後のため）。それでもなければ 401
+  r = await call("/exchange", { token: signJwtRS256(payloadOf({ uid: HUB1 }), { kid: "unknown-kid" }) });
+  assert.equal(r.status, 401);
+  assert.equal(jwksFetches, 2);
+  r = await call("/exchange", { token: goodHub1 });
+  assert.equal(r.status, 200);
+  assert.equal(jwksFetches, 2, "使える鍵はまた使い回す");
+
+  // ① 対応表 hub_identities/{identity_uid}.accountUid → sk_uid のカスタムトークン
+  seedIdentity(HUB1, { accountUid: "sk-1" });
+  accounts.add("sk-1");
+  r = await call("/exchange", { origin: O1, token: goodHub1 });
+  assert.equal(r.status, 200);
+  {
+    const body = await r.json();
+    assert.equal(body.destination, "account");
+    const [h, b, s] = body.token.split(".");
+    assert.ok(crypto.verify("sha256", Buffer.from(`${h}.${b}`), saPair.publicKey, Buffer.from(s, "base64url")), "カスタムトークンの署名");
+    const c = JSON.parse(Buffer.from(b, "base64url"));
+    assert.equal(c.uid, "sk-1");
+    assert.equal(c.iss, wEnv.SA_EMAIL);
+    assert.equal(c.sub, wEnv.SA_EMAIL);
+    assert.equal(c.aud, "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit");
+    assert.deepEqual(c.claims, { sso: true, hub_id: true, email: "sakuei@example.com", email_verified: true });
+    assert.equal(c.exp - c.iat, 3600);
+    assert.equal(JSON.parse(Buffer.from(h, "base64url")).alg, "RS256");
+    // 招待制（Google 限定）には通らない
+    assert.equal(inviteEligible({ ...c.claims, firebase: { sign_in_provider: "custom" } }), false);
+  }
+
+  // 対応表はあるが本体の accounts/{sk_uid} がない → relink
+  accounts.delete("sk-1");
+  r = await call("/exchange", { token: goodHub1 });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { destination: "hub-id", reason: "relink" });
+  accounts.add("sk-1");
+
+  // ② accounts/{identity_uid} が実在（既存 SK Hub Account にパスワードを足した人）→ 同じ uid のトークン＋対応表に記録
+  const SAME = "acct-with-password";
+  accounts.add(SAME);
+  const sameTok = hubTok(SAME, { email: "Same@Example.com" });
+  r = await call("/exchange", { token: sameTok });
+  assert.equal(r.status, 200);
+  {
+    const body = await r.json();
+    assert.equal(body.destination, "account");
+    assert.equal(JSON.parse(Buffer.from(body.token.split(".")[1], "base64url")).uid, SAME);
+  }
+  assert.ok(identities.has(SAME), "対応表にも記録する");
+  {
+    const f = identities.get(SAME);
+    assert.equal(f.kind.stringValue, "hub_id");
+    assert.equal(f.email.stringValue, "same@example.com");
+    assert.equal(f.emailVerified.booleanValue, true);
+    assert.equal(f.accountUid.stringValue, SAME);
+    assert.equal(f.status.stringValue, "active");
+    assert.ok(f.createdAt.timestampValue);
+    assert.ok(f.updatedAt.timestampValue);
+    assert.ok(f.lastSignInAt.timestampValue);
+  }
+  r = await call("/exchange", { token: sameTok });
+  assert.equal(r.status, 200);
+  assert.ok((await r.json()).token, "2 回目は対応表で解決する");
+
+  // 無効化した SK Hub ID は断る
+  seedIdentity("hub-disabled", { accountUid: "sk-1", status: "disabled" });
+  r = await call("/exchange", { token: hubTok("hub-disabled") });
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).error, "disabled");
+
+  // /link: SK Hub Account のセッション＋SK Hub ID の ID トークン → 対応表に保存。別のアカウントに紐付いていれば 409
+  const ACCT2 = "sk-2";
+  accounts.add(ACCT2);
+  const acct2Tok = acctTok(ACCT2);
+  const HUB2 = "hub-uid-2";
+  const hub2Tok = hubTok(HUB2, { email: "new@example.com" });
+  r = await call("/link", { origin: O2, token: acct2Tok, body: { hubIdToken: hub2Tok } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, linked: true });
+  {
+    const f = identities.get(HUB2);
+    assert.equal(f.accountUid.stringValue, ACCT2);
+    assert.equal(f.email.stringValue, "new@example.com");
+    assert.equal(f.kind.stringValue, "hub_id");
+    assert.ok(f.createdAt.timestampValue && f.updatedAt.timestampValue);
+  }
+  // 同じアカウントへは何度でも（冪等）
+  r = await call("/link", { token: acct2Tok, body: { hubIdToken: hub2Tok } });
+  assert.equal(r.status, 200);
+  // 別の SK Hub Account に紐付けようとすると 409
+  accounts.add("sk-3");
+  r = await call("/link", { token: acctTok("sk-3"), body: { hubIdToken: hub2Tok } });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "already-linked");
+  // 不正な SK Hub ID トークン・本文なし・アカウント未登録
+  r = await call("/link", { token: acct2Tok, body: { hubIdToken: hubTok(HUB2, { emailVerified: false }) } });
+  assert.equal(r.status, 401);
+  r = await call("/link", { token: acct2Tok, body: {} });
+  assert.equal(r.status, 400);
+  r = await call("/link", { token: acctTok("no-such-account"), body: { hubIdToken: hub2Tok } });
+  assert.equal(r.status, 404);
+  r = await call("/link", { body: { hubIdToken: hub2Tok } });
+  assert.equal(r.status, 401);
+  // /link した SK Hub ID で /exchange すると、その SK Hub Account のトークンが返る
+  r = await call("/exchange", { token: hub2Tok });
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).uid, ACCT2);
+
+  // /unlink: ほかのログイン方法が残っているときだけ対応表を削除する
+  fbUsers.set(ACCT2, { providers: ["google.com"] });
+  r = await call("/unlink", { origin: O2, token: acct2Tok, body: { identityUid: HUB2 } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, unlinked: true });
+  assert.equal(identities.has(HUB2), false);
+  r = await call("/unlink", { token: acct2Tok, body: { identityUid: HUB2 } });
+  assert.equal(r.status, 404);
+  // 最後のログイン方法なら断る
+  seedIdentity("hub-uid-3", { accountUid: "sk-4" });
+  accounts.add("sk-4");
+  fbUsers.set("sk-4", { providers: [] });
+  r = await call("/unlink", { token: acctTok("sk-4"), body: { identityUid: "hub-uid-3" } });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "last-login");
+  assert.ok(identities.has("hub-uid-3"));
+  // 相手の SK Hub Account の対応表は外せない
+  fbUsers.set("sk-4", { providers: ["google.com"] });
+  r = await call("/unlink", { token: acct2Tok, body: { identityUid: "hub-uid-3" } });
+  assert.equal(r.status, 404);
+  // 同じ Firebase ユーザーにパスワードを足した人（identity_uid == sk_uid）は password を除いて数える
+  seedIdentity("sk-5", { accountUid: "sk-5" });
+  accounts.add("sk-5");
+  fbUsers.set("sk-5", { providers: ["google.com", "password"] });
+  r = await call("/unlink", { token: hubTok("sk-5"), body: { identityUid: "sk-5" } });
+  assert.equal(r.status, 200);
+  assert.equal(identities.has("sk-5"), false);
+  seedIdentity("sk-6", { accountUid: "sk-6" });
+  accounts.add("sk-6");
+  fbUsers.set("sk-6", { providers: ["password"] });
+  r = await call("/unlink", { token: hubTok("sk-6"), body: { identityUid: "sk-6" } });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "last-login");
+  r = await call("/unlink", {});
+  assert.equal(r.status, 401);
+
+  // /provision は Phase 1 では未実装（501）
+  r = await call("/provision", { token: goodHub1 });
+  assert.equal(r.status, 501);
+  assert.equal((await r.json()).error, "not-implemented");
+
+  // 回数制限
+  const limitedEnv = { ...wEnv, RATE_LIMIT: { limit: async () => ({ success: false }) } };
+  r = await call("/exchange", { token: goodHub1, env: limitedEnv });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).error, "rate-limited");
+
+  console.log("hub-id broker worker: all tests passed");
+}

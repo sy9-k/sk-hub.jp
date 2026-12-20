@@ -1,0 +1,23 @@
+// SK Hub ID の broker（hub-id.sk-hub.jp）の Worker。手順は README.md
+// ・シークレット SA_PRIVATE_KEY は _workers/sso と同じサービスアカウントの秘密鍵（Firebase Auth の確認と Firestore REST に使う）
+// ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・artichoke-adapter=2003・hub-id=2004）
+{
+  "name": "sk-hub-id",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "routes": [
+    { "pattern": "hub-id.sk-hub.jp", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "vars": {
+    // ウェブ用の API キー（y-filter/firebase-config.js の apiKey。公開してよい値）
+    "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
+    "FIREBASE_PROJECT": "y-filter-systems",
+    "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com"
+  },
+  // IP ごとの回数制限（1 分に 30 回。sso と同じ条件）
+  "ratelimits": [
+    { "name": "RATE_LIMIT", "namespace_id": "2004", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}
