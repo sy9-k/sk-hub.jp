@@ -1,4 +1,4 @@
-// 共通の HTTP ヘルパー（エラー型・JSON 応答・ID の正規化）
+// 共通の HTTP ヘルパー（エラー型・JSON 応答・ID の正規化・CORS）
 
 export class HttpError extends Error {
   constructor(status, code, message, details = undefined) {
@@ -41,4 +41,38 @@ export function normalizeId(value) {
 export function timestampOr(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : fallback;
+}
+
+// ---------------------------------------------------------------------------
+// CORS: 許可 Origin（完全一致）だけ反射。credentials 付き。
+// 既定は SK のブランドサイト4つ。wrangler.jsonc の vars.ALLOWED_ORIGINS（カンマ区切り）で上書きできる。
+// ---------------------------------------------------------------------------
+export const DEFAULT_ALLOWED_ORIGINS = [
+  "https://sk-hub.jp",
+  "https://account.sk-hub.jp",
+  "https://yeorm.sk-hub.jp",
+  "https://obang.sk-hub.jp",
+];
+
+export function allowedOrigins(env) {
+  const raw = typeof env?.ALLOWED_ORIGINS === "string" ? env.ALLOWED_ORIGINS : "";
+  const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : DEFAULT_ALLOWED_ORIGINS;
+}
+
+export function corsHeaders(origin) {
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Artichoke-Timestamp, X-Artichoke-Signature, X-Artichoke-Series",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin",
+  };
+}
+
+export function withHeaders(response, headers) {
+  const merged = new Headers(response.headers);
+  for (const [key, value] of Object.entries(headers)) merged.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: merged });
 }

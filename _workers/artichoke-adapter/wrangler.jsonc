@@ -1,21 +1,22 @@
-// SK 系列アダプタ（artichoke.sk-hub.jp を予定）の Worker。手順は README.md
-// ※ いまはローカル実装の下書き。deploy・本番 D1 作成・secret 投入は SK の承認後に行う。
+// SK 系列アダプタ（artichoke.sk-hub.jp）の Worker。手順は README.md
+// 契約: Artichoke Account SK 系列接続仕様（docs/SK_SERIES_SPEC.md）／設計: PLAN.md
 // ※ 秘密値はここに書かない（npx wrangler secret put … で入れる）。
+// ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・artichoke-adapter=2005・hub-id=2004）
 {
   "name": "sk-artichoke",
   "main": "src/index.js",
   "compatibility_date": "2026-10-06",
-  // 公開するアドレス（予定。deploy まで有効にならない）
+  // 公開するアドレス（ゾーン sk-hub.jp）
   "routes": [
     { "pattern": "artichoke.sk-hub.jp", "custom_domain": true }
   ],
   "workers_dev": false,
-  // D1 バインディング。database_id は `wrangler d1 create sk-artichoke` の返り値に置き換える（未作成）
+  // 専用 D1（Cloudflare アカウント 5bb201dc8251c0c7d7c7d8bd2a159664 の sk-artichoke。schema.sql 適用済み）
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "sk-artichoke",
-      "database_id": "TO_BE_FILLED_BY_SK"
+      "database_id": "5ceb4a83-686b-495c-92cc-8fc49379fd5f"
     }
   ],
   "vars": {
@@ -23,17 +24,22 @@
     "ARTICHOKE_SERIES_ID": "sk",
     // タイムスタンプの許容幅（ミリ秒。省略時 300000 = ±5 分）
     "SERIES_TIMESTAMP_TOLERANCE_MS": "300000",
-    // ブラウザ公開口（/v1/shadow/from-firebase。Phase 2 で実装）の許可 Origin。
-    // 値は先方の (c) ALLOWED_ORIGINS と合わせて決めるまで未設定のままにする。
-    "ALLOWED_ORIGINS": ""
+    // ブラウザ公開口（/v1/shadow/from-firebase）と CORS で反射する許可 Origin（完全一致のみ）
+    "ALLOWED_ORIGINS": "https://sk-hub.jp,https://account.sk-hub.jp,https://yeorm.sk-hub.jp,https://obang.sk-hub.jp",
+    // ウェブ用の API キー（_workers/sso と同じ。公開してよい値）
+    "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
+    "FIREBASE_PROJECT": "y-filter-systems",
+    // サービスアカウント（_workers/sso と同じ。鍵 private_key はシークレット SA_PRIVATE_KEY）
+    "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com"
   },
   // シークレット（npx wrangler secret put …）:
   //   SERIES_SECRET_SK      -- 系列専用の共有シークレット（優先・32 文字以上）
   //   SERIES_AUTH_SECRET    -- 共有シークレット（SERIES_SECRET_SK が無いときのフォールバック）
   //   STORAGE_MASTER_KEY    -- ストレージ暗号化鍵（32 バイト base64url か 32 文字以上）
+  //   SA_PRIVATE_KEY        -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso と同じ）
   // IP ごとの回数制限（1 分に 30 回）
   "ratelimits": [
-    { "name": "RATE_LIMIT", "namespace_id": "2003", "simple": { "limit": 30, "period": 60 } }
+    { "name": "RATE_LIMIT", "namespace_id": "2005", "simple": { "limit": 30, "period": 60 } }
   ],
   "observability": { "enabled": true }
 }

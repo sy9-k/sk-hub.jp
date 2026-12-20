@@ -14,15 +14,15 @@ export async function handleRevoke(env, body) {
   let res;
   if (tokenId && tokenHash) {
     res = await env.DB.prepare(
-      "UPDATE token_hashes SET status='revoked', revoked_at=? WHERE user_id=? AND status != 'revoked' AND token_id=? AND token_hash=?"
+      "UPDATE artichoke_tokens SET status='revoked', revoked_at=? WHERE user_id=? AND status != 'revoked' AND token_id=? AND token_hash=?"
     ).bind(now, id, tokenId, tokenHash).run();
   } else if (tokenId) {
     res = await env.DB.prepare(
-      "UPDATE token_hashes SET status='revoked', revoked_at=? WHERE user_id=? AND status != 'revoked' AND token_id=?"
+      "UPDATE artichoke_tokens SET status='revoked', revoked_at=? WHERE user_id=? AND status != 'revoked' AND token_id=?"
     ).bind(now, id, tokenId).run();
   } else {
     res = await env.DB.prepare(
-      "UPDATE token_hashes SET status='revoked', revoked_at=? WHERE user_id=? AND status != 'revoked' AND token_hash=?"
+      "UPDATE artichoke_tokens SET status='revoked', revoked_at=? WHERE user_id=? AND status != 'revoked' AND token_hash=?"
     ).bind(now, id, tokenHash).run();
   }
   return json({

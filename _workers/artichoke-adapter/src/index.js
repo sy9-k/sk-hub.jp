@@ -1,24 +1,27 @@
-// SK 系列アダプタ（Cloudflare Worker）— Artichoke Account 系列アダプタ契約のローカル実装
+// SK 系列アダプタ（Cloudflare Worker）
 // 契約: work/artichoke-sk-connect/artichoke-account/docs/SK_SERIES_SPEC.md
 // 設計: work/artichoke-sk-connect/PLAN.md
 //
 // - 正キーは SK Hub Account の sk_uid。Artichoke の user_id = `sk_` + lowercase(sk_uid)
 // - 必須4本: /v1/artichoke/verify・store-token-hash・data・revoke
 // - 任意: GET /health・/v1/artichoke/health、POST /v1/artichoke/migrate（no-op）
+// - ブラウザ公開口: POST /v1/shadow/from-firebase（Firebase ID トークン → shadow_id）
 // - /v1/artichoke/register は実装しない（404。アカウント作成は SK 側の Firebase で行う）
+// - CORS: ALLOWED_ORIGINS と完全一致する Origin だけ反射（credentials 付き）。それ以外の Origin は 403
 // - 秘密値はログ・応答・例外メッセージに出さない
-import { HttpError, errorResponse, json } from "./http.js";
-import { SERIES_ID, verifyArtichokeRequest } from "./hmac.js";
+import { HttpError, errorResponse, json, allowedOrigins, corsHeaders, withHeaders } from "./http.js";
+import { verifyArtichokeRequest } from "./hmac.js";
 import { handleVerify } from "./handlers/verify.js";
 import { handleStoreTokenHash } from "./handlers/store-token-hash.js";
 import { handleData } from "./handlers/data.js";
 import { handleRevoke } from "./handlers/revoke.js";
 import { handleMigrate } from "./handlers/migrate.js";
 import { handleHealth } from "./handlers/health.js";
+import { handleShadowFromFirebase } from "./handlers/shadow.js";
 
 const MAX_BODY_CHARS = 400000;
 
-// createWorker({ verifyModes }) で verify の mode 検証を外から差し替えられる（ブートストラップ方式の差し替え口）
+// createWorker({ verifyModes }) で verify の mode 検証を外から差し替えられる
 export function createWorker(options = {}) {
   return {
     fetch(request, env, ctx) {
@@ -33,11 +36,50 @@ async function handleRequest(request, env, _ctx, options = {}) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method.toUpperCase();
+  const origin = request.headers.get("Origin") || "";
+
+  // CORS: 完全一致の許可 Origin だけ反射（credentials 付き）。許可外の Origin は 403。
+  if (origin && !allowedOrigins(env).includes(origin)) {
+    return errorResponse(new HttpError(403, "origin_not_allowed", "Origin is not allowed."));
+  }
+  const cors = origin ? corsHeaders(origin) : null;
+
+  let response;
   try {
-    if (method === "OPTIONS") return new Response(null, { status: 204 });
+    response = await dispatch();
+  } catch (error) {
+    if (error instanceof HttpError) {
+      response = errorResponse(error);
+    } else {
+      // 秘密値やリクエスト本文をログに出さないよう、メッセージ先頭 80 文字だけにする
+      const message = error instanceof Error ? String(error.message || "error").slice(0, 80) : "unknown";
+      console.error("[sk-artichoke] request_failed", message);
+      response = json({ ok: false, error: { code: "internal_error", message: "Internal server error." } }, 500);
+    }
+  }
+  return cors ? withHeaders(response, cors) : response;
+
+  async function dispatch() {
+    if (method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: { Vary: "Origin" } });
+    }
 
     if (method === "GET" && (path === "/health" || path === "/v1/artichoke/health")) {
       return handleHealth(request, env, path);
+    }
+
+    // IP ごとの回数制限（ratelimits バインディングがあれば。_workers/sso・hub-id と同じ書き方）
+    if (env.RATE_LIMIT && method === "POST") {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const { success } = await env.RATE_LIMIT.limit({ key: ip });
+      if (!success) throw new HttpError(429, "rate_limited", "Too many requests.");
+    }
+
+    // ブラウザ公開口
+    if (path === "/v1/shadow/from-firebase") {
+      if (method !== "POST") throw new HttpError(405, "method_not_allowed", "POST is required.");
+      if (!env.DB) throw new HttpError(500, "db_missing", "D1 binding DB is missing.");
+      return await handleShadowFromFirebase(request, env);
     }
 
     // 任意エンドポイントだが SK では実装しない（404）
@@ -66,11 +108,5 @@ async function handleRequest(request, env, _ctx, options = {}) {
     }
 
     throw new HttpError(404, "not_found", "Endpoint not found.");
-  } catch (error) {
-    if (error instanceof HttpError) return errorResponse(error);
-    // 秘密値やリクエスト本文をログに出さないよう、メッセージ先頭 80 文字だけにする
-    const message = error instanceof Error ? String(error.message || "error").slice(0, 80) : "unknown";
-    console.error("[sk-artichoke] request_failed", message);
-    return json({ ok: false, error: { code: "internal_error", message: "Internal server error." } }, 500);
   }
 }
