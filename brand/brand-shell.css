@@ -30,7 +30,8 @@ body.brand-shell .bx-title-accent, body.brand-shell .bx-statement-text span:last
 .brand-shell .bx-principle { background: #fff; border: 1px solid #d5deee; border-radius: 24px; }
 .brand-shell .bx-resource { border: 1px solid #d5deee; border-radius: 20px; box-shadow: none; background: #fff; }
 .brand-shell .bx-resource:hover { border-color: #051766; }
-.brand-shell .bx-resources { background: #e1eff9; border: 0; border-radius: 28px; }
+.brand-shell .bx-resources { background: #e1eff9; border: 0; border-radius: 28px; padding: clamp(24px, 4vw, 44px); gap: 28px 40px; }
+@media (max-width: 760px) { .brand-shell .bx-resources { padding: 24px 20px 26px; gap: 22px; } }
 .brand-shell .bx-outro { color: #051766; }
 .brand-shell main *, .brand-shell main *::before, .brand-shell main *::after { text-shadow: none; }
 

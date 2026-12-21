@@ -490,7 +490,7 @@
   // 記事のカテゴリ → プロダクト（ここにないカテゴリ = このサイト・情報と規約は、どの地域でも出す）
   const CATEGORY_PRODUCT = {
     "MALU": "malu", "Nagi": "nagi", "Y-FILTER.": "y-filter", "SK Hub Systems": "systems", "SK's Toolbox": "toolbox",
-    "SK Hub Office": "office", "アカウント": "systems", "SK's Lab": "lab"
+    "SK Hub Office": "office", "SK Study": "study", "アカウント": "systems", "SK's Lab": "lab"
   };
   const SKRegion = {
     codes: REGION_CODES,

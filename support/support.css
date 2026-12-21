@@ -3,31 +3,18 @@
    ここではサポートサイトの骨組み（上の検索・トピック・解決しないとき・フッター）だけを決める。色はすべて site.css のトークンなので、ダークモードもそのまま効く */
 
 body.sp-page { display: flex; flex-direction: column; min-height: 100vh; }
-body.sp-page main { flex: 1; }
+body.sp-page main { flex: 1; width: 100%; }
 .sp-wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 @media (max-width: 600px) { .sp-wrap { padding: 0 16px; } }
 
-/* ---------- 上の検索（ヒーロー） ---------- */
-.sp-hero {
-  position: relative; overflow: hidden; padding: 64px 0 40px; text-align: center;
-  background:
-    radial-gradient(60% 80% at 15% 0%, var(--mark), transparent 70%),
-    radial-gradient(50% 70% at 90% 10%, var(--tint-blue), transparent 70%),
-    var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-.sp-hero-kicker { display: inline-flex; align-items: center; gap: 8px; color: var(--link); font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-.sp-hero h1 { margin-top: 10px; font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: -.03em; }
-.sp-hero-lead { max-width: 620px; margin: 12px auto 0; color: var(--muted); font-size: 16px; }
+/* ---------- 検索 ---------- */
 .sp-search {
-  display: flex; align-items: center; gap: 12px; max-width: 680px; height: 62px; margin: 28px auto 0; padding: 0 22px;
+  display: flex; align-items: center; gap: 12px; max-width: 680px; height: 62px; margin: 0 0 8px; padding: 0 22px;
   border-radius: 999px; background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); text-align: left;
 }
 .sp-search .msr { font-size: 22px; color: var(--muted); }
 .sp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16.5px; }
 .sp-search:focus-within { box-shadow: var(--shadow), inset 0 0 0 2px var(--accent); }
-.sp-hero--compact { padding: 48px 0 36px; }
-.sp-hero--compact .sp-hero-lead a { font-weight: 700; }
 
 /* トピック（カテゴリごとのタイル。help.js が作る） */
 .sp-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-width: 880px; margin: 28px auto 0; }
