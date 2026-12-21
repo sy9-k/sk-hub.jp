@@ -1,0 +1,378 @@
+/* ピクくん専用 Web チャット（/pickle-bridge/）— 非公開・noindex */
+:root {
+  --bg: #f2f5fa;
+  --panel: #ffffff;
+  --ink: #172033;
+  --muted: #667386;
+  --line: #e1e7f0;
+  --brand: #2563eb;
+  --brand-ink: #ffffff;
+  --bubble-user: #2563eb;
+  --bubble-user-ink: #ffffff;
+  --bubble-agent: #ffffff;
+  --bubble-agent-ink: #172033;
+  --pending: #b45309;
+  --pending-bg: #fef3c7;
+  --replied: #15803d;
+  --replied-bg: #dcfce7;
+  --error: #b91c1c;
+  --card-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1524;
+    --panel: #141c2e;
+    --ink: #e7eefb;
+    --muted: #92a0b6;
+    --line: #263349;
+    --brand: #3b82f6;
+    --bubble-agent: #1b2843;
+    --bubble-agent-ink: #e7eefb;
+    --pending: #fbbf24;
+    --pending-bg: #3a2c08;
+    --replied: #4ade80;
+    --replied-bg: #0d2f1c;
+    --error: #fca5a5;
+    --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+}
+
+/* ---------- ヘッダー ---------- */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+.brand h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.top-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.logout-btn { margin-left: auto; flex: 0 0 auto; }
+
+.ghost-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  min-height: 30px;
+  cursor: pointer;
+}
+.ghost-btn:hover { color: var(--ink); border-color: var(--muted); }
+.ghost-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---------- 確認中 ---------- */
+.checking {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--brand);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+/* ---------- 未ログイン ---------- */
+.login-view {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 40px;
+  min-height: 0;
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 32px 24px 28px;
+  text-align: center;
+  box-shadow: var(--card-shadow);
+}
+.login-mark {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  display: grid;
+  place-items: center;
+}
+.login-card h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.login-lead {
+  margin: 0 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: left;
+}
+.google-btn {
+  width: 100%;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  border: 1px solid #dadce0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.google-btn:hover { background: #f8fafc; }
+.google-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.google-btn:disabled { opacity: 0.6; cursor: default; }
+.google-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto; }
+.login-error {
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(185, 28, 28, 0.08);
+  color: var(--error);
+  font-size: 12.5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- チャット ---------- */
+.chat-view {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.empty {
+  margin: auto;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.msg {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  min-width: 0;
+}
+.msg.user { align-items: flex-end; }
+.msg.agent { align-items: flex-start; }
+.agent-name {
+  margin: 0 0 4px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.bubble {
+  max-width: min(82%, 600px);
+  padding: 9px 13px;
+  border-radius: 17px;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.msg.user .bubble {
+  background: var(--bubble-user);
+  color: var(--bubble-user-ink);
+  border-bottom-right-radius: 5px;
+}
+.msg.agent .bubble {
+  background: var(--bubble-agent);
+  color: var(--bubble-agent-ink);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 5px;
+}
+.msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.badge.pending { background: var(--pending-bg); color: var(--pending); }
+.badge.replied { background: var(--replied-bg); color: var(--replied); }
+
+/* ---------- 入力欄 ---------- */
+.composer-wrap {
+  flex: 0 0 auto;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.composer-inner {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.status-text {
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-text.error { color: var(--error); }
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.composer textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  resize: none;
+  height: 44px;
+  max-height: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.4;
+  outline: none;
+}
+.composer textarea::placeholder { color: var(--muted); }
+.composer textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16); }
+.send-btn {
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.send-btn:hover { filter: brightness(1.06); }
+.send-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.send-btn:disabled { opacity: 0.55; cursor: default; filter: none; }
