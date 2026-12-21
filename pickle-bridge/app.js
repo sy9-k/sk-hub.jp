@@ -1,4 +1,4 @@
-// ピクくん専用 Web チャット（https://sk-hub.jp/pickle-bridge/）— 非公開・noindex
+// SK Hub 管理コンソール（https://sk-hub.jp/pickle-bridge/）— 非公開・noindex
 //
 // ログインは Firebase Auth（y-filter-systems）の Google プロバイダだけ。取得した ID トークンを
 // Authorization: Bearer <token> で Worker（https://pickle-bridge.sk-hub.jp）へ送る。
@@ -21,7 +21,7 @@ const API_BASE = LOCAL_HOSTS.includes(location.hostname) ? "" : "https://pickle-
 const POLL_MS = 30000;
 const MAX_TEXT = 4000;
 const APP_NAME = "pickle-bridge";
-const AGENT_NAME = "ピクくん";
+const AGENT_NAME = "管理システム";
 
 const $ = (id) => document.getElementById(id);
 const checkingView = $("checking-view");
@@ -136,7 +136,7 @@ function renderMessages(messages) {
   messagesEl.replaceChildren();
 
   if (!messages.length) {
-    messagesEl.append(el("p", "empty", "まだメッセージはありません。気軽に話しかけてください。"));
+    messagesEl.append(el("p", "empty", "まだメッセージはありません。"));
     return;
   }
 
@@ -191,7 +191,7 @@ async function apiFetch(path, { method = "GET", body } = {}) {
 async function handleAuthFailure(code) {
   // ログイン画面に戻ったあともエラーを出し続ける（コールバックの順番に左右されないよう状態で持つ）
   setLoginError(code === "forbidden"
-    ? "この Google アカウントでは使えません。許可されたアカウントでログインしてください。"
+    ? "このアカウントにはアクセス権限がありません。"
     : "ログインの確認ができませんでした。もう一度ログインしてください。");
   stopPolling();
   clearMessages();
