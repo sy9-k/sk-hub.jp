@@ -341,13 +341,22 @@ button { -webkit-tap-highlight-color: transparent; }
   line-height: 1.7;
   white-space: nowrap;
 }
-.badge.pending { background: var(--mist); color: var(--mute); }
-.badge.pending::before {
+.badge.sent { background: var(--mist); color: var(--mute); }
+.badge.sent::before {
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--signal);
+  flex: 0 0 auto;
+}
+.badge.read { background: var(--wash); color: var(--ink); }
+.badge.read::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
   flex: 0 0 auto;
 }
 .badge.replied { background: var(--white); color: var(--ink); border: 1px solid var(--line); }
@@ -528,9 +537,386 @@ button { -webkit-tap-highlight-color: transparent; }
 .send-btn:disabled { opacity: .45; cursor: default; }
 .send-icon { display: block; }
 
+/* ---------- ヘッダー直下のカウンター（超控えめ） ---------- */
+.chat-subbar {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 7px 20px 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.chat-counter {
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: .01em;
+}
+
+/* ---------- 検索バー（虫眼鏡ボタンで開く・1px の線だけの細いバー） ---------- */
+.search-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 32px);
+  max-width: 788px;
+  margin: 8px auto 0;
+  padding: 3px 4px 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  min-width: 0;
+  transition: border-color .2s var(--ease-out);
+}
+.search-bar:focus-within { border-color: var(--ink); }
+.search-mark { font-size: 18px; color: var(--mute); }
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.6;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-input::placeholder { color: var(--mute); opacity: .8; }
+.search-count {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.search-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background-color .2s var(--ease-out), color .2s var(--ease-out);
+}
+.search-close .msr { font-size: 18px; }
+.search-close:hover { background: var(--mist); color: var(--ink); }
+.search-close:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* ---------- 日付区切り ---------- */
+.day-sep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--mute);
+  font-size: 11.5px;
+  line-height: 1.6;
+  letter-spacing: .04em;
+}
+.day-sep::before,
+.day-sep::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
+.day-sep span { flex: 0 0 auto; padding: 0 2px; }
+
+/* ---------- 引用（返信先）---------- */
+.quote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+}
+.msg.agent .quote { margin: 0 0 2px; }
+.quote-bar { flex: 0 0 auto; width: 2px; height: 16px; border-radius: 1px; background: var(--sky); }
+.quote-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote:hover .quote-text { color: var(--ink); }
+.quote:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 6px; }
+.msg-text { min-width: 0; }
+
+/* 引用元へ移動したときの軽いハイライト */
+.msg.user.flash .bubble { animation: flash-user 1.4s var(--ease-out); }
+@keyframes flash-user {
+  0% { background-color: var(--sky); }
+  100% { background-color: var(--mist); }
+}
+.msg.agent.flash .bubble { animation: flash-agent 1.4s var(--ease-out); }
+@keyframes flash-agent {
+  0% { background-color: var(--wash); }
+  100% { background-color: transparent; }
+}
+
+/* ---------- リアクション ---------- */
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+.msg.user .reactions { justify-content: flex-end; }
+.reaction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 1px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color .2s var(--ease-out), border-color .2s var(--ease-out);
+}
+.reaction-emoji { font-size: 13px; line-height: 1; }
+.reaction-count { font-size: 11px; line-height: 1.4; color: var(--mute); }
+.reaction-chip:hover { background: var(--mist); }
+.reaction-chip.active { background: var(--wash); border-color: var(--ink); }
+.reaction-chip.agent-only { color: var(--mute); }
+.reaction-chip:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.reaction-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+}
+.msg.user .reaction-picker { align-self: flex-end; }
+.reaction-option {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out);
+}
+.reaction-option:hover { background: var(--mist); border-color: var(--line); }
+.reaction-option.pressed { background: var(--wash); border-color: var(--ink); }
+.reaction-option:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* ---------- メッセージの小さな操作ボタン（リアクション・返信） ---------- */
+.msg-actions { display: inline-flex; align-items: center; gap: 2px; }
+.msg-action {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background-color .2s var(--ease-out), border-color .2s var(--ease-out), color .2s var(--ease-out);
+}
+.msg-action svg { display: block; width: 15px; height: 15px; }
+.msg-action:hover { background: var(--mist); border-color: var(--line); color: var(--ink); }
+.msg-action:active { opacity: .8; }
+.msg-action:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.msg-action[aria-expanded="true"],
+.msg-action.active { background: var(--wash); border-color: var(--ink); color: var(--ink); }
+
+/* ---------- 画像・スクショ添付 ---------- */
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 6px;
+}
+.attachment {
+  display: block;
+  max-width: min(320px, 100%);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+  overflow: hidden;
+  line-height: 0;
+  cursor: zoom-in;
+}
+.attachment.expanded { max-width: 100%; cursor: zoom-out; }
+.attachment-img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  width: auto;
+  height: auto;
+  object-fit: cover;
+}
+.attachment.expanded .attachment-img { max-height: none; }
+.attachment.failed { min-width: 120px; min-height: 72px; background: var(--mist); cursor: default; }
+.attachment:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* ---------- 入力カード内の引用プレビュー・添付プレビュー ---------- */
+.quote-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 2px 0 0;
+  color: var(--mute);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.quote-preview .quote-mark { flex: 0 0 auto; display: inline-grid; place-items: center; }
+.quote-preview-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quote-cancel {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background-color .2s var(--ease-out), color .2s var(--ease-out);
+}
+.quote-cancel .msr { font-size: 16px; }
+.quote-cancel:hover { background: var(--mist); color: var(--ink); }
+.quote-cancel:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.attach-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+}
+.attach-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--mist);
+}
+.attach-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.attach-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+.attach-remove .msr { font-size: 13px; }
+.attach-remove:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* ---------- 入力カード右下の添付ボタン ---------- */
+.composer-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.attach-btn {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background-color .2s var(--ease-out), color .2s var(--ease-out);
+}
+.attach-btn svg { display: block; }
+.attach-btn:hover { background: var(--mist); color: var(--ink); }
+.attach-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* ---------- 「今やっていること」表示（working のときだけ・入力カード直上） ---------- */
+.agent-status {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 0 20px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--mute);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.agent-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thinking-dots { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; }
+.thinking-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--signal);
+  animation: think 1.2s ease-in-out infinite;
+}
+.thinking-dots i:nth-child(2) { animation-delay: .15s; }
+.thinking-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes think {
+  0%, 80%, 100% { opacity: .25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-1px); }
+}
+
+/* 検索で一致なし */
+.search-empty { margin: 32px auto; }
+.search-empty .empty-lead { margin: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 1ms !important; }
   .spinner { animation: none; }
+  .thinking-dots i { animation: none; opacity: .7; }
+  .msg.user.flash .bubble, .msg.agent.flash .bubble { animation-duration: 1ms; }
 }
 
 @media (max-width: 520px) {
@@ -543,10 +929,18 @@ button { -webkit-tap-highlight-color: transparent; }
   .quiet-btn { padding: 4px 10px; font-size: 12px; gap: 3px; }
   .login-view { padding: 20px 12px 32px; }
   .login-card { padding: 28px 20px 24px; border-radius: 24px; }
-  .messages { padding: 18px 14px 12px; gap: 16px; }
+  .messages { padding: 14px 14px 12px; gap: 16px; }
   .msg.user .bubble { max-width: 86%; padding: 10px 16px; }
   .empty-title { font-size: 19px; }
   .composer-wrap { padding: 6px max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left)); }
   .composer { padding: 10px 10px 8px 14px; border-radius: 20px; }
   .top-note, .status-text { font-size: 11px; }
+  .chat-subbar { padding: 6px 14px 0; }
+  .chat-counter { font-size: 11px; }
+  .search-bar { width: calc(100% - 20px); margin-top: 6px; }
+  .agent-status { padding: 0 14px 6px; font-size: 12px; }
+  .msg-action { width: 28px; height: 28px; }
+  .composer-actions { gap: 2px; }
+  .attachment { max-width: min(260px, 100%); }
+  .attachment-img { max-height: 180px; }
 }

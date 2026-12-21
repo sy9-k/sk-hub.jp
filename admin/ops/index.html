@@ -11,7 +11,9 @@
        開くのは admin.sk-hub.jp（_workers/admin/ の Worker が sk-hub.jp/admin/ を中継する）。
        読み込む共通部分（/assets/icons.css・/assets/logo.svg・/y-filter/firebase-config.js）は
        _workers/admin の SHARED でそのまま admin.sk-hub.jp から取れる。 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QPnnrA/BRKQPTIlYp2Py9uniMjvVeaQ2pXolN29Uq8U=' https://www.gstatic.com; connect-src 'self' https://pickle-bridge.sk-hub.jp https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com; img-src 'self' data:; style-src 'self'; font-src 'self'; frame-src https://y-filter-systems.firebaseapp.com https://accounts.google.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <!-- img-src に blob: を許可しているのは、添付画像を Bearer 認証つき fetch で取って
+       URL.createObjectURL(blob) のサムネイルとして描画するため（画像URLを直接 <img src> にしない）。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QPnnrA/BRKQPTIlYp2Py9uniMjvVeaQ2pXolN29Uq8U=' https://www.gstatic.com; connect-src 'self' https://pickle-bridge.sk-hub.jp https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; frame-src https://y-filter-systems.firebaseapp.com https://accounts.google.com; base-uri 'none'; object-src 'none'; form-action 'none'">
   <!-- sk-hub.jp の /admin/ops/ を直接開いた人は admin.sk-hub.jp/ops/ に移す（ほかの管理画面と同じ 1 行。CSP の script-src にこの sha256 を入れている） -->
   <script>if(/^(www\.)?sk-hub\.jp$/.test(location.hostname))location.replace("https://admin.sk-hub.jp"+location.pathname.replace(/^\/admin(?=\/)/,"")+location.search+location.hash);</script>
   <title>管理コンソール | SK Hub</title>
@@ -27,6 +29,7 @@
         <span class="brand-mark" aria-hidden="true"><img src="/assets/logo.svg" width="26" height="26" alt=""></span>
         <h1>SK Hub 管理コンソール</h1>
       </div>
+      <button id="search-btn" class="icon-btn" type="button" aria-label="検索" title="検索" aria-expanded="false" aria-controls="search-bar" hidden><span class="msr" aria-hidden="true">search</span></button>
       <button id="refresh-btn" class="icon-btn" type="button" aria-label="更新" title="更新" hidden><span class="msr" aria-hidden="true">update</span></button>
       <button id="logout-btn" class="quiet-btn logout-btn" type="button" hidden><span class="msr" aria-hidden="true">logout</span>ログアウト</button>
     </header>
@@ -58,10 +61,34 @@
     </section>
 
     <section id="chat-view" class="chat-view" hidden>
+      <!-- ヘッダー直下の超控えめなカウンター（今日の送信件数・未返信の件数） -->
+      <div class="chat-subbar">
+        <span id="chat-counter" class="chat-counter" role="status" aria-live="polite"></span>
+      </div>
+      <!-- 虫眼鏡ボタンで開く検索バー（クライアント側で絞り込むだけ・API 呼び出しなし） -->
+      <div id="search-bar" class="search-bar" hidden>
+        <span class="msr search-mark" aria-hidden="true">search</span>
+        <input id="search-input" class="search-input" type="text" inputmode="search" enterkeyhint="search" placeholder="検索…" aria-label="メッセージを検索" autocomplete="off" maxlength="100">
+        <span id="search-count" class="search-count" aria-live="polite"></span>
+        <button id="search-close" class="search-close" type="button" aria-label="検索を閉じる" title="検索を閉じる"><span class="msr" aria-hidden="true">close</span></button>
+      </div>
       <div id="messages" class="messages" role="log" aria-live="polite" aria-label="メッセージ一覧"></div>
+      <!-- 「今やっていること」表示。working のときだけ出す（idle は非表示でスッキリ維持） -->
+      <div id="agent-status" class="agent-status" role="status" aria-live="polite" hidden>
+        <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="agent-status-text" class="agent-status-text"></span>
+      </div>
       <div class="composer-wrap">
         <div class="composer-inner">
           <form id="send-form" class="composer" autocomplete="off" novalidate>
+            <!-- 返信（引用）の控えめなプレビュー。× で解除 -->
+            <div id="quote-preview" class="quote-preview" hidden>
+              <span class="quote-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg></span>
+              <span id="quote-preview-text" class="quote-preview-text"></span>
+              <button id="quote-cancel" class="quote-cancel" type="button" aria-label="引用を解除" title="引用を解除"><span class="msr" aria-hidden="true">close</span></button>
+            </div>
+            <!-- 添付する画像の小さなプレビュー（最大 2 枚） -->
+            <div id="attach-preview" class="attach-preview" hidden></div>
             <textarea id="send-input" rows="1" maxlength="4000" placeholder="連絡内容を入力…" aria-label="連絡内容" enterkeyhint="send"></textarea>
             <div class="composer-foot">
               <div class="composer-info">
@@ -69,9 +96,15 @@
                 <button id="refresh-foot-btn" class="inline-refresh" type="button" aria-label="更新" title="更新"><span class="msr" aria-hidden="true">update</span></button>
                 <span id="status-text" class="status-text" role="status" aria-live="polite"></span>
               </div>
-              <button id="send-btn" class="send-btn" type="submit" aria-label="送信" title="送信">
-                <svg class="send-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
-              </button>
+              <div class="composer-actions">
+                <button id="attach-btn" class="attach-btn" type="button" aria-label="画像を添付" title="画像を添付">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-4.5-4.5 4-2.5-2L3.5 18"/></svg>
+                </button>
+                <input id="file-input" type="file" accept="image/*" multiple hidden>
+                <button id="send-btn" class="send-btn" type="submit" aria-label="送信" title="送信">
+                  <svg class="send-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+                </button>
+              </div>
             </div>
           </form>
         </div>
