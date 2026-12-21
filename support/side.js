@@ -6,9 +6,9 @@
   const t = I18N ? I18N.t : (s) => s;
   const S = location.hostname === "support.sk-hub.jp" ? "/" : "/support/";
   // 以前のページ内リンク（#malu など）とカテゴリの対応
-  const HASH = { malu: "MALU", nagi: "Nagi", "y-filter": "Y-FILTER.", hub: "SK Hub Systems", toolbox: "SK's Toolbox", office: "SK Hub Office", account: "アカウント", lab: "SK's Lab", site: "このサイト", privacy: "情報と規約" };
+  const HASH = { malu: "MALU", nagi: "Nagi", "y-filter": "Y-FILTER.", hub: "SK Hub Systems", toolbox: "SK's Toolbox", office: "SK Hub Office", study: "SK Study", account: "アカウント", lab: "SK's Lab", site: "このサイト", privacy: "情報と規約" };
   const hashOf = (c) => Object.keys(HASH).find((k) => HASH[k] === c) || "";
-  const IMG = { "MALU": "/dictionary/ico/icon-192.png", "Nagi": "/nagi/ico/icon-192.png", "Y-FILTER.": "/y-filter/shared/icon.svg", "SK Hub Systems": "/assets/apple-touch-icon.png", "SK's Toolbox": "/toolbox/icon-192.png", "SK Hub Office": "/products/office/icon.png", "このサイト": "/assets/logo.svg" };
+  const IMG = { "MALU": "/dictionary/ico/icon-192.png", "Nagi": "/nagi/ico/icon-192.png", "Y-FILTER.": "/y-filter/shared/icon.svg", "SK Hub Systems": "/assets/apple-touch-icon.png", "SK's Toolbox": "/toolbox/icon-192.png", "SK Hub Office": "/products/office/icon.png", "SK Study": "/study/ico/icon-192.png", "このサイト": "/assets/logo.svg" };
   // Material Symbols の名前（Google のアイコン）
   const MI = { "アカウント": "account_circle", "SK's Lab": "science", "情報と規約": "description" };
   // カテゴリのアイコン（要素を返す）

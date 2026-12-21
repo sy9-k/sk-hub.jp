@@ -26,7 +26,7 @@
   if (preset && [...form.elements.product.options].some((o) => o.value === preset)) form.elements.product.value = preset;
 
   // その地域で出していないプロダクトは「どれについてか」から外す（地域は support/support.js の SKRegion。アカウントの地域は橋渡しで届くので少し待つ）
-  const OPTION_PRODUCT = { "y-filter": "y-filter", malu: "malu", hub: "systems", account: "systems", lab: "lab" };
+  const OPTION_PRODUCT = { "y-filter": "y-filter", malu: "malu", nagi: "nagi", toolbox: "toolbox", study: "study", office: "office", hub: "systems", account: "systems", yeorm: "lab" };
   if (window.SKRegion) {
     window.SKRegion.resolve().then((region) => {
       if (!region) return;

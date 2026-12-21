@@ -12,7 +12,7 @@ import {
 import { autoCleanup } from "/shared/housekeeping.js";
 
 const KIND = { bug: "不具合の報告", question: "質問", request: "要望・アイデア", data: "データの確認・削除", other: "その他" };
-const PRODUCT = { "y-filter": "Y-FILTER.", malu: "MALU", hub: "SK Hub Systems・管理コンソール", account: "SK Hub Account", lab: "SK's Lab", site: "このサイト", other: "その他" };
+const PRODUCT = { "y-filter": "Y-FILTER.", malu: "MALU", nagi: "Nagi", toolbox: "SK's Toolbox", study: "SK Study", office: "SK Hub Office", hub: "SK Hub Systems・管理コンソール", account: "SK Hub Account", lab: "yeorm", yeorm: "yeorm", site: "このサイト", other: "その他" };
 
 const listEl = $("[data-inbox-list]");
 const baseTitle = document.title;
