@@ -1,0 +1,159 @@
+    <!-- SK Hub ID とは（/account/id/about/）。SK Hub ID の紹介・案内ページ。
+         SK Hub ID のほかの画面（/account/id/・signup・reset・settings）と同じ共通ヘッダー・フッター・雲バナー・帯（account/id/id.css）に載せる。
+         このページは静的な案内だけで、ログインの動きは持たない。 -->
+    <p class="acct-band"><strong>SK Hub ID</strong> のページです</p>
+    <div class="idp id-about" data-id-about>
+<style>
+.brand-shell .idp .abt-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.brand-shell .idp .abt-btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 24px;border:1px solid var(--ink);border-radius:999px;font-size:14px;line-height:1.2;color:var(--ink);background:#fff}
+.brand-shell .idp .abt-btn.primary{background:var(--ink);color:#fff}
+.brand-shell .idp .abt-btn:hover{opacity:.85}
+.brand-shell .idp .abt-p{margin-top:12px;font-size:14px;line-height:1.95}
+.brand-shell .idp .abt-p + .abt-p{margin-top:10px}
+.brand-shell .idp .abt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.brand-shell .idp .abt-card{border:1px solid var(--line);border-radius:18px;padding:18px 20px;background:#fff}
+.brand-shell .idp .abt-card b{display:block;font-size:15px;font-weight:500;line-height:1.6;margin-bottom:4px;color:var(--ink)}
+.brand-shell .idp .abt-card span{display:block;font-size:13px;line-height:1.85;color:var(--id-mute)}
+.brand-shell .idp .abt-layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.brand-shell .idp .abt-layer{border:1px solid var(--line);border-radius:20px;padding:20px 22px;background:#fff}
+.brand-shell .idp .abt-layer small{display:inline-block;margin-bottom:8px;padding:2px 10px;border-radius:99px;background:var(--wash);color:var(--ink);font-size:12px;line-height:1.6}
+.brand-shell .idp .abt-layer b{display:block;font-size:17px;font-weight:500;margin-bottom:6px;color:var(--ink)}
+.brand-shell .idp .abt-layer p{font-size:13px;line-height:1.85;color:var(--id-mute)}
+.brand-shell .idp .abt-sub{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
+.brand-shell .idp .abt-sub:first-of-type{border-top:0;padding-top:4px;margin-top:12px}
+.brand-shell .idp .abt-sub h4{margin:0 0 10px;font-size:16px;font-weight:500;line-height:1.5;color:var(--ink)}
+.brand-shell .idp .abt-sub p{font-size:14px;line-height:1.9}
+.brand-shell .idp .abt-steps{list-style:none;margin:0 0 16px;padding:0;counter-reset:abt}
+.brand-shell .idp .abt-steps li{position:relative;padding:11px 0 11px 38px;border-top:1px solid var(--line);counter-increment:abt}
+.brand-shell .idp .abt-steps li:last-child{border-bottom:1px solid var(--line)}
+.brand-shell .idp .abt-steps li::before{content:counter(abt);position:absolute;left:0;top:13px;width:24px;height:24px;border-radius:50%;background:var(--wash);color:var(--ink);font-size:12px;font-weight:500;display:grid;place-items:center;line-height:1}
+.brand-shell .idp .abt-steps b{display:block;font-size:14px;font-weight:500;line-height:1.6}
+.brand-shell .idp .abt-steps span{display:block;font-size:13px;line-height:1.85;color:var(--id-mute)}
+.brand-shell .idp .abt-links{margin-top:10px;border-top:1px solid var(--line)}
+.brand-shell .idp .abt-links a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 16px;padding:16px 4px;border-bottom:1px solid var(--line)}
+.brand-shell .idp .abt-links b{font-size:15px;font-weight:500;line-height:1.5}
+.brand-shell .idp .abt-links span{grid-column:1;font-size:13px;line-height:1.75;color:var(--id-mute)}
+.brand-shell .idp .abt-links i{grid-column:2;grid-row:1 / span 2;font-size:22px;color:var(--link)}
+.brand-shell .idp .abt-links a:hover b{color:var(--link)}
+.brand-shell .idp .abt-note{margin:12px 0 14px;padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:#f6faff}
+.brand-shell .idp .abt-note p{font-size:13.5px;line-height:1.9}
+.brand-shell .idp .abt-note p + p{margin-top:8px}
+.brand-shell .idp .abt-link{color:var(--link);border-bottom:1px solid currentColor}
+.brand-shell .idp .abt-faq{margin-top:10px}
+.brand-shell .idp .abt-faq > div{border-top:1px solid var(--line);padding:14px 0}
+.brand-shell .idp .abt-faq > div:last-child{border-bottom:1px solid var(--line)}
+.brand-shell .idp .abt-faq b{display:block;font-size:14px;font-weight:500;line-height:1.7}
+.brand-shell .idp .abt-faq p{margin-top:2px;font-size:13px;line-height:1.85;color:var(--id-mute)}
+@media(max-width:720px){
+  .brand-shell .idp .abt-grid,.brand-shell .idp .abt-layers{grid-template-columns:1fr}
+  .brand-shell .idp .abt-card,.brand-shell .idp .abt-layer{padding:16px 18px}
+  .brand-shell .idp .id-about .id-sec > p.sec-sub,.brand-shell .idp .abt-p{font-size:13.5px}
+}
+</style>
+<section class="id-hero">
+  <div class="wrap">
+    <span class="badge">SK Hub ID</span>
+    <h1>SK Hub ID とは</h1>
+    <p class="lead">SK Hub ID は、メールアドレスとパスワードでログインするための、SK Hub の認証レイヤーです。SK Hub Account とつなぐと、SK Hub ID でログインするだけで SK Hub Account のデータ・設定・プランを使えます。</p>
+    <div class="abt-actions">
+      <a class="abt-btn primary" href="/account/id/signup/">SK Hub ID を新規作成</a>
+      <a class="abt-btn" href="/account/#sk-hub-id">ログイン画面を開く</a>
+    </div>
+  </div>
+</section>
+
+<div class="id-sheet wide">
+
+  <section class="id-sec" id="about-what">
+    <h3>SK Hub ID でできること</h3>
+    <p class="sec-sub">SK Hub ID は、SK Hub のサービスにログインするための、SK Hub 自身の認証基盤です。</p>
+    <div class="abt-grid">
+      <div class="abt-card"><b>メールアドレスとパスワードでログイン</b><span>統合ログイン画面の「SK Hub ID」タブからログインします。パスワードは Firebase Authentication が管理し、SK がそのままの形で保存・閲覧することはありません。</span></div>
+      <div class="abt-card"><b>確認メールと、パスワードの再設定</b><span>作成すると確認メールが届きます。メールのリンクを開くまでログインはできません。パスワードを忘れたときは、登録したメールアドレスに再設定のメールを送れます。</span></div>
+      <div class="abt-card"><b>SK Hub ID だけで SK Hub Account を作成</b><span>SK Hub ID でログインしたあと、SK Hub ID の画面から SK Hub Account を新しく作って連携できます。Google などのアカウントは要りません。</span></div>
+      <div class="abt-card"><b>すでにある SK Hub Account と連携</b><span>前に使った方法（Google など）でログインして、いまの SK Hub Account と連携できます。連携しても SK Hub Account の UID やデータは変わりません。</span></div>
+      <div class="abt-card"><b>メールアドレス・パスワードの管理</b><span>SK Hub ID の設定画面で、メールアドレス・パスワード・連携している SK Hub Account・ログイン状態を管理します。</span></div>
+      <div class="abt-card"><b>パスキー（今後対応予定）</b><span>SK Hub ID でのパスキー対応は、今後追加する予定です。いまは SK Hub Account のパスキーをご利用いただけます。</span></div>
+    </div>
+  </section>
+
+  <section class="id-sec" id="about-layers">
+    <h3>SK Hub Account との2層構造</h3>
+    <p class="sec-sub">SK Hub のアカウントは、認証を担う「SK Hub ID」と、データ・設定・プラン・権限の本体である「SK Hub Account」の2層に分かれています。</p>
+    <div class="abt-layers">
+      <div class="abt-layer"><small>認証レイヤー</small><b>SK Hub ID</b><p>ログインのためのメールアドレスとパスワードを扱います。SK Hub ID だけで使うことも、SK Hub Account とつなぐこともできます。</p></div>
+      <div class="abt-layer"><small>データ・権限の本体</small><b>SK Hub Account</b><p>プロフィール、アプリの設定、プラン、権限、サービスとの接続、学習データなどを保管します。</p></div>
+    </div>
+    <p class="abt-p">SK Hub ID と SK Hub Account をつなぐのは任意です。SK Hub ID だけでも使えます。つなぐと、統合ログイン画面の「SK Hub ID」タブからログインしたときに SK Hub Account の画面が開きます。連携しても SK Hub Account の UID やデータは変わらないため、これまでのデータ・設定・プランはそのまま引き継がれます。</p>
+    <p class="abt-p">Google・GitHub・LINE・Kakao・パスキーでのログインも、これまでどおりご利用いただけます。</p>
+  </section>
+
+  <section class="id-sec" id="about-login">
+    <h3>ログイン画面が、ひとつに</h3>
+    <p class="sec-sub">ログイン画面（<a class="abt-link" href="/account/">/account/</a>）は1つに統合され、「SNS・パスキー」と「SK Hub ID」の2つのタブになりました。</p>
+    <div class="abt-grid">
+      <div class="abt-card"><b>「SNS・パスキー」タブ</b><span>Google・GitHub のアカウント、LINE・Kakao、登録したパスキーでログインします。</span></div>
+      <div class="abt-card"><b>「SK Hub ID」タブ</b><span>SK Hub ID のメールアドレスとパスワードでログインします。「SK Hub ID を新規作成」と、パスワード再設定の「お忘れですか？」への導線もあります。</span></div>
+    </div>
+    <p class="abt-p">ログインすると、SK Hub Account と連携済みの場合は SK Hub Account の画面へ、まだ連携していない場合は SK Hub ID の画面（連携のご案内）へ進みます。</p>
+  </section>
+
+  <section class="id-sec" id="about-start">
+    <h3>はじめ方</h3>
+    <p class="sec-sub">SK Hub ID は、メールアドレスとパスワードだけで作れます。</p>
+    <div class="abt-sub">
+      <h4>SK Hub ID を新しく作る</h4>
+      <ol class="abt-steps">
+        <li><b>メールアドレスとパスワードを入力</b><span>パスワードは8文字以上128文字以下で、メールアドレスと同じものは設定できません。</span></li>
+        <li><b>届いた確認メールのリンクを開く</b><span>リンクを開くまで、ログインはできません。</span></li>
+        <li><b>SK Hub Account と連携</b><span>SK Hub Account がまだないときは「SK Hub Account を作成して連携」から新しく作れます。同じメールアドレスの SK Hub Account があるときは「既存の方法でログインして連携」からつなぎます。</span></li>
+      </ol>
+      <a class="link-pill" href="/account/id/signup/">SK Hub ID を新規作成</a>
+    </div>
+    <div class="abt-sub">
+      <h4>すでにある SK Hub Account に SK Hub ID をつなぐ</h4>
+      <ol class="abt-steps">
+        <li><b>SK Hub Account にログイン</b><span>これまで使っている方法（Google など）で、統合ログイン画面からログインします。</span></li>
+        <li><b>SK Hub ID の設定を開く</b><span>「サインインとセキュリティ」の「SK Hub ID のセキュリティ」から、SK Hub ID の設定画面を開きます。</span></li>
+        <li><b>パスワードを設定する</b><span>メールアドレスとパスワードを設定すると、次から SK Hub ID でもログインできます。</span></li>
+      </ol>
+    </div>
+    <div class="abt-sub">
+      <h4>パスワードを忘れたとき</h4>
+      <p><a class="abt-link" href="/account/id/reset/">パスワードの再設定</a>から、登録したメールアドレスに再設定のメールを送れます。メールのリンクを開いて、新しいパスワードを設定してください。</p>
+    </div>
+  </section>
+
+  <section class="id-sec" id="about-pages">
+    <h3>SK Hub ID のページ</h3>
+    <div class="abt-links">
+      <a href="/account/"><b>統合ログイン画面</b><span>「SNS・パスキー」と「SK Hub ID」の2つのタブからログインします。</span><i class="msr" aria-hidden="true">chevron_right</i></a>
+      <a href="/account/id/signup/"><b>SK Hub ID を新規作成</b><span>メールアドレスとパスワードで SK Hub ID を作ります。</span><i class="msr" aria-hidden="true">chevron_right</i></a>
+      <a href="/account/id/"><b>SK Hub ID のページ</b><span>SK Hub ID でログインしたときの画面です。SK Hub Account との連携のご案内があります。</span><i class="msr" aria-hidden="true">chevron_right</i></a>
+      <a href="/account/id/settings/"><b>SK Hub ID の設定</b><span>メールアドレス・パスワード・連携している SK Hub Account・ログイン状態を管理します。</span><i class="msr" aria-hidden="true">chevron_right</i></a>
+      <a href="/account/id/reset/"><b>パスワードの再設定</b><span>登録したメールアドレスに、再設定のメールを送ります。</span><i class="msr" aria-hidden="true">chevron_right</i></a>
+    </div>
+  </section>
+
+  <section class="id-sec" id="about-of8">
+    <h3>0F8 アカウントを使っていた方へ</h3>
+    <div class="abt-note">
+      <p>0F8 アカウントでの SK Hub・SK Hub Account へのログインは終了しました。SK Hub Account のログイン画面から、Google・GitHub・LINE・Kakao・パスキー、または SK Hub ID でログインしてください。</p>
+      <p>SK Hub ID は、新しくメールアドレスとパスワードで作る ID です。SK Hub ID を新しく作って、SK Hub Account と連携することもできます。</p>
+    </div>
+    <p class="abt-p"><a class="abt-link" href="https://support.sk-hub.jp/?a=account-cannot-login">ログインできないとき</a>・<a class="abt-link" href="https://support.sk-hub.jp/?a=account-hub-id-about">SK Hub ID とは（SK Hub Account との違い）</a>もご覧ください。</p>
+  </section>
+
+  <section class="id-sec" id="about-faq">
+    <h3>よくある質問</h3>
+    <div class="abt-faq">
+      <div><b>Q. SK Hub ID と SK Hub Account は、何が違いますか？</b><p>SK Hub ID はログインのための認証レイヤーで、SK Hub Account はデータ・設定・プラン・権限の本体です。つなぐのは任意で、SK Hub ID だけでも使えます。</p></div>
+      <div><b>Q. すでに SK Hub Account があります。作り直す必要がありますか？</b><p>いいえ。いまの SK Hub Account に SK Hub ID を連携できます。連携しても、データ・設定・プランはそのままです。</p></div>
+      <div><b>Q. 0F8 アカウントでログインしていた場合は？</b><p>0F8 アカウントでの SK Hub・SK Hub Account へのログインは終了しました。SK Hub Account のログイン画面から、Google・GitHub・LINE・Kakao・パスキー、または SK Hub ID でログインしてください。</p></div>
+      <div><b>Q. パスワードを忘れたら？</b><p>ログイン画面の「お忘れですか？」、またはパスワードの再設定のページから、登録したメールアドレスに再設定のメールを送れます。</p></div>
+    </div>
+    <p class="note">もっとくわしくは、サポートの記事 <a href="https://support.sk-hub.jp/?a=account-hub-id-about">SK Hub ID とは（SK Hub Account との違い）</a> や <a href="https://support.sk-hub.jp/?a=account-login-methods">ログインの方法を追加する・外す</a> をご覧ください。わからないときは <a href="https://support.sk-hub.jp/contact/">お問い合わせ</a> ください。</p>
+  </section>
+
+</div>
+</div>
