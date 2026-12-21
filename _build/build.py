@@ -69,7 +69,7 @@ pages = [
     ("id-settings.html", "account/id/settings/index.html", "SK Hub ID の設定 | SK Hub Account | SK", "SK Hub ID のメールアドレス・パスワード・パスキー・連携している SK Hub Account・セッション・削除の設定。", True, False),
     ("id-signup.html", "account/id/signup/index.html", "SK Hub ID を新規作成 | SK Hub Account | SK", "メールアドレスとパスワードで SK Hub ID を新規作成し、確認メールのあと SK Hub Account と連携します。", True, False),
     ("id-reset.html", "account/id/reset/index.html", "SK Hub ID のパスワードを再設定 | SK Hub Account | SK", "登録したメールアドレスに、SK Hub ID のパスワード再設定メールを送ります。", True, False),
-    # SK Hub ID の紹介・案内ページ（/account/id/about/）。SK Hub ID の画面と同じ共通ヘッダー・フッター・雲バナー・帯（id.css）。検索に載せる
+    # SK Hub ID の紹介・案内ページ（/account/id/about/）。「私について」（/about/）と同じ bp- の作り（BRAND_PAGES）。検索に載せる
     ("id-about.html", "account/id/about/index.html", "SK Hub ID とは | SK Hub Account | SK", "SK Hub ID は、メールアドレスとパスワードでログインするための、SK Hub の認証レイヤーです。SK Hub Account との2層の関係、作成・連携・パスワードの再設定・SK Hub ID だけでのアカウント作成の方法をご案内します。", True, True),
     ("privacy.html", "policies/privacy/index.html", "SK プライバシーポリシー | SK", "SK のサービス（サイト・MALU・Nagi・SK's Toolbox・Y-FILTER.・SK Hub Account）での情報の取り扱い。Google アカウントでログインしたときの情報（Google のユーザーデータ）の取り扱いを含みます。", True, True),
     ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Account・Y-FILTER. の利用規約。", True, True),
@@ -94,11 +94,12 @@ BRAND_PAGES = {
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
     "404.html", "invites.html", "brands.html", "group.html",
     "newsroom.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html",
+    "id-about.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
 BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
                "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css",
-               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css", "id-reset.html": "/account/id/id.css", "id-about.html": "/account/id/id.css"}
+               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css", "id-reset.html": "/account/id/id.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
