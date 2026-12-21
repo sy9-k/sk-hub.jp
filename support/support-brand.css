@@ -171,18 +171,3 @@ body.sp-brand {
 .sp .sp-side .it .ic.mi, .sp .ca .ic.mi { display: grid; place-items: center; }
 .sp .sp-side .it .ic.mi .msr { font-size: 15px; display: block; }
 .sp .ca .ic.mi .msr { font-size: 28px; display: block; }
-
-/* ---------- 最上部の雲バナー（Sky Band）と、重ねる白いシート ---------- */
-.sp .sp-band { background: #c3e1f5 url(/assets/brand/img/bg-sky.webp) center 38% / cover no-repeat; padding: 34px 0 104px; }
-.sp .sp-band .crumb { margin: 0 0 14px; font-size: 12.5px; font-weight: 500; letter-spacing: .12em; color: #051766; opacity: .82; }
-.sp .sp-band h1 { margin: 0; font-weight: 300; font-size: clamp(32px, 4.4vw, 56px); line-height: 1.25; letter-spacing: -.01em; color: #051766; word-break: auto-phrase; text-wrap: balance; }
-.sp .sp-band h1 br.sp { display: none; }
-.sp .sp-band .lead { margin: 16px 0 0; max-width: 780px; font-size: clamp(15px, 1.5vw, 19px); line-height: 1.9; color: #051766; word-break: auto-phrase; text-wrap: pretty; }
-.sp .sp-band .lead a { color: #051766; text-decoration: underline; text-underline-offset: 4px; }
-.sp .sp-grid.sp-sheet { position: relative; margin-top: -64px; margin-bottom: clamp(48px, 5vw, 80px); padding: clamp(28px, 3.4vw, 44px) clamp(20px, 2.8vw, 40px) clamp(56px, 5vw, 88px); gap: clamp(24px, 3.2vw, 56px); background: #fff; border: 1px solid var(--line); border-radius: 28px; }
-@media (max-width: 680px) {
-  .sp .sp-band { padding: 24px 0 84px; }
-  .sp .sp-band .crumb { margin-bottom: 10px; }
-  .sp .sp-band .lead { margin-top: 12px; font-size: 15px; line-height: 1.85; }
-  .sp .sp-grid.sp-sheet { margin-top: -52px; padding-top: 24px; padding-bottom: 48px; border-radius: 24px; }
-}
