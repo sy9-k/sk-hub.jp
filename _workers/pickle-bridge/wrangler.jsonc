@@ -1,5 +1,7 @@
 // ピクくん専用 Web チャット（pickle-bridge.sk-hub.jp）の Worker。手順は README.md
 // ・シークレット AGENT_API_TOKEN は `npx wrangler secret put AGENT_API_TOKEN` で入れる（リポジトリ・フロントには絶対に書かない）
+// ・シークレット CUE_API_TOKEN / CUE_WEBHOOK_URL（cue 投稿の Webhook 通知先）も `wrangler secret put` で入れる。
+//   CUE_WEBHOOK_URL は受け口に追加認証が無く URL 自体が秘密値なので vars には置かない（未設定なら通知はスキップ）
 // ・D1 の database_id は `npx wrangler d1 create sk-pickle-bridge` の表示値に置き換える（未作成のあいだはデプロイが失敗する）
 // ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・hub-id=2004・artichoke-adapter=2005・pickle-bridge=2006）
 {

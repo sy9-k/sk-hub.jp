@@ -6,7 +6,7 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 
 | ファイル | 中身 |
 |---|---|
-| `src/worker.js` | Worker 本体（`/api/messages`・`/api/send`・`/api/react`・`/api/attachments/:id`・`/api/agent/*`・`GET /health`） |
+| `src/worker.js` | Worker 本体（`/api/messages`・`/api/send`・`/api/react`・`/api/attachments/:id`・`/api/agent/*`・`GET /health`、cue 投稿時の Webhook 通知） |
 | `schema.sql` | D1 のスキーマ（`messages`・`reactions`・`attachments`・`agent_status`（旧）・`channel_status`） |
 | `migrations/002_channels.sql` | 既存の本番 D1 用の安全な移行 SQL（`messages.channel` 列追加・`channel_status` 新設・旧 `agent_status` の引き継ぎ） |
 | `wrangler.jsonc` | Worker の設定（`pickle-bridge.sk-hub.jp`・D1・vars・レート制限） |
@@ -25,6 +25,15 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 - **ユーザー API**: `GET /api/messages?channel=main|cue`（省略時 `main`・不正値は 400 `channel-invalid`）、`POST /api/send` の `channel`（既定 `main`）、`POST /api/react` の `channel`（そのチャンネルのメッセージだけ）、`GET /api/attachments/:id?channel=…`（省略時 `main`）。
 - **チャンネル別ステータス**: `channel_status(channel PRIMARY KEY, state, text, updated_at)`。旧 `agent_status`（単一行 `id = 1`）は残したままで、Worker は `channel_status` だけを使います（移行時に `main` へ引き継ぎ）。
 - 画面（`admin/ops/`）はヘッダー直下のタブで切り替え、URL ハッシュ（`#main` / `#cue`）でリロードしても同じ部屋が開きます。未返信がある側のタブには控えめな件数ドットが出ます。切り替え時は検索・引用・添付をクリアし、下書きテキストはチャンネル別に保持。`working` の入力中表示もチャンネルごとに独立です。
+
+## cue Webhook 通知（`CUE_WEBHOOK_URL`）
+
+`POST /api/send` でユーザーのメッセージを保存できたあと、**`channel === "cue"` かつ `CUE_WEBHOOK_URL`（Worker Secret）が設定されているときだけ**、Awe (Cue) の受信用 Webhook へ非同期に通知します。
+
+- 送信は `ctx.waitUntil(...)` で行い、ユーザーへの `201` レスポンスは待ちません。Webhook が 500・タイムアウト（5 秒）・例外になっても送信自体は `201` のまま成功します。
+- リクエスト: `POST <CUE_WEBHOOK_URL>`、ヘッダーは `Content-Type: application/json` のみ（`Authorization` ヘッダーは付けない）、本文は `{"channel":"cue","messageId":"<messages.id>"}`。
+- `https://` スキームの URL にだけ送ります（`http://` などや壊れた URL は送らずスキップ）。`channel === "main"`（`channel` 省略時を含む）では絶対に呼びません。
+- **Webhook の URL 自体が秘密値**です（受け口に追加認証がないため）。このリポジトリ・フロント・vars・ログ・レスポンスには書かず、Cloudflare Worker Secret にだけ置きます。失敗時のログは `console.warn("cue webhook failed", status)` のようにステータスや例外の種類だけで、URL は含めません。
 
 ## 認証・認可
 
@@ -181,6 +190,10 @@ npx wrangler d1 execute sk-pickle-bridge --file=migrations/002_channels.sql --re
 npx wrangler secret put AGENT_API_TOKEN    # main（ピクル (SK Hub)）専用
 npx wrangler secret put CUE_API_TOKEN      # cue（Awe (SK Hub)）専用。未設定のあいだ cue のエージェント API は 401
 
+# 3.5) cue 投稿の Webhook 通知先（Awe (Cue) から共有された受信用 Webhook の URL。未設定なら通知はスキップ）
+# ※ 受け口に追加認証がないため URL 自体が秘密値。vars・README・コミット・チャットに書かず、このコマンドにだけ貼る
+npx wrangler secret put CUE_WEBHOOK_URL
+
 # 4) デプロイ（zone sk-hub.jp に pickle-bridge.sk-hub.jp のカスタムドメインが作られる）
 npx wrangler deploy
 
@@ -201,4 +214,4 @@ node _workers/pickle-bridge/test.mjs
 ```
 
 Node 22（`node:sqlite`）で動きます。外部通信・本番環境・実在の秘密値は一切使いません。
-`test.mjs` は 317 checks（ヘルス・認証/認可・CORS・送信・ack/reply・既読 3 段階・双方向リアクションのトグル・リプライ引用の 1 行トリム・画像添付の正常系/800KB 超/SVG・HTML 偽装の拒否/認証必須/添付 GET のバイト一致・チャンネル別ステータス・レート制限・**チャンネル分離（main/cue 専用トークンのクロスアクセス拒否・引用/リアクション/添付/ack の隔離・チャンネル別 channel_status）**・**移行 SQL（旧 DB への 002_channels.sql 適用と引き継ぎ）**）。
+`test.mjs` は 342 checks（ヘルス・認証/認可・CORS・送信・ack/reply・既読 3 段階・双方向リアクションのトグル・リプライ引用の 1 行トリム・画像添付の正常系/800KB 超/SVG・HTML 偽装の拒否/認証必須/添付 GET のバイト一致・チャンネル別ステータス・レート制限・**チャンネル分離（main/cue 専用トークンのクロスアクセス拒否・引用/リアクション/添付/ack の隔離・チャンネル別 channel_status）**・**cue Webhook 通知（cue のみ POST 1 回・Content-Type と本文・Authorization なし・main/未設定では 0 回・500/例外でも 201・非 https URL の拒否・非同期でレスポンスを待たせない・失敗ログに URL を含めない）**・**移行 SQL（旧 DB への 002_channels.sql 適用と引き継ぎ）**）。

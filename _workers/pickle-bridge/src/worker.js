@@ -32,7 +32,13 @@
 // Pickle アプリ側の通常チャットにはいちいち重複して送らない（アプリ側のターンを起こすときも [silent] にする）。
 //
 // 設定: wrangler.jsonc の vars（FIREBASE_PROJECT・ALLOWED_EMAILS・ALLOWED_ORIGINS）、D1 バインディング DB、
-//       シークレット AGENT_API_TOKEN（main 専用）・CUE_API_TOKEN（cue 専用）。トークン・本文・秘密値はログにもレスポンスにも出さない。
+//       シークレット AGENT_API_TOKEN（main 専用）・CUE_API_TOKEN（cue 専用）・CUE_WEBHOOK_URL（cue 投稿の受信用 Webhook。
+//       受け口に追加認証が無く URL 自体が秘密値なので、vars・コード・ログ・レスポンスには絶対に書かない）。
+//       トークン・本文・秘密値はログにもレスポンスにも出さない。
+//
+// cue Webhook 通知: POST /api/send で保存できた user メッセージが channel === "cue" かつ CUE_WEBHOOK_URL があるときだけ、
+//   ctx.waitUntil で非同期に POST（Content-Type: application/json のみ・Authorization なし・本文 { channel: "cue", messageId }）。
+//   失敗・タイムアウトしても送信レスポンスは 201 のまま。https 以外の URL には送らない。main では絶対に呼ばない。
 
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const CHANNELS = ["main", "cue"];
@@ -53,6 +59,7 @@ const MAX_PENDING = 50;
 const MAX_ACK_IDS = 100;
 const MAX_QUOTE_PREVIEW = 120;
 const MAX_STATUS_TEXT = 80;
+const CUE_WEBHOOK_TIMEOUT_MS = 5000;
 
 // リアクション（4 種のみ）・画像（3 種のみ。SVG / HTML 等は一切受け付けない）
 const REACTION_EMOJIS = ["👍", "✅", "👀", "🙏"];
@@ -426,7 +433,38 @@ async function handleMessages(request, env, origin) {
   return json(200, { channel, channels, messages, agentStatus }, origin);
 }
 
-async function handleSend(request, env, origin) {
+// cue（Awe (SK Hub)）の受信用 Webhook へ「新しいユーザーメッセージが保存された」ことだけを知らせる。
+//   URL は Worker Secret CUE_WEBHOOK_URL（受け口は追加認証なしなので URL 自体が秘密値）。
+//   URL・例外メッセージ・レスポンス本文はログにも投げ返しにも絶対に出さない。何があっても例外を投げない。
+async function notifyCueWebhook(env, messageId) {
+  const raw = typeof env.CUE_WEBHOOK_URL === "string" ? env.CUE_WEBHOOK_URL.trim() : "";
+  if (!raw) return;
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    console.warn("cue webhook skipped: invalid url");
+    return;
+  }
+  if (url.protocol !== "https:") {
+    console.warn("cue webhook skipped: non-https url");
+    return;
+  }
+  try {
+    const res = await fetch(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channel: "cue", messageId }),
+      signal: AbortSignal.timeout(CUE_WEBHOOK_TIMEOUT_MS),
+    });
+    if (!res || !res.ok) console.warn("cue webhook failed", res ? res.status : "no-response");
+  } catch (e) {
+    // 例外のメッセージには URL が混ざりうるので、種類（name）だけを出す
+    console.warn("cue webhook failed", (e && e.name) || "error");
+  }
+}
+
+async function handleSend(request, env, origin, ctx = null) {
   const auth = await authorizeUser(request, env, origin);
   if (!auth.ok) return auth.response;
   const body = await readJson(request, MAX_SEND_BODY_CHARS);
@@ -475,6 +513,13 @@ async function handleSend(request, env, origin) {
   }
 
   const quote = await quoteFor(env, replyTo, channel);
+
+  // cue への新着だけを非同期に通知（レスポンスは待たない・失敗しても 201 のまま）。main では絶対に呼ばない
+  if (channel === "cue") {
+    const task = notifyCueWebhook(env, id).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
+  }
+
   return json(201, {
     message: {
       id, role: "user", text, status: "pending",
@@ -717,7 +762,7 @@ async function handleAgentStatus(request, env) {
 // ---------- ルーティング ----------
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const origin = request.headers.get("Origin") || "";
@@ -789,7 +834,7 @@ export default {
         return await handleAttachment(request, env, "", decodeId(agentAttachmentMatch), { agent: true, channel });
       }
       if (route === "/api/messages") return await handleMessages(request, env, corsOrigin);
-      if (route === "/api/send") return await handleSend(request, env, corsOrigin);
+      if (route === "/api/send") return await handleSend(request, env, corsOrigin, ctx);
       if (route === "/api/react") return await handleReact(request, env, corsOrigin);
       if (route === "/api/agent/pending") return await handleAgentPending(request, env);
       if (route === "/api/agent/ack") return await handleAgentAck(request, env);

@@ -21,6 +21,8 @@ const EXPECTED_AUD = "y-filter-systems";
 const EXPECTED_ISS = "https://securetoken.google.com/y-filter-systems";
 const ORIGIN_OK = "https://admin.sk-hub.jp";
 const ORIGIN_OLD = "https://sk-hub.jp"; // 移動前のフロントの Origin（今は許可しない）
+// cue Webhook のテスト用ダミー URL（実在の URL ではない。本物は Worker Secret で、このファイルには絶対に書かない）
+const TEST_CUE_WEBHOOK_URL = "https://cue-webhook.test/api/webhook/test-trigger";
 
 function b64url(obj) {
   return Buffer.from(JSON.stringify(obj)).toString("base64url");
@@ -50,14 +52,20 @@ function payloadFor(email, over = {}) {
   };
 }
 
-// JWKS の取得だけを差し替える（外部通信なし）
-globalThis.fetch = async (input) => {
+// JWKS とテスト用の cue Webhook モックだけを差し替える（外部通信なし）
+let webhookCalls = [];
+let webhookHandler = async () => new Response("ok", { status: 200 });
+globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input.url;
   if (url === JWKS_URL) {
     return new Response(JSON.stringify({ keys: [jwk] }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
     });
+  }
+  if (url === TEST_CUE_WEBHOOK_URL) {
+    webhookCalls.push({ url, method: init.method || "GET", headers: { ...(init.headers || {}) }, body: init.body, signal: init.signal });
+    return await webhookHandler(url, init);
   }
   throw new Error("unexpected fetch: " + url);
 };
@@ -921,6 +929,149 @@ let imageMsgId = "";
   res = await call("GET", "/api/messages?channel=cue", { token: goodA });
   ok("channel: cue pendingCount drops to 1 after replies", res.data.channels.find((c) => c.id === "cue").pendingCount === 1, res.data.channels);
   ok("channel: every cue message is still absent from main", (await call("GET", "/api/messages?channel=main", { token: goodA })).data.messages.every((m) => ![cueMsgId, cueReplyId, cueImageMsgId].includes(m.id)));
+}
+
+// ---------- cue Webhook 通知（CUE_WEBHOOK_URL は Secret。テストはダミー URL だけ） ----------
+{
+  const envHook = makeEnv({ CUE_WEBHOOK_URL: TEST_CUE_WEBHOOK_URL });
+  const sendWithCtx = async (envObj, body, token = goodA) => {
+    const waits = [];
+    const ctx = { waitUntil(p) { waits.push(p); } };
+    const req = new Request("https://pickle-bridge.sk-hub.jp/api/send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const res = await worker.fetch(req, envObj, ctx);
+    let data = null;
+    try { data = await res.json(); } catch { /* 204 など */ }
+    return { status: res.status, data, waits };
+  };
+  const drain = async (waits) => { await Promise.all(waits); };
+
+  // 1) cue + CUE_WEBHOOK_URL 設定時 → POST 1 回・Content-Type・本文・Auth ヘッダーなし
+  {
+    webhookCalls = [];
+    webhookHandler = async () => new Response("ok", { status: 200 });
+    const r = await sendWithCtx(envHook, { channel: "cue", text: "cue webhook test" });
+    ok("cue webhook: cue send → 201", r.status === 201, r.status);
+    ok("cue webhook: waitUntil called once", r.waits.length === 1, r.waits.length);
+    await drain(r.waits);
+    ok("cue webhook: exactly one POST", webhookCalls.length === 1, webhookCalls.length);
+    const c = webhookCalls[0];
+    ok("cue webhook: method is POST", c.method === "POST", c.method);
+    ok("cue webhook: posts to configured secret URL", c.url === TEST_CUE_WEBHOOK_URL, c.url);
+    const headerNames = Object.keys(c.headers).map((k) => k.toLowerCase());
+    ok("cue webhook: Content-Type application/json only (no Authorization)",
+      c.headers["Content-Type"] === "application/json" && !headerNames.includes("authorization") && headerNames.length === 1, c.headers);
+    ok("cue webhook: body is {channel:'cue', messageId}",
+      c.body === JSON.stringify({ channel: "cue", messageId: r.data.message.id }), c.body);
+    ok("cue webhook: request carries a timeout signal", !!c.signal, !!c.signal);
+  }
+
+  // 2) main + CUE_WEBHOOK_URL 設定時 → Webhook は呼ばれない（channel 省略の既定 main も）
+  {
+    webhookCalls = [];
+    const r = await sendWithCtx(envHook, { channel: "main", text: "main never notifies" });
+    ok("cue webhook: main send → 201", r.status === 201, r.status);
+    await drain(r.waits);
+    ok("cue webhook: main never calls webhook", webhookCalls.length === 0, webhookCalls.length);
+    const r2 = await sendWithCtx(envHook, { text: "default channel is main" });
+    await drain(r2.waits);
+    ok("cue webhook: omitted channel (main) never calls webhook", webhookCalls.length === 0, webhookCalls.length);
+  }
+
+  // 3) CUE_WEBHOOK_URL 未設定 → 呼ばれない・送信 201
+  {
+    webhookCalls = [];
+    const r = await sendWithCtx(makeEnv(), { channel: "cue", text: "no webhook url" });
+    ok("cue webhook: unset url send → 201", r.status === 201, r.status);
+    await drain(r.waits);
+    ok("cue webhook: unset url never calls fetch", webhookCalls.length === 0, webhookCalls.length);
+  }
+
+  // 4) Webhook が 500 → /api/send は 201 で成功
+  {
+    webhookCalls = [];
+    let seen = 0;
+    const origWarn = console.warn;
+    console.warn = () => { seen++; };
+    let r;
+    try {
+      webhookHandler = async () => new Response("boom", { status: 500 });
+      r = await sendWithCtx(envHook, { channel: "cue", text: "hook 500" });
+      await drain(r.waits);
+    } finally { console.warn = origWarn; }
+    ok("cue webhook: 500 still returns 201", r.status === 201, r.status);
+    ok("cue webhook: 500 attempted once", webhookCalls.length === 1, webhookCalls.length);
+    ok("cue webhook: 500 logged a warning", seen >= 1, seen);
+  }
+
+  // 5) Webhook が例外（ネットワーク障害など）→ /api/send は 201 のまま
+  {
+    webhookCalls = [];
+    const origWarn = console.warn;
+    console.warn = () => {};
+    let r;
+    try {
+      webhookHandler = async () => { throw new TypeError("fetch failed"); };
+      r = await sendWithCtx(envHook, { channel: "cue", text: "hook throws" });
+      await drain(r.waits);
+    } finally { console.warn = origWarn; }
+    ok("cue webhook: exception still returns 201", r.status === 201, r.status);
+    ok("cue webhook: exception attempted once", webhookCalls.length === 1, webhookCalls.length);
+  }
+
+  // 6) http:// など非 https・不正 URL は拒否（送信しない）・送信は 201
+  {
+    webhookCalls = [];
+    webhookHandler = async () => new Response("ok", { status: 200 });
+    const origWarn = console.warn;
+    console.warn = () => {};
+    try {
+      for (const [label, badUrl] of [
+        ["http", "http://cue-webhook.test/api/webhook/test-trigger"],
+        ["ftp", "ftp://cue-webhook.test/x"],
+        ["garbage", "not a url"],
+      ]) {
+        const r = await sendWithCtx(makeEnv({ CUE_WEBHOOK_URL: badUrl }), { channel: "cue", text: `bad url ${label}` });
+        await drain(r.waits);
+        ok(`cue webhook: ${label} url send → 201`, r.status === 201, r.status);
+      }
+    } finally { console.warn = origWarn; }
+    ok("cue webhook: non-https/invalid urls never called fetch", webhookCalls.length === 0, webhookCalls.length);
+  }
+
+  // 7) 非同期（レスポンスは Webhook の完了を待たない）
+  {
+    webhookCalls = [];
+    let release = () => {};
+    webhookHandler = () => new Promise((resolve) => { release = () => resolve(new Response("ok", { status: 200 })); });
+    const r = await sendWithCtx(envHook, { channel: "cue", text: "non blocking" });
+    ok("cue webhook: response returns while webhook is still pending", r.status === 201 && webhookCalls.length === 1, { status: r.status, calls: webhookCalls.length });
+    release();
+    await drain(r.waits);
+  }
+
+  // 8) 失敗時のログに URL を出さない
+  {
+    const logs = [];
+    webhookCalls = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => { logs.push(args.map(String).join(" ")); };
+    let r;
+    try {
+      webhookHandler = async () => { throw new TypeError("fetch failed: https://cue-webhook.test/secret-token"); };
+      r = await sendWithCtx(envHook, { channel: "cue", text: "log check" });
+      await drain(r.waits);
+    } finally { console.warn = origWarn; }
+    const logged = logs.join("\n");
+    ok("cue webhook: failure logged a warning", r.status === 201 && logs.length >= 1, { status: r.status, logs });
+    ok("cue webhook: warning log contains no URL", !logged.includes("cue-webhook.test") && !logged.includes("https://") && !logged.includes("http://"), logged);
+  }
+
+  webhookCalls = [];
+  webhookHandler = async () => new Response("ok", { status: 200 });
 }
 
 // ---------- 移行 SQL（migrations/002_channels.sql）: 旧 DB に安全に channel を足せる ----------
