@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "sk-pickle-bridge",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_id": "17d69074-c598-43c9-89ef-a30a96894e2d"
     }
   ],
   "vars": {
