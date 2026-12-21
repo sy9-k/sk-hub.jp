@@ -951,3 +951,10 @@ html body .RedCheckOSS-info-widget__head { color: #051766; padding: 8px 10px 10p
 html body .RedCheckOSS-info-widget__head small { color: #52618f; }
 html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 10px; font-size: 13px; color: #051766; border-top: 1px solid #e7edf8; border-radius: 0; }
 html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #e1eff9; border-radius: 14px; }
+
+/* 「サイト情報」ボタン（frameworks/check.js）: 他の行と同じく、押すと Wash 地・SK Navy に。下のダイアログの色は SK's Brand のまま */
+html body button.RedCheckOSS-info-widget__head:hover, html body button.RedCheckOSS-info-widget__head:focus-visible { background: #e1eff9; color: #051766; }
+html body button.RedCheckOSS-info-widget__head:focus-visible { outline: 2px solid #3a9fe0; outline-offset: -2px; }
+
+/* ---- Redflag Checker のサイト情報ダイアログ（frameworks/check.js の .RedCheckOSS-set--info）。SK's Brand: 白・SK Navy・Wash・細線・影なし ---- */
+html body .RedCheckOSS-set--info { --ri-accent: #5b9bdc; --ri-divider: #eef2f7; --ri-link: #1d6fb8; }

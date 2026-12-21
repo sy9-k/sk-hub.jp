@@ -92,6 +92,8 @@
                 "/about/",
             POLICIES_URL:
                 "/policies/",
+            SYSTEMS_URL:
+                "/sk-hub-systems/",
             // 右下に出すアイコン（暗い背景のボタンなので、白〜水色の SK アイコン。64px を 22px で表示）
             ICON_URL:
                 window.SK_CHECK_ICON || "/assets/sk-dark.png", // ブランドごとに変えるときは、読み込む前に window.SK_CHECK_ICON を入れる（yeorm・OBANG）
@@ -112,6 +114,12 @@
             uuid: null,
             termsState: null,
             serverStatus: null,
+            // ブロックリストの照会に成功して判定できたか（通信エラーのときは false）。古い check-heavy.js が verified を返さないときは true 扱い
+            serverVerified: null,
+            // 最後にサーバーへ照会した時刻（「HH:MM 確認」の表示に使う）
+            checkedAt: null,
+            // 読み込んだ check-heavy.js（「もう一度確認」で使う）
+            heavy: null,
             initialized: false,
             heavyLoadPromise: null
         },
@@ -147,6 +155,8 @@
                 );
                 return;
             }
+
+            this.STATE.heavy = heavy;
 
             let termsState = null;
 
@@ -245,6 +255,9 @@
 
                 this.STATE.serverStatus =
                     serverResult.status;
+                this.STATE.serverVerified =
+                    serverResult.verified !== false;
+                this.STATE.checkedAt = new Date();
 
                 if (
                     this.STATE.checkMode !== "none" &&
@@ -691,9 +704,33 @@
                     padding:8px 10px 10px;
                     color:#fff;
                 }
+                /* 「サイト情報」の行は、押すと画面内ダイアログを開く本物のボタン */
+                button.RedCheckOSS-info-widget__head{
+                    width:100%;
+                    margin:0;
+                    border:0;
+                    border-radius:12px;
+                    background:transparent;
+                    font:inherit;
+                    text-align:left;
+                    cursor:pointer;
+                    -webkit-appearance:none;
+                    appearance:none;
+                }
+                button.RedCheckOSS-info-widget__head:hover,
+                button.RedCheckOSS-info-widget__head:focus-visible{
+                    background:#fff3;
+                    outline:none;
+                }
+                button.RedCheckOSS-info-widget__head:focus-visible{
+                    outline:2px solid currentColor;
+                    outline-offset:-2px;
+                }
+                .RedCheckOSS-info-widget__headtext{flex:1;min-width:0}
                 .RedCheckOSS-info-widget__head img{width:28px;height:28px;border-radius:8px;flex:none}
                 .RedCheckOSS-info-widget__head b{display:block;font-size:13px;font-weight:600;line-height:1.3}
-                .RedCheckOSS-info-widget__head small{display:block;font-size:11px;font-weight:400;line-height:1.4;color:#a8a8ae}
+                .RedCheckOSS-info-widget__head small{display:block;font-size:11px;font-weight:400;line-height:1.4;color:#a8a8ae;white-space:nowrap}
+                .RedCheckOSS-info-widget__head svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
                 .RedCheckOSS-info-widget__link{
                     display:flex;
                     align-items:center;
@@ -788,16 +825,19 @@
             decorate(policyLink, "<path d=\"M14 3v4a1 1 0 0 0 1 1h4\"/><path d=\"M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z\"/><path d=\"M9 13h6M9 17h6\"/>");
             decorate(settingsLink, "<path d=\"M4 6h8m4 0h4M4 12h2m4 0h10M4 18h10m4 0h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>");
 
-            // 見出し: ブランドのアイコンと、同意・アクセス解析の今の状態
+            // 見出し（「サイト情報」）: 押すとこのページの情報ダイアログを開くボタン。ブランドのアイコンと、同意・アクセス解析の今の状態
             const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-            const head = document.createElement("div");
+            const head = document.createElement("button");
+            head.type = "button";
             head.className = "RedCheckOSS-info-widget__head";
+            head.setAttribute("aria-haspopup", "dialog");
             const headIcon = document.createElement("img");
             headIcon.src = this.CONFIG.ICON_URL;
             headIcon.alt = "";
             headIcon.width = 28;
             headIcon.height = 28;
-            const headText = document.createElement("div");
+            const headText = document.createElement("span");
+            headText.className = "RedCheckOSS-info-widget__headtext";
             const headTitle = document.createElement("b");
             headTitle.textContent = tw("サイト情報");
             const headState = document.createElement("small");
@@ -809,6 +849,7 @@
             headText.appendChild(headState);
             head.appendChild(headIcon);
             head.appendChild(headText);
+            head.insertAdjacentHTML("beforeend", svg("<path d=\"M9 6l6 6-6 6\"/>"));
 
             links.appendChild(head);
             links.appendChild(aboutLink);
@@ -832,6 +873,12 @@
                 event.stopPropagation();
                 refreshState();
                 widget.classList.toggle("is-open");
+            });
+            // 「サイト情報」ボタン: ポップオーバーを閉じて、画面内ダイアログを開く（Enter・Space でも click が来る）
+            head.addEventListener("click", (event) => {
+                event.stopPropagation();
+                widget.classList.remove("is-open");
+                this.openSiteInfo(head);
             });
             document.addEventListener("click", (event) => {
                 if (!widget.contains(event.target)) widget.classList.remove("is-open");
@@ -1017,6 +1064,466 @@
             document.addEventListener("keydown", onKey);
             overlay.appendChild(card);
             document.body.appendChild(overlay);
+            x.focus();
+        },
+
+        // 「サイト情報」の画面内ダイアログ（案1: 超コンパクト・ブラウザの鍵マーク風）。
+        // 出す値は、check.js が実際に持っている値（location・STATE・このブラウザの localStorage）だけ。
+        openSiteInfo(returnFocus) {
+            if (document.querySelector('[data-RedCheckOSS-site-info="true"]')) {
+                return;
+            }
+
+            const tw = (s, vars) => {
+                if (window.SKI18N) return window.SKI18N.t(s, vars);
+                return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m)) : s;
+            };
+            const lw = (u) => (window.SKI18N ? window.SKI18N.path(u) : u);
+            const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+            // yeorm・OBANG のサブドメインでは、SK のページは sk-hub.jp のもの（ポップオーバーと同じ）
+            const main = /^(yeorm|obang)\.sk-hub\.jp$/.test(location.hostname) ? "https://sk-hub.jp" : "";
+
+            if (!document.querySelector('[data-RedCheckOSS-style="site-info"]')) {
+                const style = document.createElement("style");
+                style.setAttribute("data-RedCheckOSS-style", "site-info");
+                style.textContent = `
+                    /* ---- サイト情報ダイアログ（案1）。SK's Brand: 白い面、1px の線、影なし、丸いボタン。ブランドの CSS（brand.css・yeorm.css・obang.css）の色は変数で受け取る ---- */
+                    .RedCheckOSS-set--info{
+                        --bg:#fff;--fg:#051766;--sub:#52618f;--line:#d5deee;--soft:#e1eff9;
+                        --ri-accent:#5b9bdc;--ri-divider:#eef2f7;--ri-link:#1d6fb8;
+                        font-family:Inter,"Noto Sans JP",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+                        font-weight:400;
+                    }
+                    .RedCheckOSS-set.RedCheckOSS-set--info{
+                        position:fixed;inset:0;z-index:2147483647;
+                        display:flex;align-items:center;justify-content:center;
+                        box-sizing:border-box;padding:16px;
+                        background:rgba(5,23,102,.32);
+                        -webkit-backdrop-filter:none;backdrop-filter:none;
+                        animation:RedCheckOSS-info-fade .16s ease;
+                    }
+                    .RedCheckOSS-set--info .RedCheckOSS-set__card{
+                        box-sizing:border-box;width:min(340px,100%);margin:0;padding:0;
+                        border:1px solid var(--line);border-radius:20px;
+                        background:var(--bg);color:var(--fg);box-shadow:none;
+                        overflow:hidden;
+                        animation:RedCheckOSS-info-pop .2s cubic-bezier(.2,.8,.2,1);
+                    }
+                    .RedCheckOSS-info__head{display:flex;align-items:center;gap:9px;padding:13px 10px 11px 16px}
+                    .RedCheckOSS-info__brand{display:block;flex:none;width:22px;height:22px;border-radius:22%}
+                    .RedCheckOSS-info__title{flex:1;min-width:0;margin:0;color:inherit;font-size:13.5px;font-weight:500;letter-spacing:.01em;line-height:1.4}
+                    .RedCheckOSS-info__x{
+                        flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;margin:0;
+                        border:0;border-radius:50%;background:transparent;color:var(--sub);font:inherit;cursor:pointer;
+                        -webkit-appearance:none;appearance:none;transition:background-color .15s ease,color .15s ease;
+                    }
+                    .RedCheckOSS-info__x:hover{background:var(--soft);color:var(--fg)}
+                    .RedCheckOSS-info__x:focus-visible{outline:2px solid var(--ri-accent);outline-offset:2px}
+                    .RedCheckOSS-info__x svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+                    .RedCheckOSS-info__subtitle{margin:-4px 16px 8px;color:var(--sub);font-size:11.5px;line-height:1.5;letter-spacing:.01em}
+                    .RedCheckOSS-info__subtitle[hidden]{display:none}
+                    .RedCheckOSS-info__body{padding:2px 16px 13px}
+                    .RedCheckOSS-info__line{display:flex;align-items:center;gap:8px;min-height:26px}
+                    .RedCheckOSS-info__line--domain{gap:7px;min-height:32px;padding-bottom:3px}
+                    .RedCheckOSS-info__ic{display:block;flex:none;width:15px;height:15px;color:var(--fg);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+                    .RedCheckOSS-info__ic--sky{color:var(--ri-accent)}
+                    .RedCheckOSS-info__domain{font-size:15.5px;font-weight:500;letter-spacing:.015em;line-height:1.3;overflow-wrap:anywhere}
+                    .RedCheckOSS-info__badge{
+                        display:inline-flex;align-items:center;gap:3px;
+                        padding:2px 8px 2px 6px;border-radius:999px;
+                        background:var(--soft);color:var(--fg);
+                        font-size:10.5px;font-weight:500;line-height:1.5;letter-spacing:.02em;white-space:nowrap;
+                    }
+                    .RedCheckOSS-info__badge svg{display:block;flex:none;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+                    .RedCheckOSS-info__t{font-size:12.5px;line-height:1.5;letter-spacing:.01em}
+                    .RedCheckOSS-info__sub{margin-left:auto;flex:none;font-size:11.5px;line-height:1.5;color:var(--sub);letter-spacing:.01em;white-space:nowrap}
+                    .RedCheckOSS-info__more{
+                        display:flex;align-items:center;justify-content:center;gap:2px;
+                        width:100%;box-sizing:border-box;min-height:44px;margin:0;padding:11px 16px 12px;
+                        border:0;border-top:1px solid var(--ri-divider);background:transparent;
+                        color:var(--sub);font:inherit;font-size:12px;letter-spacing:.02em;cursor:pointer;
+                        -webkit-appearance:none;appearance:none;transition:background-color .15s ease,color .15s ease;
+                    }
+                    .RedCheckOSS-info__more:hover{background:var(--soft);color:var(--fg)}
+                    .RedCheckOSS-info__more:focus-visible{outline:2px solid var(--ri-accent);outline-offset:-2px}
+                    .RedCheckOSS-info__more svg{display:block;flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+                    .RedCheckOSS-info__more[aria-expanded="true"] svg{transform:rotate(90deg)}
+                    .RedCheckOSS-info__details{padding:2px 16px 14px;border-top:1px solid var(--ri-divider)}
+                    .RedCheckOSS-info__details[hidden]{display:none}
+                    .RedCheckOSS-info__rows{margin:0;padding:0}
+                    .RedCheckOSS-info__row{display:flex;align-items:center;gap:12px;min-height:40px;padding:6px 0;border-bottom:1px solid var(--ri-divider)}
+                    .RedCheckOSS-info__label{flex:none;margin:0;color:var(--sub);font-size:11.5px;line-height:1.4;letter-spacing:.01em}
+                    .RedCheckOSS-info__value{
+                        flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;
+                        text-align:right;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere;
+                    }
+                    .RedCheckOSS-info__path,.RedCheckOSS-info__id{
+                        font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;letter-spacing:.02em;
+                        overflow-wrap:anywhere;word-break:break-all;
+                    }
+                    .RedCheckOSS-info__copy{
+                        flex:none;min-height:30px;padding:0 12px;margin:0;border:0;border-radius:999px;
+                        background:var(--soft);color:var(--fg);font:inherit;font-size:11px;font-weight:500;
+                        white-space:nowrap;cursor:pointer;-webkit-appearance:none;appearance:none;transition:filter .15s ease;
+                    }
+                    .RedCheckOSS-info__copy:hover{filter:brightness(.96)}
+                    .RedCheckOSS-info__copy:focus-visible{outline:2px solid var(--ri-accent);outline-offset:2px}
+                    .RedCheckOSS-info__note{margin:10px 0 0;color:var(--sub);font-size:11px;line-height:1.6;letter-spacing:.01em}
+                    .RedCheckOSS-info__links{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:8px}
+                    .RedCheckOSS-info__links a{
+                        display:inline-flex;align-items:center;min-height:28px;padding:2px 0;border-radius:6px;
+                        color:var(--ri-link);font-size:11.5px;line-height:1.4;text-decoration:none;
+                    }
+                    .RedCheckOSS-info__links a:hover{text-decoration:underline}
+                    .RedCheckOSS-info__links a:focus-visible{outline:2px solid var(--ri-accent);outline-offset:2px}
+                    .RedCheckOSS-info__actions{display:flex;margin-top:12px}
+                    .RedCheckOSS-info__recheck{
+                        display:inline-flex;align-items:center;justify-content:center;gap:6px;
+                        min-height:36px;padding:0 16px;margin:0;border:1px solid var(--line);border-radius:999px;
+                        background:var(--bg);color:var(--fg);font:inherit;font-size:12px;font-weight:500;
+                        cursor:pointer;-webkit-appearance:none;appearance:none;transition:background-color .15s ease;
+                    }
+                    .RedCheckOSS-info__recheck:hover{background:var(--soft)}
+                    .RedCheckOSS-info__recheck:focus-visible{outline:2px solid var(--ri-accent);outline-offset:2px}
+                    .RedCheckOSS-info__recheck[disabled]{opacity:.6;cursor:default}
+                    .RedCheckOSS-info__recheck svg{display:block;flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+                    @media(max-width:599px){
+                        .RedCheckOSS-set.RedCheckOSS-set--info{align-items:flex-end;padding:0}
+                        .RedCheckOSS-set--info .RedCheckOSS-set__card{
+                            width:100%;border-left:0;border-right:0;border-bottom:0;
+                            border-radius:24px 24px 0 0;
+                            padding-bottom:env(safe-area-inset-bottom);
+                            animation:RedCheckOSS-info-rise .24s cubic-bezier(.2,.8,.2,1);
+                        }
+                        .RedCheckOSS-info__head{padding:10px 8px 8px 16px}
+                        .RedCheckOSS-info__x{width:44px;height:44px}
+                        .RedCheckOSS-info__x svg{width:17px;height:17px}
+                        .RedCheckOSS-info__row{min-height:48px}
+                        .RedCheckOSS-info__copy{min-height:44px;padding:0 16px;font-size:12px}
+                        .RedCheckOSS-info__links a{min-height:44px;padding:0 6px}
+                        .RedCheckOSS-info__recheck{min-height:44px;width:100%}
+                    }
+                    @keyframes RedCheckOSS-info-fade{from{opacity:0}}
+                    @keyframes RedCheckOSS-info-pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
+                    @keyframes RedCheckOSS-info-rise{from{opacity:0;transform:translateY(16px)}}
+                    @media(prefers-reduced-motion:reduce){
+                        .RedCheckOSS-set.RedCheckOSS-set--info,
+                        .RedCheckOSS-set--info .RedCheckOSS-set__card{animation:none}
+                        .RedCheckOSS-info__x,.RedCheckOSS-info__more,.RedCheckOSS-info__more svg,.RedCheckOSS-info__copy,.RedCheckOSS-info__recheck{transition:none}
+                    }
+                    /* メンテナンスで閉鎖中（html.skm-locked）は、右下のボタンと同じく出さない */
+                    html.skm-locked .RedCheckOSS-set--info{display:none!important}
+                `;
+                document.head.appendChild(style);
+            }
+
+            const state = this.STATE;
+            const host = location.hostname;
+            const isHttps = location.protocol === "https:";
+            const official = host === "sk-hub.jp" || /\.sk-hub\.jp$/i.test(host);
+            const pad2 = (n) => String(n).padStart(2, "0");
+            const hhmm = (d) => {
+                const t = d instanceof Date ? d : new Date(d || Date.now());
+                return pad2(t.getHours()) + ":" + pad2(t.getMinutes());
+            };
+
+            const ICON = {
+                globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.2 3.8 8.5s-1.3 6.1-3.8 8.5c-2.5-2.4-3.8-5.2-3.8-8.5s1.3-6.1 3.8-8.5z"/>',
+                shield: '<path d="M12 3l7 3v5c0 4.4-2.9 7.7-7 9-4.1-1.3-7-4.6-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15 10.4"/>',
+                lock: '<rect x="5" y="11" width="14" height="9" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+                unlock: '<rect x="5" y="11" width="14" height="9" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/>',
+                check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.2l2.5 2.5 4.9-5.1"/>',
+                alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.4M12 16.3h.01"/>',
+                help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.7M12 16.4h.01"/>',
+                x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+                chevron: '<path d="M9.5 6l6 6-6 6"/>',
+                refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/>'
+            };
+            const makeSvg = (inner, cls) => {
+                const holder = document.createElement("div");
+                holder.innerHTML = '<svg' + (cls ? ' class="' + cls + '"' : "") + ' viewBox="0 0 24 24" aria-hidden="true">' + inner + "</svg>";
+                return holder.firstElementChild;
+            };
+            const el = (tag, cls, text) => {
+                const node = document.createElement(tag);
+                if (cls) node.className = cls;
+                if (text !== undefined) node.textContent = text;
+                return node;
+            };
+
+            const overlay = el("div", "RedCheckOSS-set RedCheckOSS-set--info");
+            overlay.setAttribute("data-RedCheckOSS-site-info", "true");
+            overlay.setAttribute("role", "dialog");
+            overlay.setAttribute("aria-modal", "true");
+            overlay.setAttribute("aria-labelledby", "RedCheckOSS-info-title");
+
+            const card = el("section", "RedCheckOSS-set__card");
+
+            // ヘッダー: SK のアイコン＋見出し＋右上に ×
+            // ダイアログは白い面なので、色つきのブランドアイコンを使う（ダーク用の白い sk-dark.png は使わない）
+            const headBar = el("header", "RedCheckOSS-info__head");
+            const brand = el("img", "RedCheckOSS-info__brand");
+            brand.src = window.SK_CHECK_ICON || "/assets/sk-64.png";
+            brand.alt = "";
+            brand.width = 22;
+            brand.height = 22;
+            const title = el("h2", "RedCheckOSS-info__title");
+            title.id = "RedCheckOSS-info-title";
+            const x = el("button", "RedCheckOSS-info__x");
+            x.type = "button";
+            x.setAttribute("aria-label", tw("閉じる"));
+            x.appendChild(makeSvg(ICON.x, ""));
+            headBar.append(brand, title, x);
+
+            const subtitle = el("p", "RedCheckOSS-info__subtitle");
+            subtitle.hidden = true;
+
+            // 最初に見せる3行: ドメイン（＋SK の公式バッジ）・接続・アクセス制限
+            const body = el("div", "RedCheckOSS-info__body");
+            const domainLine = el("div", "RedCheckOSS-info__line RedCheckOSS-info__line--domain");
+            domainLine.appendChild(makeSvg(ICON.globe, "RedCheckOSS-info__ic"));
+            domainLine.appendChild(el("span", "RedCheckOSS-info__domain", host));
+            if (official) {
+                const badge = el("span", "RedCheckOSS-info__badge");
+                badge.appendChild(makeSvg(ICON.shield, ""));
+                badge.appendChild(document.createTextNode(tw("SK の公式")));
+                domainLine.appendChild(badge);
+            }
+            body.appendChild(domainLine);
+
+            const connectLine = el("div", "RedCheckOSS-info__line");
+            connectLine.appendChild(makeSvg(isHttps ? ICON.lock : ICON.unlock, "RedCheckOSS-info__ic" + (isHttps ? " RedCheckOSS-info__ic--sky" : "")));
+            connectLine.appendChild(el("span", "RedCheckOSS-info__t", isHttps ? tw("HTTPS で暗号化") : tw("HTTPS ではありません")));
+            body.appendChild(connectLine);
+
+            const accessLine = el("div", "RedCheckOSS-info__line");
+            body.appendChild(accessLine);
+
+            // 「詳細を表示 ›」アコーディオン（初期状態は閉じ）
+            const more = el("button", "RedCheckOSS-info__more");
+            more.type = "button";
+            more.setAttribute("aria-expanded", "false");
+            more.setAttribute("aria-controls", "RedCheckOSS-info-details");
+            const moreLabel = el("span", "", tw("詳細を表示"));
+            more.append(moreLabel, makeSvg(ICON.chevron, ""));
+
+            const details = el("div", "RedCheckOSS-info__details");
+            details.id = "RedCheckOSS-info-details";
+            details.hidden = true;
+
+            const rows = el("div", "RedCheckOSS-info__rows");
+            const addRow = (label, valueNode) => {
+                const row = el("div", "RedCheckOSS-info__row");
+                row.appendChild(el("span", "RedCheckOSS-info__label", label));
+                row.appendChild(valueNode);
+                rows.appendChild(row);
+            };
+
+            // ページパス（? 以降・# 以降は出さない）
+            let pathText = location.pathname || "/";
+            try { pathText = decodeURI(pathText); } catch (e) { /* そのまま出す */ }
+            addRow(tw("ページ"), el("span", "RedCheckOSS-info__value RedCheckOSS-info__path", pathText));
+
+            // 利用規約・プライバシー（このブラウザの同意）
+            const agreed = readKey(this.CONFIG.TERMS_ACCEPTED_KEY) === "true";
+            addRow(tw("利用規約・プライバシー"), el("span", "RedCheckOSS-info__value", agreed ? tw("同意済み") : tw("未同意")));
+
+            // アクセス解析（このブラウザの設定）
+            const analyticsOn = readKey("sk_analytics") === "granted";
+            addRow(tw("アクセス解析"), el("span", "RedCheckOSS-info__value", analyticsOn ? tw("オン") : tw("オフ")));
+
+            // サポートID（先頭8文字＋コピー）
+            const idValue = el("span", "RedCheckOSS-info__value");
+            if (state.uuid) {
+                idValue.appendChild(el("span", "RedCheckOSS-info__id", state.uuid.slice(0, 8) + "…"));
+                const copy = el("button", "RedCheckOSS-info__copy", tw("コピー"));
+                copy.type = "button";
+                copy.addEventListener("click", async () => {
+                    let ok = false;
+                    try {
+                        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                            await navigator.clipboard.writeText(state.uuid);
+                            ok = true;
+                        }
+                    } catch (e) { ok = false; }
+                    if (!ok) {
+                        try {
+                            const ta = document.createElement("textarea");
+                            ta.value = state.uuid;
+                            ta.setAttribute("readonly", "");
+                            ta.style.position = "fixed";
+                            ta.style.opacity = "0";
+                            document.body.appendChild(ta);
+                            ta.select();
+                            ok = document.execCommand("copy");
+                            ta.remove();
+                        } catch (e) { ok = false; }
+                    }
+                    copy.textContent = ok ? tw("コピーしました") : tw("コピーできませんでした");
+                    window.setTimeout(() => { copy.textContent = tw("コピー"); }, 2000);
+                });
+                idValue.appendChild(copy);
+            } else {
+                idValue.textContent = "—";
+            }
+            addRow(tw("サポートID"), idValue);
+            details.appendChild(rows);
+
+            if (state.checkMode === "none") {
+                details.appendChild(el("p", "RedCheckOSS-info__note", tw("このページは、規約など、制限中でも読めるページです。")));
+            }
+            details.appendChild(el("p", "RedCheckOSS-info__note", tw("アクセスチェックの記録はプライバシーポリシー（第三条・第七条）に沿って1年保存されます。名前・メールアドレス・IPアドレスは記録しません。")));
+
+            const links = el("div", "RedCheckOSS-info__links");
+            const addLink = (href, label) => {
+                const a = el("a", "", tw(label));
+                a.href = href;
+                links.appendChild(a);
+            };
+            addLink(main + lw(this.CONFIG.POLICIES_URL) + "#sk-privacy", "プライバシーポリシー");
+            addLink(main + lw(this.CONFIG.SYSTEMS_URL), "SK Hub Systems");
+            addLink(main + lw(this.CONFIG.ABOUT_URL), "SKについて");
+            details.appendChild(links);
+
+            const actions = el("div", "RedCheckOSS-info__actions");
+            const recheck = el("button", "RedCheckOSS-info__recheck");
+            recheck.type = "button";
+            const recheckLabel = el("span", "", tw("もう一度確認"));
+            recheck.append(makeSvg(ICON.refresh, ""), recheckLabel);
+            actions.appendChild(recheck);
+            details.appendChild(actions);
+
+            // 状態の行と見出し（check=none・通信エラー・非 HTTPS に応じて、言い方を安全な側に倒す）
+            const renderStatus = () => {
+                const blocked = state.serverStatus === "blocked";
+                const verified = state.serverVerified !== false;
+
+                if (verified && blocked) {
+                    title.textContent = tw("アクセスが制限されています");
+                    subtitle.textContent = state.checkMode === "none" ? tw("このページは、制限中でも読めるページです。") : "";
+                    subtitle.hidden = !subtitle.textContent;
+                } else if (!isHttps) {
+                    title.textContent = tw("このページは保護されていません");
+                    subtitle.textContent = "";
+                    subtitle.hidden = true;
+                } else {
+                    title.textContent = tw("このページは保護されています");
+                    subtitle.textContent = "";
+                    subtitle.hidden = true;
+                }
+
+                accessLine.textContent = "";
+                if (!verified) {
+                    accessLine.appendChild(makeSvg(ICON.help, "RedCheckOSS-info__ic"));
+                    accessLine.appendChild(el("span", "RedCheckOSS-info__t", tw("確認できませんでした")));
+                } else if (blocked) {
+                    accessLine.appendChild(makeSvg(ICON.alert, "RedCheckOSS-info__ic"));
+                    accessLine.appendChild(el("span", "RedCheckOSS-info__t", tw("該当あり")));
+                } else {
+                    accessLine.appendChild(makeSvg(ICON.check, "RedCheckOSS-info__ic RedCheckOSS-info__ic--sky"));
+                    accessLine.appendChild(el("span", "RedCheckOSS-info__t", tw("アクセス制限なし")));
+                }
+                if (state.checkedAt) {
+                    accessLine.appendChild(el("span", "RedCheckOSS-info__sub", tw("{time} 確認", { time: hhmm(state.checkedAt) })));
+                }
+            };
+            renderStatus();
+
+            more.addEventListener("click", () => {
+                const expanded = more.getAttribute("aria-expanded") === "true";
+                more.setAttribute("aria-expanded", expanded ? "false" : "true");
+                details.hidden = expanded;
+                moreLabel.textContent = expanded ? tw("詳細を表示") : tw("詳細を閉じる");
+            });
+
+            // もう一度確認: 再照会して時刻と判定を更新する（アクセスログは sessionStorage の重複防止で増えない）
+            recheck.addEventListener("click", async () => {
+                if (recheck.disabled) return;
+                recheck.disabled = true;
+                recheckLabel.textContent = tw("確認中…");
+                try {
+                    let heavy = state.heavy || window.RedCheckOSSHeavy;
+                    if (!heavy) heavy = await this.loadHeavyScript();
+                    if (!heavy || typeof heavy.checkServerStatus !== "function") {
+                        throw new Error("Heavy core is unavailable");
+                    }
+                    state.heavy = heavy;
+                    const result = await heavy.checkServerStatus(state.uuid, this.CONFIG.HUB);
+                    state.serverStatus = result.status;
+                    state.serverVerified = result.verified !== false;
+                    state.checkedAt = new Date();
+                    if (state.checkMode !== "none" && result.status === "blocked") {
+                        window.location.replace(this.CONFIG.BLOCKED_URL);
+                        return;
+                    }
+                } catch (error) {
+                    console.warn(`${LOG_PREFIX} ⚠️ recheck failed:`, error);
+                    state.serverVerified = false;
+                    state.checkedAt = new Date();
+                }
+                renderStatus();
+                recheckLabel.textContent = tw("もう一度確認");
+                recheck.disabled = false;
+            });
+
+            card.append(headBar, subtitle, body, more, details);
+            overlay.appendChild(card);
+
+            const root = document.documentElement;
+            const prevRootOverflow = root.style.overflow;
+            const prevBodyOverflow = document.body.style.overflow;
+            let closed = false;
+            const close = () => {
+                if (closed) return;
+                closed = true;
+                overlay.remove();
+                document.removeEventListener("keydown", onKey, true);
+                root.style.overflow = prevRootOverflow;
+                document.body.style.overflow = prevBodyOverflow;
+                if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === "function") {
+                    // サイト情報ボタンはポップオーバーの中にあり、閉じているあいだは visibility:hidden。
+                    // フォーカスを戻す前にポップオーバーを開いておく（開かないと focus() が効かない）
+                    const widget = typeof returnFocus.closest === "function" ? returnFocus.closest(".RedCheckOSS-info-widget") : null;
+                    if (widget) {
+                        widget.classList.add("is-open");
+                        void widget.offsetWidth;
+                    }
+                    try { returnFocus.focus({ preventScroll: true }); } catch (e) { try { returnFocus.focus(); } catch (e2) { /* 戻せないときはそのまま */ } }
+                }
+            };
+            const onKey = (e) => {
+                if (closed) return;
+                if (e.key === "Escape" || e.key === "Esc") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    close();
+                    return;
+                }
+                if (e.key !== "Tab") return;
+                // Tab はダイアログの中を巡回（フォーカストラップ）
+                const items = Array.from(card.querySelectorAll('button:not([disabled]), a[href]')).filter(node => node.offsetParent !== null);
+                if (!items.length) return;
+                const first = items[0];
+                const last = items[items.length - 1];
+                const active = document.activeElement;
+                if (!overlay.contains(active)) {
+                    e.preventDefault();
+                    (e.shiftKey ? last : first).focus();
+                } else if (e.shiftKey && active === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && active === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            };
+
+            x.addEventListener("click", close);
+            overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+            document.addEventListener("keydown", onKey, true);
+            document.body.appendChild(overlay);
+            root.style.overflow = "hidden";
+            document.body.style.overflow = "hidden";
             x.focus();
         },
 

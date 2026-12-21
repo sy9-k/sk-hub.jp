@@ -128,3 +128,8 @@ html body .RedCheckOSS-info-widget__head { color: #241a14; padding: 8px 10px 10p
 html body .RedCheckOSS-info-widget__head small { color: #7a6a5a; }
 html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 10px; font-size: 13px; color: #241a14; border-top: 1px solid #eee4d3; border-radius: 0; }
 html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #f3ece0; border-radius: 14px; }
+
+/* 「サイト情報」ボタン（frameworks/check.js）: 他の行と同じく、押すと yeorm の色に。下のダイアログの色も yeorm にそろえる */
+html body button.RedCheckOSS-info-widget__head:hover, html body button.RedCheckOSS-info-widget__head:focus-visible { background: #f3ece0; color: #241a14; }
+html body button.RedCheckOSS-info-widget__head:focus-visible { outline: 2px solid #f06a12; outline-offset: -2px; }
+html body .RedCheckOSS-set--info { --ri-accent: #d9601a; --ri-divider: #eee4d3; --ri-link: #c4560f; }
