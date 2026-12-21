@@ -1,4 +1,4 @@
-// SK Hub 管理コンソール（https://sk-hub.jp/pickle-bridge/）— 非公開・noindex
+// SK Hub 管理コンソール（https://admin.sk-hub.jp/ops/）— 非公開・noindex
 //
 // ログインは Firebase Auth（y-filter-systems）の Google プロバイダだけ。取得した ID トークンを
 // Authorization: Bearer <token> で Worker（https://pickle-bridge.sk-hub.jp）へ送る。
@@ -8,6 +8,8 @@
 // ・30 秒ごとに自動更新（タブが非表示のあいだは止める）。手動の「更新」ボタンもある
 // ・各ユーザーメッセージに状態を出す: status === "replied" →「返信済み」、それ以外 →「確認待ち」
 // ・メッセージは textContent で描画する（HTML として解釈しない）
+// ・レイアウト: ヘッダーは白地・控えめ。管理システムの返信は吹き出しなしの白地テキスト、
+//   ユーザー送信は淡い青灰の角丸ボックス、下に丸い送信ボタン（↑）のある白カードの入力欄
 import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
@@ -32,6 +34,7 @@ const loginError = $("login-error");
 const logoutBtn = $("logout-btn");
 const messagesEl = $("messages");
 const refreshBtn = $("refresh-btn");
+const refreshFootBtn = $("refresh-foot-btn");
 const statusText = $("status-text");
 const form = $("send-form");
 const input = $("send-input");
@@ -62,6 +65,7 @@ function showLogin() {
   chatView.hidden = true;
   loginView.hidden = false;
   logoutBtn.hidden = true;
+  refreshBtn.hidden = true;
   renderLoginError();
 }
 
@@ -70,6 +74,7 @@ function showChat() {
   loginView.hidden = true;
   chatView.hidden = false;
   logoutBtn.hidden = false;
+  refreshBtn.hidden = false;
   renderLoginError();
 }
 
@@ -129,6 +134,110 @@ function scrollToBottom() {
 
 // ---------- 描画 ----------
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function msrIcon(name, className) {
+  const span = document.createElement("span");
+  span.className = className ? `msr ${className}` : "msr";
+  span.setAttribute("aria-hidden", "true");
+  span.textContent = name;
+  return span;
+}
+
+// コピーアイコン（インラインの SVG。アイコンフォントのサブセットには入っていないので自前で描く）
+function copySvg() {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "copy-svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const back = document.createElementNS(SVG_NS, "path");
+  back.setAttribute("d", "M8.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5");
+  const front = document.createElementNS(SVG_NS, "rect");
+  front.setAttribute("x", "9");
+  front.setAttribute("y", "9");
+  front.setAttribute("width", "11.5");
+  front.setAttribute("height", "11.5");
+  front.setAttribute("rx", "2.5");
+  svg.append(back, front);
+  return svg;
+}
+
+function buildEmpty() {
+  const wrap = el("div", "empty");
+  const mark = el("span", "empty-mark");
+  mark.append(msrIcon("auto_awesome"));
+  wrap.append(
+    mark,
+    el("h2", "empty-title", "管理者向け連絡コンソール"),
+    el("p", "empty-lead", "下の入力欄から連絡内容を送信できます。返信が届くと、ここに表示されます。")
+  );
+  return wrap;
+}
+
+function makeTime(ms, className) {
+  const time = document.createElement("time");
+  if (className) time.className = className;
+  time.dateTime = new Date(ms).toISOString();
+  time.textContent = formatMessageTime(ms);
+  return time;
+}
+
+function buildAgentMessage(m, text) {
+  const row = el("div", "msg agent");
+
+  const head = el("div", "agent-head");
+  const mark = el("span", "agent-mark");
+  mark.append(msrIcon("auto_awesome"));
+
+  const copyBtn = el("button", "copy-btn");
+  copyBtn.type = "button";
+  copyBtn.setAttribute("aria-label", "返信をコピー");
+  copyBtn.title = "コピー";
+  copyBtn.append(copySvg(), msrIcon("check", "copy-check"));
+  let copyTimer = null;
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      copyBtn.classList.add("copied");
+      copyBtn.setAttribute("aria-label", "コピーしました");
+      copyBtn.title = "コピーしました";
+      if (copyTimer) clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        copyBtn.classList.remove("copied");
+        copyBtn.setAttribute("aria-label", "返信をコピー");
+        copyBtn.title = "コピー";
+      }, 1800);
+    } catch {
+      /* クリップボードが使えない環境では何もしない */
+    }
+  });
+
+  head.append(mark, el("span", "agent-name", AGENT_NAME), copyBtn, makeTime(m.createdAt, "msg-time"));
+
+  // 返信本文は吹き出しを持たず、白地にそのまま置く（クラス名は既存のまま .bubble）
+  row.append(head, el("div", "bubble", text));
+  return row;
+}
+
+function buildUserMessage(m, text) {
+  const row = el("div", "msg user");
+  row.append(el("div", "bubble", text));
+
+  const meta = el("div", "msg-meta");
+  const replied = m.status === "replied";
+  meta.append(el("span", `badge ${replied ? "replied" : "pending"}`, replied ? "返信済み" : "確認待ち"));
+  meta.append(makeTime(m.createdAt));
+  row.append(meta);
+  return row;
+}
+
 function renderMessages(messages) {
   const stick = !hasRendered || isNearBottom();
   renderedMessages = messages;
@@ -136,27 +245,14 @@ function renderMessages(messages) {
   messagesEl.replaceChildren();
 
   if (!messages.length) {
-    messagesEl.append(el("p", "empty", "まだメッセージはありません。"));
+    messagesEl.append(buildEmpty());
+    if (stick) scrollToBottom();
     return;
   }
 
   for (const m of messages) {
-    const isAgent = m.role === "agent";
-    const row = el("div", `msg ${isAgent ? "agent" : "user"}`);
-    if (isAgent) row.append(el("div", "agent-name", AGENT_NAME));
-    row.append(el("div", "bubble", typeof m.text === "string" ? m.text : ""));
-
-    const meta = el("div", "msg-meta");
-    if (!isAgent) {
-      const replied = m.status === "replied";
-      meta.append(el("span", `badge ${replied ? "replied" : "pending"}`, replied ? "返信済み" : "確認待ち"));
-    }
-    const time = document.createElement("time");
-    time.dateTime = new Date(m.createdAt).toISOString();
-    time.textContent = formatMessageTime(m.createdAt);
-    meta.append(time);
-    row.append(meta);
-    messagesEl.append(row);
+    const text = typeof m.text === "string" ? m.text : "";
+    messagesEl.append(m.role === "agent" ? buildAgentMessage(m, text) : buildUserMessage(m, text));
   }
 
   if (stick) scrollToBottom();
@@ -313,11 +409,17 @@ function autoGrow() {
   input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
 }
 
+// 入力があるときだけ送信ボタンを SK Navy で塗る
+function updateComposerState() {
+  form.classList.toggle("has-text", input.value.trim().length > 0);
+}
+
 function isCoarsePointer() {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 }
 
-input.addEventListener("input", autoGrow);
+input.addEventListener("input", () => { autoGrow(); updateComposerState(); });
+updateComposerState();
 input.addEventListener("keydown", (event) => {
   // PC では Enter で送信（Shift+Enter は改行）。スマホでは Enter は改行のまま送信ボタンで送る。IME の変換確定では送らない
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !isCoarsePointer()) {
@@ -340,11 +442,12 @@ form.addEventListener("submit", async (event) => {
   }
   sending = true;
   sendBtn.disabled = true;
-  sendBtn.textContent = "送信中";
+  sendBtn.setAttribute("aria-busy", "true");
   try {
     await apiFetch("/api/send", { method: "POST", body: { text } });
     input.value = "";
     autoGrow();
+    updateComposerState();
     await refreshMessages();
     scrollToBottom();
   } catch (err) {
@@ -356,11 +459,14 @@ form.addEventListener("submit", async (event) => {
   } finally {
     sending = false;
     sendBtn.disabled = false;
-    sendBtn.textContent = "送信";
+    sendBtn.removeAttribute("aria-busy");
+    updateComposerState();
     input.focus();
   }
 });
 
-refreshBtn.addEventListener("click", () => {
-  refreshMessages({ manual: true });
-});
+for (const btn of [refreshBtn, refreshFootBtn]) {
+  if (btn) btn.addEventListener("click", () => {
+    refreshMessages({ manual: true });
+  });
+}

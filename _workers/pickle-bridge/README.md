@@ -1,6 +1,6 @@
 # ピクくん専用 Web チャットの Worker（pickle-bridge.sk-hub.jp）
 
-`_` で始まるフォルダなので、GitHub Pages では公開されません（フロントは同じリポジトリの [`/pickle-bridge/`](../../pickle-bridge/)）。
+`_` で始まるフォルダなので、GitHub Pages では公開されません（フロントは同じリポジトリの [`admin/ops/`](../../admin/ops/) → `https://admin.sk-hub.jp/ops/`。`_workers/admin/` の Worker が `sk-hub.jp/admin/ops/` を中継します）。
 SK さん本人の Google アカウントでログインしたときだけ使える、ピクくんとの専用 Web チャットのバックエンドです。
 既存の SK Hub 本番（`account.sk-hub.jp`・`hub-id.sk-hub.jp`・Firestore ルール）には触りません。
 
@@ -15,7 +15,7 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 
 ### ユーザー向け API（`GET /api/messages`・`POST /api/send`）
 
-フロント（`https://sk-hub.jp/pickle-bridge/`）が Firebase Auth（`y-filter-systems`）の Google ログインで得た ID トークンを
+フロント（`https://admin.sk-hub.jp/ops/`）が Firebase Auth（`y-filter-systems`）の Google ログインで得た ID トークンを
 `Authorization: Bearer <ID トークン>` で送ります。Worker は:
 
 1. Firebase の公開鍵（`https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com` の JWKS。kid ごとに使い回し、知らない kid は 1 回だけ取り直す）で **RS256 署名**を検証
@@ -34,7 +34,7 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 
 ### CORS
 
-`ALLOWED_ORIGINS`（カンマ区切り・完全一致。既定は `https://sk-hub.jp`）にない Origin が付いたリクエストは **403 `origin`**（CORS ヘッダーなし）。
+`ALLOWED_ORIGINS`（カンマ区切り・完全一致。既定は `https://admin.sk-hub.jp`）にない Origin が付いたリクエストは **403 `origin`**（CORS ヘッダーなし）。移動前のフロントの `https://sk-hub.jp` は入れていない（最小権限）。
 許可 Origin へは `Access-Control-Allow-Origin` を反射し、`Authorization`・`Content-Type` を許可します（`OPTIONS` は 204）。
 
 ## エンドポイント
@@ -113,8 +113,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://pickle-bridge.sk-hub.jp/api/mes
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer wrong' https://pickle-bridge.sk-hub.jp/api/agent/pending  # 401
 ```
 
-フロントは GitHub Pages（`main` にマージすると `https://sk-hub.jp/pickle-bridge/` で公開）。
-Firebase Auth（`y-filter-systems`）の Google プロバイダと、承認済みドメインに `sk-hub.jp` があることは既存の SK Hub ログインで実績あり。
+フロントは GitHub Pages（`main` にマージすると `admin/ops/` が `https://sk-hub.jp/admin/ops/` で公開され、`https://admin.sk-hub.jp/ops/` は既存の `_workers/admin` の Worker がそのまま中継する。この Worker の deploy はいらない）。
+Firebase Auth（`y-filter-systems`）の Google プロバイダと、承認済みドメインに `admin.sk-hub.jp` があることは既存の管理画面（`admin.sk-hub.jp`）のログインで実績あり（念のため Firebase コンソールで確認）。
 **`firebase deploy --only firestore:rules` は絶対に実行しないこと**（この機能は Firestore を使わない）。
 
 ## テスト

@@ -18,7 +18,8 @@ const ALLOWED_B = "b1230@js.kuas.ac.jp";
 const AGENT_TOKEN = "test-only-agent-token-0123456789abcdef0123456789abcdef"; // ダミー（32 文字超）
 const EXPECTED_AUD = "y-filter-systems";
 const EXPECTED_ISS = "https://securetoken.google.com/y-filter-systems";
-const ORIGIN_OK = "https://sk-hub.jp";
+const ORIGIN_OK = "https://admin.sk-hub.jp";
+const ORIGIN_OLD = "https://sk-hub.jp"; // 移動前のフロントの Origin（今は許可しない）
 
 function b64url(obj) {
   return Buffer.from(JSON.stringify(obj)).toString("base64url");
@@ -259,6 +260,12 @@ const goodA = signToken(payloadFor(ALLOWED_A));
   ok("evil origin error", res.data.error === "origin", res.data);
   ok("evil origin has no ACAO", res.headers.get("access-control-allow-origin") === null, res.headers.get("access-control-allow-origin"));
 
+  // 移動前のフロントの Origin（https://sk-hub.jp）はもう許可しない（最小権限）
+  res = await call("GET", "/api/messages", { token: goodA, origin: ORIGIN_OLD });
+  statusIs("old sk-hub.jp origin → 403", res, 403);
+  ok("old origin error", res.data.error === "origin", res.data);
+  ok("old origin has no ACAO", res.headers.get("access-control-allow-origin") === null, res.headers.get("access-control-allow-origin"));
+
   res = await call("GET", "/api/messages", { token: goodA, origin: ORIGIN_OK });
   statusIs("allowed origin 200", res, 200);
   ok("ACAO reflects allowed origin", res.headers.get("access-control-allow-origin") === ORIGIN_OK, res.headers.get("access-control-allow-origin"));
@@ -268,6 +275,18 @@ const goodA = signToken(payloadFor(ALLOWED_A));
   res = await call("GET", "/api/messages", { origin: ORIGIN_OK });
   statusIs("allowed origin 401", res, 401);
   ok("401 has ACAO", res.headers.get("access-control-allow-origin") === ORIGIN_OK, res.headers.get("access-control-allow-origin"));
+
+  // ALLOWED_ORIGINS 未設定の既定も https://admin.sk-hub.jp だけ（https://sk-hub.jp は拒否）
+  {
+    const envDefaultOrigin = makeEnv();
+    delete envDefaultOrigin.ALLOWED_ORIGINS;
+    const reqOk = new Request("https://pickle-bridge.sk-hub.jp/api/messages", { headers: { Authorization: `Bearer ${goodA}`, Origin: ORIGIN_OK } });
+    const resOk = await worker.fetch(reqOk, envDefaultOrigin);
+    ok("default origin allows admin.sk-hub.jp", resOk.status === 200 && resOk.headers.get("access-control-allow-origin") === ORIGIN_OK, resOk.status);
+    const reqOld = new Request("https://pickle-bridge.sk-hub.jp/api/messages", { headers: { Authorization: `Bearer ${goodA}`, Origin: ORIGIN_OLD } });
+    const resOld = await worker.fetch(reqOld, envDefaultOrigin);
+    ok("default origin rejects sk-hub.jp", resOld.status === 403, resOld.status);
+  }
 
   // プリフライト
   res = await call("OPTIONS", "/api/send", { origin: ORIGIN_OK, extraHeaders: { "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" } });

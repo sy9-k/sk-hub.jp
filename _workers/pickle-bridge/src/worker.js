@@ -1,6 +1,6 @@
 // ピクくん専用 Web チャットの Worker（https://pickle-bridge.sk-hub.jp/）
 //
-// フロント（https://sk-hub.jp/pickle-bridge/）は Firebase Auth（y-filter-systems）の Google ログインで得た ID トークンを
+// フロント（https://admin.sk-hub.jp/ops/）は Firebase Auth（y-filter-systems）の Google ログインで得た ID トークンを
 // Authorization: Bearer <ID トークン> で送る。Worker は Firebase の公開鍵（JWKS）で RS256 署名を確かめ、
 // aud・iss・有効期限に加えて email_verified === true・firebase.sign_in_provider === "google.com"・
 // email が ALLOWED_EMAILS にあることを要求する（未検証・別メール・トークン無しは 401 / 403）。
@@ -23,7 +23,7 @@
 
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const DEFAULT_ALLOWED_EMAILS = ["sakueinakai2023@gmail.com", "b1230@js.kuas.ac.jp"];
-const DEFAULT_ALLOWED_ORIGINS = ["https://sk-hub.jp"];
+const DEFAULT_ALLOWED_ORIGINS = ["https://admin.sk-hub.jp"];
 const MAX_TEXT_LENGTH = 4000;
 const MAX_BODY_CHARS = 20000;
 const MAX_MESSAGES = 200;

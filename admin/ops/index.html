@@ -7,8 +7,13 @@
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
-  <!-- 非公開の管理ページ。検索に載せない（sitemap.xml にも入れない） -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; connect-src 'self' https://pickle-bridge.sk-hub.jp https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com; img-src 'self' data:; style-src 'self'; font-src 'self'; frame-src https://y-filter-systems.firebaseapp.com https://accounts.google.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <!-- 非公開の管理ページ（admin.sk-hub.jp/ops/）。検索に載せない（sitemap.xml にも入れない）。
+       開くのは admin.sk-hub.jp（_workers/admin/ の Worker が sk-hub.jp/admin/ を中継する）。
+       読み込む共通部分（/assets/icons.css・/assets/logo.svg・/y-filter/firebase-config.js）は
+       _workers/admin の SHARED でそのまま admin.sk-hub.jp から取れる。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QPnnrA/BRKQPTIlYp2Py9uniMjvVeaQ2pXolN29Uq8U=' https://www.gstatic.com; connect-src 'self' https://pickle-bridge.sk-hub.jp https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com; img-src 'self' data:; style-src 'self'; font-src 'self'; frame-src https://y-filter-systems.firebaseapp.com https://accounts.google.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <!-- sk-hub.jp の /admin/ops/ を直接開いた人は admin.sk-hub.jp/ops/ に移す（ほかの管理画面と同じ 1 行。CSP の script-src にこの sha256 を入れている） -->
+  <script>if(/^(www\.)?sk-hub\.jp$/.test(location.hostname))location.replace("https://admin.sk-hub.jp"+location.pathname.replace(/^\/admin(?=\/)/,"")+location.search+location.hash);</script>
   <title>管理コンソール | SK Hub</title>
   <link rel="icon" href="data:,">
   <!-- アイコンは自己ホストの Material Symbols Rounded（assets/icons.css・外部 CDN なし） -->
@@ -19,11 +24,11 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><img src="/assets/logo.svg" width="28" height="28" alt=""></span>
+        <span class="brand-mark" aria-hidden="true"><img src="/assets/logo.svg" width="26" height="26" alt=""></span>
         <h1>SK Hub 管理コンソール</h1>
       </div>
-      <p class="top-note">最大約5分間隔で同期</p>
-      <button id="logout-btn" class="ghost-btn logout-btn" type="button" hidden><span class="msr" aria-hidden="true">logout</span>ログアウト</button>
+      <button id="refresh-btn" class="icon-btn" type="button" aria-label="更新" title="更新" hidden><span class="msr" aria-hidden="true">update</span></button>
+      <button id="logout-btn" class="quiet-btn logout-btn" type="button" hidden><span class="msr" aria-hidden="true">logout</span>ログアウト</button>
     </header>
 
     <div id="checking-view" class="checking" role="status">
@@ -56,13 +61,18 @@
       <div id="messages" class="messages" role="log" aria-live="polite" aria-label="メッセージ一覧"></div>
       <div class="composer-wrap">
         <div class="composer-inner">
-          <div class="toolbar">
-            <button id="refresh-btn" class="ghost-btn" type="button"><span class="msr" aria-hidden="true">update</span>更新</button>
-            <span id="status-text" class="status-text" role="status" aria-live="polite"></span>
-          </div>
           <form id="send-form" class="composer" autocomplete="off" novalidate>
             <textarea id="send-input" rows="1" maxlength="4000" placeholder="連絡内容を入力…" aria-label="連絡内容" enterkeyhint="send"></textarea>
-            <button id="send-btn" class="send-btn" type="submit">送信</button>
+            <div class="composer-foot">
+              <div class="composer-info">
+                <span class="top-note">最大約5分間隔で同期</span>
+                <button id="refresh-foot-btn" class="inline-refresh" type="button" aria-label="更新" title="更新"><span class="msr" aria-hidden="true">update</span></button>
+                <span id="status-text" class="status-text" role="status" aria-live="polite"></span>
+              </div>
+              <button id="send-btn" class="send-btn" type="submit" aria-label="送信" title="送信">
+                <svg class="send-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+              </button>
+            </div>
           </form>
         </div>
       </div>

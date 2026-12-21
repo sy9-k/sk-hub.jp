@@ -25,8 +25,9 @@
     // ログインを許可する Google アカウント（小文字・カンマ区切り。email_verified === true の google.com ログインだけ許可）
     // ※ 本番デプロイ前に b1230@js.kuas.ac.jp を含めるか本人に確認する
     "ALLOWED_EMAILS": "sakueinakai2023@gmail.com,b1230@js.kuas.ac.jp",
-    // CORS で反射する許可 Origin（完全一致のみ）。フロントは https://sk-hub.jp/pickle-bridge/
-    "ALLOWED_ORIGINS": "https://sk-hub.jp"
+    // CORS で反射する許可 Origin（完全一致のみ）。フロントは https://admin.sk-hub.jp/ops/
+    // （sk-hub.jp からの直接アクセスは不要なので入れない＝最小権限）
+    "ALLOWED_ORIGINS": "https://admin.sk-hub.jp"
   },
   // IP ごとの回数制限（1 分に 30 回）
   "ratelimits": [
