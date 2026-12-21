@@ -1,0 +1,189 @@
+    <!-- SK Hub ID とは（/account/id/about/）。SK Hub ID の紹介・案内ページ。
+         「私について」（/about/）と同じ bp- の組み方（bp-info-head・bp-banner・bp-side・bp-main・bp-prose・bp-links）で作る。
+         このページは静的な案内だけで、ログインの動きは持たない。 -->
+    <style>
+/* SK Hub ID とは（/account/id/about/）だけに効く足し。brand.css の bp- をそのまま使い、足りない形だけ足す */
+.bp .idab-lead{margin:0 0 30px;max-width:680px;font-size:clamp(16px,1.5vw,19px);line-height:2}
+/* 2層構造・2つのタブ：カードにせず、罫線で並べる 2 列 */
+.bp .idab-layers,.bp .idab-tabs{display:grid;grid-template-columns:1fr 1fr;margin:6px 0 28px;border-top:1px solid var(--ink)}
+.bp .idab-layer,.bp .idab-tab{padding:26px 32px 28px 0;border-bottom:1px solid var(--line)}
+.bp .idab-layer + .idab-layer,.bp .idab-tab + .idab-tab{border-left:1px solid var(--line);padding-left:32px;padding-right:0}
+.bp .idab-layer small{display:block;margin-bottom:10px;font-size:12px;letter-spacing:.08em;color:var(--mute)}
+.bp .idab-layer b,.bp .idab-tab b{display:block;margin-bottom:10px;font-weight:400;font-size:clamp(22px,2vw,28px);line-height:1.3}
+.bp .idab-layer p,.bp .idab-tab p{margin:0;font-size:14.5px;line-height:1.95;color:var(--mute)}
+/* できること：番号つきの行。説明は本文の大きさにそろえる */
+.bp .bp-main .idab-feats .bp-feat .main>p{font-size:15px;line-height:1.95}
+/* はじめ方：見出しの間隔と、ボタンの余白 */
+.bp .bp-sec h3.plain.idab-h{margin:44px 0 14px}
+.bp .bp-main .idab-cta{margin:0 0 8px}
+/* 0F8 アカウントを使っていた方へ：うすい青の案内 */
+.bp .idab-note{margin:4px 0 24px;padding:28px 34px;border-radius:24px;background:var(--wash)}
+.bp .idab-note p{margin:0 0 12px;max-width:none;font-size:15px;line-height:2}
+.bp .idab-note p:last-child{margin-bottom:0}
+/* セクションの最後に添える、サポートへの一行 */
+.bp .idab-more{margin:26px 0 0;max-width:760px;font-size:13.5px;line-height:2;color:var(--mute)}
+.bp .idab-more a{color:var(--link);border-bottom:1px solid currentColor}
+@media(max-width:720px){
+  .bp .idab-layers,.bp .idab-tabs{grid-template-columns:1fr}
+  .bp .idab-layer,.bp .idab-tab{padding:22px 0 24px}
+  .bp .idab-layer + .idab-layer,.bp .idab-tab + .idab-tab{border-left:0;padding-left:0}
+  .bp .idab-note{padding:22px 22px}
+  .bp .bp-main .bp-steps{padding:8px 20px}
+  .bp .bp-main .bp-steps .st{grid-template-columns:36px 1fr;gap:4px 14px;padding:18px 0}
+  .bp .bp-main .bp-steps .st .n{width:36px;height:36px;font-size:14px}
+}
+/* 手順の見出しも、単語の途中で折り返さない（「入／力」を防ぐ） */
+.bp .bp-main .bp-steps .st b{word-break:auto-phrase;text-wrap:pretty}
+    </style>
+
+<section class="bp-info-head">
+  <div class="bp-wrap">
+    <div class="bp-badges">
+      <span class="bp-badge">SK Hub ID</span>
+      <span class="bp-badge">SK Hub Account</span>
+    </div>
+    <h1>SK Hub ID とは</h1>
+    <p class="bp-sub">メールアドレスとパスワードで、SK Hub にログイン。</p>
+    <div class="bp-banner">
+      <div class="pic sym"><img src="/assets/logo.svg" alt=""></div>
+      <div class="txt">
+        <p>SK Hub ID は、SK Hub のサービスにログインするための認証レイヤーです。SK Hub Account とつなぐと、SK Hub ID でログインするだけで SK Hub Account のデータ・設定・プランを使えます。</p>
+        <div class="bp-actions">
+          <a class="bp-pill fill" href="/account/id/signup/">SK Hub ID を新規作成</a>
+          <a class="bp-pill" href="/account/#sk-hub-id">ログイン画面を開く</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="bp-wrap bp-info">
+  <nav class="bp-side" aria-label="このページの内容">
+    <b>このページの内容</b>
+    <a href="#about-what">SK Hub ID でできること</a>
+    <a href="#about-layers">SK Hub Account との2層構造</a>
+    <a href="#about-login">ログイン画面が、ひとつに</a>
+    <a href="#about-start">はじめ方</a>
+    <a href="#about-pages">SK Hub ID のページ</a>
+    <a href="#about-of8">0F8 アカウントの方へ</a>
+    <a href="#about-faq">よくある質問</a>
+  </nav>
+  <div class="bp-main">
+
+    <section class="bp-sec" id="about-what">
+      <div class="bp-wrap">
+        <h2>SK Hub ID でできること</h2>
+        <p class="idab-lead">SK Hub ID は、SK Hub のサービスにログインするための、SK Hub 自身の認証基盤です。メールアドレスとパスワードでログインできます。</p>
+        <div class="idab-feats">
+          <div class="bp-feat"><i>01</i><h3>メールアドレスとパスワードでログイン</h3><div class="main"><p>統合ログイン画面の「SK Hub ID」タブからログインします。パスワードは Firebase Authentication が管理し、SK がそのままの形で保存・閲覧することはありません。</p></div></div>
+          <div class="bp-feat"><i>02</i><h3>確認メールと、パスワードの再設定</h3><div class="main"><p>作成すると確認メールが届きます。メールのリンクを開くまでログインはできません。パスワードを忘れたときは、登録したメールアドレスに再設定のメールを送れます。</p></div></div>
+          <div class="bp-feat"><i>03</i><h3>SK Hub ID だけで SK Hub Account を作成</h3><div class="main"><p>SK Hub ID でログインしたあと、SK Hub ID の画面から SK Hub Account を新しく作って連携できます。Google などのアカウントは要りません。</p></div></div>
+          <div class="bp-feat"><i>04</i><h3>すでにある SK Hub Account と連携</h3><div class="main"><p>前に使った方法（Google など）でログインして、いまの SK Hub Account と連携できます。連携しても SK Hub Account の UID やデータは変わりません。</p></div></div>
+          <div class="bp-feat"><i>05</i><h3>メールアドレス・パスワードの管理</h3><div class="main"><p>SK Hub ID の設定画面で、メールアドレス・パスワード・連携している SK Hub Account・ログイン状態を管理します。</p></div></div>
+          <div class="bp-feat"><i>06</i><h3>パスキー（今後対応予定）</h3><div class="main"><p>SK Hub ID でのパスキー対応は、今後追加する予定です。いまは SK Hub Account のパスキーをご利用いただけます。</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bp-sec" id="about-layers">
+      <div class="bp-wrap">
+        <h2>SK Hub Account との2層構造</h2>
+        <p class="idab-lead">SK Hub のアカウントは、認証を担う「SK Hub ID」と、データ・設定・プラン・権限の本体である「SK Hub Account」の2層に分かれています。</p>
+        <div class="idab-layers">
+          <div class="idab-layer"><small>認証レイヤー</small><b>SK Hub ID</b><p>ログインのためのメールアドレスとパスワードを扱います。SK Hub ID だけで使うことも、SK Hub Account とつなぐこともできます。</p></div>
+          <div class="idab-layer"><small>データ・権限の本体</small><b>SK Hub Account</b><p>プロフィール、アプリの設定、プラン、権限、サービスとの接続、学習データなどを保管します。</p></div>
+        </div>
+        <div class="bp-prose">
+          <p>SK Hub ID と SK Hub Account をつなぐのは任意です。SK Hub ID だけでも使えます。つなぐと、統合ログイン画面の「SK Hub ID」タブからログインしたときに SK Hub Account の画面が開きます。連携しても SK Hub Account の UID やデータは変わらないため、これまでのデータ・設定・プランはそのまま引き継がれます。</p>
+          <p>Google・GitHub・LINE・Kakao・パスキーでのログインも、これまでどおりご利用いただけます。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="bp-sec" id="about-login">
+      <div class="bp-wrap">
+        <h2>ログイン画面が、ひとつに</h2>
+        <div class="bp-prose">
+          <p>ログイン画面（<a href="/account/">/account/</a>）は1つに統合され、「SNS・パスキー」と「SK Hub ID」の2つのタブになりました。</p>
+        </div>
+        <div class="idab-tabs">
+          <div class="idab-tab"><b>「SNS・パスキー」タブ</b><p>Google・GitHub のアカウント、LINE・Kakao、登録したパスキーでログインします。</p></div>
+          <div class="idab-tab"><b>「SK Hub ID」タブ</b><p>SK Hub ID のメールアドレスとパスワードでログインします。「SK Hub ID を新規作成」と、パスワード再設定の「お忘れですか？」への導線もあります。</p></div>
+        </div>
+        <div class="bp-prose">
+          <p>ログインすると、SK Hub Account と連携済みの場合は SK Hub Account の画面へ、まだ連携していない場合は SK Hub ID の画面（連携のご案内）へ進みます。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="bp-sec" id="about-start">
+      <div class="bp-wrap">
+        <h2>はじめ方</h2>
+        <p class="idab-lead">SK Hub ID は、メールアドレスとパスワードだけで作れます。</p>
+
+        <h3 class="plain idab-h">SK Hub ID を新しく作る</h3>
+        <div class="bp-steps">
+          <div class="st"><span class="n">1</span><div><b>メールアドレスとパスワードを入力</b><p>パスワードは8文字以上128文字以下で、メールアドレスと同じものは設定できません。</p></div></div>
+          <div class="st"><span class="n">2</span><div><b>届いた確認メールのリンクを開く</b><p>リンクを開くまで、ログインはできません。</p></div></div>
+          <div class="st"><span class="n">3</span><div><b>SK Hub Account と連携</b><p>SK Hub Account がまだないときは「SK Hub Account を作成して連携」から新しく作れます。同じメールアドレスの SK Hub Account があるときは「既存の方法でログインして連携」からつなぎます。</p></div></div>
+        </div>
+        <div class="bp-actions idab-cta"><a class="bp-pill fill" href="/account/id/signup/">SK Hub ID を新規作成</a></div>
+
+        <h3 class="plain idab-h">すでにある SK Hub Account に SK Hub ID をつなぐ</h3>
+        <div class="bp-steps">
+          <div class="st"><span class="n">1</span><div><b>SK Hub Account にログイン</b><p>これまで使っている方法（Google など）で、統合ログイン画面からログインします。</p></div></div>
+          <div class="st"><span class="n">2</span><div><b>SK Hub ID の設定を開く</b><p>「サインインとセキュリティ」の「SK Hub ID のセキュリティ」から、SK Hub ID の設定画面を開きます。</p></div></div>
+          <div class="st"><span class="n">3</span><div><b>パスワードを設定する</b><p>メールアドレスとパスワードを設定すると、次から SK Hub ID でもログインできます。</p></div></div>
+        </div>
+
+        <h3 class="plain idab-h">パスワードを忘れたとき</h3>
+        <div class="bp-prose">
+          <p><a href="/account/id/reset/">パスワードの再設定</a>から、登録したメールアドレスに再設定のメールを送れます。メールのリンクを開いて、新しいパスワードを設定してください。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="bp-sec" id="about-pages">
+      <div class="bp-wrap">
+        <h2>SK Hub ID のページ</h2>
+        <div class="bp-prose">
+          <div class="bp-links">
+            <a class="bp-link" href="/account/"><b>統合ログイン画面</b><span>「SNS・パスキー」と「SK Hub ID」の2つのタブからログインします。</span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+            <a class="bp-link" href="/account/id/signup/"><b>SK Hub ID を新規作成</b><span>メールアドレスとパスワードで SK Hub ID を作ります。</span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+            <a class="bp-link" href="/account/id/"><b>SK Hub ID のページ</b><span>SK Hub ID でログインしたときの画面です。SK Hub Account との連携のご案内があります。</span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+            <a class="bp-link" href="/account/id/settings/"><b>SK Hub ID の設定</b><span>メールアドレス・パスワード・連携している SK Hub Account・ログイン状態を管理します。</span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+            <a class="bp-link" href="/account/id/reset/"><b>パスワードの再設定</b><span>登録したメールアドレスに、再設定のメールを送ります。</span><i class="msr" aria-hidden="true">arrow_forward</i></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bp-sec" id="about-of8">
+      <div class="bp-wrap">
+        <h2>0F8 アカウントを使っていた方へ</h2>
+        <div class="idab-note">
+          <p>0F8 アカウントでの SK Hub・SK Hub Account へのログインは終了しました。SK Hub Account のログイン画面から、Google・GitHub・LINE・Kakao・パスキー、または SK Hub ID でログインしてください。</p>
+          <p>SK Hub ID は、新しくメールアドレスとパスワードで作る ID です。SK Hub ID を新しく作って、SK Hub Account と連携することもできます。</p>
+        </div>
+        <p class="idab-more"><a href="https://support.sk-hub.jp/?a=account-cannot-login">ログインできないとき</a>・<a href="https://support.sk-hub.jp/?a=account-hub-id-about">SK Hub ID とは（SK Hub Account との違い）</a>もご覧ください。</p>
+      </div>
+    </section>
+
+    <section class="bp-sec" id="about-faq">
+      <div class="bp-wrap">
+        <h2>よくある質問</h2>
+        <div class="bp-prose">
+          <div class="bp-faq">
+            <div class="bp-faqbar"><span>すべて表示</span><button type="button" aria-pressed="false" aria-label="すべて表示" data-faq-all></button></div>
+            <details><summary>SK Hub ID と SK Hub Account は、何が違いますか？</summary><p>SK Hub ID はログインのための認証レイヤーで、SK Hub Account はデータ・設定・プラン・権限の本体です。つなぐのは任意で、SK Hub ID だけでも使えます。</p></details>
+            <details><summary>すでに SK Hub Account があります。作り直す必要がありますか？</summary><p>いいえ。いまの SK Hub Account に SK Hub ID を連携できます。連携しても、データ・設定・プランはそのままです。</p></details>
+            <details><summary>0F8 アカウントでログインしていた場合は？</summary><p>0F8 アカウントでの SK Hub・SK Hub Account へのログインは終了しました。SK Hub Account のログイン画面から、Google・GitHub・LINE・Kakao・パスキー、または SK Hub ID でログインしてください。</p></details>
+            <details><summary>パスワードを忘れたら？</summary><p>ログイン画面の「お忘れですか？」、またはパスワードの再設定のページから、登録したメールアドレスに再設定のメールを送れます。</p></details>
+          </div>
+          <p class="idab-more">もっとくわしくは、サポートの記事 <a href="https://support.sk-hub.jp/?a=account-hub-id-about">SK Hub ID とは（SK Hub Account との違い）</a> や <a href="https://support.sk-hub.jp/?a=account-login-methods">ログインの方法を追加する・外す</a> をご覧ください。わからないときは <a href="https://support.sk-hub.jp/contact/">お問い合わせ</a> ください。</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
