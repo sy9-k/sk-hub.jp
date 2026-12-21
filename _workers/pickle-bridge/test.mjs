@@ -16,10 +16,13 @@ const JWKS_URL = "https://jwks.test/securetoken/keys";
 const ALLOWED_A = "sakueinakai2023@gmail.com";
 const ALLOWED_B = "b1230@js.kuas.ac.jp";
 const AGENT_TOKEN = "test-only-agent-token-0123456789abcdef0123456789abcdef"; // ダミー（32 文字超）
+const CUE_TOKEN = "test-only-cue-token-fedcba9876543210fedcba9876543210"; // ダミー（cue 専用）
 const EXPECTED_AUD = "y-filter-systems";
 const EXPECTED_ISS = "https://securetoken.google.com/y-filter-systems";
 const ORIGIN_OK = "https://admin.sk-hub.jp";
 const ORIGIN_OLD = "https://sk-hub.jp"; // 移動前のフロントの Origin（今は許可しない）
+// cue Webhook のテスト用ダミー URL（実在の URL ではない。本物は Worker Secret で、このファイルには絶対に書かない）
+const TEST_CUE_WEBHOOK_URL = "https://cue-webhook.test/api/webhook/test-trigger";
 
 function b64url(obj) {
   return Buffer.from(JSON.stringify(obj)).toString("base64url");
@@ -49,14 +52,20 @@ function payloadFor(email, over = {}) {
   };
 }
 
-// JWKS の取得だけを差し替える（外部通信なし）
-globalThis.fetch = async (input) => {
+// JWKS とテスト用の cue Webhook モックだけを差し替える（外部通信なし）
+let webhookCalls = [];
+let webhookHandler = async () => new Response("ok", { status: 200 });
+globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input.url;
   if (url === JWKS_URL) {
     return new Response(JSON.stringify({ keys: [jwk] }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
     });
+  }
+  if (url === TEST_CUE_WEBHOOK_URL) {
+    webhookCalls.push({ url, method: init.method || "GET", headers: { ...(init.headers || {}) }, body: init.body, signal: init.signal });
+    return await webhookHandler(url, init);
   }
   throw new Error("unexpected fetch: " + url);
 };
@@ -112,6 +121,7 @@ function makeEnv(overrides = {}) {
     ALLOWED_EMAILS: `${ALLOWED_A},${ALLOWED_B}`,
     ALLOWED_ORIGINS: ORIGIN_OK,
     AGENT_API_TOKEN: AGENT_TOKEN,
+    CUE_API_TOKEN: CUE_TOKEN,
     JWKS_URL,
     ...overrides,
   };
@@ -732,6 +742,397 @@ let imageMsgId = "";
   ok("agent status idle clears text", res.data.agentStatus.state === "idle" && res.data.agentStatus.text === "", res.data.agentStatus);
   res = await call("GET", "/api/messages", { token: goodA });
   ok("agentStatus in GET messages: idle again", res.data.agentStatus.state === "idle", res.data.agentStatus);
+}
+
+// ---------- チャンネル分離（main / cue・専用トークン） ----------
+{
+  const CUE_TEXT = "Cue 部屋だけのメッセージ";
+  const MAIN_TEXT = "メイン部屋だけのメッセージ";
+  let mainMsgId = "";
+  let cueMsgId = "";
+  let cueImageMsgId = "";
+  let cueAttachmentId = "";
+
+  // 不正な channel は 400（クエリ・ボディとも）
+  statusIs("channel: GET /api/messages?channel=other → 400", await call("GET", "/api/messages?channel=other", { token: goodA }), 400);
+  ok("channel: invalid channel error", (await call("GET", "/api/messages?channel=other", { token: goodA })).data.error === "channel-invalid");
+  statusIs("channel: GET /api/messages?channel=MAIN (case) → 400", await call("GET", "/api/messages?channel=MAIN", { token: goodA }), 400);
+  statusIs("channel: POST /api/send channel=other → 400", await call("POST", "/api/send", { token: goodA, body: { text: "x", channel: "other" } }), 400);
+  statusIs("channel: POST /api/send channel=123 → 400", await call("POST", "/api/send", { token: goodA, body: { text: "x", channel: 123 } }), 400);
+
+  // 既定は main。GET /api/messages に channel メタデータが付く
+  let res = await call("GET", "/api/messages", { token: goodA });
+  statusIs("channel: GET messages default 200", res, 200);
+  ok("channel: default response channel is main", res.data.channel === "main", res.data.channel);
+  ok("channel: channels metadata has main/Cue labels",
+    Array.isArray(res.data.channels) && res.data.channels.length === 2
+    && res.data.channels[0].id === "main" && res.data.channels[0].label === "ピクル (SK Hub)"
+    && res.data.channels[1].id === "cue" && res.data.channels[1].label === "Awe (SK Hub)", res.data.channels);
+  ok("channel: channels metadata has numeric pendingCount", res.data.channels.every((c) => typeof c.pendingCount === "number"), res.data.channels);
+  ok("channel: all pre-existing messages are in main (no cue messages yet)", res.data.messages.every((m) => m.id !== cueMsgId), res.data.messages.length);
+
+  // CUE_API_TOKEN 未設定・不正トークンは 401
+  {
+    const envNoCue = makeEnv();
+    delete envNoCue.CUE_API_TOKEN;
+    const req = new Request("https://pickle-bridge.sk-hub.jp/api/agent/pending", { headers: { Authorization: `Bearer ${CUE_TOKEN}` } });
+    ok("channel: CUE_API_TOKEN unset → cue token 401", (await worker.fetch(req, envNoCue)).status === 401);
+    const envEmptyCue = makeEnv({ CUE_API_TOKEN: "" });
+    const req2 = new Request("https://pickle-bridge.sk-hub.jp/api/agent/pending", { headers: { Authorization: `Bearer ${CUE_TOKEN}` } });
+    ok("channel: CUE_API_TOKEN empty → cue token 401", (await worker.fetch(req2, envEmptyCue)).status === 401);
+  }
+  statusIs("channel: cue token wrong → 401", await call("GET", "/api/agent/pending", { token: CUE_TOKEN + "x" }), 401);
+  statusIs("channel: random token → 401", await call("GET", "/api/agent/pending", { token: "not-any-token" }), 401);
+  statusIs("channel: no token → 401", await call("GET", "/api/agent/pending"), 401);
+  // トークンが同じ設定ミスのときは両方拒否（チャンネルが一意に決まらないので許可しない）
+  {
+    const envSame = makeEnv({ CUE_API_TOKEN: AGENT_TOKEN });
+    const req = new Request("https://pickle-bridge.sk-hub.jp/api/agent/pending", { headers: { Authorization: `Bearer ${AGENT_TOKEN}` } });
+    ok("channel: identical main/cue tokens → 401 (ambiguous)", (await worker.fetch(req, envSame)).status === 401);
+  }
+
+  // main と cue にそれぞれメッセージを送る
+  res = await call("POST", "/api/send", { token: goodA, body: { text: CUE_TEXT, channel: "cue" } });
+  statusIs("channel: send to cue → 201", res, 201);
+  cueMsgId = res.data.message.id;
+  res = await call("POST", "/api/send", { token: goodA, body: { text: MAIN_TEXT, channel: "main" } });
+  statusIs("channel: send to main → 201", res, 201);
+  mainMsgId = res.data.message.id;
+  res = await call("POST", "/api/send", { token: goodA, body: { text: "既定チャンネルへの送信" } });
+  statusIs("channel: send without channel → 201", res, 201);
+  const defaultMsgId = res.data.message.id;
+
+  // 履歴の完全分離
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  statusIs("channel: GET messages?channel=cue 200", res, 200);
+  ok("channel: cue history contains only the cue message", res.data.messages.length === 1 && res.data.messages[0].id === cueMsgId && res.data.messages[0].text === CUE_TEXT, res.data.messages);
+  ok("channel: cue response channel is cue", res.data.channel === "cue", res.data.channel);
+  ok("channel: cue pendingCount=1, main pendingCount>=1 in metadata",
+    res.data.channels.find((c) => c.id === "cue").pendingCount === 1 && res.data.channels.find((c) => c.id === "main").pendingCount >= 1, res.data.channels);
+  res = await call("GET", "/api/messages?channel=main", { token: goodA });
+  ok("channel: main history has main + default, never the cue message", res.data.messages.some((m) => m.id === mainMsgId) && res.data.messages.some((m) => m.id === defaultMsgId) && !res.data.messages.some((m) => m.id === cueMsgId), res.data.messages.map((m) => m.id));
+
+  // pending の完全分離（クエリの channel は無視される）
+  res = await call("GET", "/api/agent/pending", { token: AGENT_TOKEN });
+  statusIs("channel: main pending 200", res, 200);
+  ok("channel: main pending sees main/default only", res.data.messages.some((m) => m.id === mainMsgId) && res.data.messages.some((m) => m.id === defaultMsgId) && !res.data.messages.some((m) => m.id === cueMsgId), res.data.messages.map((m) => m.id));
+  ok("channel: main pending response channel=main", res.data.channel === "main", res.data.channel);
+  res = await call("GET", "/api/agent/pending?channel=cue", { token: AGENT_TOKEN });
+  ok("channel: main token ignores ?channel=cue", res.data.messages.every((m) => m.id !== cueMsgId) && res.data.channel === "main", res.data.messages);
+  res = await call("GET", "/api/agent/pending", { token: CUE_TOKEN });
+  statusIs("channel: cue pending 200", res, 200);
+  ok("channel: cue pending sees cue only", res.data.messages.length === 1 && res.data.messages[0].id === cueMsgId && res.data.messages[0].text === CUE_TEXT, res.data.messages);
+  res = await call("GET", "/api/agent/pending?channel=main", { token: CUE_TOKEN });
+  ok("channel: cue token ignores ?channel=main", res.data.messages.length === 1 && res.data.messages[0].id === cueMsgId, res.data.messages);
+
+  // クロスチャンネル拒否: main トークンが cue の id を触る → 404、何も変わらない
+  statusIs("cross: main token ack cue id → 404", await call("POST", "/api/agent/ack", { token: AGENT_TOKEN, body: { ids: [cueMsgId] } }), 404);
+  res = await call("POST", "/api/agent/ack", { token: AGENT_TOKEN, body: { ids: [mainMsgId, cueMsgId] } });
+  statusIs("cross: main token ack mixed ids → 404 (all-or-nothing)", res, 404);
+  res = await call("GET", "/api/messages?channel=main", { token: goodA });
+  ok("cross: main msg was NOT acked by the rejected mixed ack", res.data.messages.find((m) => m.id === mainMsgId).deliveredAt === null, res.data.messages.find((m) => m.id === mainMsgId));
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("cross: cue msg still undelivered after rejected ack", res.data.messages[0].deliveredAt === null && res.data.messages[0].status === "pending", res.data.messages[0]);
+
+  statusIs("cross: main token reply to cue messageId → 404", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { messageId: cueMsgId, text: "main の返信" } }), 404);
+  statusIs("cross: cue token reply to main messageId → 404", await call("POST", "/api/agent/reply", { token: CUE_TOKEN, body: { messageId: mainMsgId, text: "cue の返信" } }), 404);
+  statusIs("cross: main token react to cue message → 404", await call("POST", "/api/agent/react", { token: AGENT_TOKEN, body: { messageId: cueMsgId, emoji: "👍" } }), 404);
+  statusIs("cross: cue token react to main message → 404", await call("POST", "/api/agent/react", { token: CUE_TOKEN, body: { messageId: mainMsgId, emoji: "👍" } }), 404);
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("cross: cue message untouched (no agent reply, no reaction)", res.data.messages.length === 1 && res.data.messages[0].reactions.length === 0, res.data.messages);
+
+  // チャンネルを跨ぐ引用（reply_to）は拒否
+  statusIs("cross: user send main quoting cue msg → 400", await call("POST", "/api/send", { token: goodA, body: { text: "x", channel: "main", reply_to: cueMsgId } }), 400);
+  ok("cross: user send main quoting cue msg error", (await call("POST", "/api/send", { token: goodA, body: { text: "x", channel: "main", reply_to: cueMsgId } })).data.error === "reply-to-not-found");
+  statusIs("cross: user send cue quoting main msg → 400", await call("POST", "/api/send", { token: goodA, body: { text: "x", channel: "cue", reply_to: mainMsgId } }), 400);
+  statusIs("cross: agent reply main quoting cue msg → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { messageId: mainMsgId, reply_to: cueMsgId, text: "x" } }), 400);
+  statusIs("cross: agent reply cue quoting main msg → 400", await call("POST", "/api/agent/reply", { token: CUE_TOKEN, body: { messageId: cueMsgId, reply_to: mainMsgId, text: "x" } }), 400);
+  // 同じチャンネル内の引用は OK
+  res = await call("POST", "/api/send", { token: goodA, body: { text: "cue 内の引用", channel: "cue", reply_to: cueMsgId } });
+  statusIs("cross: user send cue quoting cue msg → 201", res, 201);
+  const cueQuoteId = res.data.message.id;
+  ok("cross: cue quote preview is the cue message", res.data.message.quote && res.data.message.quote.id === cueMsgId, res.data.message.quote);
+  // 片付けておく（cue の pending を 1 件に戻す）
+  res = await call("POST", "/api/agent/ack", { token: CUE_TOKEN, body: { ids: [cueQuoteId] } });
+  ok("cross: cue token acks its own cue message", res.status === 200 && res.data.acked === 1, res.data);
+  res = await call("POST", "/api/agent/reply", { token: CUE_TOKEN, body: { messageId: cueQuoteId, text: "Cue から同じ部屋に返信" } });
+  statusIs("cross: cue token replies to cue messageId → 201", res, 201);
+  ok("cross: cue reply recorded in cue", res.data.channel === "cue" && res.data.repliedIds[0] === cueQuoteId, res.data);
+  const cueReplyId = res.data.message.id;
+
+  // messageId 無しの reply は自分のチャンネルの pending だけに返信する
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "main の未返信にまとめて返信" } });
+  statusIs("channel: main reply-all → 201", res, 201);
+  ok("channel: main reply-all only lists main pending ids", res.data.repliedIds.includes(mainMsgId) && res.data.repliedIds.includes(defaultMsgId) && !res.data.repliedIds.includes(cueMsgId), res.data.repliedIds);
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("channel: cue's original message is still pending after main reply-all", res.data.messages.find((m) => m.id === cueMsgId).status === "pending", res.data.messages.find((m) => m.id === cueMsgId));
+
+  // ステータスはチャンネル別（ボディの channel は無視される）
+  res = await call("POST", "/api/agent/status", { token: AGENT_TOKEN, body: { state: "working", text: "メイン確認中…", channel: "cue" } });
+  statusIs("status: main working → 200", res, 200);
+  ok("status: main status response channel=main", res.data.channel === "main" && res.data.agentStatus.state === "working", res.data);
+  res = await call("GET", "/api/messages?channel=main", { token: goodA });
+  ok("status: main shows working", res.data.agentStatus.state === "working" && res.data.agentStatus.text === "メイン確認中…", res.data.agentStatus);
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("status: cue stays idle while main is working", res.data.agentStatus.state === "idle" && res.data.agentStatus.text === "", res.data.agentStatus);
+
+  res = await call("POST", "/api/agent/status", { token: CUE_TOKEN, body: { state: "working", text: "Cue 確認中…", channel: "main" } });
+  statusIs("status: cue working → 200", res, 200);
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("status: cue shows its own working text", res.data.agentStatus.state === "working" && res.data.agentStatus.text === "Cue 確認中…", res.data.agentStatus);
+  res = await call("GET", "/api/messages?channel=main", { token: goodA });
+  ok("status: main keeps its own text (not overwritten by cue)", res.data.agentStatus.state === "working" && res.data.agentStatus.text === "メイン確認中…", res.data.agentStatus);
+  await call("POST", "/api/agent/status", { token: CUE_TOKEN, body: { state: "idle" } });
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("status: cue idle again", res.data.agentStatus.state === "idle", res.data.agentStatus);
+  res = await call("GET", "/api/messages?channel=main", { token: goodA });
+  ok("status: main unaffected by cue idle", res.data.agentStatus.state === "working", res.data.agentStatus);
+  await call("POST", "/api/agent/status", { token: AGENT_TOKEN, body: { state: "idle" } });
+
+  // ユーザーのリアクションも指定チャンネルのメッセージだけ
+  statusIs("react: user channel=main on cue msg → 404", await call("POST", "/api/react", { token: goodA, body: { messageId: cueMsgId, emoji: "👍", channel: "main" } }), 404);
+  statusIs("react: user omitted channel (main) on cue msg → 404", await call("POST", "/api/react", { token: goodA, body: { messageId: cueMsgId, emoji: "👍" } }), 404);
+  statusIs("react: user invalid channel → 400", await call("POST", "/api/react", { token: goodA, body: { messageId: cueMsgId, emoji: "👍", channel: "x" } }), 400);
+  res = await call("POST", "/api/react", { token: goodA, body: { messageId: cueMsgId, emoji: "👍", channel: "cue" } });
+  ok("react: user channel=cue on cue msg → 200", res.status === 200 && res.data.added === true && res.data.channel === "cue", res.data);
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("react: cue message shows the reaction", res.data.messages.find((m) => m.id === cueMsgId).reactions.some((r) => r.actor === "user" && r.emoji === "👍"), res.data.messages);
+  res = await call("GET", "/api/messages?channel=main", { token: goodA });
+  ok("react: main history carries no cue reactions", res.data.messages.every((m) => !m.reactions.some((r) => r.emoji === "👍" && r.actor === "user" && r.message_id === cueMsgId)), res.data.messages.map((m) => m.reactions));
+
+  // 添付もチャンネルで分離（別チャンネルの添付は 404）
+  res = await call("POST", "/api/send", { token: goodA, body: { text: "cue の画像", channel: "cue", images: [{ mime: "image/png", data: PNG_B64 }] } });
+  statusIs("attachment: send image to cue → 201", res, 201);
+  cueImageMsgId = res.data.message.id;
+  cueAttachmentId = res.data.message.attachments[0].id;
+  res = await call("GET", "/api/agent/pending", { token: CUE_TOKEN });
+  const cuePendingImg = res.data.messages.find((m) => m.id === cueImageMsgId);
+  ok("attachment: cue pending lists the cue image", !!cuePendingImg && cuePendingImg.attachments[0].id === cueAttachmentId, res.data.messages);
+  res = await call("GET", "/api/agent/pending", { token: AGENT_TOKEN });
+  ok("attachment: main pending does not list cue image or its attachment", !res.data.messages.some((m) => m.id === cueImageMsgId) && !res.data.messages.some((m) => m.attachments.some((a) => a.id === cueAttachmentId)), res.data.messages);
+
+  statusIs("attachment cross: main token GET cue attachment → 404", await call("GET", `/api/agent/attachments/${cueAttachmentId}`, { token: AGENT_TOKEN }), 404);
+  {
+    const req = new Request(`https://pickle-bridge.sk-hub.jp/api/agent/attachments/${cueAttachmentId}`, { headers: { Authorization: `Bearer ${CUE_TOKEN}` } });
+    const r = await worker.fetch(req, env);
+    ok("attachment cross: cue token GET cue attachment → 200", r.status === 200, r.status);
+  }
+  statusIs("attachment cross: user GET cue attachment with channel=main → 404", await call("GET", `/api/attachments/${cueAttachmentId}?channel=main`, { token: goodA }), 404);
+  statusIs("attachment cross: user GET cue attachment without channel (main) → 404", await call("GET", `/api/attachments/${cueAttachmentId}`, { token: goodA }), 404);
+  {
+    const req = new Request(`https://pickle-bridge.sk-hub.jp/api/attachments/${cueAttachmentId}?channel=cue`, { headers: { Authorization: `Bearer ${goodA}` } });
+    const r = await worker.fetch(req, env);
+    ok("attachment cross: user GET cue attachment?channel=cue → 200", r.status === 200, r.status);
+  }
+  // 片付け（cue の画像メッセージを返信済みに）
+  await call("POST", "/api/agent/reply", { token: CUE_TOKEN, body: { messageId: cueImageMsgId, text: "cue の画像を確認" } });
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("channel: cue pendingCount drops to 1 after replies", res.data.channels.find((c) => c.id === "cue").pendingCount === 1, res.data.channels);
+  ok("channel: every cue message is still absent from main", (await call("GET", "/api/messages?channel=main", { token: goodA })).data.messages.every((m) => ![cueMsgId, cueReplyId, cueImageMsgId].includes(m.id)));
+}
+
+// ---------- cue Webhook 通知（CUE_WEBHOOK_URL は Secret。テストはダミー URL だけ） ----------
+{
+  const envHook = makeEnv({ CUE_WEBHOOK_URL: TEST_CUE_WEBHOOK_URL });
+  const sendWithCtx = async (envObj, body, token = goodA) => {
+    const waits = [];
+    const ctx = { waitUntil(p) { waits.push(p); } };
+    const req = new Request("https://pickle-bridge.sk-hub.jp/api/send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const res = await worker.fetch(req, envObj, ctx);
+    let data = null;
+    try { data = await res.json(); } catch { /* 204 など */ }
+    return { status: res.status, data, waits };
+  };
+  const drain = async (waits) => { await Promise.all(waits); };
+
+  // 1) cue + CUE_WEBHOOK_URL 設定時 → POST 1 回・Content-Type・本文・Auth ヘッダーなし
+  {
+    webhookCalls = [];
+    webhookHandler = async () => new Response("ok", { status: 200 });
+    const r = await sendWithCtx(envHook, { channel: "cue", text: "cue webhook test" });
+    ok("cue webhook: cue send → 201", r.status === 201, r.status);
+    ok("cue webhook: waitUntil called once", r.waits.length === 1, r.waits.length);
+    await drain(r.waits);
+    ok("cue webhook: exactly one POST", webhookCalls.length === 1, webhookCalls.length);
+    const c = webhookCalls[0];
+    ok("cue webhook: method is POST", c.method === "POST", c.method);
+    ok("cue webhook: posts to configured secret URL", c.url === TEST_CUE_WEBHOOK_URL, c.url);
+    const headerNames = Object.keys(c.headers).map((k) => k.toLowerCase());
+    ok("cue webhook: Content-Type application/json only (no Authorization)",
+      c.headers["Content-Type"] === "application/json" && !headerNames.includes("authorization") && headerNames.length === 1, c.headers);
+    ok("cue webhook: body is {channel:'cue', messageId}",
+      c.body === JSON.stringify({ channel: "cue", messageId: r.data.message.id }), c.body);
+    ok("cue webhook: request carries a timeout signal", !!c.signal, !!c.signal);
+  }
+
+  // 2) main + CUE_WEBHOOK_URL 設定時 → Webhook は呼ばれない（channel 省略の既定 main も）
+  {
+    webhookCalls = [];
+    const r = await sendWithCtx(envHook, { channel: "main", text: "main never notifies" });
+    ok("cue webhook: main send → 201", r.status === 201, r.status);
+    await drain(r.waits);
+    ok("cue webhook: main never calls webhook", webhookCalls.length === 0, webhookCalls.length);
+    const r2 = await sendWithCtx(envHook, { text: "default channel is main" });
+    await drain(r2.waits);
+    ok("cue webhook: omitted channel (main) never calls webhook", webhookCalls.length === 0, webhookCalls.length);
+  }
+
+  // 3) CUE_WEBHOOK_URL 未設定 → 呼ばれない・送信 201
+  {
+    webhookCalls = [];
+    const r = await sendWithCtx(makeEnv(), { channel: "cue", text: "no webhook url" });
+    ok("cue webhook: unset url send → 201", r.status === 201, r.status);
+    await drain(r.waits);
+    ok("cue webhook: unset url never calls fetch", webhookCalls.length === 0, webhookCalls.length);
+  }
+
+  // 4) Webhook が 500 → /api/send は 201 で成功
+  {
+    webhookCalls = [];
+    let seen = 0;
+    const origWarn = console.warn;
+    console.warn = () => { seen++; };
+    let r;
+    try {
+      webhookHandler = async () => new Response("boom", { status: 500 });
+      r = await sendWithCtx(envHook, { channel: "cue", text: "hook 500" });
+      await drain(r.waits);
+    } finally { console.warn = origWarn; }
+    ok("cue webhook: 500 still returns 201", r.status === 201, r.status);
+    ok("cue webhook: 500 attempted once", webhookCalls.length === 1, webhookCalls.length);
+    ok("cue webhook: 500 logged a warning", seen >= 1, seen);
+  }
+
+  // 5) Webhook が例外（ネットワーク障害など）→ /api/send は 201 のまま
+  {
+    webhookCalls = [];
+    const origWarn = console.warn;
+    console.warn = () => {};
+    let r;
+    try {
+      webhookHandler = async () => { throw new TypeError("fetch failed"); };
+      r = await sendWithCtx(envHook, { channel: "cue", text: "hook throws" });
+      await drain(r.waits);
+    } finally { console.warn = origWarn; }
+    ok("cue webhook: exception still returns 201", r.status === 201, r.status);
+    ok("cue webhook: exception attempted once", webhookCalls.length === 1, webhookCalls.length);
+  }
+
+  // 6) http:// など非 https・不正 URL は拒否（送信しない）・送信は 201
+  {
+    webhookCalls = [];
+    webhookHandler = async () => new Response("ok", { status: 200 });
+    const origWarn = console.warn;
+    console.warn = () => {};
+    try {
+      for (const [label, badUrl] of [
+        ["http", "http://cue-webhook.test/api/webhook/test-trigger"],
+        ["ftp", "ftp://cue-webhook.test/x"],
+        ["garbage", "not a url"],
+      ]) {
+        const r = await sendWithCtx(makeEnv({ CUE_WEBHOOK_URL: badUrl }), { channel: "cue", text: `bad url ${label}` });
+        await drain(r.waits);
+        ok(`cue webhook: ${label} url send → 201`, r.status === 201, r.status);
+      }
+    } finally { console.warn = origWarn; }
+    ok("cue webhook: non-https/invalid urls never called fetch", webhookCalls.length === 0, webhookCalls.length);
+  }
+
+  // 7) 非同期（レスポンスは Webhook の完了を待たない）
+  {
+    webhookCalls = [];
+    let release = () => {};
+    webhookHandler = () => new Promise((resolve) => { release = () => resolve(new Response("ok", { status: 200 })); });
+    const r = await sendWithCtx(envHook, { channel: "cue", text: "non blocking" });
+    ok("cue webhook: response returns while webhook is still pending", r.status === 201 && webhookCalls.length === 1, { status: r.status, calls: webhookCalls.length });
+    release();
+    await drain(r.waits);
+  }
+
+  // 8) 失敗時のログに URL を出さない
+  {
+    const logs = [];
+    webhookCalls = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => { logs.push(args.map(String).join(" ")); };
+    let r;
+    try {
+      webhookHandler = async () => { throw new TypeError("fetch failed: https://cue-webhook.test/secret-token"); };
+      r = await sendWithCtx(envHook, { channel: "cue", text: "log check" });
+      await drain(r.waits);
+    } finally { console.warn = origWarn; }
+    const logged = logs.join("\n");
+    ok("cue webhook: failure logged a warning", r.status === 201 && logs.length >= 1, { status: r.status, logs });
+    ok("cue webhook: warning log contains no URL", !logged.includes("cue-webhook.test") && !logged.includes("https://") && !logged.includes("http://"), logged);
+  }
+
+  webhookCalls = [];
+  webhookHandler = async () => new Response("ok", { status: 200 });
+}
+
+// ---------- 移行 SQL（migrations/002_channels.sql）: 旧 DB に安全に channel を足せる ----------
+{
+  const migrationSql = await readFile(new URL("./migrations/002_channels.sql", import.meta.url), "utf8");
+  const oldDb = new SqliteD1();
+  // 旧スキーマ（channel 列・channel_status なし）
+  oldDb.exec(`
+    CREATE TABLE messages (
+      id TEXT PRIMARY KEY NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('user', 'agent')),
+      text TEXT NOT NULL,
+      sender_email TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('pending', 'replied', 'sent')),
+      reply_to TEXT,
+      created_at INTEGER NOT NULL,
+      delivered_at INTEGER,
+      replied_at INTEGER
+    );
+    CREATE INDEX idx_messages_created_at ON messages(created_at);
+    CREATE INDEX idx_messages_role_status ON messages(role, status);
+    CREATE TABLE reactions (message_id TEXT NOT NULL, actor TEXT NOT NULL, emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, actor, emoji));
+    CREATE TABLE attachments (id TEXT PRIMARY KEY NOT NULL, message_id TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL);
+    CREATE TABLE agent_status (id INTEGER PRIMARY KEY CHECK (id = 1), state TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL);
+    INSERT INTO messages (id, role, text, sender_email, status, created_at) VALUES ('old-1', 'user', '移行前のメッセージ', '${ALLOWED_A}', 'pending', 1700000000000);
+    INSERT INTO messages (id, role, text, sender_email, status, created_at) VALUES ('old-2', 'agent', '移行前の返信', '', 'sent', 1700000000001);
+    INSERT INTO agent_status (id, state, text, updated_at) VALUES (1, 'working', '移行前のステータス', 1700000000002);
+  `);
+  oldDb.exec(migrationSql);
+
+  const oldRow = oldDb.raw.prepare("SELECT channel FROM messages WHERE id = 'old-1'").get();
+  ok("migration: existing user message becomes channel=main", oldRow && oldRow.channel === "main", oldRow);
+  const oldAgentRow = oldDb.raw.prepare("SELECT channel FROM messages WHERE id = 'old-2'").get();
+  ok("migration: existing agent message becomes channel=main", oldAgentRow && oldAgentRow.channel === "main", oldAgentRow);
+  oldDb.raw.prepare("INSERT INTO messages (id, role, text, sender_email, status, created_at) VALUES ('def-1', 'user', '既定値', '', 'pending', 1)").run();
+  ok("migration: default channel stays main after migration", oldDb.raw.prepare("SELECT channel FROM messages WHERE id = 'def-1'").get().channel === "main");
+  oldDb.raw.prepare("INSERT INTO messages (id, channel, role, text, sender_email, status, created_at) VALUES ('cue-1', 'cue', 'user', 'cue', '', 'pending', 2)").run();
+  ok("migration: new cue rows can be inserted", oldDb.raw.prepare("SELECT channel FROM messages WHERE id = 'cue-1'").get().channel === "cue");
+  const st = oldDb.raw.prepare("SELECT channel, state, text, updated_at FROM channel_status").all();
+  ok("migration: agent_status row is carried over to channel_status main", st.length === 1 && st[0].channel === "main" && st[0].state === "working" && st[0].text === "移行前のステータス" && st[0].updated_at === 1700000000002, st);
+  const idxs = oldDb.raw.prepare("PRAGMA index_list(messages)").all().map((r) => r.name);
+  ok("migration: channel indexes exist", idxs.includes("idx_messages_channel_created") && idxs.includes("idx_messages_channel_status"), idxs);
+  const stillAgentStatus = oldDb.raw.prepare("SELECT COUNT(*) AS n FROM agent_status").get();
+  ok("migration: legacy agent_status table is preserved", Number(stillAgentStatus.n) === 1, stillAgentStatus);
+  // 二重適用は duplicate column で止まる（誤って 2 回流しても壊れない）
+  let reapplied = false;
+  try { oldDb.exec(migrationSql); } catch { reapplied = true; }
+  ok("migration: second run fails cleanly on duplicate column", reapplied);
+
+  // 移行後の DB を Worker に渡すと、既存メッセージが main に見え、cue は空に見える
+  const envMigrated = makeEnv({ DB: oldDb });
+  const migratedRes = await worker.fetch(
+    new Request("https://pickle-bridge.sk-hub.jp/api/agent/pending", { headers: { Authorization: `Bearer ${CUE_TOKEN}` } }), envMigrated
+  );
+  const migratedData = await migratedRes.json();
+  ok("migration: worker with migrated DB — cue pending sees only cue row", migratedRes.status === 200 && migratedData.messages.length === 1 && migratedData.messages[0].id === "cue-1", migratedData.messages);
+  const migratedMain = await worker.fetch(
+    new Request("https://pickle-bridge.sk-hub.jp/api/agent/pending", { headers: { Authorization: `Bearer ${AGENT_TOKEN}` } }), envMigrated
+  );
+  const migratedMainData = await migratedMain.json();
+  ok("migration: worker with migrated DB — main pending sees old + default rows", migratedMainData.messages.length === 2 && migratedMainData.messages[0].id === "def-1" && migratedMainData.messages[1].id === "old-1", migratedMainData.messages);
 }
 
 console.log(`pickle-bridge worker tests: ${passed} checks passed`);

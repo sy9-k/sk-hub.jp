@@ -6,10 +6,34 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 
 | ファイル | 中身 |
 |---|---|
-| `src/worker.js` | Worker 本体（`/api/messages`・`/api/send`・`/api/react`・`/api/attachments/:id`・`/api/agent/*`・`GET /health`） |
-| `schema.sql` | D1 のスキーマ（`messages`・`reactions`・`attachments`・`agent_status`） |
+| `src/worker.js` | Worker 本体（`/api/messages`・`/api/send`・`/api/react`・`/api/attachments/:id`・`/api/agent/*`・`GET /health`、cue 投稿時の Webhook 通知） |
+| `schema.sql` | D1 のスキーマ（`messages`・`reactions`・`attachments`・`agent_status`（旧）・`channel_status`） |
+| `migrations/002_channels.sql` | 既存の本番 D1 用の安全な移行 SQL（`messages.channel` 列追加・`channel_status` 新設・旧 `agent_status` の引き継ぎ） |
 | `wrangler.jsonc` | Worker の設定（`pickle-bridge.sk-hub.jp`・D1・vars・レート制限） |
 | `test.mjs` | Worker のテスト（外部通信なし。D1 は `node:sqlite` のインメモリ、署名はテスト用の使い捨て RSA 鍵） |
+
+## 会話チャンネル（完全分離: `main` / `cue`）
+
+| チャンネル ID | 表示名（送信者ラベル・タブ） | エージェント専用トークン |
+|---|---|---|
+| `main`（既定・既存メッセージはすべて `main`） | **ピクル (SK Hub)** | `AGENT_API_TOKEN` |
+| `cue` | **Awe (SK Hub)**（bot 名 Awe ＋アプリ名 SK Hub） | `CUE_API_TOKEN`（未設定なら cue のエージェント API はすべて 401） |
+
+- 表示名は `src/worker.js` の `BOT_NAMES` / `APP_LABEL` の 1 箇所で変えられます（画面のタブ・送信者ラベルは `GET /api/messages` の `channels[].label` を使います）。
+- **エージェント API のチャンネルは Bearer トークンだけで決まります。** リクエストのボディやクエリの `channel` は無視します。トークンが同じ設定ミス（両方一致）のときも拒否します。
+- `AGENT_API_TOKEN` は `main` の pending/ack/reply/react/status/attachments だけ、`CUE_API_TOKEN` は `cue` のそれだけを読み書きできます。**別チャンネルのメッセージ id を指定した ack / reply / react / 添付 GET は 404**（何も変えない）。チャンネルを跨ぐ引用（`reply_to`）も 400 `reply-to-not-found`。
+- **ユーザー API**: `GET /api/messages?channel=main|cue`（省略時 `main`・不正値は 400 `channel-invalid`）、`POST /api/send` の `channel`（既定 `main`）、`POST /api/react` の `channel`（そのチャンネルのメッセージだけ）、`GET /api/attachments/:id?channel=…`（省略時 `main`）。
+- **チャンネル別ステータス**: `channel_status(channel PRIMARY KEY, state, text, updated_at)`。旧 `agent_status`（単一行 `id = 1`）は残したままで、Worker は `channel_status` だけを使います（移行時に `main` へ引き継ぎ）。
+- 画面（`admin/ops/`）はヘッダー直下のタブで切り替え、URL ハッシュ（`#main` / `#cue`）でリロードしても同じ部屋が開きます。未返信がある側のタブには控えめな件数ドットが出ます。切り替え時は検索・引用・添付をクリアし、下書きテキストはチャンネル別に保持。`working` の入力中表示もチャンネルごとに独立です。
+
+## cue Webhook 通知（`CUE_WEBHOOK_URL`）
+
+`POST /api/send` でユーザーのメッセージを保存できたあと、**`channel === "cue"` かつ `CUE_WEBHOOK_URL`（Worker Secret）が設定されているときだけ**、Awe (Cue) の受信用 Webhook へ非同期に通知します。
+
+- 送信は `ctx.waitUntil(...)` で行い、ユーザーへの `201` レスポンスは待ちません。Webhook が 500・タイムアウト（5 秒）・例外になっても送信自体は `201` のまま成功します。
+- リクエスト: `POST <CUE_WEBHOOK_URL>`、ヘッダーは `Content-Type: application/json` のみ（`Authorization` ヘッダーは付けない）、本文は `{"channel":"cue","messageId":"<messages.id>"}`。
+- `https://` スキームの URL にだけ送ります（`http://` などや壊れた URL は送らずスキップ）。`channel === "main"`（`channel` 省略時を含む）では絶対に呼びません。
+- **Webhook の URL 自体が秘密値**です（受け口に追加認証がないため）。このリポジトリ・フロント・vars・ログ・レスポンスには書かず、Cloudflare Worker Secret にだけ置きます。失敗時のログは `console.warn("cue webhook failed", status)` のようにステータスや例外の種類だけで、URL は含めません。
 
 ## 認証・認可
 
@@ -28,8 +52,8 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 
 ### エージェント向け API（`/api/agent/pending`・`/api/agent/reply`・`/api/agent/ack`・`/api/agent/react`・`/api/agent/status`・`/api/agent/attachments/:id`）
 
-`Authorization: Bearer <AGENT_API_TOKEN>` が必須です。`AGENT_API_TOKEN` は Cloudflare Worker のシークレット（`npx wrangler secret put AGENT_API_TOKEN`）で、
-リポジトリにもフロントにも書きません。未設定・不一致は **401 `unauthorized`**。
+`Authorization: Bearer <AGENT_API_TOKEN | CUE_API_TOKEN>` が必須です。トークンは Cloudflare Worker のシークレット（`npx wrangler secret put AGENT_API_TOKEN` / `npx wrangler secret put CUE_API_TOKEN`）で、
+リポジトリにもフロントにも書きません。未設定・不一致は **401 `unauthorized`**（`CUE_API_TOKEN` 未設定のときは cue 用エージェント API が常に 401）。
 比較は両方を SHA-256 にしてから全バイトを XOR する定数時間比較です。エージェント向け API には CORS ヘッダーを付けません。
 
 ### CORS
@@ -43,16 +67,19 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 - **リアクション（双方向）**: `👍` `✅` `👀` `🙏` の 4 種のみ。`reactions(message_id, actor, emoji, created_at)` で PK により重複を防ぐ。同じ actor が同じ絵文字を再度 POST すると削除（トグル）。actor は `user` / `agent`。
 - **リプライ引用**: `POST /api/send` と `POST /api/agent/reply` は `reply_to`（camelCase の `replyTo` も可）を受け取り、存在しない id は 400 `reply-to-not-found`。`/api/agent/reply` は既存の `messageId`（返信先）もそのまま使える。引用はレスポンスの `quote: { id, role, text }`（1 行・120 文字で `…` にトリム）として返す。
 - **画像添付**: D1 の `attachments` テーブルにバイト列（BLOB）を保存。1 メッセージ最大 2 枚・1 枚最大 800KB。MIME は `image/jpeg`・`image/png`・`image/webp` のみで、**先頭バイト（マジックバイト）が MIME と一致しないものは拒否**（SVG/HTML の偽装も 400 `image-content-mismatch`）。画像だけ（本文なし）のメッセージも送れる。画像バイトは `GET /api/attachments/:id`（Bearer 認証必須・`X-Content-Type-Options: nosniff`・`Cache-Control: private, no-store`）または `GET /api/agent/attachments/:id`（`AGENT_API_TOKEN`）で取得する。`/api/messages` にはメタデータ（`id, mime, size`）だけが載る。
-- **agent_status**: 単一行（`id = 1`）の `state`（`idle` / `working`）と `text`（最大 80 文字）。`GET /api/messages` の `agentStatus` に同梱。画面は `working` のときだけ末尾に表示する。
+- **agent_status（チャンネル別）**: `channel_status`（`channel` ごとに 1 行）の `state`（`idle` / `working`）と `text`（最大 80 文字）。`GET /api/messages?channel=…` の `agentStatus` に同梱（行が無いチャンネルは `idle`）。画面は `working` のときだけ末尾に控えめな 3 点アニメーション＋テキスト（空なら「入力中…」、最大 80 文字、`textContent` で描画）を出す。
 
 ## エンドポイント
 
-### `GET /api/messages`（ユーザー）
+### `GET /api/messages?channel=main|cue`（ユーザー）
 
-最新 200 件を古い順で返します。メールアドレスは含めません。
+指定チャンネル（省略時 `main`、不正値は 400 `channel-invalid`）の最新 200 件を古い順で返します。メールアドレスは含めません。
+`channels: [{ id: "main", label: "ピクル (SK Hub)", pendingCount }, { id: "cue", label: "Awe (SK Hub)", pendingCount }]` も返します。
 
 ```json
 {
+  "channel": "main",
+  "channels": [{ "id": "main", "label": "ピクル (SK Hub)", "pendingCount": 2 }, { "id": "cue", "label": "Awe (SK Hub)", "pendingCount": 0 }],
   "messages": [
     {
       "id": "…", "role": "user", "text": "…", "status": "pending",
@@ -78,7 +105,7 @@ SK さん本人の Google アカウントでログインしたときだけ使え
 
 ### `POST /api/send`（ユーザー）
 
-body: `{ "text"?: "...", "replyTo"?: "…", "reply_to"?: "…", "images"?: [{ "mime": "image/webp", "data": "<base64>" }] }`
+body: `{ "channel"?: "main" | "cue", "text"?: "...", "replyTo"?: "…", "reply_to"?: "…", "images"?: [{ "mime": "image/webp", "data": "<base64>" }] }`（`channel` 省略時は `main`。引用 `reply_to` は同じチャンネルのメッセージだけ）
 
 - 本文は 1〜4000 文字（前後の空白を除く）。**画像があるときだけ本文は空でもよい**
 - `images` は最大 2 枚。各 `mime` は `image/jpeg`・`image/png`・`image/webp` のみ、`data` は標準 base64（デコード後 800KB 以内）、先頭バイトが MIME と一致すること
@@ -89,21 +116,22 @@ body: `{ "text"?: "...", "replyTo"?: "…", "reply_to"?: "…", "images"?: [{ "m
 
 ### `POST /api/react`（ユーザー）・`POST /api/agent/react`（エージェント）
 
-body: `{ "messageId": "…", "emoji": "👍" }`（`👍` `✅` `👀` `🙏` のいずれか）。
-同じ actor が同じ絵文字をもう一度送ると削除（トグル）。対象メッセージが無ければ 404 `message-not-found`、絵文字が 4 種以外なら 400 `emoji-not-allowed`。
+body: `{ "channel"?: "main" | "cue", "messageId": "…", "emoji": "👍" }`（`👍` `✅` `👀` `🙏` のいずれか。ユーザーが `channel` を省略したときは `main`。エージェントはトークンのチャンネル固定）。
+同じ actor が同じ絵文字をもう一度送ると削除（トグル）。対象メッセージが無ければ 404 `message-not-found`（別チャンネルの id も 404）、絵文字が 4 種以外なら 400 `emoji-not-allowed`。
 応答: `200 { "ok": true, "messageId": "…", "actor": "user" | "agent", "emoji": "👍", "added": true, "reactions": [{ "actor": "…", "emoji": "…" }] }`。
 
-### `GET /api/attachments/:id`（ユーザー）・`GET /api/agent/attachments/:id`（エージェント）
+### `GET /api/attachments/:id?channel=…`（ユーザー）・`GET /api/agent/attachments/:id`（エージェント）
 
 保存した画像のバイト列を、保存時の MIME（`image/jpeg`・`image/png`・`image/webp` のみ）で返します。
 `X-Content-Type-Options: nosniff`・`Cache-Control: private, no-store`・`Content-Disposition: inline`。無ければ 404。
+ユーザーは `channel`（省略時 `main`）の添付だけ、エージェントはトークンのチャンネルの添付だけを取れます（別チャンネルは 404）。
 
 ### `GET /api/agent/pending`（エージェント）
 
-未返信（`role = 'user' AND status = 'pending'`）を古い順に最大 50 件返します。`deliveredAt` と `attachments`（メタデータ）付き。
+トークンのチャンネルの未返信（`role = 'user' AND status = 'pending'`）を古い順に最大 50 件返します。`deliveredAt` と `attachments`（メタデータ）付き。
 
 ```json
-{ "messages": [ { "id": "…", "text": "…", "email": "sakueinakai2023@gmail.com", "createdAt": 1766315000000, "deliveredAt": null, "attachments": [{ "id": "…", "mime": "image/webp", "size": 4800 }] } ] }
+{ "channel": "main", "messages": [ { "id": "…", "text": "…", "email": "sakueinakai2023@gmail.com", "createdAt": 1766315000000, "deliveredAt": null, "attachments": [{ "id": "…", "mime": "image/webp", "size": 4800 }] } ] }
 ```
 
 ### `POST /api/agent/ack`（エージェント）
@@ -125,7 +153,7 @@ agent メッセージを 1 件追加し、対象の user メッセージを `sta
 ### `POST /api/agent/status`（エージェント）
 
 body: `{ "state": "working", "text": "確認しています…" }`（`state` は `idle` / `working`、`text` は最大 80 文字・省略可）。
-単一行 `id = 1` を更新（upsert）。応答: `200 { "ok": true, "agentStatus": { "state": "working", "text": "確認しています…", "updatedAt": 1766315200000 } }`。
+**トークンのチャンネルの行だけ**を `channel_status` に upsert（ボディの `channel` は無視）。応答: `200 { "ok": true, "channel": "main", "agentStatus": { "state": "working", "text": "確認しています…", "updatedAt": 1766315200000 } }`。
 
 ### `GET /health`
 
@@ -153,11 +181,18 @@ cd _workers/pickle-bridge
 npx wrangler d1 create sk-pickle-bridge
 # → "database_id": "REPLACE_WITH_D1_DATABASE_ID" を置き換える
 
-# 2) スキーマを適用（messages・reactions・attachments・agent_status。すべて IF NOT EXISTS）
+# 2) スキーマを適用（新規環境: schema.sql。既存の本番 D1 は migrations/002_channels.sql を 1 回だけ）
 npx wrangler d1 execute sk-pickle-bridge --file=schema.sql --remote
+# 既存の本番 D1（messages.channel 列がまだ無い）:
+npx wrangler d1 execute sk-pickle-bridge --file=migrations/002_channels.sql --remote
 
-# 3) エージェント用トークンを設定（例: openssl rand -base64 32 で生成した値。git には書かない）
-npx wrangler secret put AGENT_API_TOKEN
+# 3) エージェント用トークンを設定（main 用・cue 用の 2 本。例: openssl rand -base64 32 で生成した値。git には書かない）
+npx wrangler secret put AGENT_API_TOKEN    # main（ピクル (SK Hub)）専用
+npx wrangler secret put CUE_API_TOKEN      # cue（Awe (SK Hub)）専用。未設定のあいだ cue のエージェント API は 401
+
+# 3.5) cue 投稿の Webhook 通知先（Awe (Cue) から共有された受信用 Webhook の URL。未設定なら通知はスキップ）
+# ※ 受け口に追加認証がないため URL 自体が秘密値。vars・README・コミット・チャットに書かず、このコマンドにだけ貼る
+npx wrangler secret put CUE_WEBHOOK_URL
 
 # 4) デプロイ（zone sk-hub.jp に pickle-bridge.sk-hub.jp のカスタムドメインが作られる）
 npx wrangler deploy
@@ -179,4 +214,4 @@ node _workers/pickle-bridge/test.mjs
 ```
 
 Node 22（`node:sqlite`）で動きます。外部通信・本番環境・実在の秘密値は一切使いません。
-`test.mjs` は 229 checks（ヘルス・認証/認可・CORS・送信・ack/reply・既読 3 段階・双方向リアクションのトグル・リプライ引用の 1 行トリム・画像添付の正常系/800KB 超/SVG・HTML 偽装の拒否/認証必須/添付 GET のバイト一致・agent_status の working/idle・レート制限）。
+`test.mjs` は 342 checks（ヘルス・認証/認可・CORS・送信・ack/reply・既読 3 段階・双方向リアクションのトグル・リプライ引用の 1 行トリム・画像添付の正常系/800KB 超/SVG・HTML 偽装の拒否/認証必須/添付 GET のバイト一致・チャンネル別ステータス・レート制限・**チャンネル分離（main/cue 専用トークンのクロスアクセス拒否・引用/リアクション/添付/ack の隔離・チャンネル別 channel_status）**・**cue Webhook 通知（cue のみ POST 1 回・Content-Type と本文・Authorization なし・main/未設定では 0 回・500/例外でも 201・非 https URL の拒否・非同期でレスポンスを待たせない・失敗ログに URL を含めない）**・**移行 SQL（旧 DB への 002_channels.sql 適用と引き継ぎ）**）。

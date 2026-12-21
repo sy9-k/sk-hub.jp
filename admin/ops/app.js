@@ -10,8 +10,12 @@
 // ・リアクション（👍 ✅ 👀 🙏・双方向・トグル）、リプライ引用、画像添付（Bearer 認証つき fetch → blob: URL）、
 //   日付区切り、検索（クライアント側で絞り込み）、カウンター、working のときだけ出す「今やっていること」表示
 // ・メッセージは textContent で描画する（HTML として解釈しない）。画像は MIME 検証済みのものだけを blob: URL で描画し、ログアウト時に revokeObjectURL する
-// ・レイアウト: ヘッダーは白地・控えめ。管理システムの返信は吹き出しなしの白地テキスト、
+// ・レイアウト: ヘッダーは白地・控えめ。エージェント（main=ピクル・cue=Cue）の返信は吹き出しなしの白地テキスト、
 //   ユーザー送信は淡い青灰の角丸ボックス、下に丸い送信ボタン（↑）のある白カードの入力欄
+// ・会話チャンネル: main（表示名「ピクル (SK Hub)」・既定）/ cue（表示名「Awe (SK Hub)」・API の channels で返る設定値）を完全に分離。
+//   送信者ラベルは部屋ごとのエージェント名（「bot 名 (アプリ名)」）。名称を変えるときは Worker の BOT_NAMES / APP_LABEL だけ
+//   切替はヘッダー直下のタブ。履歴・未返信数・入力中表示（agentStatus）はチャンネルごとに独立し、
+//   検索・引用・添付は切替時にクリア、下書きテキストはチャンネル別に保持。URL ハッシュ（#main / #cue）で開く部屋を保つ
 import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
@@ -25,13 +29,20 @@ const API_BASE = LOCAL_HOSTS.includes(location.hostname) ? "" : "https://pickle-
 const POLL_MS = 30000;
 const MAX_TEXT = 4000;
 const APP_NAME = "pickle-bridge";
-const AGENT_NAME = "管理システム";
+const CHANNELS = ["main", "cue"];
+// 表示名は「bot 名 (アプリ名)」。正は Worker の BOT_NAMES / APP_LABEL（API の channels で届く）。ここは初期値・フォールバック
+const BOT_NAMES = { main: "ピクル", cue: "Awe" };
+const APP_LABEL = "SK Hub";
+function labelFor(id) {
+  return `${BOT_NAMES[id] || id} (${APP_LABEL})`;
+}
+const CHANNEL_LABELS = { main: labelFor("main"), cue: labelFor("cue") };
 const REACTION_EMOJIS = ["👍", "✅", "👀", "🙏"];
 const MAX_IMAGES = 2;
 const IMAGE_MAX_SIDE = 1280;          // 長辺の上限
 const IMAGE_TARGET_BYTES = 400 * 1024; // まずここまで圧縮する
 const IMAGE_SOFT_BYTES = 600 * 1024;   // ここまでに収まれば送る（サーバー上限は 800KB）
-const DEFAULT_WORKING_TEXT = "確認しています…";
+const DEFAULT_WORKING_TEXT = "入力中…";
 
 const $ = (id) => document.getElementById(id);
 const checkingView = $("checking-view");
@@ -49,6 +60,8 @@ const searchInput = $("search-input");
 const searchCount = $("search-count");
 const searchClose = $("search-close");
 const chatCounter = $("chat-counter");
+const channelTabsEl = $("channel-tabs");
+const channelTabEls = { main: $("tab-main"), cue: $("tab-cue") };
 const agentStatusEl = $("agent-status");
 const agentStatusText = $("agent-status-text");
 const statusText = $("status-text");
@@ -84,6 +97,76 @@ let pendingAttachments = []; // { key, blob, mime, url }
 let attachSeq = 0;
 const attachmentUrlCache = new Map(); // attachmentId -> Promise<string(blob: URL)>
 
+// 会話チャンネル（main / cue）。初期値は URL ハッシュ（#main / #cue、無効値は main）
+function channelFromHash() {
+  const raw = (location.hash || "").replace(/^#/, "").toLowerCase();
+  return CHANNELS.includes(raw) ? raw : "main";
+}
+let currentChannel = channelFromHash();
+let channelMeta = CHANNELS.map((id) => ({ id, label: CHANNEL_LABELS[id], pendingCount: 0 }));
+const drafts = { main: "", cue: "" };
+
+// チャンネルタブ（切り替えボタン）の描画
+function renderChannelTabs() {
+  for (const id of CHANNELS) {
+    const btn = channelTabEls[id];
+    if (!btn) continue;
+    const meta = channelMeta.find((c) => c.id === id);
+    const selected = id === currentChannel;
+    btn.setAttribute("aria-selected", selected ? "true" : "false");
+    btn.tabIndex = selected ? 0 : -1;
+    const label = btn.querySelector(".channel-tab-label");
+    const wantLabel = (meta && meta.label) || CHANNEL_LABELS[id];
+    if (label && label.textContent !== wantLabel) label.textContent = wantLabel;
+    const pending = btn.querySelector(".channel-tab-pending");
+    const count = meta && Number.isFinite(meta.pendingCount) ? meta.pendingCount : 0;
+    if (pending) {
+      pending.hidden = count <= 0;
+      const countEl = pending.querySelector(".channel-tab-count");
+      if (countEl) countEl.textContent = count > 0 ? String(Math.min(count, 99)) : "";
+      pending.title = count > 0 ? `未返信 ${count}件` : "";
+    }
+  }
+}
+
+// タブ切り替え: 検索・引用・添付はクリア、下書きはチャンネル別に退避/復元
+function switchChannel(next, { fromHash = false } = {}) {
+  if (!CHANNELS.includes(next) || next === currentChannel) return;
+  drafts[currentChannel] = input.value;
+  currentChannel = next;
+  input.value = drafts[next] || "";
+  autoGrow();
+  updateComposerState();
+  clearMessages();
+  renderChannelTabs();
+  if (!fromHash && location.hash !== `#${next}`) {
+    history.replaceState(null, "", `#${next}`);
+  }
+  if (currentUser) refreshMessages();
+}
+
+for (const id of CHANNELS) {
+  const btn = channelTabEls[id];
+  if (!btn) continue;
+  btn.addEventListener("click", () => switchChannel(id));
+  btn.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = id === "main" ? "cue" : "main";
+    switchChannel(next);
+    if (channelTabEls[next]) channelTabEls[next].focus();
+  });
+}
+window.addEventListener("hashchange", () => {
+  const ch = channelFromHash();
+  if (ch !== currentChannel) switchChannel(ch, { fromHash: true });
+});
+
+function currentChannelLabel() {
+  const meta = channelMeta.find((c) => c.id === currentChannel);
+  return (meta && meta.label) || CHANNEL_LABELS[currentChannel] || CHANNEL_LABELS.main;
+}
+
 // ---------- 画面の切り替え ----------
 
 function renderLoginError() {
@@ -109,6 +192,7 @@ function showChat() {
   refreshBtn.hidden = false;
   searchBtn.hidden = false;
   renderLoginError();
+  renderChannelTabs();
 }
 
 function setLoginError(message) {
@@ -277,7 +361,7 @@ function loadAttachmentUrl(id) {
   const p = (async () => {
     if (!currentUser) throw Object.assign(new Error("not-signed-in"), { code: "not-signed-in" });
     const token = await currentUser.getIdToken();
-    const res = await fetch(`${API_BASE}/api/attachments/${encodeURIComponent(id)}`, {
+    const res = await fetch(`${API_BASE}/api/attachments/${encodeURIComponent(id)}?channel=${encodeURIComponent(currentChannel)}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -497,7 +581,7 @@ function buildAgentMessage(m) {
   mark.append(msrIcon("auto_awesome"));
   const actions = el("div", "msg-actions");
   actions.append(buildReactButton(m), buildReplyButton(m));
-  head.append(mark, el("span", "agent-name", AGENT_NAME), buildCopyButton(text), actions, makeTime(m.createdAt, "msg-time"));
+  head.append(mark, el("span", "agent-name", currentChannelLabel()), buildCopyButton(text), actions, makeTime(m.createdAt, "msg-time"));
   row.append(head);
 
   if (m.quote) row.append(buildQuoteBlock(m.quote));
@@ -661,11 +745,21 @@ async function refreshMessages({ manual = false } = {}) {
   if (!currentUser) return;
   const seq = ++requestSeq;
   const userAtStart = currentUser;
+  const channelAtStart = currentChannel;
   if (manual) setStatus("更新中…");
   try {
-    const data = await apiFetch("/api/messages");
-    if (seq !== requestSeq || currentUser !== userAtStart) return; // 古い応答は捨てる
+    const data = await apiFetch(`/api/messages?channel=${encodeURIComponent(channelAtStart)}`);
+    if (seq !== requestSeq || currentUser !== userAtStart || channelAtStart !== currentChannel) return; // 古い応答は捨てる
     allMessages = Array.isArray(data && data.messages) ? data.messages : [];
+    if (data && Array.isArray(data.channels)) {
+      // タブの表示名・未返信件数（チャンネルごと）を更新
+      channelMeta = CHANNELS.map((id) => {
+        const found = data.channels.find((c) => c && c.id === id);
+        const pendingCount = found && Number.isFinite(found.pendingCount) ? found.pendingCount : 0;
+        return { id, label: (found && typeof found.label === "string" && found.label) || CHANNEL_LABELS[id], pendingCount };
+      });
+      renderChannelTabs();
+    }
     agentStatusData = (data && data.agentStatus && typeof data.agentStatus === "object")
       ? data.agentStatus
       : { state: "idle", text: "", updatedAt: null };
@@ -691,7 +785,7 @@ async function refreshMessages({ manual = false } = {}) {
 async function toggleReaction(messageId, emoji) {
   if (!currentUser) return;
   try {
-    const data = await apiFetch("/api/react", { method: "POST", body: { messageId, emoji } });
+    const data = await apiFetch("/api/react", { method: "POST", body: { messageId, emoji, channel: currentChannel } });
     const msg = allMessages.find((m) => m.id === messageId);
     if (msg && Array.isArray(data && data.reactions)) msg.reactions = data.reactions;
     renderMessages();
@@ -1040,7 +1134,7 @@ function isCoarsePointer() {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 }
 
-input.addEventListener("input", () => { autoGrow(); updateComposerState(); });
+input.addEventListener("input", () => { autoGrow(); updateComposerState(); drafts[currentChannel] = input.value; });
 updateComposerState();
 input.addEventListener("keydown", (event) => {
   // PC では Enter で送信（Shift+Enter は改行）。スマホでは Enter は改行のまま送信ボタンで送る。IME の変換確定では送らない
@@ -1066,7 +1160,7 @@ form.addEventListener("submit", async (event) => {
   sendBtn.disabled = true;
   sendBtn.setAttribute("aria-busy", "true");
   try {
-    const body = { text };
+    const body = { text, channel: currentChannel };
     if (quoteTarget) body.replyTo = quoteTarget.id;
     if (pendingAttachments.length) {
       const images = [];
@@ -1077,6 +1171,7 @@ form.addEventListener("submit", async (event) => {
     }
     await apiFetch("/api/send", { method: "POST", body });
     input.value = "";
+    drafts[currentChannel] = "";
     autoGrow();
     quoteTarget = null;
     renderQuotePreview();

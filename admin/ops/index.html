@@ -63,8 +63,18 @@
     </section>
 
     <section id="chat-view" class="chat-view" hidden>
-      <!-- ヘッダー直下の超控えめなカウンター（今日の送信件数・未返信の件数） -->
+      <!-- ヘッダー直下の会話チャンネル切り替えタブ（ピクル (SK Hub) / Awe (SK Hub)）と超控えめなカウンター -->
       <div class="chat-subbar">
+        <div id="channel-tabs" class="channel-tabs" role="tablist" aria-label="会話チャンネル">
+          <button id="tab-main" class="channel-tab" type="button" role="tab" data-channel="main" aria-selected="true" aria-controls="messages" tabindex="0">
+            <span class="channel-tab-label">ピクル (SK Hub)</span>
+            <span class="channel-tab-pending" hidden><span class="channel-tab-dot" aria-hidden="true"></span><span class="channel-tab-count"></span></span>
+          </button>
+          <button id="tab-cue" class="channel-tab" type="button" role="tab" data-channel="cue" aria-selected="false" aria-controls="messages" tabindex="-1">
+            <span class="channel-tab-label">Awe (SK Hub)</span>
+            <span class="channel-tab-pending" hidden><span class="channel-tab-dot" aria-hidden="true"></span><span class="channel-tab-count"></span></span>
+          </button>
+        </div>
         <span id="chat-counter" class="chat-counter" role="status" aria-live="polite"></span>
       </div>
       <!-- 虫眼鏡ボタンで開く検索バー（クライアント側で絞り込むだけ・API 呼び出しなし） -->
@@ -75,7 +85,7 @@
         <button id="search-close" class="search-close" type="button" aria-label="検索を閉じる" title="検索を閉じる"><span class="msr" aria-hidden="true">close</span></button>
       </div>
       <div id="messages" class="messages" role="log" aria-live="polite" aria-label="メッセージ一覧"></div>
-      <!-- 「今やっていること」表示。working のときだけ出す（idle は非表示でスッキリ維持） -->
+      <!-- 「今やっていること」表示。working のときだけ出す（idle は非表示でスッキリ維持）。各チャンネル独立 -->
       <div id="agent-status" class="agent-status" role="status" aria-live="polite" hidden>
         <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <span id="agent-status-text" class="agent-status-text"></span>
