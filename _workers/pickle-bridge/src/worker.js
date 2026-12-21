@@ -5,18 +5,25 @@
 // aud・iss・有効期限に加えて email_verified === true・firebase.sign_in_provider === "google.com"・
 // email が ALLOWED_EMAILS にあることを要求する（未検証・別メール・トークン無しは 401 / 403）。
 //
+// 会話チャンネル（完全分離）:
+//   main … 表示名「ピクル (SK Hub)」。既定（channel 省略時・既存メッセージ）。Bearer は AGENT_API_TOKEN 専用。
+//   cue  … 表示名「Awe (SK Hub)」（bot 名 Awe＋アプリ名 SK Hub）。Bearer は CUE_API_TOKEN 専用（未設定なら cue のエージェント API はすべて 401）。
+//   ※ 表示名は下の BOT_NAMES / APP_LABEL の 1 箇所で変えられる（チャンネル ID は main / cue のまま）。
+//   ※ エージェント API のチャンネルは Bearer トークンだけで決まる。ボディやクエリの channel 指定は無視する。
+//   ※ 別チャンネルのメッセージ id を指定した ack / reply / react / attachment GET は 404（何も起きない）。
+//
 //   ユーザー向け（Firebase ID トークン必須・CORS は ALLOWED_ORIGINS の完全一致のみ）
-//     GET  /api/messages             → 200 { messages: [...], agentStatus }（新しい 200 件まで・古い順）
-//     POST /api/send                 body: { text?, replyTo?|reply_to?, images?: [{ mime, data(base64) }] } → 201 { message }
-//     POST /api/react                body: { messageId, emoji } → 200 { ok, added, reactions }（トグル）
-//     GET  /api/attachments/:id      → 200 画像バイト（Content-Type は保存時の MIME のみ・nosniff）
-//   ピクくんの check.sh 向け（Authorization: Bearer <AGENT_API_TOKEN> 必須・定数時間比較・CORS ヘッダーなし）
-//     GET  /api/agent/pending        → 200 { messages: [{ id, text, email, createdAt, deliveredAt, attachments }] }
+//     GET  /api/messages?channel=main|cue → 200 { messages, agentStatus, channel, channels: [{ id, label, pendingCount }] }
+//     POST /api/send                 body: { channel?, text?, replyTo?|reply_to?, images?: [{ mime, data(base64) }] } → 201 { message }
+//     POST /api/react                body: { channel?, messageId, emoji } → 200 { ok, added, reactions }（トグル）
+//     GET  /api/attachments/:id?channel= → 200 画像バイト（Content-Type は保存時の MIME のみ・nosniff）
+//   エージェント向け（Authorization: Bearer <AGENT_API_TOKEN | CUE_API_TOKEN> 必須・定数時間比較・CORS ヘッダーなし）
+//     GET  /api/agent/pending        → 200 { messages: [{ id, text, email, createdAt, deliveredAt, attachments }] }（トークンのチャンネルだけ）
 //     POST /api/agent/reply          body: { messageId?: string, reply_to?: string, text } → 201 { ok, message, repliedIds }
 //     POST /api/agent/ack            body: { ids: string[] } → 200 { ok, acked }（確認済み＝既読の印 delivered_at）
 //     POST /api/agent/react          body: { messageId, emoji } → 200 { ok, added, reactions }（トグル）
-//     POST /api/agent/status         body: { state: "idle" | "working", text? } → 200 { ok, agentStatus }
-//     GET  /api/agent/attachments/:id → 200 画像バイト
+//     POST /api/agent/status         body: { state: "idle" | "working", text? } → 200 { ok, agentStatus }（トークンのチャンネルだけ更新）
+//     GET  /api/agent/attachments/:id → 200 画像バイト（トークンのチャンネルの添付だけ）
 //     GET  /health                   → 200 { ok: true, service: "pickle-bridge" }
 //
 // 画面の 3 段階ステータス（user メッセージ）: delivered_at NULL → 送信済み / delivered_at あり・未返信 → 既読 / replied_at あり → 返信済み
@@ -25,9 +32,17 @@
 // Pickle アプリ側の通常チャットにはいちいち重複して送らない（アプリ側のターンを起こすときも [silent] にする）。
 //
 // 設定: wrangler.jsonc の vars（FIREBASE_PROJECT・ALLOWED_EMAILS・ALLOWED_ORIGINS）、D1 バインディング DB、
-//       シークレット AGENT_API_TOKEN。トークン・本文・秘密値はログにもレスポンスにも出さない。
+//       シークレット AGENT_API_TOKEN（main 専用）・CUE_API_TOKEN（cue 専用）。トークン・本文・秘密値はログにもレスポンスにも出さない。
 
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const CHANNELS = ["main", "cue"];
+// 表示名は「bot 名 (アプリ名)」。名前を变えるときはここの BOT_NAMES / APP_LABEL だけを触る
+const BOT_NAMES = { main: "ピクル", cue: "Awe" };
+const APP_LABEL = "SK Hub";
+const CHANNEL_LABELS = {
+  main: `${BOT_NAMES.main} (${APP_LABEL})`,
+  cue: `${BOT_NAMES.cue} (${APP_LABEL})`,
+};
 const DEFAULT_ALLOWED_EMAILS = ["sakueinakai2023@gmail.com", "b1230@js.kuas.ac.jp"];
 const DEFAULT_ALLOWED_ORIGINS = ["https://admin.sk-hub.jp"];
 const MAX_TEXT_LENGTH = 4000;
@@ -226,12 +241,26 @@ async function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
+// エージェント API の認可。トークンからチャンネルを一意に決める（合わなければ null）。
+//   AGENT_API_TOKEN → main 専用 / CUE_API_TOKEN → cue 専用（未設定の側は常に不許可）
+//   どちらにも一致しない・両方に一致（設定ミス）は null（拒否）。
 async function authorizeAgent(request, env) {
-  const expected = typeof env.AGENT_API_TOKEN === "string" ? env.AGENT_API_TOKEN : "";
-  if (!expected) return false; // 未設定は常に拒否
   const token = bearer(request);
-  if (!token) return false;
-  return constantTimeEqual(token, expected);
+  if (!token) return null;
+  const mainToken = typeof env.AGENT_API_TOKEN === "string" ? env.AGENT_API_TOKEN : "";
+  const cueToken = typeof env.CUE_API_TOKEN === "string" ? env.CUE_API_TOKEN : "";
+  const isMain = mainToken ? await constantTimeEqual(token, mainToken) : false;
+  const isCue = cueToken ? await constantTimeEqual(token, cueToken) : false;
+  if (isMain && !isCue) return "main";
+  if (isCue && !isMain) return "cue";
+  return null;
+}
+
+// クエリ・ボディの channel を読む（undefined / null / "" は既定の main）。不正値は null。
+function parseChannel(value) {
+  if (value === undefined || value === null || value === "") return "main";
+  if (typeof value !== "string") return null;
+  return CHANNELS.includes(value) ? value : null;
 }
 
 // ---------- 本文まわり ----------
@@ -335,9 +364,9 @@ function toPublicMessage(row, reactions = [], attachments = []) {
   };
 }
 
-async function quoteFor(env, id) {
+async function quoteFor(env, id, channel) {
   if (!id) return null;
-  const q = await env.DB.prepare("SELECT id, role, text FROM messages WHERE id = ?").bind(id).first();
+  const q = await env.DB.prepare("SELECT id, role, text FROM messages WHERE id = ? AND channel = ?").bind(id, channel).first();
   if (!q) return null;
   return { id: q.id, role: q.role, text: oneLine(q.text, MAX_QUOTE_PREVIEW) };
 }
@@ -347,18 +376,24 @@ async function quoteFor(env, id) {
 async function handleMessages(request, env, origin) {
   const auth = await authorizeUser(request, env, origin);
   if (!auth.ok) return auth.response;
+  const url = new URL(request.url);
+  const channel = parseChannel(url.searchParams.get("channel"));
+  if (!channel) return json(400, { error: "channel-invalid" }, origin);
+
   const { results } = await env.DB.prepare(
     `SELECT m.id, m.role, m.text, m.status, m.reply_to, m.created_at, m.delivered_at, m.replied_at,
             q.id AS q_id, q.role AS q_role, q.text AS q_text
-     FROM messages m LEFT JOIN messages q ON q.id = m.reply_to
+     FROM messages m LEFT JOIN messages q ON q.id = m.reply_to AND q.channel = m.channel
+     WHERE m.channel = ?
      ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`
-  ).bind(MAX_MESSAGES).all();
+  ).bind(channel, MAX_MESSAGES).all();
   const rows = (results || []).reverse();
 
   // リアクションと添付（メタデータのみ。画像バイトは /api/attachments/:id で取る）
   const { results: reactionRows } = await env.DB.prepare(
-    "SELECT message_id, actor, emoji FROM reactions ORDER BY message_id ASC, actor ASC, emoji ASC"
-  ).all();
+    "SELECT r.message_id, r.actor, r.emoji FROM reactions r JOIN messages m ON m.id = r.message_id " +
+    "WHERE m.channel = ? ORDER BY r.message_id ASC, r.actor ASC, r.emoji ASC"
+  ).bind(channel).all();
   const reactionMap = new Map();
   for (const r of reactionRows || []) {
     if (!reactionMap.has(r.message_id)) reactionMap.set(r.message_id, []);
@@ -366,21 +401,29 @@ async function handleMessages(request, env, origin) {
   }
 
   const { results: attachmentRows } = await env.DB.prepare(
-    "SELECT id, message_id, mime, size FROM attachments ORDER BY created_at ASC, rowid ASC"
-  ).all();
+    "SELECT a.id, a.message_id, a.mime, a.size FROM attachments a JOIN messages m ON m.id = a.message_id " +
+    "WHERE m.channel = ? ORDER BY a.created_at ASC, a.rowid ASC"
+  ).bind(channel).all();
   const attachmentMap = new Map();
   for (const a of attachmentRows || []) {
     if (!attachmentMap.has(a.message_id)) attachmentMap.set(a.message_id, []);
     attachmentMap.get(a.message_id).push({ id: a.id, mime: a.mime, size: a.size });
   }
 
-  const statusRow = await env.DB.prepare("SELECT state, text, updated_at FROM agent_status WHERE id = 1").first();
+  const statusRow = await env.DB.prepare("SELECT state, text, updated_at FROM channel_status WHERE channel = ?").bind(channel).first();
   const agentStatus = statusRow
     ? { state: statusRow.state, text: statusRow.text || "", updatedAt: statusRow.updated_at ?? null }
     : { state: "idle", text: "", updatedAt: null };
 
+  // タブに出す未返信件数（チャンネルごと）
+  const { results: countRows } = await env.DB.prepare(
+    "SELECT channel, COUNT(*) AS n FROM messages WHERE role = 'user' AND status = 'pending' GROUP BY channel"
+  ).all();
+  const counts = new Map((countRows || []).map((r) => [r.channel, Number(r.n) || 0]));
+  const channels = CHANNELS.map((id) => ({ id, label: CHANNEL_LABELS[id], pendingCount: counts.get(id) || 0 }));
+
   const messages = rows.map((r) => toPublicMessage(r, reactionMap.get(r.id) || [], attachmentMap.get(r.id) || []));
-  return json(200, { messages, agentStatus }, origin);
+  return json(200, { channel, channels, messages, agentStatus }, origin);
 }
 
 async function handleSend(request, env, origin) {
@@ -389,6 +432,8 @@ async function handleSend(request, env, origin) {
   const body = await readJson(request, MAX_SEND_BODY_CHARS);
   if (body === null) return json(400, { error: "invalid-json" }, origin);
   if (body.tooLarge) return json(413, { error: "too-large" }, origin);
+  const channel = parseChannel(body.channel);
+  if (!channel) return json(400, { error: "channel-invalid" }, origin);
 
   const imageCheck = validateImages(body.images);
   if (!imageCheck.ok) return json(400, { error: imageCheck.error }, origin);
@@ -403,13 +448,13 @@ async function handleSend(request, env, origin) {
   if (!text && !images.length) return json(400, { error: "text-required" }, origin);
   if (text.length > MAX_TEXT_LENGTH) return json(400, { error: "text-too-long" }, origin);
 
-  // 引用（reply_to / replyTo）。存在するメッセージだけを指せる
+  // 引用（reply_to / replyTo）。同じチャンネルの存在するメッセージだけを指せる
   const rawReplyTo = typeof body.reply_to === "string" && body.reply_to
     ? body.reply_to
     : (typeof body.replyTo === "string" && body.replyTo ? body.replyTo : "");
   let replyTo = null;
   if (rawReplyTo) {
-    const target = await env.DB.prepare("SELECT id FROM messages WHERE id = ?").bind(rawReplyTo).first();
+    const target = await env.DB.prepare("SELECT id FROM messages WHERE id = ? AND channel = ?").bind(rawReplyTo, channel).first();
     if (!target) return json(400, { error: "reply-to-not-found" }, origin);
     replyTo = target.id;
   }
@@ -417,8 +462,8 @@ async function handleSend(request, env, origin) {
   const id = crypto.randomUUID();
   const now = Date.now();
   await env.DB.prepare(
-    "INSERT INTO messages (id, role, text, sender_email, status, reply_to, created_at) VALUES (?, 'user', ?, ?, 'pending', ?, ?)"
-  ).bind(id, text, auth.user.email, replyTo, now).run();
+    "INSERT INTO messages (id, channel, role, text, sender_email, status, reply_to, created_at) VALUES (?, ?, 'user', ?, ?, 'pending', ?, ?)"
+  ).bind(id, channel, text, auth.user.email, replyTo, now).run();
 
   const attachments = [];
   for (const img of images) {
@@ -429,7 +474,7 @@ async function handleSend(request, env, origin) {
     attachments.push({ id: aid, mime: img.mime, size: img.size });
   }
 
-  const quote = await quoteFor(env, replyTo);
+  const quote = await quoteFor(env, replyTo, channel);
   return json(201, {
     message: {
       id, role: "user", text, status: "pending",
@@ -462,7 +507,9 @@ async function toggleReaction(env, messageId, actor, emoji) {
   return { added, reactions: (results || []).map((r) => ({ actor: r.actor, emoji: r.emoji })) };
 }
 
-async function reactCore(request, env, corsOrigin, actor) {
+// actor（user / agent）が actor のトークンで触れるチャンネルだけを許可する。
+//   channelForActor … agent はトークンのチャンネル（固定）。user は null（ボディの channel を任意で照合）。
+async function reactCore(request, env, corsOrigin, actor, channelForActor = null) {
   const body = await readJson(request);
   if (body === null) return json(400, { error: "invalid-json" }, corsOrigin);
   if (body.tooLarge) return json(413, { error: "too-large" }, corsOrigin);
@@ -470,28 +517,41 @@ async function reactCore(request, env, corsOrigin, actor) {
   const emoji = typeof body.emoji === "string" ? body.emoji : "";
   if (!messageId) return json(400, { error: "message-id-required" }, corsOrigin);
   if (!REACTION_EMOJIS.includes(emoji)) return json(400, { error: "emoji-not-allowed" }, corsOrigin);
-  const target = await env.DB.prepare("SELECT id FROM messages WHERE id = ?").bind(messageId).first();
+  let channel = channelForActor;
+  if (channel === null) {
+    channel = parseChannel(body.channel);
+    if (!channel) return json(400, { error: "channel-invalid" }, corsOrigin);
+    // ボディの channel を省略した場合は既定の main に限る（別チャンネルを指すなら明示させる）
+  }
+  const target = await env.DB.prepare("SELECT id, channel FROM messages WHERE id = ? AND channel = ?").bind(messageId, channel).first();
   if (!target) return json(404, { error: "message-not-found" }, corsOrigin);
   const { added, reactions } = await toggleReaction(env, messageId, actor, emoji);
-  return json(200, { ok: true, messageId, actor, emoji, added, reactions }, corsOrigin);
+  return json(200, { ok: true, channel, messageId, actor, emoji, added, reactions }, corsOrigin);
 }
 
 async function handleReact(request, env, origin) {
   const auth = await authorizeUser(request, env, origin);
   if (!auth.ok) return auth.response;
-  return reactCore(request, env, origin, "user");
+  return reactCore(request, env, origin, "user", null);
 }
 
-async function handleAttachment(request, env, origin, id, { agent = false } = {}) {
+async function handleAttachment(request, env, origin, id, { agent = false, channel = null } = {}) {
+  let channelParam = null;
   if (agent) {
-    if (!(await authorizeAgent(request, env))) return json(401, { error: "unauthorized" }, "");
+    if (!channel) return json(401, { error: "unauthorized" }, "");
   } else {
     const auth = await authorizeUser(request, env, origin);
     if (!auth.ok) return auth.response;
+    channelParam = parseChannel(new URL(request.url).searchParams.get("channel"));
+    if (!channelParam) return json(400, { error: "channel-invalid" }, origin);
   }
   if (!id || id.length > 64) return json(404, { error: "not-found" }, origin);
-  const row = await env.DB.prepare("SELECT mime, size, data FROM attachments WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare(
+    "SELECT a.mime, a.size, a.data, m.channel AS channel FROM attachments a JOIN messages m ON m.id = a.message_id WHERE a.id = ?"
+  ).bind(id).first();
   if (!row) return json(404, { error: "not-found" }, origin);
+  // エージェントは担当チャンネルの添付だけ、ユーザーは指定チャンネル（既定 main）の添付だけ
+  if (agent ? row.channel !== channel : row.channel !== channelParam) return json(404, { error: "not-found" }, origin);
   // 保存時に検証済みだが、念のため許可 MIME 以外は返さない
   const mime = ALLOWED_IMAGE_MIMES.includes(row.mime) ? row.mime : "";
   if (!mime) return json(404, { error: "not-found" }, origin);
@@ -509,16 +569,20 @@ async function handleAttachment(request, env, origin, id, { agent = false } = {}
 }
 
 // ---------- エージェント向けハンドラ（CORS ヘッダーは付けない） ----------
+// どのハンドラも、Authorization の Bearer トークンから決まったチャンネル（main | cue）の行だけを読み書きする。
+// リクエストのボディやクエリに channel があっても一切見ない。
 
 async function handleAgentPending(request, env) {
-  if (!(await authorizeAgent(request, env))) return json(401, { error: "unauthorized" }, "");
+  const channel = await authorizeAgent(request, env);
+  if (!channel) return json(401, { error: "unauthorized" }, "");
   const { results } = await env.DB.prepare(
-    "SELECT id, text, sender_email, created_at, delivered_at FROM messages WHERE role = 'user' AND status = 'pending' ORDER BY created_at ASC, rowid ASC LIMIT ?"
-  ).bind(MAX_PENDING).all();
+    "SELECT id, text, sender_email, created_at, delivered_at FROM messages WHERE channel = ? AND role = 'user' AND status = 'pending' ORDER BY created_at ASC, rowid ASC LIMIT ?"
+  ).bind(channel, MAX_PENDING).all();
   const rows = results || [];
   const { results: attachmentRows } = await env.DB.prepare(
-    "SELECT id, message_id, mime, size FROM attachments ORDER BY created_at ASC, rowid ASC"
-  ).all();
+    "SELECT a.id, a.message_id, a.mime, a.size FROM attachments a JOIN messages m ON m.id = a.message_id " +
+    "WHERE m.channel = ? ORDER BY a.created_at ASC, a.rowid ASC"
+  ).bind(channel).all();
   const attachmentMap = new Map();
   for (const a of attachmentRows || []) {
     if (!attachmentMap.has(a.message_id)) attachmentMap.set(a.message_id, []);
@@ -532,30 +596,38 @@ async function handleAgentPending(request, env) {
     deliveredAt: row.delivered_at ?? null,
     attachments: attachmentMap.get(row.id) || [],
   }));
-  return json(200, { messages }, "");
+  return json(200, { channel, messages }, "");
 }
 
 async function handleAgentAck(request, env) {
-  if (!(await authorizeAgent(request, env))) return json(401, { error: "unauthorized" }, "");
+  const channel = await authorizeAgent(request, env);
+  if (!channel) return json(401, { error: "unauthorized" }, "");
   const body = await readJson(request);
   if (body === null) return json(400, { error: "invalid-json" }, "");
   if (body.tooLarge) return json(413, { error: "too-large" }, "");
-  const ids = Array.isArray(body.ids) ? body.ids.filter((v) => typeof v === "string" && v) : [];
+  const ids = Array.from(new Set(Array.isArray(body.ids) ? body.ids.filter((v) => typeof v === "string" && v) : []));
   if (!ids.length || ids.length > MAX_ACK_IDS) return json(400, { error: "ids-required" }, "");
+
+  // 自分のチャンネル以外の id が混ざっていたら 1 件も更新せずに 404（情報も漏らさない）
+  for (const id of ids) {
+    const row = await env.DB.prepare("SELECT channel FROM messages WHERE id = ?").bind(id).first();
+    if (row && row.channel !== channel) return json(404, { error: "message-not-found" }, "");
+  }
 
   const now = Date.now();
   let acked = 0;
   for (const id of ids) {
     const res = await env.DB.prepare(
-      "UPDATE messages SET delivered_at = ? WHERE id = ? AND role = 'user' AND delivered_at IS NULL"
-    ).bind(now, id).run();
+      "UPDATE messages SET delivered_at = ? WHERE id = ? AND channel = ? AND role = 'user' AND delivered_at IS NULL"
+    ).bind(now, id, channel).run();
     acked += Number(res && res.meta && res.meta.changes) || 0;
   }
-  return json(200, { ok: true, acked }, "");
+  return json(200, { ok: true, channel, acked }, "");
 }
 
 async function handleAgentReply(request, env) {
-  if (!(await authorizeAgent(request, env))) return json(401, { error: "unauthorized" }, "");
+  const channel = await authorizeAgent(request, env);
+  if (!channel) return json(401, { error: "unauthorized" }, "");
   const body = await readJson(request);
   if (body === null) return json(400, { error: "invalid-json" }, "");
   if (body.tooLarge) return json(413, { error: "too-large" }, "");
@@ -567,42 +639,44 @@ async function handleAgentReply(request, env) {
   let replyTo = null;
 
   if (typeof body.messageId === "string" && body.messageId) {
-    const target = await env.DB.prepare("SELECT id, role, status FROM messages WHERE id = ?").bind(body.messageId).first();
+    // 別チャンネルの messageId は「無い」と同じ扱い（404）
+    const target = await env.DB.prepare("SELECT id, role, status FROM messages WHERE id = ? AND channel = ?").bind(body.messageId, channel).first();
     if (!target || target.role !== "user") return json(404, { error: "message-not-found" }, "");
     repliedIds = [body.messageId];
     replyTo = body.messageId;
   } else {
-    // messageId が無いときは未返信の user メッセージすべてにまとめて返信したことにする
+    // messageId が無いときは「同じチャンネル」の未返信 user メッセージすべてにまとめて返信したことにする
     const { results } = await env.DB.prepare(
-      "SELECT id FROM messages WHERE role = 'user' AND status = 'pending' ORDER BY created_at ASC, rowid ASC"
-    ).all();
+      "SELECT id FROM messages WHERE channel = ? AND role = 'user' AND status = 'pending' ORDER BY created_at ASC, rowid ASC"
+    ).bind(channel).all();
     repliedIds = (results || []).map((r) => r.id);
     replyTo = repliedIds.length ? repliedIds[repliedIds.length - 1] : null;
   }
 
-  // 引用先を明示されたとき（reply_to / replyTo）は、そのメッセージを引用元にする
+  // 引用先を明示されたとき（reply_to / replyTo）は、同じチャンネルのメッセージだけを引用元にできる
   const explicitReplyTo = typeof body.reply_to === "string" && body.reply_to
     ? body.reply_to
     : (typeof body.replyTo === "string" && body.replyTo ? body.replyTo : "");
   if (explicitReplyTo) {
-    const qt = await env.DB.prepare("SELECT id FROM messages WHERE id = ?").bind(explicitReplyTo).first();
+    const qt = await env.DB.prepare("SELECT id FROM messages WHERE id = ? AND channel = ?").bind(explicitReplyTo, channel).first();
     if (!qt) return json(400, { error: "reply-to-not-found" }, "");
     replyTo = qt.id;
   }
 
   const id = crypto.randomUUID();
   await env.DB.prepare(
-    "INSERT INTO messages (id, role, text, sender_email, status, reply_to, created_at) VALUES (?, 'agent', ?, '', 'sent', ?, ?)"
-  ).bind(id, check.text, replyTo, now).run();
+    "INSERT INTO messages (id, channel, role, text, sender_email, status, reply_to, created_at) VALUES (?, ?, 'agent', ?, '', 'sent', ?, ?)"
+  ).bind(id, channel, check.text, replyTo, now).run();
   for (const mid of repliedIds) {
     await env.DB.prepare(
-      "UPDATE messages SET status = 'replied', replied_at = ? WHERE id = ? AND role = 'user' AND status = 'pending'"
-    ).bind(now, mid).run();
+      "UPDATE messages SET status = 'replied', replied_at = ? WHERE id = ? AND channel = ? AND role = 'user' AND status = 'pending'"
+    ).bind(now, mid, channel).run();
   }
 
-  const quote = await quoteFor(env, replyTo);
+  const quote = await quoteFor(env, replyTo, channel);
   return json(201, {
     ok: true,
+    channel,
     message: {
       id, role: "agent", text: check.text, status: "sent",
       deliveredAt: null, repliedAt: null, replyTo, quote, attachments: [], reactions: [],
@@ -613,12 +687,14 @@ async function handleAgentReply(request, env) {
 }
 
 async function handleAgentReact(request, env) {
-  if (!(await authorizeAgent(request, env))) return json(401, { error: "unauthorized" }, "");
-  return reactCore(request, env, "", "agent");
+  const channel = await authorizeAgent(request, env);
+  if (!channel) return json(401, { error: "unauthorized" }, "");
+  return reactCore(request, env, "", "agent", channel);
 }
 
 async function handleAgentStatus(request, env) {
-  if (!(await authorizeAgent(request, env))) return json(401, { error: "unauthorized" }, "");
+  const channel = await authorizeAgent(request, env);
+  if (!channel) return json(401, { error: "unauthorized" }, "");
   const body = await readJson(request);
   if (body === null) return json(400, { error: "invalid-json" }, "");
   if (body.tooLarge) return json(413, { error: "too-large" }, "");
@@ -632,10 +708,10 @@ async function handleAgentStatus(request, env) {
   }
   const now = Date.now();
   await env.DB.prepare(
-    "INSERT INTO agent_status (id, state, text, updated_at) VALUES (1, ?, ?, ?) " +
-    "ON CONFLICT(id) DO UPDATE SET state = excluded.state, text = excluded.text, updated_at = excluded.updated_at"
-  ).bind(state, text, now).run();
-  return json(200, { ok: true, agentStatus: { state, text, updatedAt: now } }, "");
+    "INSERT INTO channel_status (channel, state, text, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(channel) DO UPDATE SET state = excluded.state, text = excluded.text, updated_at = excluded.updated_at"
+  ).bind(channel, state, text, now).run();
+  return json(200, { ok: true, channel, agentStatus: { state, text, updatedAt: now } }, "");
 }
 
 // ---------- ルーティング ----------
@@ -708,7 +784,9 @@ export default {
         return await handleAttachment(request, env, corsOrigin, decodeId(attachmentMatch), { agent: false });
       }
       if (route === "agent-attachment") {
-        return await handleAttachment(request, env, "", decodeId(agentAttachmentMatch), { agent: true });
+        const channel = await authorizeAgent(request, env);
+        if (!channel) return json(401, { error: "unauthorized" }, "");
+        return await handleAttachment(request, env, "", decodeId(agentAttachmentMatch), { agent: true, channel });
       }
       if (route === "/api/messages") return await handleMessages(request, env, corsOrigin);
       if (route === "/api/send") return await handleSend(request, env, corsOrigin);
