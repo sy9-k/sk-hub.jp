@@ -5300,5 +5300,22 @@
   "Artichoke Account も用意する<small>Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントです。SK Hub Account の ID・表示名・メールアドレスを使います。あとから「サービス」で接続することもできます。</small>": "同时准备 Artichoke Account<small>用于 Artichoke Development Group（SK 与 Sentaro 的共同开发组织）服务的共用账户。将使用 SK Hub Account 的 ID、显示名称和电子邮件地址。之后也可在“服务”中连接。</small>",
   "Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントとつながっています。": "已连接到用于 Artichoke Development Group（SK 与 Sentaro 的共同开发组织）服务的共用账户。",
   "Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントを用意できます。": "准备一个用于 Artichoke Development Group（SK 与 Sentaro 的共同开发组织）服务的共用账户。",
-  "Artichoke のサイト": "Artichoke 网站"
+  "Artichoke のサイト": "Artichoke 网站",
+  "SK の公式": "SK 官方",
+  "HTTPS で暗号化": "已通过 HTTPS 加密",
+  "HTTPS ではありません": "不是 HTTPS",
+  "詳細を表示": "显示详情",
+  "詳細を閉じる": "收起详情",
+  "オン": "开",
+  "オフ": "关",
+  "サポートID": "支持 ID",
+  "このページは、規約など、制限中でも読めるページです。": "此页面即使在限制期间也可以查看（用于条款等页面）。",
+  "このページは、制限中でも読めるページです。": "此页面在限制期间也可以查看。",
+  "アクセスチェックの記録はプライバシーポリシー（第三条・第七条）に沿って1年保存されます。名前・メールアドレス・IPアドレスは記録しません。": "访问检查记录按照隐私政策（第三条、第七条）保存 1 年。不会记录姓名、电子邮件地址或 IP 地址。",
+  "もう一度確認": "再次检查",
+  "このページは保護されていません": "此页面未受保护",
+  "このページは保護されています": "此页面受保护",
+  "該当あり": "符合",
+  "アクセス制限なし": "无访问限制",
+  "{time} 確認": "{time} 检查"
 }

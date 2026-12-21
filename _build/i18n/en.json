@@ -5517,5 +5517,22 @@
   "Artichoke Account も用意する<small>Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントです。SK Hub Account の ID・表示名・メールアドレスを使います。あとから「サービス」で接続することもできます。</small>": "Also prepare Artichoke Account<small>A shared account for services of Artichoke Development Group (a joint development group by SK and Sentaro). It uses your SK Hub Account ID, display name and email address. You can also connect later from Services.</small>",
   "Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントとつながっています。": "Connected to the shared account for services of Artichoke Development Group (a joint development group by SK and Sentaro).",
   "Artichoke Development Group（SK と Sentaro の共同開発組織）のサービスで使う共通のアカウントを用意できます。": "Prepare a shared account for services of Artichoke Development Group (a joint development group by SK and Sentaro).",
-  "Artichoke のサイト": "Artichoke site"
+  "Artichoke のサイト": "Artichoke site",
+  "SK の公式": "Official SK",
+  "HTTPS で暗号化": "Encrypted with HTTPS",
+  "HTTPS ではありません": "Not HTTPS",
+  "詳細を表示": "Show details",
+  "詳細を閉じる": "Hide details",
+  "オン": "On",
+  "オフ": "Off",
+  "サポートID": "Support ID",
+  "このページは、規約など、制限中でも読めるページです。": "This page stays readable even while access is restricted, like the terms pages.",
+  "このページは、制限中でも読めるページです。": "This page stays readable even while access is restricted.",
+  "アクセスチェックの記録はプライバシーポリシー（第三条・第七条）に沿って1年保存されます。名前・メールアドレス・IPアドレスは記録しません。": "Access check records are kept for 1 year under the Privacy Policy (Articles 3 and 7). We do not record your name, email address, or IP address.",
+  "もう一度確認": "Check again",
+  "このページは保護されていません": "This page is not protected",
+  "このページは保護されています": "This page is protected",
+  "該当あり": "Restricted",
+  "アクセス制限なし": "No access restriction",
+  "{time} 確認": "Checked {time}"
 }

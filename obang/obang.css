@@ -134,3 +134,8 @@ html body .RedCheckOSS-info-widget__head { color: #14110f; padding: 8px 10px 10p
 html body .RedCheckOSS-info-widget__head small { color: #6b6254; }
 html body .RedCheckOSS-info-widget__link { border-radius: 14px; padding: 11px 10px; font-size: 13px; color: #14110f; border-top: 1px solid #e6dcc6; border-radius: 0; }
 html body .RedCheckOSS-info-widget__link:hover, html body .RedCheckOSS-info-widget__link:focus-visible { background: #efe7d6; border-radius: 14px; }
+
+/* 「サイト情報」ボタン（frameworks/check.js）: 他の行と同じく、押すと OBANG の色に。下のダイアログの色も OBANG にそろえる */
+html body button.RedCheckOSS-info-widget__head:hover, html body button.RedCheckOSS-info-widget__head:focus-visible { background: #efe7d6; color: #14110f; }
+html body button.RedCheckOSS-info-widget__head:focus-visible { outline: 2px solid #2e5a8c; outline-offset: -2px; }
+html body .RedCheckOSS-set--info { --ri-accent: #2e5a8c; --ri-divider: #e6dcc6; --ri-link: #2e5a8c; }

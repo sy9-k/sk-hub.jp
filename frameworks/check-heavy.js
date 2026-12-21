@@ -37,15 +37,17 @@
     }
 
     // hub_blocklist/{uuid} が存在すればブロック。読めない（通信失敗・ルール未設定）ときは通す。
+    // verified は「サーバーに聞いて判定できたか」。通信エラーで通したときは false（画面で「確認できませんでした」と出すため）。
     async function isBlocked(uuid, hub) {
         try {
             const res = await request(documentsUrl(hub, `${hub.BLOCKLIST_COLLECTION}/${encodeURIComponent(uuid)}`), { method: "GET" });
-            if (res.status === 200) return true;
-            if (res.status !== 404) console.warn(`${LOG_PREFIX} ⚠️ blocklist check returned ${res.status}`);
+            if (res.status === 200) return { blocked: true, verified: true };
+            if (res.status === 404) return { blocked: false, verified: true };
+            console.warn(`${LOG_PREFIX} ⚠️ blocklist check returned ${res.status}`);
         } catch (error) {
             console.warn(`${LOG_PREFIX} ⚠️ blocklist check failed:`, error);
         }
-        return false;
+        return { blocked: false, verified: false };
     }
 
     function clip(value, max) {
@@ -109,13 +111,14 @@
         }
         if (!UUID_PATTERN.test(uuid)) {
             console.warn(`${LOG_PREFIX} ⚠️ invalid UUID; skipped server check`);
-            return { success: false, status: "normal" };
+            return { success: false, status: "normal", verified: false };
         }
 
-        const status = (await isBlocked(uuid, hub)) ? "blocked" : "normal";
+        const result = await isBlocked(uuid, hub);
+        const status = result.blocked ? "blocked" : "normal";
         // 記録は待たない（ページ表示を遅らせない）
         writeLog(uuid, status, hub);
-        return { success: true, status };
+        return { success: true, status, verified: result.verified };
     }
 
     window.RedCheckOSSHeavy = { generateUUID, checkServerStatus };
