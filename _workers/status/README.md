@@ -10,11 +10,14 @@
   - 2.5 秒以上かかった正常応答は「遅延」、つながらない・エラー応答は「停止」。
   - 確認結果は 30 秒メモリに置いて使い回します（`?refresh=1` の手動更新は、前回の確認から 10 秒たっていれば確認し直します）。
 - ページ（`/`）は Sky Gureum の基準（白面＋1px の線・角丸 24〜28px・影なし・ライト専用・ピルボード・Google Sans Flex + Noto Sans JP 300）で、1 分ごとに自動更新します（タブが隠れているときは止まります）。
+- ヒーローは SK Hub 共通の**空の背景**（`bg-sky.webp`）の帯＋重ねる白いシート（角丸 28px）。画像は sk-hub.jp（GitHub Pages）が開けないときにも消えないよう、Worker 自身が `/bg-sky.webp` で配ります。
+- **日本語 / English** を切り替えられます（ヘッダーの `日本語 | English`・`?setlang=ja|en`・`localStorage` の `sk_status_lang`・未指定ならブラウザの言語、既定は日本語）。
+- 現行ページにあった **90 日間の稼働バー（90 マス固定・凡例・日ごとのツールチップ）** と **最近の停止** を引き継ぎました。履歴（D1）がまだ無いときは「履歴データがたまり始めると表示されます」と自然に案内します。**お知らせ帯**は `/api/status` に `notice` があるときだけ出ます。
 
 | パス | 出すもの |
 |---|---|
-| `/`・`/index.html` | ステータスページ（HTML） |
-| `/style.css`・`/app.js`・`/favicon.svg` | ページの部品（別ファイル。CSP は `'self'` のみ） |
+| `/`・`/index.html` | ステータスページ（HTML。`?setlang=` と `Accept-Language` で日本語 / 英語） |
+| `/style.css`・`/app.js`・`/favicon.svg`・`/bg-sky.webp` | ページの部品（別ファイル。CSP は `'self'` のみ） |
 | `/robots.txt` | `Allow: /` |
 | `/api/status` | 現在の状態（JSON・CORS `*`・`Cache-Control` 付き） |
 
@@ -56,28 +59,41 @@
   "timeoutMs": 8000,
   "summary": { "state": "ok", "ok": 16, "slow": 0, "down": 0, "total": 16 },
   "groups": [
-    { "name": "サイト", "items": [
-      { "id": "site", "name": "ウェブサイト", "desc": "sk-hub.jp（GitHub Pages）", "link": "https://sk-hub.jp/", "linkLabel": "sk-hub.jp を開く",
-        "state": "ok", "ms": 194, "status": 200, "note": null, "error": null, "checkedAt": 1797904815558 }
+    { "name": "サイト", "nameEn": "Site", "items": [
+      { "id": "site", "name": "ウェブサイト", "nameEn": "Website", "desc": "sk-hub.jp（GitHub Pages）", "descEn": "sk-hub.jp (GitHub Pages)", "link": "https://sk-hub.jp/", "linkLabel": "sk-hub.jp を開く", "linkLabelEn": "Open sk-hub.jp",
+        "state": "ok", "ms": 194, "status": 200, "note": null, "noteEn": null, "error": null, "checkedAt": 1797904815558 }
     ]}
   ]
 }
 ```
 
 - `state` は `ok` / `slow` / `down`。`summary.state` は `down` があれば `down`、なければ `slow` があれば `slow`、それ以外は `ok`。
+- `nameEn` / `descEn` / `linkLabelEn` / `noteEn`（グループは `nameEn`）は英語表示用の文言です（既存のキーはそのまま）。
 - 内部エラー時は 500 と `{ "error": "internal_error", "message": "…" }` の JSON を返します。
 - `GET` / `HEAD` / `OPTIONS` に対応（`Access-Control-Allow-Origin: *`）。
+- 旧 API に合わせて `notice`（お知らせ）と `events`（最近の停止）のキーがあるときは、ページ側がそのまま表示します（いまの Worker は出しません。`events` が無くても `days` があれば日ごとの記録から最近の停止を組み立てます）。
+
+## 空の背景（`/bg-sky.webp`）
+
+`assets/brand/img/bg-sky.webp`（4000×2252・約 140KB）を、帯に使う 1600px 幅に縮小して WebP（約 8KB）にしたものを `src/sky.js` に base64 で埋め込み、Worker が `/bg-sky.webp` として配ります。sk-hub.jp（GitHub Pages）が落ちていても背景が消えないためです。差し替えるときは元画像から作り直してください。
+
+## 言語（日本語 / English）
+
+- `?setlang=ja` / `?setlang=en` を最優先で使います（サーバー側の HTML もその言語で返します。未指定なら `Accept-Language` の先頭が `en` のときだけ英語、それ以外は日本語）。
+- 画面の `日本語 | English` を押すと、リロードせずに即時に切り替わり、`localStorage`（キー `sk_status_lang`）と URL の `?setlang=` の両方に保存します。リロードしても保持されます。
+- クエリも保存も無いときは `navigator.language` に従います（`ja` 系は日本語、`en` 系は英語、それ以外は日本語）。
+- 文言は `src/page.js` の `STR` にまとめてあり、HTML（`data-i18n`）と JS の両方が同じ表を使います。`.html lang`・`<title>`・OGP も切り替わります。
 
 ## 履歴（任意・D1）
 
-90 日分のバー（稼働率）は、D1 を結び付けたときだけ記録・表示します。**未設定でもエラーにならず、そのときは `days` が付かずバーも出ません。**
+90 日分のバー（稼働率）は、D1 を結び付けたときだけ記録・表示します。**未設定でもエラーにならず、そのときは `days` が付かず、バーの代わりに「90 日間の稼働バーは、履歴データがたまり始めると表示されます」と案内します。**
 
 1. D1 を作る（例: `npx wrangler d1 create sk-status-history`）
 2. `wrangler.jsonc` のコメントを外して `STATUS_DB` を結び付ける
 3. `schema.sql` を実行: `npx wrangler d1 execute sk-status-history --remote --file=schema.sql`
 4. `npx wrangler deploy`
 
-`src/history.js` が 5 分ごとの確認ごとに `status_samples` へ 1 行足していきます（日付は日本時間）。
+`src/history.js` が確認ごとに `status_samples` へ 1 行足していきます（日付は日本時間）。ページは `showDays`（90）分のマスを古い日から「90日前 … 今日」で並べ、記録の無い日は「記録なし」の色にします。バーに乗せると、その日の状態・稼働率・確認回数・応答の平均が出ます。
 
 ## テスト
 
@@ -85,7 +101,7 @@
 node _workers/status/test.mjs
 ```
 
-正常・遅延・HTTP 500・タイムアウト・通信エラー・並列チェック・キャッシュ・`refresh=1` の最短間隔・CORS/セキュリティヘッダー・エラー時 JSON・任意 D1（未バインド／バインド／壊れている）を確かめます。
+正常・遅延・HTTP 500・タイムアウト・通信エラー・並列チェック・キャッシュ・`refresh=1` の最短間隔・CORS/セキュリティヘッダー・エラー時 JSON・任意 D1（未バインド／バインド／壊れている）に加えて、`?setlang=ja|en` と `Accept-Language` の言語選択・英語の文言（API と HTML）・`/bg-sky.webp`（WebP のマジックバイトとサイズ）・空の背景の CSS を確かめます。
 
 ## deploy と、本番の切り替え
 

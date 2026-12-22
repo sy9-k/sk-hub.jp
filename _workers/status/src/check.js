@@ -46,12 +46,16 @@ export async function checkTarget(target, { fetchImpl, now, slowMs, timeoutMs })
     const ms = Math.max(0, Math.round(now() - started));
 
     let note = null;
+    let noteEn = null;
     if (target.id === "blocklist" && isOkStatus(target, res.status)) {
       // 公開ドキュメントの版番号だけを読む（本文は 20KB ほど。読めなくても状態には影響しない）
       try {
         const json = await Promise.race([res.json(), timeout]);
         const version = json && json.fields && json.fields.version && json.fields.version.integerValue;
-        if (version) note = `ブロックリスト 第 ${version} 版を配信中`;
+        if (version) {
+          note = `ブロックリスト 第 ${version} 版を配信中`;
+          noteEn = `Blocklist v${version} is being served`;
+        }
       } catch (e) { /* note なしで続ける */ }
     } else {
       try { if (res.body && typeof res.body.cancel === "function") await res.body.cancel(); } catch (e) { /* そのまま */ }
@@ -64,6 +68,7 @@ export async function checkTarget(target, { fetchImpl, now, slowMs, timeoutMs })
       status: res.status,
       ms,
       note,
+      noteEn,
       error: state === "down" ? `HTTP ${res.status}` : null
     };
   } catch (err) {
@@ -76,6 +81,7 @@ export async function checkTarget(target, { fetchImpl, now, slowMs, timeoutMs })
       status: null,
       ms,
       note: null,
+      noteEn: null,
       error: timedOut ? "timeout" : "network"
     };
   } finally {
