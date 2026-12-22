@@ -1,0 +1,19 @@
+// SK Hub ステータス（status.sk-hub.jp）の Worker。手順は README.md
+// 注意: いま本番の status.sk-hub.jp を配信している Worker（sk-status）を上書きしないよう、
+// 名前は別（sk-status-next）にしてある。切り替えるときだけ README の「切り替え」を見て name と routes を変える。
+{
+  "name": "sk-status-next",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // 切り替え前のプレビュー用（https://sk-status-next.<サブドメイン>.workers.dev）
+  "workers_dev": true,
+  // 切り替え時に使う。いまはまだ付けない（付けると既存の status.sk-hub.jp とぶつかる）
+  // "routes": [
+  //   { "pattern": "status.sk-hub.jp", "custom_domain": true }
+  // ],
+  // 90 日分の履歴を残したいときだけ使う任意の D1。未設定でも動く
+  // "d1_databases": [
+  //   { "binding": "STATUS_DB", "database_name": "sk-status-history", "database_id": "<id>" }
+  // ],
+  "observability": { "enabled": true }
+}
