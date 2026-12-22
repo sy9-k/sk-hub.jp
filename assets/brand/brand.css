@@ -304,17 +304,63 @@ a.bp-imgrow:hover .bp-pill{background:var(--ink);color:#fff}
 .bp-upd .updates-list li:last-child{border-bottom:1px solid var(--line)}
 .bp-upd .updates-list h3,.bp-upd .updates-list .update-title{font-weight:400;font-size:22px;margin:0 0 6px}
 .bp-upd .updates-list p{font-size:15px;color:var(--mute);max-width:720px}
-.bp-wait .wt-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:72px;max-width:none;padding:0}
-.bp-wait .card{background:none;border:0;box-shadow:none;padding:0}
+/* 早期アクセス（/waiting/）: 招待リクエストのフォーム。BRAND_PAGES では waiting.css を読まないので、必要な形はここに持つ */
+.bp-wait .wt-need{margin:0 0 36px;padding:18px 24px;border-radius:20px;background:var(--wash);border:1px solid var(--sky)}
+.bp-wait .wt-need strong{font-weight:500;font-size:16px}
+.bp-wait .wt-need p{margin:4px 0 0;font-size:14px;color:var(--mute);line-height:1.9}
+.bp-wait .wt-need[hidden]{display:none}
+.bp-wait .wt-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:72px;max-width:none;padding:0}
 .bp-wait h2{font-weight:300;font-size:clamp(28px,3vw,40px);margin:0 0 14px}
-.bp-wait .wt-prod-box{border:1px solid var(--line);border-radius:18px;box-shadow:none;background:#fff;padding:14px 16px}
-.bp-wait input[type=radio]:checked+.wt-prod-box{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.bp-wait .wt-field input{border:1px solid var(--line);border-radius:14px;padding:14px 16px;font:inherit;width:100%;background:#fff;color:var(--ink)}
-.bp-wait .btn{background:var(--ink)!important;color:#fff!important;border-radius:999px;padding:15px 30px;border:0;font:inherit;cursor:pointer;box-shadow:none}
-.bp-wait .btn-tonal{background:#fff!important;color:var(--ink)!important;border:1px solid var(--ink)}
+.bp-wait .wt-sub{margin:0;color:var(--mute);font-size:15px;line-height:1.9}
+.bp-wait .wt-form{display:flex;flex-direction:column;gap:22px;margin-top:28px}
+.bp-wait .wt-products{display:grid;grid-template-columns:1fr;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.bp-wait .wt-legend{width:100%;padding:0;margin:0 0 4px;font-size:14px;color:var(--mute)}
+.bp-wait .wt-prod{position:relative;display:block;cursor:pointer}
+.bp-wait .wt-prod input{position:absolute;inset:0;opacity:0;pointer-events:none;margin:0}
+.bp-wait .wt-prod-box{position:relative;display:flex;align-items:center;gap:14px;height:100%;border:1px solid var(--line);border-radius:20px;box-shadow:none;background:#fff;padding:12px 56px 12px 14px;transition:border-color .2s,background .2s}
+.bp-wait .wt-prod-box img{width:44px;height:44px;border-radius:10px;flex:none;object-fit:cover;background:#fff}
+.bp-wait .wt-prod-box img.yf{object-fit:contain;object-view-box:inset(-22%)}
+.bp-wait .wt-prod-text{display:flex;flex-direction:column;min-width:0;line-height:1.45}
+.bp-wait .wt-prod-text strong{font-weight:500;font-size:16px}
+.bp-wait .wt-prod-text small{font-size:13px;color:var(--mute)}
+.bp-wait .wt-prod:hover .wt-prod-box{border-color:var(--ink)}
+.bp-wait input[type=radio]:checked+.wt-prod-box{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--wash)}
+.bp-wait input[type=radio]:focus-visible+.wt-prod-box{outline:2px solid var(--ink);outline-offset:2px}
+.bp-wait .wt-check{position:absolute;top:50%;right:18px;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:transparent;background:#fff;box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,color .2s}
+.bp-wait input[type=radio]:checked+.wt-prod-box .wt-check{background:var(--ink);color:#fff;box-shadow:none}
+.bp-wait .wt-field{display:flex;flex-direction:column;gap:8px;margin:0}
+.bp-wait .wt-label{font-size:14px;color:var(--mute)}
+.bp-wait .wt-field input{border:1px solid var(--line);border-radius:16px;padding:14px 18px;font:inherit;font-size:16px;width:100%;min-height:52px;background:#fff;color:var(--ink);box-sizing:border-box;transition:border-color .2s}
+.bp-wait .wt-field input:hover{border-color:var(--ink)}
+.bp-wait .wt-field input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--wash)}
+.bp-wait .wt-field small{font-size:13px;color:var(--mute);line-height:1.8}
+.bp-wait .wt-submit{justify-content:center;width:100%;font:inherit;font-size:16px;cursor:pointer;min-height:52px;padding:14px 30px;background:var(--ink);color:#fff;border-color:var(--ink)}
+.bp-wait .wt-submit[disabled]{opacity:.6;cursor:default}
+.bp-wait .wt-msg{margin:0;padding:14px 18px;border-radius:16px;background:var(--wash);font-size:14px;line-height:1.8}
+.bp-wait .wt-msg.is-error{background:#fdecec;color:#7a1212}
+.bp-wait .wt-msg[hidden],.bp-wait .wt-done[hidden],.bp-wait #wt-form-wrap[hidden]{display:none}
+.bp-wait .wt-note{margin:0;font-size:13px;color:var(--mute);line-height:1.9}
+.bp-wait .wt-note a{color:var(--link);border-bottom:1px solid currentColor}
+.bp-wait .wt-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:24px 0}
+.bp-wait .wt-done-ico{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sky)}
+.bp-wait .wt-done-ico .msr{font-size:30px}
+.bp-wait .wt-done h2{margin:10px 0 0}
+.bp-wait .wt-done p{margin:0;color:var(--mute);font-size:15px;line-height:1.9;max-width:30em}
+.bp-wait .wt-done-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px}
+.bp-wait .wt-done-actions .bp-pill{font:inherit;font-size:15px;cursor:pointer;background:#fff}
 .bp-wait .wt-side{border-left:1px solid var(--line);padding-left:48px}
-.bp-wait .wt-num{background:var(--wash);color:var(--ink);border-radius:50%}
+.bp-wait .wt-side h2{font-size:clamp(22px,2.2vw,28px);font-weight:400;margin:0 0 20px}
+.bp-wait .wt-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}
+.bp-wait .wt-steps li{display:flex;gap:16px;align-items:flex-start;position:relative}
+.bp-wait .wt-steps li+li::before{content:"";position:absolute;left:15px;top:-20px;height:20px;width:1px;background:var(--line)}
+.bp-wait .wt-num{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--wash);color:var(--ink);font-size:14px;font-weight:500}
+.bp-wait .wt-steps strong{display:block;font-weight:500;font-size:16px}
+.bp-wait .wt-steps p{margin:4px 0 0;font-size:14px;line-height:1.85;color:var(--mute)}
 .bp-wait .wt-have{background:var(--wash);border-radius:20px;padding:22px 26px;margin-top:28px}
+.bp-wait .wt-have strong{font-weight:500;font-size:15px}
+.bp-wait .wt-have p{margin:6px 0 0;font-size:14px;line-height:1.9;color:var(--mute)}
+.bp-wait .wt-have a{color:var(--link);border-bottom:1px solid currentColor}
+.bp-wait .wt-faq{max-width:760px}
 .bp-langwrap{padding-top:52px;background:var(--wash);min-height:100vh}
 .bp-langwrap .lang-card,.bp-langwrap .loc-card,.bp-langwrap .loc-link{box-shadow:none}
 .bp-langwrap .loc-band{background:var(--ink);color:#fff}
@@ -322,7 +368,7 @@ a.bp-imgrow:hover .bp-pill{background:var(--ink);color:#fff}
 .bp-langwrap .loc-card[aria-checked="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .bp-langwrap .loc-link{background:#fff;border:1px solid var(--line);border-radius:999px;color:var(--ink)}
 .bp-langwrap .loc-link.is-current,.bp-langwrap .loc-link[aria-current]{background:var(--ink);color:#fff}
-@media(max-width:900px){.bp-wait .wt-grid{grid-template-columns:1fr}.bp-wait .wt-side{border:0;padding:0}.bp-upd .updates-list li{grid-template-columns:1fr}}
+@media(max-width:900px){.bp-wait .wt-grid{grid-template-columns:1fr;gap:40px}.bp-wait .wt-side{border:0;padding:0}.bp-upd .updates-list li{grid-template-columns:1fr}}
 
 /* ===== 説明ページ（大韓航空の「機内 Wi-Fi」「コートルーム」「お知らせ」などの作りを参考） ===== */
 .bp-info-head{padding:72px 0 0}
