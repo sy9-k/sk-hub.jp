@@ -65,7 +65,7 @@
     <div class="sp-wrap"><div class="sp-grid">
       <aside class="sp-side" data-sp-side aria-label="サポートのメニュー"></aside>
       <div class="sp-main">
-        <p class="crumb">SK Hub Support</p>
+        <p class="crumb"><a href="../">SK Hub Support</a></p>
         <h1>お問い合わせ</h1>
         <p class="lead">不具合の報告、ご質問、ご要望を受け付けています。送る前に、<a href="../">サポート記事</a>で解決しないかもご覧ください。</p>
         <div class="contact-layout">
@@ -81,9 +81,9 @@
             </div>
           </fieldset>
 
-          <label class="contact-field">
-            <span class="contact-label">どれについてか</span>
-            <select name="product">
+          <label class="contact-field" for="contact-product">
+            <span class="contact-label">どのプロダクトについてか</span>
+            <select id="contact-product" name="product">
               <option value="y-filter">Y-FILTER.</option>
               <option value="malu">MALU</option>
               <option value="nagi">Nagi</option>
@@ -98,14 +98,14 @@
             </select>
           </label>
 
-          <label class="contact-field">
+          <label class="contact-field" for="contact-message">
             <span class="contact-label">内容 <small data-contact-count>0 / 2000</small></span>
-            <textarea name="message" rows="7" maxlength="2000" required placeholder="起きたこと、使っている端末とブラウザ（例: Chromebook の Chrome）、再現する手順などを書いてください。"></textarea>
+            <textarea id="contact-message" name="message" rows="7" maxlength="2000" required placeholder="起きたこと、使っている端末とブラウザ（例: Chromebook の Chrome）、再現する手順などを書いてください。"></textarea>
           </label>
 
-          <label class="contact-field">
+          <label class="contact-field" for="contact-email">
             <span class="contact-label">返信先のメールアドレス <small>（返信が必要なときだけ）</small></span>
-            <input type="email" name="email" maxlength="254" autocomplete="email" placeholder="example@example.com">
+            <input type="email" id="contact-email" name="email" maxlength="254" autocomplete="email" placeholder="example@example.com">
           </label>
 
           <!-- いたずら対策（人には見えない欄。入力されていたら送らない） -->

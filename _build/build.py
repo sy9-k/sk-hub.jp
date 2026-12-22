@@ -75,7 +75,7 @@ pages = [
     ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Account・Y-FILTER. の利用規約。", True, True),
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
     ("invites.html", "account/invites/index.html", "招待の状況 | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。ログインしているアカウントが招待されているかを確かめて、そのまま開けます。", True, False),
-    ("waiting.html", "waiting/index.html", "早期アクセス | SK", "SK Study・SK Office は、いまは招待制です。早期アクセスに登録すると、順番がきたときにお知らせします。", True, False),
+    ("waiting.html", "waiting/index.html", "早期アクセス | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。早期アクセスに登録すると、順番がきたときにお知らせします。", True, False),
     ("404.html", "404.html", "ページが見つかりません | SK", "お探しのページは見つかりませんでした。", True, False),
 ]
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）

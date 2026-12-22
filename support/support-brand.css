@@ -171,3 +171,55 @@ body.sp-brand {
 .sp .sp-side .it .ic.mi, .sp .ca .ic.mi { display: grid; place-items: center; }
 .sp .sp-side .it .ic.mi .msr { font-size: 15px; display: block; }
 .sp .ca .ic.mi .msr { font-size: 28px; display: block; }
+
+/* ---- お問い合わせ（/contact/）: Sky Gureum。白い面に 1px の線・角は 24〜28px・影なし・丸いボタン・細い文字 ---- */
+.sp .contact-layout{max-width:820px}
+.sp .contact-form,.sp .contact-done{background:#fff;border:1px solid var(--line);border-radius:28px;padding:clamp(24px,3.4vw,40px)}
+.sp .contact-field{margin:0 0 24px}
+.sp .contact-field legend,.sp .contact-label{display:block;margin:0 0 10px;font-size:14px;font-weight:400;color:var(--mute);letter-spacing:0}
+.sp .contact-label small{font-size:13px;color:var(--mute);margin-left:6px}
+.sp .contact-chips{gap:8px}
+.sp .contact-chips span{align-items:center;min-height:44px;padding:0 20px;font-size:14px;font-weight:400;border:1px solid var(--line);box-shadow:none;background:#fff;color:var(--ink);transition:background .2s,border-color .2s,color .2s}
+.sp .contact-chips input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sp .contact-chips input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.sp .contact-form select,.sp .contact-form textarea,.sp .contact-form input[type="email"]{width:100%;font:inherit;font-size:16px;font-weight:300;line-height:1.7;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;transition:border-color .2s}
+.sp .contact-form textarea{min-height:180px;resize:vertical}
+.sp .contact-form select:hover,.sp .contact-form textarea:hover,.sp .contact-form input[type="email"]:hover{border-color:var(--ink)}
+.sp .contact-form select:focus,.sp .contact-form textarea:focus,.sp .contact-form input[type="email"]:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--wash)}
+.sp .contact-form ::placeholder{color:#8290b5;opacity:1}
+.sp .contact-attach{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;margin:0 0 10px;border-radius:18px;background:var(--wash);font-size:14.5px;font-weight:400;line-height:1.75;cursor:pointer}
+.sp .contact-attach input{width:18px;height:18px;margin:3px 0 0;accent-color:#051766;flex:none}
+.sp .contact-attach small{display:block;margin-top:4px;font-size:12.5px;font-weight:300;color:var(--mute);line-height:1.75}
+.sp .contact-attach code{background:#fff;border-radius:6px;padding:1px 6px;font-size:12px}
+.sp .contact-note{margin:18px 0 22px;font-size:13px;line-height:1.9;color:var(--mute)}
+.sp .contact-note a{color:var(--link);text-underline-offset:3px}
+.sp .contact-form .btn-row{margin:0}
+.sp .contact-form .btn-primary{min-height:52px;padding:0 40px;font-size:16px;font-weight:400}
+.sp .contact-form .acct-msg{margin:14px 0 0;font-size:14px;line-height:1.8}
+.sp .contact-done .tile-ico{width:64px;height:64px;background:var(--wash)!important;color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--sky)}
+.sp .contact-done .tile-ico .msr{font-size:30px}
+.sp .contact-done h2{margin:6px 0 0;font-weight:400;font-size:clamp(22px,2.4vw,28px)}
+.sp .contact-done p{margin:10px 0 0;font-size:15px;line-height:1.9;color:var(--mute)}
+.sp .contact-receipt code{display:inline-block;background:var(--wash);color:var(--ink);border-radius:8px;padding:3px 10px;font-size:14px;font-weight:400}
+.sp .contact-done .btn-row{gap:10px;margin-top:22px}
+.sp .contact-done .btn-tonal{min-height:46px;padding:0 22px;font-size:14.5px}
+/* 先に確かめると早いこと・データの削除: 白い面に 1px の線 */
+.sp .contact-side{gap:14px}
+.sp .contact-side .card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:26px 28px}
+.sp .contact-side .acct-h{margin:0 0 12px;font-weight:400;font-size:17px}
+.sp .contact-links{margin:0;gap:0}
+.sp .contact-links li{border-top:1px solid var(--line);padding:14px 0}
+.sp .contact-links li:first-child{border-top:0;padding-top:2px}
+.sp .contact-links li:last-child{padding-bottom:2px}
+.sp .contact-links a{display:inline-block;font-weight:400;font-size:15px;color:var(--ink)}
+.sp .contact-links a:hover{color:var(--link)}
+.sp .contact-links small{display:block;margin-top:2px;font-size:13px;color:var(--mute)}
+.sp .contact-side-text{margin:0;font-size:14px;line-height:1.9;color:var(--mute)}
+.sp .contact-side-text a{color:var(--link);text-underline-offset:3px}
+.sp .sp-main .crumb a{border-bottom:1px solid currentColor}
+@media (max-width:600px){
+  .sp .contact-form,.sp .contact-done{padding:24px 20px;border-radius:24px}
+  .sp .contact-side .card{padding:22px 20px}
+  .sp .contact-chips span{min-height:42px;padding:0 16px;font-size:13.5px}
+  .sp .contact-form .btn-primary{width:100%;padding:0 24px}
+}
