@@ -19,7 +19,7 @@
 //     GET  /api/attachments/:id?channel= → 200 画像バイト（Content-Type は保存時の MIME のみ・nosniff）
 //   エージェント向け（Authorization: Bearer <AGENT_API_TOKEN | CUE_API_TOKEN> 必須・定数時間比較・CORS ヘッダーなし）
 //     GET  /api/agent/pending        → 200 { messages: [{ id, text, email, createdAt, deliveredAt, attachments }] }（トークンのチャンネルだけ）
-//     POST /api/agent/reply          body: { messageId?: string, reply_to?: string, text } → 201 { ok, message, repliedIds }
+//     POST /api/agent/reply          body: { messageId?: string, reply_to?: string, text?, images?: [{ mime, data(base64) }] } → 201 { ok, message, repliedIds }
 //     POST /api/agent/ack            body: { ids: string[] } → 200 { ok, acked }（確認済み＝既読の印 delivered_at）
 //     POST /api/agent/react          body: { messageId, emoji } → 200 { ok, added, reactions }（トグル）
 //     POST /api/agent/status         body: { state: "idle" | "working", text? } → 200 { ok, agentStatus }（トークンのチャンネルだけ更新）
@@ -284,12 +284,33 @@ async function readJson(request, maxChars = MAX_BODY_CHARS) {
   }
 }
 
-function validateText(value) {
-  if (typeof value !== "string") return { ok: false, error: "text-required" };
-  const text = value.replace(/\r\n/g, "\n").trim();
-  if (!text) return { ok: false, error: "text-required" };
+// 本文と画像の検証（/api/send と /api/agent/reply で共通）
+//   本文は必須。ただし画像だけのメッセージは本文なし（空）でもよい
+function validateMessageContent(body) {
+  const imageCheck = validateImages(body.images);
+  if (!imageCheck.ok) return imageCheck;
+  const images = imageCheck.images;
+  let text = "";
+  if (body.text !== undefined && body.text !== null) {
+    if (typeof body.text !== "string") return { ok: false, error: "text-required" };
+    text = body.text.replace(/\r\n/g, "\n").trim();
+  }
+  if (!text && !images.length) return { ok: false, error: "text-required" };
   if (text.length > MAX_TEXT_LENGTH) return { ok: false, error: "text-too-long" };
-  return { ok: true, text };
+  return { ok: true, text, images };
+}
+
+// 検証済みの画像を D1 attachments に保存し、公開用メタデータを返す
+async function insertAttachments(env, messageId, images, now) {
+  const attachments = [];
+  for (const img of images) {
+    const aid = crypto.randomUUID();
+    await env.DB.prepare(
+      "INSERT INTO attachments (id, message_id, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(aid, messageId, img.mime, img.size, img.bytes, now).run();
+    attachments.push({ id: aid, mime: img.mime, size: img.size });
+  }
+  return attachments;
 }
 
 // 引用元の 1 行プレビュー（改行・連続空白は 1 つに、長すぎれば末尾を … に）
@@ -473,18 +494,9 @@ async function handleSend(request, env, origin, ctx = null) {
   const channel = parseChannel(body.channel);
   if (!channel) return json(400, { error: "channel-invalid" }, origin);
 
-  const imageCheck = validateImages(body.images);
-  if (!imageCheck.ok) return json(400, { error: imageCheck.error }, origin);
-  const images = imageCheck.images;
-
-  // 本文は必須。ただし画像だけのメッセージは本文なし（空）でもよい
-  let text = "";
-  if (body.text !== undefined && body.text !== null) {
-    if (typeof body.text !== "string") return json(400, { error: "text-required" }, origin);
-    text = body.text.replace(/\r\n/g, "\n").trim();
-  }
-  if (!text && !images.length) return json(400, { error: "text-required" }, origin);
-  if (text.length > MAX_TEXT_LENGTH) return json(400, { error: "text-too-long" }, origin);
+  const content = validateMessageContent(body);
+  if (!content.ok) return json(400, { error: content.error }, origin);
+  const { text, images } = content;
 
   // 引用（reply_to / replyTo）。同じチャンネルの存在するメッセージだけを指せる
   const rawReplyTo = typeof body.reply_to === "string" && body.reply_to
@@ -503,14 +515,7 @@ async function handleSend(request, env, origin, ctx = null) {
     "INSERT INTO messages (id, channel, role, text, sender_email, status, reply_to, created_at) VALUES (?, ?, 'user', ?, ?, 'pending', ?, ?)"
   ).bind(id, channel, text, auth.user.email, replyTo, now).run();
 
-  const attachments = [];
-  for (const img of images) {
-    const aid = crypto.randomUUID();
-    await env.DB.prepare(
-      "INSERT INTO attachments (id, message_id, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(aid, id, img.mime, img.size, img.bytes, now).run();
-    attachments.push({ id: aid, mime: img.mime, size: img.size });
-  }
+  const attachments = await insertAttachments(env, id, images, now);
 
   const quote = await quoteFor(env, replyTo, channel);
 
@@ -673,11 +678,13 @@ async function handleAgentAck(request, env) {
 async function handleAgentReply(request, env) {
   const channel = await authorizeAgent(request, env);
   if (!channel) return json(401, { error: "unauthorized" }, "");
-  const body = await readJson(request);
+  // 画像（base64・最大 2 枚）を含められるので本文上限は /api/send と同じ
+  const body = await readJson(request, MAX_SEND_BODY_CHARS);
   if (body === null) return json(400, { error: "invalid-json" }, "");
   if (body.tooLarge) return json(413, { error: "too-large" }, "");
-  const check = validateText(body.text);
-  if (!check.ok) return json(400, { error: check.error }, "");
+  const content = validateMessageContent(body);
+  if (!content.ok) return json(400, { error: content.error }, "");
+  const { text, images } = content;
 
   const now = Date.now();
   let repliedIds = [];
@@ -711,7 +718,8 @@ async function handleAgentReply(request, env) {
   const id = crypto.randomUUID();
   await env.DB.prepare(
     "INSERT INTO messages (id, channel, role, text, sender_email, status, reply_to, created_at) VALUES (?, ?, 'agent', ?, '', 'sent', ?, ?)"
-  ).bind(id, channel, check.text, replyTo, now).run();
+  ).bind(id, channel, text, replyTo, now).run();
+  const attachments = await insertAttachments(env, id, images, now);
   for (const mid of repliedIds) {
     await env.DB.prepare(
       "UPDATE messages SET status = 'replied', replied_at = ? WHERE id = ? AND channel = ? AND role = 'user' AND status = 'pending'"
@@ -723,8 +731,8 @@ async function handleAgentReply(request, env) {
     ok: true,
     channel,
     message: {
-      id, role: "agent", text: check.text, status: "sent",
-      deliveredAt: null, repliedAt: null, replyTo, quote, attachments: [], reactions: [],
+      id, role: "agent", text, status: "sent",
+      deliveredAt: null, repliedAt: null, replyTo, quote, attachments, reactions: [],
       createdAt: now,
     },
     repliedIds,

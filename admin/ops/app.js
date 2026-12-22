@@ -581,13 +581,18 @@ function buildAgentMessage(m) {
   mark.append(msrIcon("auto_awesome"));
   const actions = el("div", "msg-actions");
   actions.append(buildReactButton(m), buildReplyButton(m));
-  head.append(mark, el("span", "agent-name", currentChannelLabel()), buildCopyButton(text), actions, makeTime(m.createdAt, "msg-time"));
+  head.append(mark, el("span", "agent-name", currentChannelLabel()));
+  if (text) head.append(buildCopyButton(text));
+  head.append(actions, makeTime(m.createdAt, "msg-time"));
   row.append(head);
 
   if (m.quote) row.append(buildQuoteBlock(m.quote));
 
   // 返信本文は吹き出しを持たず、白地にそのまま置く（クラス名は既存のまま .bubble）
-  row.append(el("div", "bubble", text));
+  const bubble = el("div", "bubble");
+  if (text) bubble.append(el("div", "msg-text", text));
+  if (Array.isArray(m.attachments) && m.attachments.length) bubble.append(buildAttachments(m.attachments));
+  row.append(bubble);
 
   const reactions = buildReactions(m);
   if (reactions) row.append(reactions);

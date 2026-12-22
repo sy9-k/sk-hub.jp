@@ -141,14 +141,15 @@ body: `{ "ids": ["…"] }`（1〜100 件）。確認した印 `delivered_at` を
 
 ### `POST /api/agent/reply`（エージェント）
 
-body: `{ "messageId": "…", "reply_to"?: "…", "text": "..." }`、または `{ "text": "..." }`（`replyTo` も可）。
+body: `{ "messageId": "…", "reply_to"?: "…", "text"?: "...", "images"?: [{ "mime": "image/webp", "data": "<base64>" }] }`、または `{ "text"?: "...", "images"?: [...] }`（`replyTo` も可）。
 
 - `messageId` あり: その user メッセージに返信。見つからない・user でないものは 404 `message-not-found`
 - `messageId` なし: 未返信の user メッセージすべてにまとめて返信（`replyTo` は最後の 1 件。未返信が 0 件なら `replyTo: null` で agent メッセージだけ追加）
 - `reply_to`（または `replyTo`）を明示すると、そのメッセージを引用元にする（存在しなければ 400 `reply-to-not-found`）
+- `text` / `images` は `/api/send` と同じ検証（本文 1〜4000 文字、画像があるときだけ本文なし可。`images` は最大 2 枚・各 800KB 以内・`image/jpeg` / `image/png` / `image/webp` のみ＋先頭バイト一致）。失敗時は `/api/send` と同じ 400 エラーコード
 
 agent メッセージを 1 件追加し、対象の user メッセージを `status = 'replied'`・`replied_at` 付きにします。
-応答: `201 { "ok": true, "message": { … }, "repliedIds": ["…"] }`。
+応答: `201 { "ok": true, "message": { …, "attachments": [{ "id": "…", "mime": "image/png", "size": 123 }] }, "repliedIds": ["…"] }`。添付した画像のバイト列は `GET /api/attachments/:id`（ユーザー側・チャンネル指定）または `GET /api/agent/attachments/:id`（エージェント側・トークンのチャンネル）で取得します。
 
 ### `POST /api/agent/status`（エージェント）
 
@@ -214,4 +215,4 @@ node _workers/pickle-bridge/test.mjs
 ```
 
 Node 22（`node:sqlite`）で動きます。外部通信・本番環境・実在の秘密値は一切使いません。
-`test.mjs` は 342 checks（ヘルス・認証/認可・CORS・送信・ack/reply・既読 3 段階・双方向リアクションのトグル・リプライ引用の 1 行トリム・画像添付の正常系/800KB 超/SVG・HTML 偽装の拒否/認証必須/添付 GET のバイト一致・チャンネル別ステータス・レート制限・**チャンネル分離（main/cue 専用トークンのクロスアクセス拒否・引用/リアクション/添付/ack の隔離・チャンネル別 channel_status）**・**cue Webhook 通知（cue のみ POST 1 回・Content-Type と本文・Authorization なし・main/未設定では 0 回・500/例外でも 201・非 https URL の拒否・非同期でレスポンスを待たせない・失敗ログに URL を含めない）**・**移行 SQL（旧 DB への 002_channels.sql 適用と引き継ぎ）**）。
+`test.mjs` は 386 checks（ヘルス・認証/認可・CORS・送信・ack/reply・既読 3 段階・双方向リアクションのトグル・リプライ引用の 1 行トリム・画像添付の正常系/800KB 超/SVG・HTML 偽装の拒否/認証必須/添付 GET のバイト一致・チャンネル別ステータス・レート制限・**チャンネル分離（main/cue 専用トークンのクロスアクセス拒否・引用/リアクション/添付/ack の隔離・チャンネル別 channel_status）**・**cue Webhook 通知（cue のみ POST 1 回・Content-Type と本文・Authorization なし・main/未設定では 0 回・500/例外でも 201・非 https URL の拒否・非同期でレスポンスを待たせない・失敗ログに URL を含めない）**・**移行 SQL（旧 DB への 002_channels.sql 適用と引き継ぎ）**）。
