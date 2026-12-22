@@ -1,8 +1,9 @@
 // node _workers/status/test.mjs
 // ステータス Worker の単体テスト（fetch を差し替えて、チェック・キャッシュ・ヘッダー・任意 D1 を確かめる）
 import assert from "node:assert/strict";
-import worker, { createWorker, CACHE_TTL_MS, MIN_REFRESH_MS } from "./src/worker.js";
+import worker, { createWorker, CACHE_TTL_MS, MIN_REFRESH_MS, langFromRequest } from "./src/worker.js";
 import { GROUPS, TARGETS, SLOW_MS, TIMEOUT_MS } from "./src/targets.js";
+import { SKY_WEBP_BYTES } from "./src/sky.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
@@ -27,9 +28,11 @@ assert.equal(SLOW_MS, 2500);
 assert.equal(TIMEOUT_MS, 8000);
 for (const t of TARGETS) {
   assert.ok(t.id && t.name && t.desc, "id/name/desc: " + t.id);
+  assert.ok(t.nameEn && t.descEn && t.linkLabelEn, "英語の文言（nameEn/descEn/linkLabelEn）: " + t.id);
   assert.ok(/^https:\/\//.test(t.url), "url は https: " + t.id);
   assert.ok(/^https:\/\//.test(t.link), "link は https: " + t.id);
 }
+for (const g of GROUPS) assert.ok(g.nameEn, "グループの英語名: " + g.name);
 assert.deepEqual(GROUPS.map((g) => g.name), ["サイト", "アプリ", "SK Hub Systems", "外部サービス"]);
 assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "toolbox", "lab", "view", "console", "database", "blocklist", "accesscheck", "login", "articles", "contact", "line", "newtab"]);
 
@@ -65,6 +68,14 @@ assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "tool
   // ブロックリストの版番号
   const blocklist = items.find((i) => i.id === "blocklist");
   assert.equal(blocklist.note, "ブロックリスト 第 7 版を配信中");
+  assert.equal(blocklist.noteEn, "Blocklist v7 is being served");
+  // 英語の文言も API に含まれる
+  for (const g of data.groups) {
+    assert.ok(g.nameEn, "group nameEn: " + g.name);
+    for (const it of g.items) {
+      assert.ok(it.nameEn && it.descEn && it.linkLabelEn, "item en: " + it.id);
+    }
+  }
   // 全対象に 1 回ずつ、並列に確認した
   assert.equal(calls.length, 16);
   assert.equal(new Set(calls.map((c) => c.url)).size, 16);
@@ -339,6 +350,96 @@ assert.equal(MIN_REFRESH_MS, 10000);
   const d3 = await res3.json();
   assert.equal(d3.summary.state, "ok");
   assert.equal(d3.groups.flatMap((g) => g.items).some((i) => i.days), false);
+}
+
+// ---- 言語の切り替え（?setlang=ja|en・Accept-Language）と空の背景 ----
+{
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/?setlang=en"), new URL("https://status.sk-hub.jp/?setlang=en")), "en");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/?setlang=ja"), new URL("https://status.sk-hub.jp/?setlang=ja")), "ja");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/?setlang=EN"), new URL("https://status.sk-hub.jp/?setlang=EN")), "en");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/"), new URL("https://status.sk-hub.jp/")), "ja", "指定なしは ja");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/", { headers: { "Accept-Language": "en-US,en;q=0.9" } }), new URL("https://status.sk-hub.jp/")), "en");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/", { headers: { "Accept-Language": "ja-JP,ja;q=0.9,en;q=0.8" } }), new URL("https://status.sk-hub.jp/")), "ja");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/?setlang=ja", { headers: { "Accept-Language": "en-US" } }), new URL("https://status.sk-hub.jp/?setlang=ja")), "ja", "クエリが Accept-Language より優先");
+  assert.equal(langFromRequest(new Request("https://status.sk-hub.jp/?setlang=fr"), new URL("https://status.sk-hub.jp/?setlang=fr")), "ja", "未対応の言語は ja");
+
+  const w = createWorker({ fetchImpl: okFetch() });
+  // 日本語（既定）
+  {
+    const res = await get(w, "/?setlang=ja");
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<html lang="ja"[^>]*data-lang="ja"/);
+    assert.match(html, /<title>システム稼働状況 \| SK<\/title>/);
+    assert.ok(html.includes('data-setlang="ja" aria-pressed="true"'), "JA ボタンが押された状態");
+    assert.ok(html.includes('data-setlang="en" aria-pressed="false"'), "EN ボタンがある");
+    assert.ok(html.includes(">日本語</button>") && html.includes(">English</button>"), "日本語 / English の表示");
+    assert.ok(html.includes("システム稼働状況"), "日本語の見出し");
+    assert.ok(html.includes('data-legend') && html.includes('data-hist-note') && html.includes('data-events'), "凡例・履歴・最近の停止の枠");
+    assert.ok(html.includes('data-notice'), "お知らせ帯の枠");
+    assert.ok(html.includes('class="hero"'), "見出しの帯（空の背景）");
+    assert.ok(html.includes("Vary") === false, "Vary はヘッダー");
+    assert.equal(res.headers.get("vary"), "Accept-Language");
+    assert.ok(!/noindex/i.test(html), "通常公開");
+  }
+  // 英語（?setlang=en）
+  {
+    const res = await get(w, "/?setlang=en");
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<html lang="en"[^>]*data-lang="en"/);
+    assert.match(html, /<title>System Status \| SK<\/title>/);
+    assert.ok(html.includes('data-setlang="en" aria-pressed="true"'), "EN ボタンが押された状態");
+    assert.ok(html.includes('data-setlang="ja" aria-pressed="false"'));
+    assert.ok(html.includes(">System Status</h1>"), "英語の見出し");
+    assert.ok(html.includes("All systems") === false, "状態文言は JS が描く");
+    assert.ok(html.includes('property="og:locale" content="en_US"'));
+    assert.ok(html.includes('h1 data-i18n="h1"'), "i18n キー付き");
+    assert.ok(html.includes(">Home</a>") && html.includes(">Contact</a>"), "英語のフッター");
+    assert.ok(!html.includes("システム稼働状況</h1>"), "見出しは日本語でない");
+  }
+  // Accept-Language が en なら英語で返す
+  {
+    const res = await get(w, "/", {}, { headers: { "Accept-Language": "en-US,en;q=0.9" } });
+    const html = await res.text();
+    assert.match(html, /<html lang="en"/);
+    assert.match(html, /<title>System Status \| SK<\/title>/);
+  }
+
+  // app.js に言語切り替えのしくみ（?setlang・localStorage・navigator.language・replaceState）
+  const jsText = await (await get(w, "/app.js")).text();
+  assert.ok(jsText.includes("sk_status_lang"), "保存キー");
+  assert.ok(jsText.includes("setlang"), "?setlang を読む");
+  assert.ok(jsText.includes("navigator.language"), "ブラウザの言語");
+  assert.ok(jsText.includes("localStorage"), "localStorage に保存");
+  assert.ok(jsText.includes("history.replaceState"), "URL にも保存");
+  assert.ok(jsText.includes('data-setlang'), "切り替えボタン");
+  // 両言語の文言が app.js に入っている
+  assert.ok(jsText.includes("All systems are running normally"));
+  assert.ok(jsText.includes("すべてのシステムは正常に動いています"));
+  assert.ok(jsText.includes("System Status | SK"));
+
+  // style.css に空の背景（/bg-sky.webp）とシート・凡例・バーの色
+  const cssText = await (await get(w, "/style.css")).text();
+  assert.ok(cssText.includes("url(/bg-sky.webp)"), "空の背景を CSS で使う");
+  assert.ok(cssText.includes("border-radius:28px 28px 0 0"), "空の帯に重ねる白いシート");
+  assert.ok(cssText.includes(".lang"), "言語切り替えのスタイル");
+  assert.ok(cssText.includes(".legend") && cssText.includes(".events") && cssText.includes(".tip"), "凡例・最近の停止・ツールチップ");
+  assert.ok(cssText.includes(".bar.lv-ok") && cssText.includes(".bar.lv-down") && cssText.includes(".bar.lv-none"));
+
+  // /bg-sky.webp は Worker 自身が配る（WebP のマジックバイト・サイズ一致）
+  const sky = await get(w, "/bg-sky.webp");
+  assert.equal(sky.status, 200);
+  assert.equal(sky.headers.get("content-type"), "image/webp");
+  assert.match(sky.headers.get("cache-control"), /max-age=86400/);
+  const bytes = new Uint8Array(await sky.arrayBuffer());
+  assert.equal(bytes.length, SKY_WEBP_BYTES, "埋め込んだ画像のサイズ");
+  assert.equal(Buffer.from(bytes.slice(0, 4)).toString("ascii"), "RIFF", "RIFF ヘッダー");
+  assert.equal(Buffer.from(bytes.slice(8, 12)).toString("ascii"), "WEBP", "WEBP ヘッダー");
+  const skyHead = await get(w, "/bg-sky.webp", {}, { method: "HEAD" });
+  assert.equal(skyHead.status, 200);
+  assert.equal(await skyHead.text(), "");
+  assert.equal((await get(w, "/bg-sky.webp", {}, { method: "POST" })).status, 405);
 }
 
 console.log("status worker tests: ALL PASS");

@@ -1,7 +1,7 @@
 // SK Hub ステータス（https://status.sk-hub.jp/）
 // Cloudflare Worker 単体で完結。シークレット不要・D1/KV なしでも即時稼働する。
-//   /            ステータスページ（Sky Gureum）
-//   /style.css   /app.js   /favicon.svg   /robots.txt
+//   /            ステータスページ（Sky Gureum・空の帯・日本語 / English）
+//   /style.css   /app.js   /favicon.svg   /bg-sky.webp   /robots.txt
 //   /api/status  JSON API（並列チェック＋30 秒のメモリキャッシュ）
 //
 // 履歴（90 日分のバー）は任意。STATUS_DB（D1）が結び付けられているときだけ記録・表示する。
@@ -9,6 +9,7 @@ import { GROUPS, SLOW_MS, TIMEOUT_MS } from "./targets.js";
 import { checkTarget, jstDay } from "./check.js";
 import { getDb, readHistory, recordHistory, SHOW_DAYS } from "./history.js";
 import { renderHtml, STYLE_CSS, APP_JS, FAVICON_SVG, ROBOTS_TXT, NOT_FOUND_HTML } from "./page.js";
+import { SKY_WEBP_BASE64 } from "./sky.js";
 
 export const CACHE_TTL_MS = 30_000;
 export const MIN_REFRESH_MS = 10_000;
@@ -43,6 +44,31 @@ const API_CORS = {
   // 公開の JSON API なので、ほかのオリジンからも読めるようにする
   "Cross-Origin-Resource-Policy": "cross-origin"
 };
+
+// ?setlang=ja|en を最優先。無ければ Accept-Language の先頭の言語が ja / en のときにそれを使い、
+// それ以外は日本語にする（クライアント側の localStorage・navigator.language でも上書きできる）。
+export function langFromRequest(request, url) {
+  const q = (url && url.searchParams ? url.searchParams.get("setlang") : "") || "";
+  const ql = q.trim().toLowerCase().slice(0, 2);
+  if (ql === "ja") return "ja";
+  if (ql === "en") return "en";
+  const al = (request && request.headers && typeof request.headers.get === "function" ? request.headers.get("accept-language") : "") || "";
+  const first = al.split(",")[0].trim().toLowerCase();
+  if (first.startsWith("en")) return "en";
+  if (first.startsWith("ja")) return "ja";
+  return "ja";
+}
+
+let skyBytes = null;
+function getSkyBytes() {
+  if (!skyBytes) {
+    const bin = atob(SKY_WEBP_BASE64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    skyBytes = arr;
+  }
+  return skyBytes;
+}
 
 function jsonResponse(data, status = 200, extra = {}, head = false) {
   const headers = { "Content-Type": "application/json; charset=utf-8", ...BASE_HEADERS, ...extra };
@@ -84,18 +110,23 @@ export function createWorker(overrides = {}) {
 
     const groups = GROUPS.map((g) => ({
       name: g.name,
+      nameEn: g.nameEn,
       items: g.items.map((t) => {
         const r = byId.get(t.id);
         const item = {
           id: t.id,
           name: t.name,
+          nameEn: t.nameEn,
           desc: t.desc,
+          descEn: t.descEn,
           link: t.link,
           linkLabel: t.linkLabel,
+          linkLabelEn: t.linkLabelEn,
           state: r.state,
           ms: r.ms,
           status: r.status,
           note: r.note,
+          noteEn: r.noteEn,
           error: r.error,
           checkedAt
         };
@@ -175,9 +206,17 @@ export function createWorker(overrides = {}) {
 
     if (path === "/" || path === "/index.html") {
       if (!isRead) return textResponse("Method Not Allowed", "text/plain; charset=utf-8", 405, { Allow: "GET, HEAD" });
-      return textResponse(renderHtml(), "text/html; charset=utf-8", 200, {
+      return textResponse(renderHtml(langFromRequest(request, url)), "text/html; charset=utf-8", 200, {
         "Cache-Control": "public, max-age=0, must-revalidate",
+        "Vary": "Accept-Language",
         "Content-Security-Policy": HTML_CSP
+      }, head);
+    }
+    if (path === "/bg-sky.webp") {
+      if (!isRead) return textResponse("Method Not Allowed", "text/plain; charset=utf-8", 405, { Allow: "GET, HEAD" });
+      return textResponse(head ? null : getSkyBytes(), "image/webp", 200, {
+        "Cache-Control": "public, max-age=86400",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
       }, head);
     }
     if (path === "/style.css") {
