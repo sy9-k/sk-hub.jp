@@ -709,6 +709,91 @@ let imageMsgId = "";
   ok("agent pending includes attachments metadata", pendingImg && pendingImg.attachments.length === 2 && pendingImg.attachments[0].id === attachmentId, pendingImg);
 }
 
+// ---------- エージェント返信の画像添付（POST /api/agent/reply の images） ----------
+let agentImageMsgId = "";
+let agentAttachmentId = "";
+let agentImageOnlyMsgId = "";
+{
+  // 返信対象の user メッセージを用意
+  let res = await call("POST", "/api/send", { token: goodA, body: { text: "エージェント画像添付のテスト" } });
+  statusIs("agent image: setup send → 201", res, 201);
+  const targetId = res.data.message.id;
+
+  // 本文 + 画像
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { messageId: targetId, text: "画像つきの返信だよ", images: [{ mime: "image/png", data: PNG_B64 }] } });
+  statusIs("agent image: text + image reply → 201", res, 201);
+  ok("agent image: response has attachment metadata", res.data.message.role === "agent" && res.data.message.text === "画像つきの返信だよ" && Array.isArray(res.data.message.attachments) && res.data.message.attachments.length === 1 && res.data.message.attachments[0].mime === "image/png" && res.data.message.attachments[0].size === Buffer.from(PNG_B64, "base64").length && typeof res.data.message.attachments[0].id === "string", res.data.message);
+  ok("agent image: repliedIds includes target", res.data.repliedIds.length === 1 && res.data.repliedIds[0] === targetId, res.data.repliedIds);
+  ok("agent image: reply has no ACAO header", res.headers.get("access-control-allow-origin") === null);
+  agentImageMsgId = res.data.message.id;
+  agentAttachmentId = res.data.message.attachments[0].id;
+
+  // GET /api/messages に agent の添付メタデータが載る
+  res = await call("GET", "/api/messages", { token: goodA });
+  const agentMsg = res.data.messages.find((x) => x.id === agentImageMsgId);
+  ok("agent image: GET messages includes agent attachments metadata", agentMsg && agentMsg.role === "agent" && agentMsg.attachments.length === 1 && agentMsg.attachments[0].id === agentAttachmentId && agentMsg.attachments[0].mime === "image/png", agentMsg);
+
+  // ユーザー側 GET /api/attachments/:id でバイト一致で取得できる
+  {
+    const req = new Request(`https://pickle-bridge.sk-hub.jp/api/attachments/${agentAttachmentId}`, { headers: { Authorization: `Bearer ${goodA}`, Origin: ORIGIN_OK } });
+    const r = await worker.fetch(req, env);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    ok("agent image: user GET attachment → 200 + bytes", r.status === 200 && r.headers.get("content-type") === "image/png" && Buffer.compare(Buffer.from(buf), Buffer.from(PNG_B64, "base64")) === 0, { status: r.status, len: buf.length });
+  }
+  // エージェント側 GET /api/agent/attachments/:id でも取得できる
+  {
+    const req = new Request(`https://pickle-bridge.sk-hub.jp/api/agent/attachments/${agentAttachmentId}`, { headers: { Authorization: `Bearer ${AGENT_TOKEN}` } });
+    const r = await worker.fetch(req, env);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    ok("agent image: agent GET attachment → 200 + bytes", r.status === 200 && Buffer.compare(Buffer.from(buf), Buffer.from(PNG_B64, "base64")) === 0, { status: r.status, len: buf.length });
+  }
+
+  // images のみ（本文なし）でも成功・text は空
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { images: [{ mime: "image/webp", data: WEBP_B64 }, { mime: "image/jpeg", data: JPEG_B64 }] } });
+  statusIs("agent image: image-only reply → 201", res, 201);
+  ok("agent image: image-only reply has empty text + 2 attachments", res.data.message.text === "" && res.data.message.attachments.length === 2 && res.data.message.attachments[0].mime === "image/webp" && res.data.message.attachments[1].mime === "image/jpeg", res.data.message);
+  agentImageOnlyMsgId = res.data.message.id;
+  res = await call("GET", "/api/messages", { token: goodA });
+  const agentCountWithImages = res.data.messages.filter((x) => x.role === "agent").length;
+
+  // 不正な画像は 400（/api/send と同じ検証・エラーコード）
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "svg", images: [{ mime: "image/svg+xml", data: SVG_B64 }] } });
+  statusIs("agent image: SVG mime → 400", res, 400);
+  ok("agent image: SVG error is image-type-not-allowed", res.data.error === "image-type-not-allowed", res.data);
+  statusIs("agent image: text/html → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "html", images: [{ mime: "text/html", data: HTML_B64 }] } }), 400);
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "偽装 svg", images: [{ mime: "image/png", data: SVG_B64 }] } });
+  statusIs("agent image: SVG masquerading as image/png → 400", res, 400);
+  ok("agent image: mismatch error is image-content-mismatch", res.data.error === "image-content-mismatch", res.data);
+  statusIs("agent image: HTML masquerading as image/png → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "偽装 html", images: [{ mime: "image/png", data: HTML_B64 }] } }), 400);
+  statusIs("agent image: HTML masquerading as image/jpeg → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "偽装 html", images: [{ mime: "image/jpeg", data: HTML_B64 }] } }), 400);
+  statusIs("agent image: garbled webp → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "x", images: [{ mime: "image/webp", data: PNG_B64 }] } }), 400);
+  statusIs("agent image: invalid base64 → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "x", images: [{ mime: "image/png", data: "!!!not-base64!!!" }] } }), 400);
+  statusIs("agent image: no data → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "x", images: [{ mime: "image/png" }] } }), 400);
+  statusIs("agent image: 3 images → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "x", images: [{ mime: "image/png", data: PNG_B64 }, { mime: "image/png", data: PNG_B64 }, { mime: "image/png", data: PNG_B64 }] } }), 400);
+  statusIs("agent image: images not an array → 400", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "x", images: "png" } }), 400);
+  {
+    const bigBytes = Buffer.alloc(800 * 1024 + 1, 0x41);
+    bigBytes[0] = 0xff; bigBytes[1] = 0xd8; bigBytes[2] = 0xff;
+    res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "でかすぎ", images: [{ mime: "image/jpeg", data: bigBytes.toString("base64") }] } });
+    statusIs("agent image: over 800KB → 400", res, 400);
+    ok("agent image: oversize error is image-too-large", res.data.error === "image-too-large", res.data);
+  }
+  // 不正な画像で失敗したときはメッセージも添付も増えない
+  res = await call("GET", "/api/messages", { token: goodA });
+  ok("agent image: rejected requests did not create agent messages", res.data.messages.filter((x) => x.role === "agent").length === agentCountWithImages, res.data.messages.filter((x) => x.role === "agent").length);
+
+  // 従来どおりの挙動: 空本文＋画像なしは 400 text-required / 本文だけは 201・attachments 空
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { images: [] } });
+  statusIs("agent image: empty text and no images → 400", res, 400);
+  ok("agent image: empty error is text-required", res.data.error === "text-required", res.data);
+  res = await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "画像なし本文だけの返信" } });
+  statusIs("agent image: text-only reply still 201", res, 201);
+  ok("agent image: text-only reply has empty attachments", Array.isArray(res.data.message.attachments) && res.data.message.attachments.length === 0, res.data.message.attachments);
+  statusIs("agent image: reply no token → 401", await call("POST", "/api/agent/reply", { body: { text: "x", images: [{ mime: "image/png", data: PNG_B64 }] } }), 401);
+  statusIs("agent image: reply firebase token → 401", await call("POST", "/api/agent/reply", { token: goodA, body: { text: "x", images: [{ mime: "image/png", data: PNG_B64 }] } }), 401);
+  statusIs("agent image: oversized body → 413", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { text: "x".repeat(2800001) } }), 413);
+}
+
 // ---------- agent_status（今やっていること） ----------
 {
   let res = await call("GET", "/api/messages", { token: goodA });
@@ -929,6 +1014,38 @@ let imageMsgId = "";
   res = await call("GET", "/api/messages?channel=cue", { token: goodA });
   ok("channel: cue pendingCount drops to 1 after replies", res.data.channels.find((c) => c.id === "cue").pendingCount === 1, res.data.channels);
   ok("channel: every cue message is still absent from main", (await call("GET", "/api/messages?channel=main", { token: goodA })).data.messages.every((m) => ![cueMsgId, cueReplyId, cueImageMsgId].includes(m.id)));
+}
+
+// ---------- エージェント返信の画像添付: チャンネル隔離（main / cue） ----------
+{
+  // main の agent 添付は cue トークンから読めない・cue の user 取得も 404
+  statusIs("agent image cross: main agent attachment with cue token → 404", await call("GET", `/api/agent/attachments/${agentAttachmentId}`, { token: CUE_TOKEN }), 404);
+  statusIs("agent image cross: main agent attachment with user channel=cue → 404", await call("GET", `/api/attachments/${agentAttachmentId}?channel=cue`, { token: goodA }), 404);
+  let res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("agent image cross: cue messages carry no main agent attachment", !res.data.messages.some((m) => m.attachments.some((a) => a.id === agentAttachmentId)), res.data.messages.length);
+
+  // cue チャンネルでも cue トークンで agent の画像添付ができる
+  res = await call("POST", "/api/send", { token: goodA, body: { text: "cue のエージェント画像テスト用", channel: "cue" } });
+  statusIs("agent image cue: setup cue send → 201", res, 201);
+  const cueTargetId = res.data.message.id;
+  // main トークンが cue の messageId に画像つき返信しようとしても 404（何も増えない）
+  statusIs("agent image cross: main token image reply to cue messageId → 404", await call("POST", "/api/agent/reply", { token: AGENT_TOKEN, body: { messageId: cueTargetId, text: "x", images: [{ mime: "image/png", data: PNG_B64 }] } }), 404);
+  statusIs("agent image cross: cue token image reply to main messageId → 404", await call("POST", "/api/agent/reply", { token: CUE_TOKEN, body: { messageId: agentImageMsgId, text: "x", images: [{ mime: "image/png", data: PNG_B64 }] } }), 404);
+
+  res = await call("POST", "/api/agent/reply", { token: CUE_TOKEN, body: { messageId: cueTargetId, text: "cue の画像つき返信", images: [{ mime: "image/png", data: PNG_B64 }] } });
+  statusIs("agent image cue: cue token reply with image → 201", res, 201);
+  ok("agent image cue: channel is cue + attachment returned", res.data.channel === "cue" && res.data.message.attachments.length === 1 && res.data.message.attachments[0].mime === "image/png", res.data.message);
+  const cueAgentAttachmentId = res.data.message.attachments[0].id;
+  statusIs("agent image cue cross: main token GET cue agent attachment → 404", await call("GET", `/api/agent/attachments/${cueAgentAttachmentId}`, { token: AGENT_TOKEN }), 404);
+  {
+    const req = new Request(`https://pickle-bridge.sk-hub.jp/api/agent/attachments/${cueAgentAttachmentId}`, { headers: { Authorization: `Bearer ${CUE_TOKEN}` } });
+    const r = await worker.fetch(req, env);
+    ok("agent image cue: cue token GET cue agent attachment → 200", r.status === 200, r.status);
+  }
+  res = await call("GET", "/api/messages?channel=cue", { token: goodA });
+  ok("agent image cue: cue messages list includes cue agent attachment", res.data.messages.some((m) => m.role === "agent" && m.attachments.some((a) => a.id === cueAgentAttachmentId)), res.data.messages.filter((m) => m.role === "agent"));
+  res = await call("GET", "/api/messages", { token: goodA });
+  ok("agent image cue: main messages exclude cue agent attachment", !res.data.messages.some((m) => m.attachments.some((a) => a.id === cueAgentAttachmentId)), res.data.messages.length);
 }
 
 // ---------- cue Webhook 通知（CUE_WEBHOOK_URL は Secret。テストはダミー URL だけ） ----------
