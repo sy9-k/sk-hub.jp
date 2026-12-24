@@ -10,9 +10,18 @@
 const ORIGIN = "https://sk-hub.jp";
 const SHARED = [/^\/assets\//, /^\/frameworks\//, /^\/policies\/docs\//, /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/updates\/updates\.json$/, /^\/google[0-9a-f]+\.html$/];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
-export default {
-  async fetch(request) {
+async function handle(request) {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
 
@@ -62,5 +71,10 @@ export default {
     out.headers.delete("x-fastly-request-id");
     out.headers.delete("via");
     return out;
+}
+
+export default {
+  async fetch(request) {
+    return withSecurityHeaders(await handle(request));
   }
 };

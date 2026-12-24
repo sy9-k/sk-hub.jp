@@ -321,6 +321,16 @@ function json(status, body, origin) {
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(origin ? cors(origin) : { Vary: "Origin" }) }
   });
 }
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
 function bearer(request) {
   const m = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
@@ -532,8 +542,7 @@ async function handleUnlink(request, env, origin) {
   return json(200, { ok: true, unlinked: true }, origin);
 }
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const originHeader = request.headers.get("Origin") || "";
@@ -572,5 +581,10 @@ export default {
       console.error("hub-id-failed", String((e && e.message) || e).slice(0, 80));
       return json(500, { error: "server" }, allowedHeaderOrigin);
     }
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handle(request, env));
   }
 };

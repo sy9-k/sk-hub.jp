@@ -81,6 +81,16 @@ function json(status, body, origin) {
     }
   });
 }
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 // 同じ長さの 2 つの 16 進を、時間で中身が分からないように比べる
 function sameHex(a, b) {
@@ -612,8 +622,7 @@ async function webhook(env, request) {
   return json(200, { ok: true, type }, "");
 }
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : "";
@@ -668,5 +677,10 @@ export default {
       console.error("billing-failed", String((e && e.message) || e).slice(0, 80));
       return json(500, { error: "server" }, allowed);
     }
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handle(request, env));
   }
 };

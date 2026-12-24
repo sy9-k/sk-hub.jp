@@ -28,6 +28,17 @@
 // 検索エンジンのクローラー（UA に bot・crawler・spider を含むもの）には、sk-hub.jp では出し分けをしない。
 const ORIGIN = "https://sk-hub.jp";
 const MAIN = ["nagi", "toolbox", "study", "office", "systems"];
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+// 応答に共通のセキュリティヘッダーを付ける（すでに付いているものは変えない）
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
 // ---- 地域の設定 ----
 // products: その地域で出すプロダクト（nagi・toolbox・study・office・systems・malu・y-filter・lab）
@@ -322,8 +333,7 @@ async function apexHost(request, url, country, env) {
   });
 }
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const url = new URL(request.url);
     const country = (request.cf && request.cf.country) || "";
     // 以前のサブドメイン（kr.sk-hub.jp など）は、新しいパスへ移す
@@ -336,5 +346,10 @@ export default {
       return regionPath(request, url, m[1], m[2]);
     }
     return apexHost(request, url, country, env);
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handle(request, env));
   }
 };

@@ -114,6 +114,17 @@ function corsHeaders(origin) {
   };
 }
 
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
+
 function json(status, body, origin) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
@@ -769,8 +780,7 @@ async function handleAgentStatus(request, env) {
 
 // ---------- ルーティング ----------
 
-export default {
-  async fetch(request, env, ctx) {
+async function handle(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const origin = request.headers.get("Origin") || "";
@@ -854,5 +864,10 @@ export default {
       console.error("pickle-bridge-failed", String((e && e.message) || e).slice(0, 80));
       return json(500, { error: "server" }, corsOrigin);
     }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    return withSecurityHeaders(await handle(request, env, ctx));
   },
 };

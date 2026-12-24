@@ -13,6 +13,16 @@ const STATES = ["new", "weak", "learning", "mastered"];
 const MAX_ITEMS = 30;
 
 const cors = (origin) => ({ "Access-Control-Allow-Origin": origin, "Vary": "Origin" });
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 const json = (data, status, origin) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...(origin ? cors(origin) : {}) } });
 const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
@@ -22,8 +32,7 @@ function line(it) {
   return `${it.id}. [${LANG_NAMES[it.lang]}] "${it.w}" = "${it.m}" | recent: ${h} | total ${it.ok} correct, ${it.ng} wrong`;
 }
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const origin = request.headers.get("Origin") || "";
     const okOrigin = ALLOWED_ORIGINS.some((re) => re.test(origin)) ? origin : "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...(okOrigin ? cors(okOrigin) : {}), "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" } });
@@ -77,5 +86,10 @@ Reply as JSON only: one entry per item id.`;
     const res = r.items.filter((x) => x && ids.has(x.id) && STATES.includes(x.state)).map((x) => ({ id: x.id, state: x.state, days: Math.max(0, Math.min(60, Math.round(Number(x.days)) || 0)) }));
     if (!res.length) return json({ error: "bad answer" }, 502, okOrigin);
     return json({ items: res }, 200, okOrigin);
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handle(request, env));
   }
 };
