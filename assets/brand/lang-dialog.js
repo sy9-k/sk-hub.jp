@@ -1,27 +1,29 @@
 // 地域と言語を、ページを移らずに、ダイアログで選ぶ（モック _bx-lang.js の実装）。
 //   ヘッダー・フッターの地球儀（/lang/ へのリンク）を押すと、このダイアログを出す。「適用」で、/lang/ と同じ動きをする
 //   ・同じ地域の言語 → localStorage の sk_lang に保存して、いまのページを選んだ言語で開き直す
-//   ・別の地域 → その地域の専用サイトへ、?setlang= で言語を引き継いで移る（本番のアドレスで開いているときだけ）
+//   ・別の地域 → その地域のサイト（sk-hub.jp の /kr / /cn / /tw / /eu / /global）へ、?setlang= で言語を引き継いで移る（本番のアドレスで開いているときだけ）
+//   ・地域ごとのアドレス・言語・出すプロダクト・名前・移る先の決めごとは、共通設定（assets/regions.js の window.SK_REGION_CONFIG）にある
+//   ・別の地域へ移るとき、移る先でも出しているページ（トップ・/products/ など。MIRROR）なら同じページのまま移る。出していなければトップへ
 //   /lang/ のページの中・アプリから開いたとき・JS が使えないときは、これまでどおり /lang/ のページへ移る
 (function () {
   "use strict";
   var I = window.SKI18N;
   if (!I || /^\/lang\//.test(location.pathname) || document.documentElement.hasAttribute("data-lang-app")) return;
+  var CFG = window.SK_REGION_CONFIG;
+  if (!CFG) return;
 
-  var REG = [
-    ["jp", "日本", [["ja", "日本語"], ["en", "English"], ["ko", "한국어"]]],
-    ["kr", "대한민국", [["ko", "한국어"], ["en", "English"], ["ja", "日本語"]]],
-    ["cn", "中国大陆", [["zh-CN", "简体中文"], ["en", "English"]]],
-    ["tw", "台灣・香港", [["zh-TW", "繁體中文"], ["en", "English"]]],
-    ["eu", "Europe（EEA・英国・スイス）", [["en", "English"]]],
-    ["global", "Other countries / regions", [["en", "English"], ["ja", "日本語"]]]
-  ];
-  var SITES = { jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn", tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global" };
+  var LANGUAGE_NAMES = {};
+  (I.LANGS || []).forEach(function (l) { LANGUAGE_NAMES[l.code] = l.name; });
+  function regName(code) { return CFG.regionName(code, I.lang); }
+  // 地域の一覧（共通設定の順）。[[code, [[言語コード, 言語の名前], ...]], ...]
+  var REG = CFG.order.map(function (code) {
+    return [code, CFG.regions[code].langs.map(function (l) { return [l, LANGUAGE_NAMES[l] || l]; })];
+  });
   var onProd = /(^|\.)sk-hub\.jp$/.test(location.hostname);
   var REGION_PREFIX = /^\/(kr|cn|tw|eu|global)(?=\/|$)/;
-  var hereRegion = (location.pathname.match(/^\/(kr|cn|tw|eu|global)(?=\/|$)/) || [])[1] || "jp";
-  var relPath = location.pathname.replace(REGION_PREFIX, "") || "/";
-  var GENERIC = /^\/(policies|updates|brand|credits)(\/|$)/;
+  // いまの地域: 地域のサイトで Worker が入れる window.SK_REGION を先に見て、なければアドレスの頭（/kr/ など）で分かる
+  var hereRegion = CFG.regionForPage(window.SK_REGION, location.pathname);
+  var relPath = CFG.stripRegion(location.pathname);
   var TX = {
     ja: ["地域と言語を選択", "選択された国または言語に応じて、ご利用いただけるサービスやその他の機能が適用されます。", "国/地域", "言語", "適用", "閉じる", "検索"],
     en: ["Choose your region and language", "The services and features available to you depend on the region and language you choose.", "Country / region", "Language", "Apply", "Close", "Search"],
@@ -84,13 +86,16 @@
 
   function render() {
     var rs = back.querySelector("[data-k=r]"), ls = back.querySelector("[data-k=l]");
-    var lg = regOf(st.r)[2];
+    var lg = regOf(st.r)[1];
     if (!lg.some(function (x) { return x[0] === st.l; })) st.l = lg[0][0];
-    rs.querySelector(".lg-btn").textContent = regOf(st.r)[1];
+    rs.querySelector(".lg-btn").textContent = regName(st.r);
     ls.querySelector(".lg-btn").textContent = lg.filter(function (x) { return x[0] === st.l; })[0][1];
     var q = (rs.querySelector("input").value || "").toLowerCase();
-    rs.querySelector(".lg-list").innerHTML = REG.filter(function (x) { return x[1].toLowerCase().indexOf(q) > -1; }).map(function (x) {
-      return '<button type="button" class="lg-opt' + (x[0] === st.r ? " cur" : "") + '" data-v="' + x[0] + '">' + esc(x[1]) + "</button>";
+    rs.querySelector(".lg-list").innerHTML = REG.filter(function (x) {
+      var name = regName(x[0]).toLowerCase();
+      return name.indexOf(q) > -1 || x[0].indexOf(q) > -1;
+    }).map(function (x) {
+      return '<button type="button" class="lg-opt' + (x[0] === st.r ? " cur" : "") + '" data-v="' + x[0] + '">' + esc(regName(x[0])) + "</button>";
     }).join("");
     ls.querySelector(".lg-list").innerHTML = lg.map(function (x) {
       return '<button type="button" class="lg-opt' + (x[0] === st.l ? " cur" : "") + '" data-v="' + x[0] + '">' + esc(x[1]) + "</button>";
@@ -102,7 +107,7 @@
     if (!back) build();
     last = document.activeElement;
     st = { r: hereRegion, l: I.stored() || I.lang };
-    if (!regOf(st.r)[2].some(function (x) { return x[0] === st.l; })) st.l = regOf(st.r)[2][0][0];
+    if (!regOf(st.r)[1].some(function (x) { return x[0] === st.l; })) st.l = regOf(st.r)[1][0][0];
     orig = { r: st.r, l: st.l };
     back.classList.add("on");
     render();
@@ -116,12 +121,8 @@
   function apply() {
     var next = location.pathname + location.search + location.hash;
     if (onProd && st.r !== hereRegion) {
-      var path = relPath === "/" || GENERIC.test(relPath) ? relPath + location.search : "/";
-      var u = new URL(SITES[st.r] + path);
-      u.searchParams.set("setlang", st.l);
-      u.searchParams.set("nohint", "1");
-      if (st.r === "jp") u.searchParams.set("site", "jp");
-      location.href = u.toString();
+      // 移る先の地域で同じページを出していれば同じページのまま、出していなければトップへ
+      location.href = CFG.switchURL(st.r, st.l, relPath + location.search + location.hash);
     } else {
       I.setLang(st.l, next);
     }

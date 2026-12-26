@@ -1,7 +1,8 @@
 // 地域と言語を選ぶページ（/lang/?next=戻り先）。地域をカードで選ぶと、その地域の言語のボタンが出て、押したらそのまま移る
 //   ・同じ地域の言語を選んだら、localStorage の sk_lang に保存して、戻り先の同じ言語のページへ移る
-//   ・別の地域を選んだら、その地域の専用サイト（sk-hub.jp・kr / cn / tw / eu / global.sk-hub.jp）へ、?setlang= で言語を引き継いで移る
-//   地域ごとに出すプロダクトは _workers/kr/src/worker.js の REGIONS で決める（ここに出す説明は、それに合わせる）
+//   ・別の地域を選んだら、その地域のサイト（sk-hub.jp の /kr / /cn / /tw / /eu / /global）へ、?setlang= で言語を引き継いで移る
+//   ・地域ごとのアドレス・言語・出すプロダクト・移る先の決めごとは、共通設定（assets/regions.js の window.SK_REGION_CONFIG）にある
+//   ・別の地域へ移るとき、移る先でも出しているページ（トップ・/products/・/policies/ など。MIRROR）なら同じページのまま移る。出していなければトップへ
 //   どこから開いたかは、<head> の小さなスクリプト（_build/build.py の EXTRA）が <html> に付けている
 //     data-lang-from="malu|nagi|lab" … 戻り先のアプリ（Toolbox のときは、<head> で Toolbox の言語の画面 /toolbox/lang/ に移っている）
 //     data-lang-app … アプリ（MALU・Nagi・SK's Lab・LINE の中・アプリとして入れたもの）から開いた。
@@ -11,7 +12,8 @@
   "use strict";
 
   const card = document.querySelector("[data-lang-card]");
-  if (!card || !window.SKI18N) return;
+  const CFG = window.SK_REGION_CONFIG;
+  if (!card || !window.SKI18N || !CFG) return;
   const root = document.documentElement;
   const buttons = [...card.querySelectorAll(".loc-link")];
   const backs = [...document.querySelectorAll("[data-lang-back]")];
@@ -59,29 +61,18 @@
   // アプリから開いたときは Esc でも戻る
   if (inApp) document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented) goBack(); });
 
-  // 地域ごとの専用サイト。日本は sk-hub.jp。本番のアドレスで開いているときだけ地域を切りかえる（手元の確認などでは、言語だけ）
-  const SITES = {
-    jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn",
-    tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global"
-  };
+  // 本番のアドレスで開いているときだけ地域を切りかえる（手元の確認などでは、言語だけ）
   const onProd = /(^|\.)sk-hub\.jp$/.test(location.hostname);
-  // いまの地域は、戻り先のアドレスの頭（/kr/ など）で分かる
+  // いまの地域は、地域のサイトで Worker が入れる window.SK_REGION を先に見て、なければ戻り先のアドレスの頭（/kr/ など）で分かる
   const REGION_PREFIX = /^\/(kr|cn|tw|eu|global)(?=\/|$)/;
-  const hereRegion = (back.match(REGION_PREFIX) || [])[1] || "jp";
-  // どの地域のサイトでも、そのまま開けるページ。それ以外（プロダクトのページなど）は、地域のトップへ
-  const GENERIC = /^\/(policies|updates|brand|credits)(\/|$)/;
+  let backPath = back;
+  try { backPath = new URL(back, location.origin).pathname; } catch (e) { /* back のまま */ }
+  const hereRegion = CFG.regionForPage(window.SK_REGION, backPath);
 
-  // 別の地域のサイトへ移る（選んだ言語は ?setlang= で引き継ぐ）
+  // 別の地域のサイトへ移る（選んだ言語は ?setlang= で引き継ぐ）。移る先で同じページを出していればそこへ、出していなければその地域のトップへ
   function switchRegion(region, lang) {
     const rel = back.replace(REGION_PREFIX, "") || "/";
-    const pathname = new URL(rel, location.origin).pathname;
-    const path = pathname === "/" || GENERIC.test(pathname) ? rel : "/";
-    const u = new URL(SITES[region] + path);
-    u.searchParams.set("setlang", lang);
-    u.searchParams.set("nohint", "1");
-    // 日本のサイトは、その国から開くと地域サイトへ移される。日本を選んだことを覚えさせる（30 日）
-    if (region === "jp") u.searchParams.set("site", "jp");
-    location.href = u.toString();
+    location.href = CFG.switchURL(region, lang, rel);
   }
 
   buttons.forEach((b) => b.addEventListener("click", () => {
