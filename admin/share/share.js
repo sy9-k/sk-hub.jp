@@ -1,9 +1,10 @@
 // SK Share の管理（/share/）。もとは /view/editor/（そこからはここへ転送する）
 // データの形は /view/view-core.js。保存すると sk-hub.jp/view/ ですぐ見られる
 //   ・ページの ID はパスワードから作るので、パスワードを変える = 新しい ID に中身ごと移して、前の ID を消す（1 回の書き込みでまとめて）
-//   ・パスワードは private/admin に入れておく（開発者だけが読める）。配るときの URL・QR を作り直せるように
+//   ・パスワードは保存しない（private/admin への平文の書き込みを廃止）。新規作成・パスワード変更のときだけ画面に表示し、閉じたら再表示できない
+//   ・旧形式で private/admin に平文の password が残っているページは、開いたときはそのまま読めて、再保存時に password フィールドを削除する
 import {
-  Timestamp, collection, doc, getDoc, onSnapshot, serverTimestamp, writeBatch
+  Timestamp, collection, deleteField, doc, getDoc, onSnapshot, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { NEW_ORIGIN, confirmDialog, db, explain, logAction, startAdmin, toast } from "/shared/admin.js";
 import {
@@ -104,7 +105,7 @@ const ITEM_TITLE = {
 };
 
 function newPage() {
-  current = { id: null, createdAt: null, items: [], oldDocIds: [], password: generatePassword() };
+  current = { id: null, createdAt: null, items: [], oldDocIds: [], password: generatePassword(), legacyPassword: false };
   fillForm({ title: "", note: "", enabled: true, expiresAt: null, memo: "" });
   $("[data-ve-mode]").textContent = "新しいページ";
   dirty = false;
@@ -116,7 +117,7 @@ function newPage() {
 async function openPage(id) {
   const p = pages.find((x) => x.id === id);
   if (!p) return;
-  current = { id, createdAt: p.createdAt || null, items: [], oldDocIds: [], password: "", loading: true };
+  current = { id, createdAt: p.createdAt || null, items: [], oldDocIds: [], password: "", legacyPassword: false, loading: true };
   setEditing(true);
   $("[data-ve-mode]").textContent = "読み込み中…";
   renderList();
@@ -128,7 +129,10 @@ async function openPage(id) {
     if (!current || current.id !== id) return; // 読み込み中にほかのページを選んだ
     const html = Object.fromEntries(docs.map((d) => [d.id, d.exists() ? d.data().html : ""]));
     const admin = priv.exists() ? priv.data() : {};
-    current.password = admin.password || "";
+    // 旧形式（private/admin に平文の password がある）のページは、読めるようにして旧形式の印を付ける
+    const legacyPassword = typeof admin.password === "string" ? admin.password : "";
+    current.password = legacyPassword;
+    current.legacyPassword = !!legacyPassword;
     current.items = (p.items || []).map((it) => {
       if (it.type === "youtube") return { type: "youtube", title: it.title || "", url: `https://youtu.be/${it.videoId}`, videoId: it.videoId };
       if (it.type === "drive") return { type: "drive", title: it.title || "", url: driveOpenUrl(it.kind, it.driveId), kind: it.kind, driveId: it.driveId };
@@ -317,7 +321,9 @@ $("[data-ve-clear-expires]").addEventListener("click", () => { form.elements.exp
 // ---------- 配る（URL・パスワード・QR） ----------
 // 保存してあるパスワードと同じときだけ出す（保存前のパスワードの QR を配ってしまわないように）
 function savedPassword() {
-  return current && current.id && current.password && normalizePassword(form.elements.password.value) === normalizePassword(current.password) ? current.password : "";
+  if (!current || !current.id || !current.password) return "";
+  const typed = normalizePassword(form.elements.password.value);
+  return typed && typed === normalizePassword(current.password) ? current.password : "";
 }
 // 見る人のページは sk-hub.jp（管理画面は旧ドメインにあるので location.origin は使わない）
 const viewUrl = () => `${NEW_ORIGIN}/view/`;
@@ -325,7 +331,11 @@ const qrUrl = (pw) => `${viewUrl()}#p=${encodeURIComponent(normalizePassword(pw)
 
 function renderShare() {
   const pw = savedPassword();
-  $("[data-ve-share]").hidden = !pw;
+  const hasPage = !!(current && current.id);
+  $("[data-ve-share]").hidden = !hasPage;
+  $("[data-ve-share-known]").hidden = !pw;
+  $("[data-ve-share-none]").hidden = !hasPage || !!pw;
+  $("[data-ve-share-legacy]").hidden = !(pw && current.legacyPassword);
   const openLink = $("[data-ve-open]");
   openLink.hidden = !pw;
   if (!pw) return;
@@ -368,12 +378,15 @@ function endOfDay(value) {
 function validate() {
   const f = form.elements;
   const title = f.title.value.trim();
-  const pw = normalizePassword(f.password.value);
+  const rawPw = f.password.value.trim();
+  const pw = normalizePassword(rawPw);
   if (!title) return ["タイトルを入れてください", f.title];
   if (title.length > TITLE_MAX) return ["タイトルが長すぎます", f.title];
   if (f.note.value.length > NOTE_MAX) return ["説明が長すぎます", f.note];
-  if (pw.length < PASSWORD_MIN) return [`パスワードは ${PASSWORD_MIN} 文字以上にしてください（空白・ハイフンは数えません）`, f.password];
-  if (f.password.value.trim().length > PASSWORD_MAX) return ["パスワードが長すぎます", f.password];
+  // 既存のページは、パスワード欄が空ならパスワードを変えずに保存できる
+  const needsPassword = !current.id || rawPw.length > 0;
+  if (needsPassword && pw.length < PASSWORD_MIN) return [`パスワードは ${PASSWORD_MIN} 文字以上にしてください（空白・ハイフンは数えません）`, f.password];
+  if (needsPassword && rawPw.length > PASSWORD_MAX) return ["パスワードが長すぎます", f.password];
   if (!current.items.length) return ["中身（動画か文書）を 1 つ以上入れてください", null];
   let total = 0;
   for (const [i, it] of current.items.entries()) {
@@ -401,9 +414,11 @@ form.addEventListener("submit", async (e) => {
   saveBtn.classList.add("is-busy");
   saveBtn.disabled = true;
   try {
-    const password = f.password.value.trim();
-    const newId = await pageIdOf(password);
+    const rawPassword = f.password.value.trim();
     const oldId = current.id;
+    // 既存のページでパスワード欄が空なら、パスワードはそのまま（ページの ID も変えない）
+    let newId = oldId;
+    if (!oldId || rawPassword) newId = await pageIdOf(rawPassword);
     const moving = !!oldId && newId !== oldId;
     if (newId !== oldId) {
       const taken = await getDoc(doc(db, PAGES, newId));
@@ -434,7 +449,11 @@ form.addEventListener("submit", async (e) => {
       keepDocIds.add(it.docId);
       if (it.changed || newId !== oldId) batch.set(doc(db, PAGES, newId, "docs", it.docId), { html: it.html, updatedAt: serverTimestamp() });
     }
-    batch.set(doc(db, PAGES, newId, "private", "admin"), { password, memo: f.memo.value.trim(), updatedAt: serverTimestamp() });
+    // private/admin にパスワードは書かない（平文パスワード保存の廃止）。
+    // 旧形式の password が残っているページは、同じ ID への保存時に password フィールドを削除する
+    const adminData = { memo: f.memo.value.trim(), updatedAt: serverTimestamp() };
+    if (!moving && current.legacyPassword) adminData.password = deleteField();
+    batch.set(doc(db, PAGES, newId, "private", "admin"), adminData, { merge: true });
     if (moving) {
       // 前の ID は中身ごと消す
       current.oldDocIds.forEach((docId) => batch.delete(doc(db, PAGES, oldId, "docs", docId)));
@@ -445,8 +464,11 @@ form.addEventListener("submit", async (e) => {
     }
     await batch.commit();
 
+    const hadLegacyPassword = current.legacyPassword;
     current.id = newId;
-    current.password = password;
+    if (rawPassword) current.password = rawPassword;
+    current.legacyPassword = false;
+    if (!rawPassword) f.password.value = current.password;
     current.oldDocIds = [...keepDocIds];
     current.items.forEach((it) => { it.changed = false; });
     if (!current.createdAt) current.createdAt = Timestamp.now();
@@ -456,7 +478,8 @@ form.addEventListener("submit", async (e) => {
     renderItems();
     renderShare();
     logAction("share.save", newId, `「${f.title.value.trim()}」${moving ? "（パスワードを変えた）" : ""}`);
-    toast(moving ? "保存しました（パスワードを変えました）" : "保存しました");
+    const savedNote = rawPassword || hadLegacyPassword ? "。パスワードは保存しないので、今のうちにコピーしてください" : "";
+    toast(moving ? `保存しました（パスワードを変えました）${savedNote}` : `保存しました${savedNote}`);
   } catch (err) {
     toast(explain(err));
   } finally {

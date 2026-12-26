@@ -3,7 +3,8 @@
 //   viewPages/{ID}              … ページ本体 { title, note, items, enabled, expiresAt, createdAt, updatedAt }
 //                                  ID = パスワードから PBKDF2 で作った 64 文字。ID を知っている人（= パスワードを知っている人）だけが読める。一覧は開発者だけ
 //   viewPages/{ID}/docs/{docId} … HTML 文書の中身 { html, updatedAt }（1 件 900KB まで。ページ本体と分けて 1MB の上限に当たらないように）
-//   viewPages/{ID}/private/admin … パスワードと管理用のメモ { password, memo, updatedAt }（開発者だけ）
+//   viewPages/{ID}/private/admin … 管理用のメモ { memo, updatedAt }（開発者だけ）。パスワードは保存しない
+//                                  （旧形式で { password, memo, updatedAt } が残っているドキュメントは、開いたときだけ読み、再保存時に password を削除する）
 //   items … [{ type: "youtube", title, videoId } | { type: "html", title, docId } | { type: "drive", title, kind, driveId }]
 //            drive の kind は DRIVE_KINDS（file・document・spreadsheets・presentation・folder）
 

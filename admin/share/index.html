@@ -60,9 +60,10 @@
         <section class="ve-card">
           <h3 class="ve-card__title"><span class="msr" aria-hidden="true">key</span>パスワードと公開</h3>
           <div class="ve-password">
-            <label class="m3-field"><span class="m3-field__label">パスワード（8 文字以上）</span><input class="m3-field__input ve-mono" name="password" maxlength="64" autocomplete="off" spellcheck="false" required></label>
-            <button type="button" class="icon-btn m3-state" data-ve-generate aria-label="パスワードを作り直す" title="パスワードを作り直す"><span class="msr" aria-hidden="true">casino</span></button>
+            <label class="m3-field"><span class="m3-field__label">パスワード（8 文字以上）</span><input class="m3-field__input ve-mono" name="password" maxlength="64" autocomplete="off" spellcheck="false" placeholder="変えるときだけ入力"></label>
+            <button type="button" class="icon-btn m3-state" data-ve-generate aria-label="新しいパスワードを作る" title="新しいパスワードを作る"><span class="msr" aria-hidden="true">casino</span></button>
           </div>
+          <p class="ve-hint">パスワードは保存しないため、後から確認できません。保存したときに一度だけ表示されるので、配る前にコピーしてください。既存のページを直すだけのときは、空欄のまま保存できます。</p>
           <p class="ve-hint">大文字・小文字・空白・ハイフンは区別しません。パスワードを変えると、前のパスワードと QR コードでは見られなくなります。</p>
           <div class="ve-row">
             <label class="m3-field ve-grow"><span class="m3-field__label">公開の期限（任意・この日の終わりまで）</span><input class="m3-field__input" type="date" name="expires"></label>
@@ -88,21 +89,25 @@
 
         <section class="ve-card" data-ve-share hidden>
           <h3 class="ve-card__title"><span class="msr" aria-hidden="true">qr_code_2</span>配る</h3>
-          <div class="ve-share">
-            <div class="ve-qr" data-ve-qr aria-label="QR コード"></div>
-            <div class="ve-share__text">
-              <p class="ve-share__label">URL</p>
-              <p class="ve-share__url ve-mono" data-ve-url></p>
-              <p class="ve-share__label">パスワード</p>
-              <p class="ve-share__pw ve-mono" data-ve-share-pw></p>
-              <div class="ve-share__actions">
-                <button type="button" class="m3-btn m3-btn--tonal m3-state" data-ve-copy="text"><span class="msr" aria-hidden="true">content_copy</span>案内文をコピー</button>
-                <button type="button" class="m3-btn m3-btn--tonal m3-state" data-ve-copy="qr-url"><span class="msr" aria-hidden="true">link</span>QR の URL をコピー</button>
-                <button type="button" class="m3-btn m3-btn--tonal m3-state" data-ve-qr-save><span class="msr" aria-hidden="true">download</span>QR を保存</button>
+          <div data-ve-share-known hidden>
+            <div class="ve-share">
+              <div class="ve-qr" data-ve-qr aria-label="QR コード"></div>
+              <div class="ve-share__text">
+                <p class="ve-share__label">URL</p>
+                <p class="ve-share__url ve-mono" data-ve-url></p>
+                <p class="ve-share__label">パスワード</p>
+                <p class="ve-share__pw ve-mono" data-ve-share-pw></p>
+                <div class="ve-share__actions">
+                  <button type="button" class="m3-btn m3-btn--tonal m3-state" data-ve-copy="text"><span class="msr" aria-hidden="true">content_copy</span>案内文をコピー</button>
+                  <button type="button" class="m3-btn m3-btn--tonal m3-state" data-ve-copy="qr-url"><span class="msr" aria-hidden="true">link</span>QR の URL をコピー</button>
+                  <button type="button" class="m3-btn m3-btn--tonal m3-state" data-ve-qr-save><span class="msr" aria-hidden="true">download</span>QR を保存</button>
+                </div>
               </div>
             </div>
+            <p class="ve-hint">QR コードにはパスワードが入っています。読み取るとパスワードを入れずにひらけます。</p>
           </div>
-          <p class="ve-hint">QR コードにはパスワードが入っています。読み取るとパスワードを入れずにひらけます。</p>
+          <p class="ve-hint" data-ve-share-legacy hidden>このページのパスワードは旧形式（平文）で保存されています。保存すると平文の保存は削除され、この画面を閉じたあとは確認できなくなります。必要なときは、今のうちにコピーしてください。</p>
+          <p class="ve-hint" data-ve-share-none hidden>このページのパスワードは保存しないため、後から確認できません。配り直すときは、上のパスワード欄に新しいパスワードを入れて保存し、再発行してください。</p>
         </section>
 
         <div class="ve-actions">
