@@ -9,29 +9,29 @@
 | 地域 | アドレス | 言語 | 出すプロダクト |
 |---|---|---|---|
 | 日本 | sk-hub.jp | 日本語 | すべて |
-| 大韓民国 | sk-hub.jp/kr/ | 한국어 | Nagi・SK's Toolbox・SK Study・SK Hub Office・SK Hub Systems |
-| 中国大陆 | sk-hub.jp/cn/ | 简体中文 | Nagi・SK's Toolbox（アカウントのいらないものだけ。Google Fonts とアナリティクスも外す） |
-| 台灣・香港 | sk-hub.jp/tw/ | 繁體中文 | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
-| ヨーロッパ | sk-hub.jp/eu/ | English | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
-| その他 | sk-hub.jp/global/ | English | Nagi・SK's Toolbox（と、アカウントの SK Hub Systems） |
+| 大韓民国 | sk-hub.jp/kr/ | 한국어 | すべて（日本と同じ全プロダクト） |
+| 中国大陆 | sk-hub.jp/cn/ | 简体中文 | Nagi・SK's Toolbox・yeorm（アカウントのいらないものだけ。Google Fonts とアナリティクスも外す） |
+| 台灣・香港・澳門 | sk-hub.jp/tw/ | 繁體中文 | Nagi・SK's Toolbox・SK Hub Systems・yeorm |
+| ヨーロッパ | sk-hub.jp/eu/ | English | Nagi・SK's Toolbox・SK Hub Systems・yeorm |
+| その他 | sk-hub.jp/global/ | English | Nagi・SK's Toolbox・SK Hub Systems・yeorm |
 
-MALU・Y-FILTER.・SK's Lab・Sentaro さんとの提携は、日本だけです。SK Study・SK Hub Office は、日本と大韓民国だけです。招待制（早期アクセスの登録 `/waiting/` と招待の状況 `/account/invites/`）も、日本と大韓民国だけです（`invites`。ほかの地域では、ページもリンクも出さない）。**出すものを変えるときは、`src/worker.js` の `REGIONS` の `products` を直して deploy します**（HTML は直さない）。
+日本と大韓民国は全プロダクト（Nagi・SK's Toolbox・SK Hub Systems・招待制 `invites`・SK Study・SK Hub Office・SK+ `plus`・MALU・Y-FILTER.・yeorm）です。中国大陆は Nagi・SK's Toolbox・yeorm、台灣・香港・澳門・ヨーロッパ・その他は Nagi・SK's Toolbox・SK Hub Systems・yeorm です（SK Study・SK Hub Office・SK+・MALU・Y-FILTER.・招待制は日本と大韓民国だけ）。Sentaro さんとの提携は、日本だけです。**出すものを変えるときは、`src/worker.js` の `REGIONS` の `products` を直して deploy します**（HTML は直さない）。地域の設定（地域のアドレス・言語・名前・公開プロダクト・`MIRROR`・`PRODUCT_PATHS`）は `assets/regions.js` にも同じ内容があり、ズレは `_workers/kr/region-routing.test.mjs` が検出します。
 
 | 開いたもの | 出るもの |
 |---|---|
 | `sk-hub.jp/<地域>/` と `/<地域>/products/` `/<地域>/policies/` など（`MIRROR`） | sk-hub.jp の同じページを、その地域向けに整えたもの |
 | 共通の部品（`/assets/…` など。`SHARED`） | 地域のパスの外にあるので、そのまま sk-hub.jp から読まれる |
-| その地域で出さないプロダクトのページ・アプリ | `sk-hub.jp/<地域>/` に移す |
+| その地域で出さないプロダクトのページ・アプリ | `sk-hub.jp/<地域>/unavailable/?product=<id>`（専用の案内ページ）へ移す |
 | それ以外（アプリ・ログイン・`/about/` など） | sk-hub.jp の同じページに移す（`?hl=<言語>` を付けて、地域の言語のまま開く） |
 | `sk-hub.jp/` と読むページ（その国から） | その地域のページの同じページへ移す（`wrangler.jsonc` の route に並べたパスだけ） |
-| `sk-hub.jp` のその地域で出さないプロダクト（その国から） | その地域のページのトップへ移す |
+| `sk-hub.jp` のその地域で出さないプロダクト（その国から） | その地域の専用の案内ページ（`/unavailable/?product=<id>`）へ移す |
 | `sk-hub.jp/?site=jp` | 日本のサイト。30 日のあいだ（cookie `sk_site=jp`）地域サイトへ移すのをやめる |
 
 ## HTML 側の印
 
 sk-hub.jp の HTML の要素に、次の印を付けます（Worker は直さない。プッシュすれば 1 分ほどで反映）。
 
-- `data-product="<プロダクト>"` … その地域で出さないプロダクトのとき、Worker が要素を消す（`nagi` `toolbox` `study` `office` `systems` `malu` `y-filter` `lab`）。プロダクトのタイル・ドック・フッターの項目・一覧などに付ける
+- `data-product="<プロダクト>"` … その地域で出さないプロダクトのとき、Worker が要素を消す（`nagi` `toolbox` `systems` `invites` `study` `office` `plus` `malu` `y-filter` `yeorm`）。プロダクトのタイル・ドック・フッターの項目・一覧などに付ける（旧 `lab` は `yeorm` に統一）
 - `data-region="jp"` … 日本だけで出すもの（地域版では消す）。例: Sentaro さんとの提携、お知らせ
 - `data-region="kr"` ＋ `hidden` … 地域版だけで出す言い換えの文（地域版で `hidden` が外れる）。プロダクト名は並べない（地域ごとに出すものがちがうため）
 - ヘッダーのメニューとアップデート情報は HTML ではないので、Worker が入れる `window.SK_BLOCKED`・`window.SK_HIDDEN_CATEGORIES` で `assets/site.js` が出さないものを決める
@@ -43,14 +43,16 @@ SK Hub Systems アカウントには、地域（`accounts/{UID}.region`。jp・k
 ## 整えるもの
 
 - 言語を選んでいなければ、その地域の言語で出す（`<head>` の先頭にスクリプトを入れる）。
-- タイトル・説明文をその地域の言語にする（sk-hub.jp の訳の辞書。トップと `/products/` は専用の説明文 `DESC`）。canonical・og:url・og:locale を地域のものにし、hreflang を付ける。
+- タイトル・説明文をその地域の言語にする（sk-hub.jp の訳の辞書。トップと `/products/` は専用の説明文 `DESC`）。canonical・og:url・og:locale を地域のものにし、hreflang を付ける（元の HTML の hreflang は消してから 1 回だけ出すので、重複しない）。
+- その地域で出さないプロダクトのページに来たときは、黙ってトップへ移さず、`/<地域>/unavailable/?product=<id>` の専用の案内ページ（5 言語・noindex）を出す。案内ページは `unavailable/index.html`（ソースは `_build/pages/unavailable.html`、文言は `unavailable/unavailable.js`）。
 - 国は、Cloudflare がつける `request.cf.country` で見ます（韓国は `KR`、中国は `CN`、台湾と香港とマカオは `TW` `HK` `MO`、EEA・英国・スイスは `eu`）。検索エンジンのクローラー（UA に bot・crawler・spider を含む）には、sk-hub.jp では出し分けません。
 
 ## 気をつけること
 
 - 言語・表示の設定は、アドレスごとに別に保存されます（地域のサイトと `sk-hub.jp` は別の場所）。地域のサイトから `sk-hub.jp` のアプリに移るときは、`?hl=<言語>` で、まだ言語を選んでいない人だけその言語にします（`assets/i18n.js`）。地域のサイトではログインできません（アカウントのログインやアプリは `sk-hub.jp` に移ります）。
-- `/lang/`（地域と言語の選択）は、sk-hub.jp の同じページです。別の地域を選ぶと、その地域のサイトへ `?setlang=<言語>` で言語を引き継いで移ります（`lang/lang.js`）。地域を足すときは、ここの `SITES` と `/lang/` のカード（`_build/pages/lang.html`）も足します。
-- **中国（cn）**: Google・Firebase に届かないので、アカウントのいらない Nagi と SK's Toolbox だけを出し、Google Fonts とアナリティクスの読み込みを外します。それでも、Nagi と SK's Toolbox のアプリのページ（sk-hub.jp）は、Google Fonts を読み込むため、文字が端末の文字になることがあります。中国向けのサービスとして公開するときは、現地の法令（ICP 届出など）の確認が要ります。
+- `/lang/`（地域と言語の選択）は、sk-hub.jp の同じページです。別の地域を選ぶと、その地域のサイトへ `?setlang=<言語>` で言語を引き継いで移ります（`lang/lang.js`）。移る先でも出しているページ（`MIRROR` の対象で、その地域で出さないプロダクトのページでないもの）なら同じページのまま移り、そうでなければその地域のトップへ移ります。
+- 地域の設定は `assets/regions.js`（`window.SK_REGION_CONFIG`）にまとめています。`lang/lang.js`・`assets/brand/lang-dialog.js`・`assets/region-hint.js`・`unavailable/unavailable.js` はここを読みます。地域を足すときは、`assets/regions.js` と `src/worker.js` の両方（同じ内容）と `/lang/` のカード（`_build/pages/lang.html`）を直します。yeorm・OBANG の `lang-dialog.js` は `assets/brand/lang-dialog.js` の色だけを替えた複製です（`yeorm/index.html` などで `/assets/regions.js` も読み込む）。
+- **中国（cn）**: Google・Firebase に届かないので、アカウントのいらない Nagi・SK's Toolbox・yeorm だけを出し、Google Fonts とアナリティクスの読み込みを外します。それでも、Nagi と SK's Toolbox のアプリのページ（sk-hub.jp）は、Google Fonts を読み込むため、文字が端末の文字になることがあります。中国向けのサービスとして公開するときは、現地の法令（ICP 届出など）の確認が要ります。
 - `/korea/`（日本と韓国をつなぐ SK Hub の紹介ページ）は、sk-hub.jp の通常のページです（地域のサイトからは開けません）。
 
 ## 最初にすること
@@ -75,7 +77,7 @@ wrangler は sakueinakai2023@gmail.com の Cloudflare アカウントにログ�
 ## 確かめ方
 
 - 各地域のページ（`sk-hub.jp/kr/` など）を開く → その地域の言語のトップ（出さないプロダクトがない）。
-- その地域で出さないプロダクトのページ（例: `sk-hub.jp/cn/products/study/`）を開く → その地域のトップに移る。
+- その地域で出さないプロダクトのページ（例: `sk-hub.jp/cn/products/study/`・`sk-hub.jp/tw/plus/`）を開く → `/<地域>/unavailable/?product=<id>` の専用の案内に移る。そこから「地域のトップへ戻る」「地域を切り替える」ができる。
 - `sk-hub.jp/` を、その国の VPN で開く → その地域のサイトへ移る。`sk-hub.jp/?site=jp` で日本のサイトに戻れる。
 - 出し分けが効かないとき: sk-hub.jp の DNS がプロキシ済みか、Workers の route に `sk-hub.jp/` があるかを見る（Cloudflare → Workers → sk-kr → 設定 → ドメインとルート）。
 

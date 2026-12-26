@@ -25,6 +25,9 @@
     { "pattern": "sk-hub.jp/global/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/products/*", "zone_name": "sk-hub.jp" },
+    // 日本と韓国だけの SK+（/plus/）とプランのページ（/plans/study/・/plans/y-filter/）。ほかの国の人が開いたとき、専用の案内（/unavailable/）へ移すため
+    { "pattern": "sk-hub.jp/plus/*", "zone_name": "sk-hub.jp" },
+    { "pattern": "sk-hub.jp/plans/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/policies/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/updates/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/brand/*", "zone_name": "sk-hub.jp" },

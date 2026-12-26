@@ -6,21 +6,21 @@
 //
 //   sk-hub.jp/<地域>/                 → sk-hub.jp/ を、その地域向けに整えて出す（どの国から開いても）
 //   sk-hub.jp/<地域>/products/ など   → sk-hub.jp の同じページを、同じように整えて出す（MIRROR）
-//   sk-hub.jp/<地域>/出さないもの      → sk-hub.jp/<地域>/ （トップ）へ移す
+//   sk-hub.jp/<地域>/出さないもの      → sk-hub.jp/<地域>/unavailable/?product=<id>（専用の案内ページ）へ移す
 //   sk-hub.jp/<地域>/それ以外          → sk-hub.jp の同じページへ移す（アプリ・ログインが要るもの。?hl=言語 を付ける）
-//   sk-hub.jp/（その国から）           → その地域のページへ移す（トップ・読むページは同じページへ、出さないプロダクトはトップへ）
+//   sk-hub.jp/（その国から）           → その地域のページへ移す（トップ・読むページは同じページへ、出さないプロダクトは専用の案内ページへ）
 //   sk-hub.jp/（ほかの国から）          → いつもの日本語のトップ（Worker は何もしない）。日本を選んだ人（?site=jp）にも何もしない
 //   <地域>.sk-hub.jp/…                → sk-hub.jp/<地域>/… へ移す（301。以前のアドレス）
 //
 // 同じアドレス（sk-hub.jp）の中なので、共通の部品（/assets/ など）は、そのまま sk-hub.jp から読まれる。
-// 地域ごとに出すプロダクトは、下の REGIONS の products で決める（ここだけ直せばよい）。
+// 地域ごとに出すプロダクトは、下の REGIONS の products で決める（assets/regions.js と同じ内容をここにも持つ。単体で deploy するため）。
 // 「地域向けに整える」の中身（HTMLRewriter）
 //   ・data-region="jp" の付いた要素を消す（日本だけで出すもの。例: Sentaro さんとの提携、SaeTab、お知らせ）
 //   ・data-region="kr" の付いた hidden の要素を出す（地域版だけで出す、言い換えの文）
 //   ・data-product="<プロダクト>" の付いた要素のうち、その地域で出さないプロダクトのものを消す
 //   ・ページの中のリンク（/products/ など、読むページ）に、地域のパス（/kr）を付ける。あとから作られるリンク（メニューなど）は、ページの中の小さなスクリプトが付ける
 //   ・言語を選んでいなければ、その地域の言語で出す
-//   ・タイトル・説明文をその地域の言語にし、canonical・og:url を地域のアドレスにそろえ、hreflang を付ける
+//   ・タイトル・説明文をその地域の言語にし、canonical・og:url を地域のアドレスにそろえ、hreflang を付ける（元の HTML の hreflang は消してから、1 回だけ）
 //   ・中国（cn）は、Google Fonts と Google アナリティクスを読み込む部品を外す（中国から届かないため）
 // 隠したいものがあるときは、sk-hub.jp の HTML にその要素へ data-region / data-product を付けるだけでよい（Worker は直さない）。
 //
@@ -31,52 +31,94 @@ const MAIN = ["nagi", "toolbox", "study", "office", "systems"];
 
 // ---- 地域の設定 ----
 // products: その地域で出すプロダクト（nagi・toolbox・study・office・systems・malu・y-filter・lab）
+//   ※ いまの一覧と決めごとは下の PRODUCTS と assets/regions.js（上の括弧と MAIN は以前のもの。日本と韓国は全プロダクト）
 //   systems … SK Hub Systems（アカウントとログイン。study・office は、これがないと使えない）
-// countries: その国から sk-hub.jp/ を開いたとき、この地域のトップを出す（ISO の国コード）
+//   plus … SK+（有料プラン）。invites … 招待制（早期アクセスの登録 /waiting/ と招待の状況 /account/invites/。日本と韓国だけ）
+// countries: その国から sk-hub.jp/ を開いたとき、この地域のサイトを出す（ISO の国コード）
+// ※ この Worker は単体で deploy するので、assets/regions.js と同じ内容（REGIONS・PRODUCTS・PRODUCT_PATHS・MIRROR・PRODUCT_NAMES・DESC・EEA）を持つ。
+//   ズレがないことは _workers/kr/region-routing.test.mjs で確かめる
 const EEA = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IS", "IE", "IT", "LV", "LI", "LT", "LU", "MT", "NL", "NO", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "GB", "CH"];
-const REGIONS = {
-  kr: { host: "kr.sk-hub.jp", path: "/kr", lang: "ko", locale: "ko_KR", hreflang: "ko", countries: ["KR"], products: [...MAIN, "invites"] },
-  // 中国: Google・Firebase に届かないので、アカウントのいらない Nagi と SK's Toolbox だけ
-  cn: { host: "cn.sk-hub.jp", path: "/cn", lang: "zh-CN", locale: "zh_CN", hreflang: "zh-CN", countries: ["CN"], products: ["nagi", "toolbox"], dropGoogle: true },
-  tw: { host: "tw.sk-hub.jp", path: "/tw", lang: "zh-TW", locale: "zh_TW", hreflang: "zh-TW", countries: ["TW", "HK", "MO"], products: ["nagi", "toolbox", "systems"] },
-  eu: { host: "eu.sk-hub.jp", path: "/eu", lang: "en", locale: "en_GB", hreflang: "", countries: EEA, products: ["nagi", "toolbox", "systems"] },
-  global: { host: "global.sk-hub.jp", path: "/global", lang: "en", locale: "en_US", hreflang: "", countries: [], products: ["nagi", "toolbox", "systems"] }
-};
-const HOSTS = Object.fromEntries(Object.entries(REGIONS).map(([code, r]) => [r.host, code])); // 以前のサブドメイン（新しいパスへ移す）
-const PATH_RE = /^\/(kr|cn|tw|eu|global)(\/.*)?$/;
-
-// プロダクトごとの、ページ・アプリのパス
+const PRODUCTS = ["nagi", "toolbox", "systems", "invites", "study", "office", "plus", "malu", "y-filter", "yeorm"];
 const PRODUCT_PATHS = {
-  "y-filter": /^\/(products\/y-filter|y-filter)(\/|$)/,
+  "y-filter": /^\/(products\/y-filter|y-filter|plans\/y-filter)(\/|$)/,
   malu: /^\/(products\/malu|dictionary)(\/|$)/,
-  lab: /^\/(lab|qr-prj|smart-dash)(\/|$)/,
-  study: /^\/(products\/study|study)(\/|$)/,
+  yeorm: /^\/(lab|qr-prj|smart-dash|lyrics)(\/|$)/,
+  study: /^\/(products\/study|study|plans\/study)(\/|$)/,
   office: /^\/(products\/office|office)(\/|$)/,
   nagi: /^\/(products\/nagi|nagi)(\/|$)/,
   toolbox: /^\/(products\/toolbox|toolbox)(\/|$)/,
   systems: /^\/(sk-hub-systems|account|waiting)(\/|$)/,
   // 招待制（早期アクセスの登録と招待の状況）は、日本と大韓民国だけ
-  invites: /^\/(waiting|account\/invites)(\/|$)/
+  invites: /^\/(waiting|account\/invites)(\/|$)/,
+  plus: /^\/plus(\/|$)/
 };
-// アップデート情報の category
-const PRODUCT_CATEGORY = { "y-filter": "Y-FILTER.", malu: "MALU", lab: "Lab", nagi: "Nagi", systems: "SK Hub Systems" };
-
-function hiddenProducts(r) { return Object.keys(PRODUCT_PATHS).filter((p) => !r.products.includes(p)); }
-function blockedRegex(r) {
-  const list = hiddenProducts(r).map((p) => PRODUCT_PATHS[p].source);
-  return list.length ? new RegExp(list.join("|")) : /(?!)/;
-}
+// アップデート情報の category（地域で隠すプロダクトのものは、アップデートからも隠す）
+const PRODUCT_CATEGORY = { "y-filter": "Y-FILTER.", malu: "MALU", yeorm: "Lab", nagi: "Nagi", systems: "SK Hub Systems" };
+// プロダクトの表示名（5 言語。/unavailable/ の案内に出す）
+const PRODUCT_NAMES = {
+  nagi: { ja: "Nagi", en: "Nagi", ko: "Nagi", "zh-CN": "Nagi", "zh-TW": "Nagi" },
+  toolbox: { ja: "SK's Toolbox", en: "SK's Toolbox", ko: "SK's Toolbox", "zh-CN": "SK's Toolbox", "zh-TW": "SK's Toolbox" },
+  systems: { ja: "SK Hub Systems", en: "SK Hub Systems", ko: "SK Hub Systems", "zh-CN": "SK Hub Systems", "zh-TW": "SK Hub Systems" },
+  invites: { ja: "招待制の早期アクセス", en: "Invite-only early access", ko: "초대제 얼리 액세스", "zh-CN": "邀请制抢先体验", "zh-TW": "邀請制搶先體驗" },
+  study: { ja: "SK Study", en: "SK Study", ko: "SK Study", "zh-CN": "SK Study", "zh-TW": "SK Study" },
+  office: { ja: "SK Hub Office", en: "SK Hub Office", ko: "SK Hub Office", "zh-CN": "SK Hub Office", "zh-TW": "SK Hub Office" },
+  plus: { ja: "SK+（有料プラン）", en: "SK+ (paid plan)", ko: "SK+(유료 플랜)", "zh-CN": "SK+（付费方案）", "zh-TW": "SK+（付費方案）" },
+  malu: { ja: "MALU", en: "MALU", ko: "MALU", "zh-CN": "MALU", "zh-TW": "MALU" },
+  "y-filter": { ja: "Y-FILTER.", en: "Y-FILTER.", ko: "Y-FILTER.", "zh-CN": "Y-FILTER.", "zh-TW": "Y-FILTER." },
+  yeorm: { ja: "yeorm", en: "yeorm", ko: "yeorm", "zh-CN": "yeorm", "zh-TW": "yeorm" }
+};
+// 地域のサイトに置くページ（読むだけのページ。アプリやログインが要るものは sk-hub.jp へ移す）
+// アカウントのページ（/account/・/account/invites/・/sk-hub-systems/account/）も出す。アカウントを出さない地域（cn）では、systems が隠されているので出ない。
+//   ログインは地域のサイトでもできる（Google・GitHub。ログインの状態はアドレスごとなので、sk-hub.jp のアプリでは、もう一度ログインする）
+const MIRROR = [
+  /^\/(products|policies|updates|brand|credits|sk-hub-systems|waiting|account|plus|unavailable)\/?$/,
+  /^\/(products|policies|brand|sk-hub-systems|plans)\/.+$/,
+  /^\/account\/invites\/?$/
+];
+const REGIONS = {
+  jp: {
+    code: "jp", path: "", url: ORIGIN, lang: "ja", langs: ["ja", "en", "ko"], locale: "ja_JP", hreflang: "ja", countries: [],
+    products: ["nagi", "toolbox", "systems", "invites", "study", "office", "plus", "malu", "y-filter", "yeorm"],
+    names: { ja: "日本", en: "Japan", ko: "일본", "zh-CN": "日本", "zh-TW": "日本" }
+  },
+  kr: {
+    code: "kr", path: "/kr", url: ORIGIN + "/kr", lang: "ko", langs: ["ko", "en", "ja"], locale: "ko_KR", hreflang: "ko", countries: ["KR"],
+    // 韓国は日本と同じく全プロダクト
+    products: ["nagi", "toolbox", "systems", "invites", "study", "office", "plus", "malu", "y-filter", "yeorm"],
+    names: { ja: "韓国", en: "Korea", ko: "대한민국", "zh-CN": "韩国", "zh-TW": "韓國" }
+  },
+  cn: {
+    code: "cn", path: "/cn", url: ORIGIN + "/cn", lang: "zh-CN", langs: ["zh-CN", "en"], locale: "zh_CN", hreflang: "zh-CN", countries: ["CN"],
+    // 中国: Google・Firebase に届かないので、アカウントのいらない Nagi・SK's Toolbox と yeorm だけ。Google の読み込みは外す
+    products: ["nagi", "toolbox", "yeorm"], dropGoogle: true,
+    names: { ja: "中国大陸", en: "Mainland China", ko: "중국 대륙", "zh-CN": "中国大陆", "zh-TW": "中國大陸" }
+  },
+  tw: {
+    code: "tw", path: "/tw", url: ORIGIN + "/tw", lang: "zh-TW", langs: ["zh-TW", "en"], locale: "zh_TW", hreflang: "zh-TW", countries: ["TW", "HK", "MO"],
+    products: ["nagi", "toolbox", "systems", "yeorm"],
+    names: { ja: "台湾・香港・澳門", en: "Taiwan, Hong Kong & Macao", ko: "대만·홍콩·마카오", "zh-CN": "台湾、香港、澳门", "zh-TW": "台灣・香港・澳門" }
+  },
+  eu: {
+    code: "eu", path: "/eu", url: ORIGIN + "/eu", lang: "en", langs: ["en"], locale: "en_GB", hreflang: "", countries: EEA,
+    products: ["nagi", "toolbox", "systems", "yeorm"],
+    names: { ja: "ヨーロッパ（EEA・英国・スイス）", en: "Europe (EEA, UK, Switzerland)", ko: "유럽(EEA·영국·스위스)", "zh-CN": "欧洲（EEA、英国、瑞士）", "zh-TW": "歐洲（EEA、英國、瑞士）" }
+  },
+  global: {
+    code: "global", path: "/global", url: ORIGIN + "/global", lang: "en", langs: ["en", "ja"], locale: "en_US", hreflang: "", countries: [],
+    products: ["nagi", "toolbox", "systems", "yeorm"],
+    names: { ja: "その他の国・地域", en: "Other countries / regions", ko: "기타 국가·지역", "zh-CN": "其他国家或地区", "zh-TW": "其他國家或地區" }
+  }
+};
+const ORDER = ["jp", "kr", "cn", "tw", "eu", "global"];
+const HOSTS = Object.fromEntries(Object.entries(REGIONS).filter(([code]) => code !== "jp").map(([code]) => [`${code}.sk-hub.jp`, code])); // 以前のサブドメイン（新しいパスへ移す）
+const PATH_RE = /^\/(kr|cn|tw|eu|global)(\/.*)?$/;
 
 const SHARED = [
   /^\/assets\//, /^\/frameworks\//, /^\/icons\//, /^\/lang\//, /^\/about\/(about\.css|about\.js)$/, /^\/korea\/[^/]+\.[a-z0-9]+$/,
   /^\/policies\/docs\//, /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/updates\/updates\.json$/,
   /^\/(waiting|account|account\/invites)\/[^/]+\.(css|js|png)$/,
-  /^\/(dictionary\/ico|nagi\/ico|toolbox\/icon|study\/ico|products\/[a-z]+\/[^/]+\.(css|js|png|webp|svg))/
+  /^\/(dictionary\/ico|nagi\/ico|toolbox\/icon|study\/ico|products\/[a-z-]+|unavailable|plus|plans)\/[^/]+\.(css|js|png|webp|svg)$/
 ];
-// 地域版で、そのまま出すページ（読むだけのページ。アプリやログインが要るものは sk-hub.jp へ移す）
-// アカウントのページ（/account/・/account/invites/・/sk-hub-systems/account/）も出す。アカウントを出さない地域（cn）では、systems が隠されているので出ない。
-//   ログインは地域のサイトでもできる（Google・GitHub。ログインの状態はアドレスごとなので、sk-hub.jp のアプリでは、もう一度ログインする）
-const MIRROR = [/^\/(products|policies|updates|brand|credits|sk-hub-systems|waiting|account)\/?$/, /^\/(products|policies|brand|sk-hub-systems)\/.+\/$/, /^\/account\/invites\/?$/];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
 const SKIP_COOKIE = "sk_site";
 const SKIP_DAYS = 30;
@@ -85,26 +127,62 @@ const SKIP_DAYS = 30;
 // ここにないページは、sk-hub.jp の辞書（assets/i18n/<言語>.js）に訳があればそれを使う
 const DESC = {
   kr: {
-    "/": "고등학생 SK가 만드는 집중 타이머 Nagi, 작은 앱 도구 상자 SK's Toolbox, 학습 앱 SK Study의 소개와 지원 정보.",
-    "/products/": "SK가 만드는 앱 목록. 집중 타이머 Nagi, 작은 앱 도구 상자 SK's Toolbox, 학습 앱 SK Study, SK Hub Office, SK Hub Systems."
+    "/": "고등학생 SK가 만드는 집중 타이머 Nagi, 작은 앱 도구 상자 SK's Toolbox, 학습 앱 SK Study, SK Hub Office, SK Hub Systems, SK+, Y-FILTER., MALU, yeorm의 소개와 지원 정보.",
+    "/products/": "SK가 만드는 앱 목록. 집중 타이머 Nagi, 작은 앱 도구 상자 SK's Toolbox, 학습 앱 SK Study, SK Hub Office, SK Hub Systems, SK+, Y-FILTER., MALU, yeorm."
   },
   cn: {
-    "/": "高中生 SK 开发的专注计时器 Nagi 和小应用工具箱 SK's Toolbox 的介绍与支持信息。",
-    "/products/": "SK 开发的应用列表。专注计时器 Nagi、小应用工具箱 SK's Toolbox。"
+    "/": "高中生 SK 开发的专注计时器 Nagi、小应用工具箱 SK's Toolbox 和实验性产品 yeorm 的介绍与支持信息。",
+    "/products/": "SK 开发的应用列表。专注计时器 Nagi、小应用工具箱 SK's Toolbox、yeorm。"
   },
   tw: {
-    "/": "高中生 SK 開發的專注計時器 Nagi 和小應用工具箱 SK's Toolbox 的介紹與支援資訊。",
-    "/products/": "SK 開發的應用列表。專注計時器 Nagi、小應用工具箱 SK's Toolbox。"
+    "/": "高中生 SK 開發的專注計時器 Nagi、小應用工具箱 SK's Toolbox、伺服器基盤 SK Hub Systems 和實驗性產品 yeorm 的介紹與支援資訊。",
+    "/products/": "SK 開發的應用列表。專注計時器 Nagi、小應用工具箱 SK's Toolbox、SK Hub Systems、yeorm。"
   },
   eu: {
-    "/": "Apps by SK, a high school student: the Nagi focus timer and SK's Toolbox.",
-    "/products/": "The apps SK builds: Nagi and SK's Toolbox."
+    "/": "Apps by SK, a high school student: the Nagi focus timer, SK's Toolbox, SK Hub Systems and yeorm.",
+    "/products/": "The apps SK builds: Nagi, SK's Toolbox, SK Hub Systems and yeorm."
   },
   global: {
-    "/": "Apps by SK, a high school student: the Nagi focus timer and SK's Toolbox.",
-    "/products/": "The apps SK builds: Nagi and SK's Toolbox."
+    "/": "Apps by SK, a high school student: the Nagi focus timer, SK's Toolbox, SK Hub Systems and yeorm.",
+    "/products/": "The apps SK builds: Nagi, SK's Toolbox, SK Hub Systems and yeorm."
   }
 };
+
+function hiddenProducts(r) { return PRODUCTS.filter((p) => !r.products.includes(p)); }
+// path がその地域で出さないプロダクトのものなら、そのプロダクトの id（なければ null）。PRODUCTS の順に見る
+function blockedProductFor(r, path) {
+  for (const p of hiddenProducts(r)) if (PRODUCT_PATHS[p].test(path)) return p;
+  return null;
+}
+function blockedRegex(r) {
+  const list = hiddenProducts(r).map((p) => PRODUCT_PATHS[p].source);
+  return list.length ? new RegExp(list.join("|")) : /(?!)/;
+}
+function regionForCountry(country) {
+  for (const code of ORDER) if (REGIONS[code].countries.includes(country)) return code;
+  return "";
+}
+// 地域で出さないプロダクトのページに来たときの案内ページ（/unavailable/?product=<id>）
+function unavailableLocation(code, product) {
+  const r = REGIONS[code];
+  return `${ORIGIN}${r.path}/unavailable/` + (product ? `?product=${encodeURIComponent(product)}` : "");
+}
+
+// 地域版のページに出す hreflang（元の HTML にある hreflang は消してから、これを 1 回だけ出す。同じ言語の重複は出さない）
+function hreflangTags(code, path) {
+  const r = REGIONS[code];
+  const tags = [];
+  const seen = new Set();
+  const add = (hl, href) => {
+    if (!hl || seen.has(hl)) return;
+    seen.add(hl);
+    tags.push(`<link rel="alternate" hreflang="${hl}" href="${href}">`);
+  };
+  add(r.hreflang, `${ORIGIN}${r.path}${path}`);
+  add("ja", `${ORIGIN}${path}`);
+  add("x-default", `${ORIGIN}${path}`);
+  return tags.join("");
+}
 
 // sk-hub.jp の訳の辞書（assets/i18n/<言語>.js の window.SK_I18N_DICT）。言語ごとに、しばらく覚えておく
 const dictCache = {};
@@ -151,10 +229,6 @@ function wantsJapanese(request) {
 function isHtml(res) {
   return (res.headers.get("Content-Type") || "").includes("text/html");
 }
-function regionForCountry(country) {
-  for (const [code, r] of Object.entries(REGIONS)) if (r.countries.includes(country)) return code;
-  return "";
-}
 
 // 上流（GitHub Pages）の応答から、サーバー情報のヘッダーを取り除く
 function clean(res) {
@@ -198,6 +272,8 @@ async function localize(res, code, regionUrl) {
     rw.on('link[rel="canonical"]', { element(el) { el.setAttribute("href", regionUrl); } })
       .on('meta[property="og:url"]', { element(el) { el.setAttribute("content", regionUrl); } })
       .on('meta[property="og:locale"]', { element(el) { el.setAttribute("content", r.locale); } })
+      // 元の HTML の hreflang（build が入れている 5 本）は消す。同じ言語が二重にならないよう、下で 1 回だけ出す
+      .on('link[rel="alternate"][hreflang]', { element(el) { el.remove(); } })
       // 検索エンジンは JavaScript の訳を読まないことがあるので、タイトルと説明文は Worker で地域の言語にしておく
       .on("title", { text(t) {
         title += t.text; t.remove();
@@ -207,12 +283,7 @@ async function localize(res, code, regionUrl) {
       .on('meta[property="og:description"]', { element(el) { el.setAttribute("content", desc(el.getAttribute("content") || "")); } })
       .on('meta[property="og:title"]', { element(el) { el.setAttribute("content", tr(el.getAttribute("content") || "")); } })
       // 日本版と地域版を検索エンジンに伝える
-      .on("head", { element(el) {
-        el.append(
-          (r.hreflang ? `<link rel="alternate" hreflang="${r.hreflang}" href="${regionUrl}">` : "") +
-          `<link rel="alternate" hreflang="ja" href="${ORIGIN + path}">` +
-          `<link rel="alternate" hreflang="x-default" href="${ORIGIN + path}">`, { html: true });
-      } });
+      .on("head", { element(el) { el.append(hreflangTags(code, path), { html: true }); } });
   }
   return rw.transform(res);
 }
@@ -250,7 +321,13 @@ async function regionPath(request, url, code, path) {
 
   const shared = SHARED.some((re) => re.test(path));
   if (shared) return Response.redirect(ORIGIN + path + url.search, 302); // 共通の部品は、地域のパスの外にある
-  if (blocked.test(path)) return Response.redirect(base + "/", 302);
+  // その地域で出さないプロダクトのページは、黙ってトップへ飛ばさず、専用の案内ページへ（?product=<id>）
+  if (blocked.test(path)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: unavailableLocation(code, blockedProductFor(r, path)), "Cache-Control": "private, no-cache" }
+    });
+  }
   if (!MIRROR.some((re) => re.test(path)) && path !== "/") {
     // 読むだけのページでないもの（アプリ・ログイン・日本向けのページなど）は、sk-hub.jp の同じページへ。
     // 言語は別の場所に保存されるので、まだ選んでいない人がその地域の言語のまま開けるよう ?hl= を付ける（assets/i18n.js）
@@ -304,7 +381,7 @@ async function apexHost(request, url, country, env) {
     return out;
   }
   // 現地（その地域の国）から開いたら、その地域の専用サイトを出す。
-  //   トップ・読むだけのページ → 地域サイトの同じページ、その地域で出さないプロダクト → 地域サイトのトップ。
+  //   トップ・読むだけのページ → 地域サイトの同じページ、その地域で出さないプロダクト → 地域サイトの専用の案内ページ。
   //   アプリ（出すもの）・共通の部品は、そのまま。検索エンジンのクローラーと、日本を選んだ人（?site=jp）には何もしない
   const code = regionForCountry(country);
   if (!code || wantsJapanese(request) || isBot(request)) return fetch(request);
@@ -313,7 +390,12 @@ async function apexHost(request, url, country, env) {
   if (SHARED.some((re) => re.test(path))) return fetch(request);
   let to = "";
   if (path === "/") to = "/";
-  else if (blockedRegex(r).test(path)) to = "/";
+  else if (blockedRegex(r).test(path)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: unavailableLocation(code, blockedProductFor(r, path)), "Cache-Control": "private, no-cache", "Vary": "Cookie" }
+    });
+  }
   else if (MIRROR.some((re) => re.test(path))) to = path + url.search;
   if (!to) return fetch(request);
   return new Response(null, {

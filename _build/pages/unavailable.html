@@ -1,0 +1,20 @@
+<!-- 地域版で、その地域では出さないプロダクトのページに来たときの専用の案内（/unavailable/?product=<id>）。
+     文言は unavailable/unavailable.js が、地域（Worker が入れる window.SK_REGION）と言語（SKI18N.lang）に合わせて入れる。
+     スクリプトが動かないときは、下の日本語のまま出す（data-i18n-skip） -->
+<section class="bp-sec unavail" data-unavail>
+  <div class="bp-wrap">
+    <div class="unavail-card" data-i18n-skip>
+      <p class="unavail-region" data-unavail-region>この地域</p>
+      <h1 class="unavail-title" data-unavail-title>このサービスはお住まいの地域では提供されていません</h1>
+      <p class="unavail-lead" data-unavail-lead>お住まいの地域では、このサービスをご利用いただけません。ほかの地域からはご利用いただけます。</p>
+      <dl class="unavail-meta">
+        <div data-unavail-product-row hidden><dt data-unavail-product-label>対象のサービス</dt><dd data-unavail-product></dd></div>
+        <div><dt data-unavail-region-label>現在の地域</dt><dd data-unavail-region-name>この地域</dd></div>
+      </dl>
+      <div class="bp-actions unavail-actions">
+        <a class="bp-pill fill" href="/" data-unavail-home>地域のトップへ戻る</a>
+        <a class="bp-pill" href="/lang/" data-lang-link data-unavail-switch>地域を切り替える</a>
+      </div>
+    </div>
+  </div>
+</section>

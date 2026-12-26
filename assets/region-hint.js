@@ -5,12 +5,15 @@
 //   ・/lang/ の画面から地域を選んで移ったときは、?nohint=1 を付けて開く（選んだばかりなので、30 日のあいだ案内しない）
 //   ・sk-hub.jp?site=jp で日本を選んだ人（cookie sk_site=jp）にも、30 日のあいだ出さない
 //   ・手元の確認（localhost など）と、/lang/ の画面、アプリの中では出さない
+//   ・地域ごとのアドレス・言語・出すプロダクト・MIRROR は共通設定（assets/regions.js の window.SK_REGION_CONFIG）にある
 (function () {
   "use strict";
 
   var HOST = location.hostname;
   if (!/(^|\.)sk-hub\.jp$/.test(HOST) || window.top !== window || /^\/lang(\/|$)/.test(location.pathname)) return;
   if (document.documentElement.hasAttribute("data-lang-app")) return;
+  var CFG = window.SK_REGION_CONFIG;
+  if (!CFG) return;
 
   var DAY = 24 * 60 * 60 * 1000;
   var KEY = "sk_region_hint";
@@ -29,11 +32,11 @@
   } catch (e) { /* 保存できなくても続ける */ }
 
   // 別のサイトへ移るリンクに、いまの言語（?setlang=）を付ける。
-  //   言語は、アドレスごとに別に保存される（kr.sk-hub.jp・sk-hub.jp・support.sk-hub.jp は別の場所）ので、
+  //   言語は、アドレスごとに別に保存される（sk-hub.jp と support.sk-hub.jp は別の場所）ので、
   //   リンクで移ったとき、移った先で日本語に戻らないようにする（assets/i18n.js が ?setlang= を読んで、保存して、URL から消す）。
   //   付けるのは、①ほかの sk-hub.jp のサブドメインへのリンク、②地域のサイトで、そのサイトに置かれていないページ（アプリ・ログインなど。Worker が sk-hub.jp へ移す）へのリンク。
+  //   地域のサイトに置くページ（MIRROR。共通設定の CFG.isMirror）と "/" には付けない。
   //   リンクの組み立ては、押したとき（click・auxclick・contextmenu・Enter）に行う（あとから足されるメニューにも効く）
-  var HERE_MIRRORED = [/^\/$/, /^\/(products|policies|updates|brand|credits|sk-hub-systems|waiting)\/?$/, /^\/(products|policies|brand)\/.+\/$/, /^\/account\/invites\/?$/, /^\/(assets|frameworks|icons|lang)\//];
   function currentLang() {
     try { return (window.SKI18N && window.SKI18N.lang) || localStorage.getItem("sk_lang") || ""; } catch (e) { return ""; }
   }
@@ -45,7 +48,8 @@
     var lang = currentLang();
     if (!lang) return;
     var cross = u.hostname !== location.hostname;
-    var regional = !!window.SK_REGION && !cross && !HERE_MIRRORED.some(function (re) { return re.test(u.pathname.replace(/^\/(kr|cn|tw|eu|global)(?=\/|$)/, "") || "/"); });
+    var rel = CFG.stripRegion(u.pathname);
+    var regional = !!window.SK_REGION && !cross && rel !== "/" && !CFG.isMirror(rel);
     if (!cross && !regional) return;
     u.searchParams.set("setlang", lang);
     // サポートへは、いまの地域も渡す（サポートが、その地域で出さないプロダクトの記事を隠す。support/support.js の SKRegion）
@@ -56,24 +60,19 @@
   ["click", "auxclick", "contextmenu"].forEach(function (n) { document.addEventListener(n, onLink, true); });
   document.addEventListener("keydown", function (e) { if (e.key === "Enter") onLink(e); }, true);
 
-  var SITES = {
-    jp: "https://sk-hub.jp", kr: "https://sk-hub.jp/kr", cn: "https://sk-hub.jp/cn",
-    tw: "https://sk-hub.jp/tw", eu: "https://sk-hub.jp/eu", global: "https://sk-hub.jp/global"
-  };
-  // 地域ごとの、言語（先頭が標準）と、案内の文
+  // 地域ごとの案内の文（その地域の言語。言語の一覧は共通設定の langs）
   var REGIONS = {
-    jp: { langs: ["ja", "en", "ko"], title: "日本にいますか？", body: "日本のサイトを見られます。", go: "日本のサイトへ移動", stay: "このまま見る" },
-    kr: { langs: ["ko", "en", "ja"], title: "한국에 계신가요?", body: "대한민국 사이트를 이용하실 수 있습니다.", go: "대한민국 사이트로 이동", stay: "이 사이트에 머물기" },
-    cn: { langs: ["zh-CN", "en"], title: "您在中国大陆吗？", body: "可以前往中国大陆站点。", go: "前往中国大陆站点", stay: "留在当前站点" },
-    tw: { langs: ["zh-TW", "en"], title: "您在台灣或香港嗎？", body: "可以前往台灣・香港站點。", go: "前往台灣・香港站點", stay: "留在目前站點" },
-    eu: { langs: ["en"], title: "Are you in Europe?", body: "You can visit the Europe site.", go: "Go to the Europe site", stay: "Stay here" },
-    global: { langs: ["en", "ja"], title: "Not in this region?", body: "You can visit the global site.", go: "Go to the global site", stay: "Stay here" }
+    jp: { title: "日本にいますか？", body: "日本のサイトを見られます。", go: "日本のサイトへ移動", stay: "このまま見る" },
+    kr: { title: "한국에 계신가요?", body: "대한민국 사이트를 이용하실 수 있습니다.", go: "대한민국 사이트로 이동", stay: "이 사이트에 머물기" },
+    cn: { title: "您在中国大陆吗？", body: "可以前往中国大陆站点。", go: "前往中国大陆站点", stay: "留在当前站点" },
+    tw: { title: "您在台灣、香港或澳門嗎？", body: "可以前往台灣・香港・澳門站點。", go: "前往台灣・香港・澳門站點", stay: "留在目前站點" },
+    eu: { title: "Are you in Europe?", body: "You can visit the Europe site.", go: "Go to the Europe site", stay: "Stay here" },
+    global: { title: "Not in this region?", body: "You can visit the global site.", go: "Go to the global site", stay: "Stay here" }
   };
 
   // いま見ているサイトの地域
-  var here = window.SK_REGION && SITES[window.SK_REGION] ? window.SK_REGION : "jp";
-  if (here === "jp") { var h = (location.pathname.match(/^\/(kr|cn|tw|eu|global)(?=\/|$)/) || [])[1]; if (h) here = h; }
-  var REL_PATH = location.pathname.replace(/^\/(kr|cn|tw|eu|global)(?=\/|$)/, "") || "/";
+  var here = window.SK_REGION && CFG.regions[window.SK_REGION] ? window.SK_REGION : CFG.regionFromPath(location.pathname);
+  var REL_PATH = CFG.stripRegion(location.pathname);
 
   // いまいる地域: 端末のタイムゾーンから（国までは分からないので、おおまかに）
   var EU_CITIES = "Vienna Brussels Sofia Zagreb Nicosia Prague Copenhagen Tallinn Helsinki Paris Berlin Busingen Athens Budapest Dublin Rome Riga Vaduz Vilnius Luxembourg Malta Amsterdam Oslo Warsaw Lisbon Bucharest Bratislava Ljubljana Madrid Stockholm London Zurich Reykjavik Canary Madeira Azores".split(" ");
@@ -102,18 +101,14 @@
   if (there === "global" && here === "jp" && (window.SKI18N ? window.SKI18N.lang : "ja") === "ja") return;
 
   var info = REGIONS[there];
-  var GENERIC = /^\/(policies|updates|brand|credits)(\/|$)/;
+  var thereLangs = CFG.regions[there].langs;
 
   function target() {
     var stored = "";
     try { stored = localStorage.getItem("sk_lang") || ""; } catch (e) { /* なし */ }
-    var lang = info.langs.indexOf(stored) >= 0 ? stored : info.langs[0];
-    var path = REL_PATH === "/" || GENERIC.test(REL_PATH) ? REL_PATH : "/";
-    var u = new URL(SITES[there] + path);
-    u.searchParams.set("setlang", lang);
-    u.searchParams.set("nohint", "1");
-    if (there === "jp") u.searchParams.set("site", "jp");
-    return u.toString();
+    var lang = thereLangs.indexOf(stored) >= 0 ? stored : thereLangs[0];
+    // 移る先の地域でも出しているページ（トップ・/products/ など。MIRROR）なら同じページへ。出していなければその地域のトップへ
+    return CFG.switchURL(there, lang, REL_PATH);
   }
   function dismiss() {
     try {
@@ -128,7 +123,7 @@
   box.className = "region-hint";
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", info.title);
-  box.lang = info.langs[0];
+  box.lang = thereLangs[0];
   var text = document.createElement("div");
   text.className = "region-hint-text";
   var t = document.createElement("strong");
