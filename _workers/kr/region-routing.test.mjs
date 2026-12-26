@@ -186,7 +186,7 @@ class MockHTMLRewriter {
 
 // ---------- Worker（テスト用に内部の定義も export する）----------
 const workerSource = fs.readFileSync(path.join(HERE, "src/worker.js"), "utf8") +
-  "\nexport { ORIGIN, EEA, PRODUCTS, PRODUCT_PATHS, PRODUCT_CATEGORY, PRODUCT_NAMES, MIRROR, REGIONS, ORDER, DESC, hiddenProducts, blockedProductFor, hreflangTags };\n";
+  "\nexport { ORIGIN, EEA, PRODUCTS, PRODUCT_PATHS, PRODUCT_CATEGORY, PRODUCT_NAMES, MIRROR, REGIONS, ORDER, DESC, hiddenProducts, blockedProductFor, hreflangTags, regionForCountry };\n";
 const W = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
 const worker = W.default;
 
@@ -207,6 +207,8 @@ async function stubFetch(input) {
   const urlStr = typeof input === "string" ? input : input.url;
   const u = new URL(urlStr);
   fetchCalls++;
+  // office.sk-hub.jp の配信元（GitHub Pages）のかわり。そのまま通ったことが分かるように 200 で返す
+  if (u.hostname === "office.sk-hub.jp") return new Response("office", { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   if (u.origin !== "https://sk-hub.jp") return new Response("not found", { status: 404 });
   return readRepo(u.pathname) || new Response("not found", { status: 404, headers: { "Content-Type": "text/html" } });
 }
@@ -485,11 +487,46 @@ try {
 
   // ===== 9. apexHost（その国の人が sk-hub.jp を開いたとき）=====
   {
-    // 日本（または対象外の国）は、何もしない
+    // 日本（または国が不明）は、何もしない
     const jp = await call("https://sk-hub.jp/products/study/", { country: "JP" });
     assert.equal(jp.status, 200, "JP はそのまま");
-    const other = await call("https://sk-hub.jp/products/study/", { country: "US" });
-    assert.equal(other.status, 200, "その他の国はそのまま");
+    const unknown = await call("https://sk-hub.jp/products/study/", { country: "XX" });
+    assert.equal(unknown.status, 200, "国が不明（XX）はそのまま");
+    const tor = await call("https://sk-hub.jp/products/study/", { country: "T1" });
+    assert.equal(tor.status, 200, "Tor（T1）はそのまま");
+    // Global（JP / KR / CN / TW / EU 以外。US・AU・SG など）:
+    //   出さないプロダクトのページへ直アクセスしたときだけ /global/unavailable/?product=<id> へ案内する
+    for (const [country, p, pid] of [
+      ["US", "/study/", "study"], ["US", "/products/study/", "study"], ["AU", "/plans/study/", "study"],
+      ["SG", "/office/", "office"], ["US", "/products/office/", "office"], ["CA", "/plus/", "plus"],
+      ["US", "/y-filter/", "y-filter"], ["US", "/plans/y-filter/", "y-filter"], ["US", "/dictionary/", "malu"],
+      ["AU", "/waiting/", "invites"], ["US", "/account/invites/", "invites"], ["US", "/products/y-filter/", "y-filter"]
+    ]) {
+      const res = await call("https://sk-hub.jp" + p, { country });
+      assert.equal(res.status, 302, `${country}: ${p} は案内へ 302`);
+      assert.equal(res.headers.get("Location"), `https://sk-hub.jp/global/unavailable/?product=${pid}`, `${country}: ${p} → /global/unavailable/`);
+    }
+    //   Global でも、トップ / や公開中のページ（Nagi・Toolbox・Systems など）は素通り（勝手に移さない）
+    for (const p of ["/", "/products/", "/products/nagi/", "/products/toolbox/", "/sk-hub-systems/", "/account/", "/about/", "/policies/", "/updates/", "/brand/", "/credits/", "/lab/"]) {
+      for (const country of ["US", "AU"]) {
+        const res = await call("https://sk-hub.jp" + p, { country });
+        assert.equal(res.status, 200, `${country}: ${p} は素通り（200）`);
+        assert.equal(res.headers.get("Location"), null, `${country}: ${p} は移さない`);
+        await res.text();
+      }
+    }
+    //   Global でも、?site=jp（日本を選んだ人）とボットには何もしない
+    const usJp = await call("https://sk-hub.jp/products/study/", { country: "US", headers: { Cookie: "sk_site=jp" } });
+    assert.equal(usJp.status, 200, "US でも site=jp はそのまま");
+    const usBot = await call("https://sk-hub.jp/products/study/", { country: "US", headers: { "User-Agent": "Googlebot/2.1" } });
+    assert.equal(usBot.status, 200, "US でもボットはそのまま");
+    //   Global の案内先（/global/unavailable/?product=office）は 200 で返る（ループしない）
+    {
+      const res = await call("https://sk-hub.jp/global/unavailable/?product=office");
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(html.includes("data-unavail"));
+    }
     // 韓国: 読むページは /kr の同じページへ。全プロダクトなので案内にはしない
     const kr = await call("https://sk-hub.jp/products/study/", { country: "KR" });
     assert.equal(kr.status, 302);
@@ -525,7 +562,72 @@ try {
   }
   console.log("ok: apexHost（その国の人が sk-hub.jp を開いたとき）");
 
-  // ===== 10. 地域の sitemap は、その地域で出すページだけ =====
+  // ===== 10. 国コード → 地域（regionForCountry）=====
+  {
+    assert.equal(W.regionForCountry("JP"), "", "JP は日本（空）");
+    assert.equal(W.regionForCountry(""), "", "空は日本（空）");
+    assert.equal(W.regionForCountry("XX"), "", "XX は日本（空）");
+    assert.equal(W.regionForCountry("T1"), "", "T1 は日本（空）");
+    assert.equal(W.regionForCountry("KR"), "kr");
+    assert.equal(W.regionForCountry("CN"), "cn");
+    for (const c of ["TW", "HK", "MO"]) assert.equal(W.regionForCountry(c), "tw", c);
+    for (const c of ["DE", "FR", "GB", "CH", "IS", "NO"]) assert.equal(W.regionForCountry(c), "eu", c);
+    for (const c of ["US", "CA", "AU", "SG", "NZ", "BR", "IN", "ZA"]) assert.equal(W.regionForCountry(c), "global", c);
+    assert.equal(W.regionForCountry("us"), "global", "小文字でも global");
+    assert.equal(W.regionForCountry("J"), "", "1 文字は空");
+    assert.equal(W.regionForCountry("123"), "", "国コードでないものは空");
+  }
+  console.log("ok: regionForCountry（JP/空/XX/T1 は素通り、KR/CN/TW/EU はその地域、それ以外の 2 文字は global）");
+
+  // ===== 11. office.sk-hub.jp（SK Hub Office の別サブドメイン）=====
+  {
+    for (const country of ["JP", "KR", "", "XX", "T1"]) {
+      const res = await call("https://office.sk-hub.jp/", { country });
+      assert.equal(res.status, 200, `office ${country || "空"} はそのまま通す`);
+      assert.equal(await res.text(), "office");
+    }
+    // CN / TW / EU / Global は、日本と同じパスの案内（/<地域>/unavailable/?product=office）へ 302
+    for (const [country, region] of [["CN", "cn"], ["TW", "tw"], ["HK", "tw"], ["MO", "tw"], ["DE", "eu"], ["GB", "eu"], ["US", "global"], ["AU", "global"], ["SG", "global"]]) {
+      for (const p of ["/", "/doc/", "/sheet/", "/slide/"]) {
+        const res = await call("https://office.sk-hub.jp" + p, { country });
+        assert.equal(res.status, 302, `${country}: office${p} は 302`);
+        assert.equal(res.headers.get("Location"), `https://sk-hub.jp/${region}/unavailable/?product=office`, `${country}: office${p} → /${region}/unavailable/`);
+      }
+    }
+    // 案内先は 200 で返る（ループしない）
+    for (const region of ["cn", "tw", "eu", "global"]) {
+      const res = await call(`https://sk-hub.jp/${region}/unavailable/?product=office`);
+      assert.equal(res.status, 200, `${region} の office 案内は 200`);
+      const html = await res.text();
+      assert.ok(html.includes("data-unavail"), `${region} の案内ページの本文`);
+    }
+    // 静的アセット・共通の部品は 302 しない（同じく Global の国でも）
+    for (const p of ["/shared/office.js", "/shared/office.css", "/doc/app.js", "/sw.js", "/manifest.json", "/icons/office-logo.png", "/assets/site.js", "/frameworks/x.js"]) {
+      for (const country of ["US", "CN"]) {
+        const res = await call("https://office.sk-hub.jp" + p, { country });
+        assert.equal(res.status, 200, `${country}: アセット ${p} は通す`);
+        await res.text();
+      }
+    }
+    // ?site=jp（日本を選んだ人）・ボット・スクリプトの fetch（Sec-Fetch-Mode: cors）・GET/HEAD 以外は通す
+    const jpCookie = await call("https://office.sk-hub.jp/", { country: "US", headers: { Cookie: "sk_site=jp" } });
+    assert.equal(jpCookie.status, 200, "site=jp は通す");
+    const bot = await call("https://office.sk-hub.jp/", { country: "US", headers: { "User-Agent": "Googlebot/2.1" } });
+    assert.equal(bot.status, 200, "ボットは通す");
+    const cors = await call("https://office.sk-hub.jp/", { country: "US", headers: { "Sec-Fetch-Mode": "cors", Accept: "*/*" } });
+    assert.equal(cors.status, 200, "Sec-Fetch-Mode: cors は通す");
+    const json = await call("https://office.sk-hub.jp/", { country: "US", headers: { Accept: "application/json" } });
+    assert.equal(json.status, 200, "Accept: application/json は通す");
+    const post = await call("https://office.sk-hub.jp/", { country: "US", method: "POST" });
+    assert.equal(post.status, 200, "POST は通す");
+    // ブラウザのページ遷移（Sec-Fetch-Mode: navigate）は 302
+    const nav = await call("https://office.sk-hub.jp/", { country: "US", headers: { "Sec-Fetch-Mode": "navigate" } });
+    assert.equal(nav.status, 302);
+    assert.equal(nav.headers.get("Location"), "https://sk-hub.jp/global/unavailable/?product=office");
+  }
+  console.log("ok: office.sk-hub.jp（JP/KR は通り、CN/TW/EU/Global は /<地域>/unavailable/?product=office へ。アセット・site=jp・ボットは通す）");
+
+  // ===== 12. 地域の sitemap は、その地域で出すページだけ =====
   {
     const tw = await (await call("https://sk-hub.jp/tw/sitemap.xml")).text();
     assert.ok(tw.includes("<loc>https://sk-hub.jp/tw/products/nagi/</loc>"), "TW の sitemap に Nagi");

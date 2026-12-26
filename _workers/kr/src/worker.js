@@ -9,8 +9,10 @@
 //   sk-hub.jp/<地域>/出さないもの      → sk-hub.jp/<地域>/unavailable/?product=<id>（専用の案内ページ）へ移す
 //   sk-hub.jp/<地域>/それ以外          → sk-hub.jp の同じページへ移す（アプリ・ログインが要るもの。?hl=言語 を付ける）
 //   sk-hub.jp/（その国から）           → その地域のページへ移す（トップ・読むページは同じページへ、出さないプロダクトは専用の案内ページへ）
-//   sk-hub.jp/（ほかの国から）          → いつもの日本語のトップ（Worker は何もしない）。日本を選んだ人（?site=jp）にも何もしない
+//   sk-hub.jp/（Global: JP/KR/CN/TW/EU 以外の国から）→ 出さないプロダクト（study・office・plus など）のページだけ専用の案内ページへ。トップ・公開中のページはそのまま
+//   sk-hub.jp/（日本・国が不明・XX・T1 から）→ いつもの日本語のトップ（Worker は何もしない）。日本を選んだ人（?site=jp）にも何もしない
 //   <地域>.sk-hub.jp/…                → sk-hub.jp/<地域>/… へ移す（301。以前のアドレス）
+//   office.sk-hub.jp/…（SK Hub Office。別のサブドメイン）→ 日本と韓国はそのまま配信元（GitHub Pages）へ。CN/TW/EU/Global のページ表示は sk-hub.jp/<地域>/unavailable/?product=office へ案内（部品・アセットは通す）
 //
 // 同じアドレス（sk-hub.jp）の中なので、共通の部品（/assets/ など）は、そのまま sk-hub.jp から読まれる。
 // 地域ごとに出すプロダクトは、下の REGIONS の products で決める（assets/regions.js と同じ内容をここにも持つ。単体で deploy するため）。
@@ -28,6 +30,11 @@
 // 検索エンジンのクローラー（UA に bot・crawler・spider を含むもの）には、sk-hub.jp では出し分けをしない。
 const ORIGIN = "https://sk-hub.jp";
 const MAIN = ["nagi", "toolbox", "study", "office", "systems"];
+// SK Hub Office の別サブドメイン（配信元は office リポジトリの GitHub Pages。route は wrangler.jsonc）
+const OFFICE_HOST = "office.sk-hub.jp";
+// リダイレクトしない静的な部品（拡張子と、Office の共通の部品の置き場所）
+const ASSET_PATH = /\.(?:js|mjs|css|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|json|xml|txt|webmanifest|pdf|wasm)$/i;
+const OFFICE_SHARED = [/^\/(assets|frameworks|icons)\//, /^\/shared\//, /^\/toolbox\/shared\//];
 
 // ---- 地域の設定 ----
 // products: その地域で出すプロダクト（nagi・toolbox・study・office・systems・malu・y-filter・lab）
@@ -158,8 +165,14 @@ function blockedRegex(r) {
   const list = hiddenProducts(r).map((p) => PRODUCT_PATHS[p].source);
   return list.length ? new RegExp(list.join("|")) : /(?!)/;
 }
+// 国コード（Cloudflare の request.cf.country。ISO 3166-1 alpha-2 の大文字 2 文字）から地域を決める。
+//   JP・空（不明）・XX（不明）・T1（Tor）は ""（日本の通常表示。Worker は何もしない）
+//   KR / CN / TW / EU はその地域。それ以外の有効な 2 文字の国コード（US・CA・AU・SG など）は "global"
 function regionForCountry(country) {
-  for (const code of ORDER) if (REGIONS[code].countries.includes(country)) return code;
+  const c = String(country || "").toUpperCase();
+  if (!c || c === "JP" || c === "XX" || c === "T1") return "";
+  for (const code of ORDER) if (REGIONS[code].countries.includes(c)) return code;
+  if (/^[A-Z]{2}$/.test(c)) return "global";
   return "";
 }
 // 地域で出さないプロダクトのページに来たときの案内ページ（/unavailable/?product=<id>）
@@ -388,14 +401,18 @@ async function apexHost(request, url, country, env) {
   const r = REGIONS[code];
   const path = url.pathname;
   if (SHARED.some((re) => re.test(path))) return fetch(request);
-  let to = "";
-  if (path === "/") to = "/";
-  else if (blockedRegex(r).test(path)) {
+  // その地域で出さないプロダクトのページは、黙って通さず専用の案内ページへ（Global も同じ）
+  if (blockedRegex(r).test(path)) {
     return new Response(null, {
       status: 302,
       headers: { Location: unavailableLocation(code, blockedProductFor(r, path)), "Cache-Control": "private, no-cache", "Vary": "Cookie" }
     });
   }
+  // Global（JP / KR / CN / TW / EU 以外）は、出さないプロダクトの直アクセスだけを案内する。
+  //   トップ / や公開中のページ（Nagi・Toolbox など）は、日本と同じようにそのまま（検索から来た人を勝手に移さない）
+  if (code === "global") return fetch(request);
+  let to = "";
+  if (path === "/") to = "/";
   else if (MIRROR.some((re) => re.test(path))) to = path + url.search;
   if (!to) return fetch(request);
   return new Response(null, {
@@ -404,10 +421,36 @@ async function apexHost(request, url, country, env) {
   });
 }
 
+// office.sk-hub.jp（SK Hub Office）は日本と韓国だけに出す。
+//   CN / TW / EU / Global からページを開いたときだけ、https://sk-hub.jp/<地域>/unavailable/?product=office へ 302 する。
+//   日本・韓国・国が不明・?site=jp（日本を選んだ人）・ボット・静的アセット・共通の部品・スクリプトの fetch・GET/HEAD 以外は、そのまま配信元へ通す。
+//   ※ この Worker の route（wrangler.jsonc の office.sk-hub.jp/*）が効くのは、office.sk-hub.jp の DNS がプロキシ済み（オレンジの雲）のときだけ
+function officeAsset(path) {
+  return ASSET_PATH.test(path) || OFFICE_SHARED.some((re) => re.test(path));
+}
+async function officeHost(request, url, country) {
+  if (request.method !== "GET" && request.method !== "HEAD") return fetch(request);
+  if (wantsJapanese(request) || isBot(request)) return fetch(request);
+  const code = regionForCountry(country);
+  if (!code || code === "kr") return fetch(request); // 日本（""）と韓国はそのまま
+  const path = url.pathname;
+  if (officeAsset(path)) return fetch(request);
+  // ページを開くリクエスト（アドレス入力・リンク）だけを案内する。スクリプトの fetch など（Sec-Fetch-Mode: cors / no-cors）と JSON などは通す
+  const mode = request.headers.get("Sec-Fetch-Mode") || "";
+  const accept = request.headers.get("Accept") || "";
+  if (mode ? mode !== "navigate" : (accept && !accept.includes("text/html"))) return fetch(request);
+  return new Response(null, {
+    status: 302,
+    headers: { Location: unavailableLocation(code, "office"), "Cache-Control": "private, no-cache", "Vary": "Cookie" }
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const country = (request.cf && request.cf.country) || "";
+    // office.sk-hub.jp（SK Hub Office の別サブドメイン）は、未対応の地域からのページ表示だけ案内へ
+    if (url.hostname === OFFICE_HOST) return officeHost(request, url, country);
     // 以前のサブドメイン（kr.sk-hub.jp など）は、新しいパスへ移す
     const oldCode = HOSTS[url.hostname];
     if (oldCode) return Response.redirect(ORIGIN + REGIONS[oldCode].path + url.pathname + url.search, 301);

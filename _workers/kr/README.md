@@ -25,6 +25,8 @@
 | それ以外（アプリ・ログイン・`/about/` など） | sk-hub.jp の同じページに移す（`?hl=<言語>` を付けて、地域の言語のまま開く） |
 | `sk-hub.jp/` と読むページ（その国から） | その地域のページの同じページへ移す（`wrangler.jsonc` の route に並べたパスだけ） |
 | `sk-hub.jp` のその地域で出さないプロダクト（その国から） | その地域の専用の案内ページ（`/unavailable/?product=<id>`）へ移す |
+| `sk-hub.jp` のその地域で出さないプロダクト（Global: JP / KR / CN / TW / EU 以外の国から） | `/global/unavailable/?product=<id>` へ移す（`/study/`・`/office/`・`/plus/`・`/plans/study/`・`/plans/y-filter/`・`/y-filter/`・`/dictionary/` など）。トップ `/` や公開中のページ（Nagi・Toolbox・Systems・yeorm など）はそのまま |
+| `office.sk-hub.jp/…`（SK Hub Office。別のサブドメイン） | 日本・韓国はそのまま（配信元の GitHub Pages）。CN / TW / EU / Global のページ表示は `sk-hub.jp/<地域>/unavailable/?product=office` へ 302。静的アセット・共通の部品・`?site=jp`・ボット・スクリプトの fetch はそのまま通す |
 | `sk-hub.jp/?site=jp` | 日本のサイト。30 日のあいだ（cookie `sk_site=jp`）地域サイトへ移すのをやめる |
 
 ## HTML 側の印
@@ -45,7 +47,8 @@ SK Hub Systems アカウントには、地域（`accounts/{UID}.region`。jp・k
 - 言語を選んでいなければ、その地域の言語で出す（`<head>` の先頭にスクリプトを入れる）。
 - タイトル・説明文をその地域の言語にする（sk-hub.jp の訳の辞書。トップと `/products/` は専用の説明文 `DESC`）。canonical・og:url・og:locale を地域のものにし、hreflang を付ける（元の HTML の hreflang は消してから 1 回だけ出すので、重複しない）。
 - その地域で出さないプロダクトのページに来たときは、黙ってトップへ移さず、`/<地域>/unavailable/?product=<id>` の専用の案内ページ（5 言語・noindex）を出す。案内ページは `unavailable/index.html`（ソースは `_build/pages/unavailable.html`、文言は `unavailable/unavailable.js`）。
-- 国は、Cloudflare がつける `request.cf.country` で見ます（韓国は `KR`、中国は `CN`、台湾と香港とマカオは `TW` `HK` `MO`、EEA・英国・スイスは `eu`）。検索エンジンのクローラー（UA に bot・crawler・spider を含む）には、sk-hub.jp では出し分けません。
+- 国は、Cloudflare がつける `request.cf.country` で見ます（韓国は `KR`、中国は `CN`、台湾と香港とマカオは `TW` `HK` `MO`、EEA・英国・スイスは `eu`）。それ以外の有効な 2 文字の国コード（`US` `AU` `SG` など）は `global` です（`JP`・空・`XX`・`T1` は日本として扱い、何もしません）。検索エンジンのクローラー（UA に bot・crawler・spider を含む）には、sk-hub.jp では出し分けません。
+- **office.sk-hub.jp の route について**: `wrangler.jsonc` に `office.sk-hub.jp/*` の route を置いていますが、効くのは office.sk-hub.jp の DNS がプロキシ済み（オレンジの雲）のときだけです。いまの office.sk-hub.jp は `office` リポジトリの GitHub Pages（`CNAME` → `sy9-k.github.io`、プロキシなし）が配信元なので、そのまま deploy しても配信は変わりません。プロキシに切り替えるときは、配信元（GitHub Pages）を壊さないよう DNS の TTL と SSL（Full）を確認し、`office` リポジトリの `_workers/office`（`sk-office` の custom_domain）とは併用しないでください（同じホストに custom_domain と route は両立しません）。
 
 ## 気をつけること
 

@@ -41,7 +41,12 @@
     { "pattern": "sk-hub.jp/study/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/office/*", "zone_name": "sk-hub.jp" },
     { "pattern": "sk-hub.jp/account/*", "zone_name": "sk-hub.jp" },
-    { "pattern": "sk-hub.jp/waiting/*", "zone_name": "sk-hub.jp" }
+    { "pattern": "sk-hub.jp/waiting/*", "zone_name": "sk-hub.jp" },
+    // SK Hub Office の別サブドメイン。日本と韓国以外（CN・TW・EU・Global）からのページ直アクセスを /unavailable/ へ案内するため
+    //   ※ いまの office.sk-hub.jp は office リポジトリの GitHub Pages（CNAME → sy9-k.github.io、プロキシなし）が配信元。
+    //     route が効くのは DNS がプロキシ済み（オレンジの雲）のときだけで、プロキシしないまま deploy しても配信は変わらない。
+    //     office リポジトリの _workers/office（sk-office）の custom_domain とは同じホストに付かない（併用しない）
+    { "pattern": "office.sk-hub.jp/*", "zone_name": "sk-hub.jp" }
   ],
   // sk-hub.jp/account/ を account.sk-hub.jp へ移す切り替え。ログインの引き継ぎ（_workers/sso）が揃ったので "1"。戻すときは "0" にして deploy
   "vars": { "ACCOUNT_SUBDOMAIN": "1" },
