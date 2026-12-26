@@ -76,6 +76,8 @@ pages = [
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
     ("invites.html", "account/invites/index.html", "招待の状況 | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。ログインしているアカウントが招待されているかを確かめて、そのまま開けます。", True, False),
     ("waiting.html", "waiting/index.html", "早期アクセス | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。早期アクセスに登録すると、順番がきたときにお知らせします。", True, False),
+    # 地域版で、その地域では出さないプロダクトのページに来たときの専用の案内（_workers/kr の Worker が /<地域>/unavailable/?product=<id> へ移す）。検索に載せない
+    ("unavailable.html", "unavailable/index.html", "この地域では提供されていません | SK", "お住まいの地域では提供されていない SK のサービスについてのご案内。", True, False),
     ("404.html", "404.html", "ページが見つかりません | SK", "お探しのページは見つかりませんでした。", True, False),
 ]
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
@@ -94,7 +96,7 @@ BRAND_PAGES = {
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
     "404.html", "invites.html", "brands.html", "group.html",
     "newsroom.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html",
-    "id-about.html",
+    "id-about.html", "unavailable.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
 BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
@@ -108,6 +110,8 @@ BRAND_EXTRA = {
     "waiting.html": '  <script type="module" src="/waiting/waiting.js"></script>\n',  # 早期アクセスの登録フォーム
     "invites.html": '  <script type="module" src="/account/invites/invites.js"></script>\n',  # 招待の状況を調べる
     "404.html": '  <script src="/assets/nf-secret.js" defer></script>\n',  # 404 のひみつ（5 回タップ・キー・ターミナル）
+    # 地域版で出さないプロダクトの案内（/unavailable/。文言は unavailable/unavailable.js が地域と言語に合わせて入れる）
+    "unavailable.html": '  <link rel="stylesheet" href="/unavailable/unavailable.css">\n  <script src="/unavailable/unavailable.js" defer></script>\n',
 }
 BRAND_HEAD = (
     '  <script src="/assets/brand/lock.js"></script>\n'
@@ -125,7 +129,7 @@ BRAND_FOOTER = """  <div class="bx"><footer class="bx-foot">
           <p class="tag">毎日のネットを、<br>もう少し安心で便利に。</p>
         </div>
         <div class="cols">
-          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="lab"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
+          <div><h2>プロダクト</h2><ul><li><a href="/products/">すべてのプロダクト</a></li><li data-product="plus"><a href="/plus/">SK+（有料プラン）</a></li><li data-product="y-filter"><a href="/products/y-filter/">Y-FILTER.</a></li><li data-product="malu"><a href="/products/malu/">MALU</a></li><li data-product="nagi"><a href="/products/nagi/">Nagi</a></li><li data-product="toolbox"><a href="/toolbox/">SK's Toolbox</a></li><li data-product="systems"><a href="/sk-hub-systems/">SK Hub Systems</a></li><li data-product="yeorm"><a href="https://yeorm.sk-hub.jp/products/">yeorm</a></li></ul></div>
           <div><h2>困ったとき</h2><ul><li><a href="https://support.sk-hub.jp/">サポート記事</a></li><li><a href="https://support.sk-hub.jp/?type=news">お知らせ</a></li><li><a href="https://support.sk-hub.jp/contact/">お問い合わせ</a></li><li><a href="https://status.sk-hub.jp/">システム稼働状況</a></li></ul></div>
           <div><h2>情報</h2><ul><li><a href="/about/">私について</a></li><li><a href="/updates/">アップデート</a></li><li><a href="/policies/">利用規約とプライバシーポリシー</a></li><li data-analytics-settings hidden><a href="#analytics">アクセス解析の設定</a></li><li><a href="/newsroom/">Newsroom</a></li><li><a href="/brand/">Brands</a></li><li><a href="/credits/">Link &amp; Credit</a></li><li><a href="https://github.com/sy9-k" target="_blank" rel="noopener">私のGitHub</a></li></ul></div>
         </div>

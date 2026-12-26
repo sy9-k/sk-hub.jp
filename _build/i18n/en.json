@@ -5536,5 +5536,7 @@
   "このページは保護されています": "This page is protected",
   "該当あり": "Restricted",
   "アクセス制限なし": "No access restriction",
-  "{time} 確認": "Checked {time}"
+  "{time} 確認": "Checked {time}",
+  "この地域では提供されていません | SK": "Not available in this region | SK",
+  "お住まいの地域では提供されていない SK のサービスについてのご案内。": "Information about SK services that are not offered in your region."
 }
