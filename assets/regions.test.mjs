@@ -556,4 +556,24 @@ function runUnavailable({ pathname, search = "", skRegion, lang }) {
 }
 console.log("ok: 案内ページ（unavailable.js）の文言（5 言語）");
 
+// ---------- サポートの記事の地域分け（support/support.js） ----------
+// サポートサイトが地域ごとに記事を出す・出さないの表が、共通設定（assets/regions.js）と一致していること
+{
+  const supportSrc = fs.readFileSync(path.join(REPO, "support/support.js"), "utf8");
+  const rpMatch = /const REGION_PRODUCTS = (\{[\s\S]*?\n  \});/.exec(supportSrc);
+  const cpMatch = /const CATEGORY_PRODUCT = (\{[\s\S]*?\n  \});/.exec(supportSrc);
+  assert.ok(rpMatch, "support.js の REGION_PRODUCTS を見つけられる");
+  assert.ok(cpMatch, "support.js の CATEGORY_PRODUCT を見つけられる");
+  const RP = new Function("return " + rpMatch[1])();
+  const CP = new Function("return " + cpMatch[1])();
+  for (const code of CFG.order) {
+    const want = CFG.regions[code].products;
+    const got = RP[code];
+    if (code === "jp") assert.equal(got, null, "日本は null（すべて）");
+    else assert.deepEqual([...(got || [])].sort(), [...want].sort(), `support.js の REGION_PRODUCTS.${code} が共通設定と一致する`);
+  }
+  for (const [cat, product] of Object.entries(CP)) assert.ok(CFG.products.includes(product), `CATEGORY_PRODUCT[${cat}] = ${product} は共通設定のプロダクト`);
+}
+console.log("ok: サポートの記事の地域分け（support/support.js）が共通設定と一致");
+
 console.log("regions: all tests passed");

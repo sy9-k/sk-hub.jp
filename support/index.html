@@ -128,6 +128,8 @@
   <!-- ページを選んだ言語に訳す（ほかのスクリプトが動く前に。assets/i18n.js） -->
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <script src="articles.js" defer></script>
+  <!-- 地域ごとに出すプロダクトの共通設定（support.js の SKRegion が読む。assets/regions.js） -->
+  <script src="/assets/regions.js" defer></script>
   <!-- support.js（橋渡し・ヘッダーのメニュー）を site.js より先に -->
   <script src="support.js" defer></script>
   <script src="/assets/site.js" defer></script>

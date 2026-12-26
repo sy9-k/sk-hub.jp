@@ -477,21 +477,31 @@
   // ---------- 地域（window.SKRegion） ----------
   // いまの地域: ①?region=（地域のサイトからのリンクが付ける。覚えておく）②覚えておいた地域 ③アカウントの地域（sk-hub.jp の skhub_region を橋渡しで受け取る）
   // どれもなければ "" （絞り込まない。日本のサイトから来た人もここ）。
-  // 地域ごとに出すプロダクトは _workers/kr/src/worker.js の REGIONS.products と同じ。変えるときは両方そろえる。
+  // 地域ごとに出すプロダクトは、共通設定（assets/regions.js の window.SK_REGION_CONFIG。_workers/kr/src/worker.js の REGIONS と同じ内容）から読む。
+  //   読み込まれていないとき（お問い合わせのページなど）のために、下の REGION_PRODUCTS も同じ内容にそろえておく（変えるときは 3 か所そろえる。ズレは assets/regions.test.mjs が見つける）
   const REGION_CODES = ["jp", "kr", "cn", "tw", "eu", "global"];
   const REGION_PRODUCTS = {
     jp: null, // null = すべて
-    kr: ["nagi", "toolbox", "study", "office", "systems", "invites"],
-    cn: ["nagi", "toolbox"],
-    tw: ["nagi", "toolbox", "systems"],
-    eu: ["nagi", "toolbox", "systems"],
-    global: ["nagi", "toolbox", "systems"]
+    kr: ["nagi", "toolbox", "systems", "invites", "study", "office", "plus", "malu", "y-filter", "yeorm"], // 日本と同じく全プロダクト
+    cn: ["nagi", "toolbox", "yeorm"],
+    tw: ["nagi", "toolbox", "systems", "yeorm"],
+    eu: ["nagi", "toolbox", "systems", "yeorm"],
+    global: ["nagi", "toolbox", "systems", "yeorm"]
   };
   // 記事のカテゴリ → プロダクト（ここにないカテゴリ = このサイト・情報と規約は、どの地域でも出す）
   const CATEGORY_PRODUCT = {
     "MALU": "malu", "Nagi": "nagi", "Y-FILTER.": "y-filter", "SK Hub Systems": "systems", "SK's Toolbox": "toolbox",
-    "SK Hub Office": "office", "SK Study": "study", "アカウント": "systems", "SK's Lab": "lab"
+    "SK Hub Office": "office", "SK Study": "study", "アカウント": "systems", "SK's Lab": "yeorm"
   };
+  // カテゴリではなく記事ごとに決まるプロダクト（SK+ は日本と韓国だけ）
+  const ARTICLE_PRODUCT = { "plan-sk-plus": "plus" };
+  // その地域で出すプロダクトの一覧（null = すべて）。共通設定があればそちらを使う
+  function regionProducts(region) {
+    const cfg = window.SK_REGION_CONFIG;
+    const r = cfg && cfg.regions && cfg.regions[region];
+    if (r && Array.isArray(r.products)) return r.products;
+    return REGION_PRODUCTS[region] || null;
+  }
   const SKRegion = {
     codes: REGION_CODES,
     get() {
@@ -504,14 +514,14 @@
     },
     // プロダクト（nagi・study など）をこの地域で出すか
     hasProduct(region, product) {
-      const list = REGION_PRODUCTS[region];
+      const list = regionProducts(region);
       return !list || list.includes(product);
     },
     // 記事をこの地域で出すか。記事に regions（["jp","kr"]）があればそれに従い、なければカテゴリのプロダクトで決める
     showsArticle(region, article) {
       if (!region) return true;
       if (Array.isArray(article.regions) && article.regions.length) return article.regions.includes(region);
-      const product = CATEGORY_PRODUCT[article.category];
+      const product = (article.id && ARTICLE_PRODUCT[article.id]) || CATEGORY_PRODUCT[article.category];
       return !product || SKRegion.hasProduct(region, product);
     },
     // 橋渡しの答えを少しだけ待ってから地域を決める（アカウントの地域は橋渡しで届く）
