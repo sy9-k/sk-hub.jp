@@ -11,7 +11,7 @@
 //   （認証は Firebase のまま。手順は handlers/register.js の冒頭コメント）
 // - CORS: ALLOWED_ORIGINS と完全一致する Origin だけ反射（credentials 付き）。それ以外の Origin は 403
 // - 秘密値はログ・応答・例外メッセージに出さない
-import { HttpError, errorResponse, json, allowedOrigins, corsHeaders, withHeaders } from "./http.js";
+import { HttpError, SECURITY_HEADERS, errorResponse, json, allowedOrigins, corsHeaders, withHeaders } from "./http.js";
 import { verifyArtichokeRequest } from "./hmac.js";
 import { handleVerify } from "./handlers/verify.js";
 import { handleStoreTokenHash } from "./handlers/store-token-hash.js";
@@ -68,7 +68,7 @@ async function handleRequest(request, env, _ctx, options = {}) {
 
   async function dispatch() {
     if (method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: { Vary: "Origin" } });
+      return new Response(null, { status: 204, headers: { Vary: "Origin", ...SECURITY_HEADERS } });
     }
 
     if (method === "GET" && (path === "/health" || path === "/v1/artichoke/health")) {

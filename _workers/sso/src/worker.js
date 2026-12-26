@@ -150,9 +150,18 @@ function json(status, body, origin) {
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(origin ? cors(origin) : { "Vary": "Origin" }) }
   });
 }
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     const allowedExchange = ALLOWED_ORIGINS.includes(origin) ? origin : "";
@@ -203,5 +212,10 @@ export default {
       console.error("sso-exchange-failed", String((e && e.message) || e).slice(0, 80));
       return json(500, { error: "server" }, allowed);
     }
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handle(request, env));
   }
 };

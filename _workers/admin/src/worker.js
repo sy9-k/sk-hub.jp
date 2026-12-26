@@ -18,9 +18,19 @@ const SHARED = [
   /^\/view\/view(\.css|-core\.js)$/, /^\/support\/articles\.js$/
 ];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+// 応答に共通のセキュリティヘッダーを付ける（すでに付いているものは変えない。管理画面の Referrer-Policy: same-origin は残す）
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/invite-mail") {
       try { return await handleInviteMail(request, env); } catch (e) {
@@ -77,5 +87,10 @@ export default {
     out.headers.delete("x-fastly-request-id");
     out.headers.delete("via");
     return out;
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handle(request, env));
   }
 };

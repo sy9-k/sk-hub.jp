@@ -10,9 +10,18 @@ const ORIGIN = "https://sk-hub.jp";
 // サイトと共通のヘッダー・フッター（build で入る）が読む部品は、同じパスのまま sk-hub.jp から取る
 const SHARED = [/^\/assets\//, /^\/frameworks\//, /^\/policies\/docs\//, /^\/support\/articles\.js$/, /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/updates\/updates\.json$/];
 const CACHE_SECONDS = 60; // 直してから出るまで最大これだけかかる
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
-export default {
-  async fetch(request) {
+async function handle(request) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
@@ -55,5 +64,10 @@ export default {
     out.headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
     for (const h of ["x-github-request-id", "x-served-by", "x-cache", "x-cache-hits", "x-timer", "x-fastly-request-id", "via"]) out.headers.delete(h);
     return out;
+}
+
+export default {
+  async fetch(request) {
+    return withSecurityHeaders(await handle(request));
   }
 };

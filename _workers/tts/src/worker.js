@@ -13,11 +13,20 @@ const MAX_CHARS = 200;
 function cors(origin) {
   return { "Access-Control-Allow-Origin": origin, "Vary": "Origin" };
 }
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 const fail = (status, message, origin) =>
   new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...(origin ? cors(origin) : {}) } });
 
-export default {
-  async fetch(request, env, ctx) {
+async function handle(request, env, ctx) {
     const origin = request.headers.get("Origin") || "";
     const okOrigin = ALLOWED_ORIGINS.some((re) => re.test(origin)) ? origin : "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...(okOrigin ? cors(okOrigin) : {}), "Access-Control-Allow-Methods": "GET" } });
@@ -54,5 +63,10 @@ export default {
     const reply = new Response(res.body, res);
     for (const [k, v] of Object.entries(cors(okOrigin))) reply.headers.set(k, v);
     return reply;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    return withSecurityHeaders(await handle(request, env, ctx));
   }
 };

@@ -19,9 +19,19 @@ const SHARED = [
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
 const FRAME_ALLOW = "frame-ancestors https://sk-hub.jp https://yeorm.sk-hub.jp https://obang.sk-hub.jp"; // assets/hub/sso.js の ALLOWED_ORIGINS と同じにする
 const isHtml = (res) => (res.headers.get("Content-Type") || "").includes("text/html");
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin"
+};
+// 応答に共通のセキュリティヘッダーを付ける（すでに付いているものは変えない）
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 
-export default {
-  async fetch(request) {
+async function handle(request) {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
 
@@ -72,5 +82,10 @@ export default {
     out.headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
     for (const h of ["x-github-request-id", "x-served-by", "x-cache", "x-cache-hits", "x-timer", "x-fastly-request-id", "via"]) out.headers.delete(h);
     return out;
+}
+
+export default {
+  async fetch(request) {
+    return withSecurityHeaders(await handle(request));
   }
 };
