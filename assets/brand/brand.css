@@ -1133,3 +1133,7 @@ html body .RedCheckOSS-set--info { --ri-accent: #5b9bdc; --ri-divider: #eef2f7; 
   /* 320〜360px の小さなスマホでは、ドックを 3 列 × 2 段にして 1 つ 44px 以上を保つ */
   .bx-dock { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 }
+
+/* 680px以下・hd-compactでは body:has(> .site-header) がヘッダー分の padding-top を持つため、.bp の二重 52px を外す */
+@media (max-width: 680px) { body:has(> .site-header) .bp { padding-top: 0; } }
+html.hd-compact .bp { padding-top: 0; }
