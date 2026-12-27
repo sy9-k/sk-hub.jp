@@ -100,7 +100,7 @@
 .bx-foot .legal{margin-top:72px;padding-top:24px;border-top:1px solid rgba(255,255,255,.22);display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;font-size:12px;color:#9fb0e0}
 
 @media(max-width:900px){
-  .bx-wrap{padding:0 22px}
+  .bx-wrap{padding:0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px))}
   .bx-sec{padding-top:72px}
   .bx-item{grid-template-columns:48px 1fr;gap:6px 16px}
   .bx-item>img{width:48px;height:48px;grid-row:span 2}
@@ -108,7 +108,7 @@
   .bx-item .st{text-align:left;grid-column:1 / -1}
   .bx-shot.two{grid-template-columns:1fr}
   .bx-rows a{grid-template-columns:96px 1fr;}
-  .bx-rows a .tag,.bx-rows a svg{display:none}
+  .bx-rows a .tag,.bx-rows a svg,.bx-rows a > .msr{display:none}
   .bx-rows .r.up{grid-template-columns:1fr}
   .bx-person{grid-template-columns:64px 1fr}.bx-person img{width:64px;height:64px}.bx-person .bx-pill{grid-column:1 / -1;justify-self:start}
   .bx-links{grid-template-columns:1fr 1fr}.bx-links a:nth-child(2n){border-right:0;margin-right:0}
@@ -120,8 +120,8 @@
 /* 新デザインは、ライト 1 つだけ。「表示」（ライト・ダーク・テーマカラー）の選択はなし */
 .hd-menu-theme{display:none!important}
 
-/* Artichoke のメンバーロックアップ: ページのいちばん下の黒い帯（#000）に入れる */
-.bx-black{background:#000;padding:22px 0}
+/* Artichoke のメンバーロックアップ: ページのいちばん下の黒い帯（#000）に入れる。下端はホームバー（safe-area-inset-bottom）ぶん空ける */
+.bx-black{background:#000;padding:22px 0 calc(22px + env(safe-area-inset-bottom, 0px))}
 .bx-black .bx-wrap{display:flex;justify-content:center}
 .bx-black a{display:inline-block;opacity:.92;transition:opacity .2s}
 .bx-black a:hover{opacity:1}
@@ -218,7 +218,7 @@
 .bp-prose .bp-actions{margin:20px 0 28px}
 
 @media(max-width:900px){
-  .bp-wrap{padding:0 22px}
+  .bp-wrap{padding:0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px))}
   .bp-sec{padding-top:64px}
   .bp-def{grid-template-columns:1fr}
   .bp-link{grid-template-columns:1fr 20px}.bp-link span{grid-column:1}
@@ -801,9 +801,9 @@ html body .sk-analytics-opt { color: #051766; font-size: 13px; font-weight: 300;
 html body .sk-analytics-opt input:checked + .sw { background: #051766; }
 html body .sk-analytics-opt .sw { background: #d5deee; }
 html body .sk-analytics-opt a { color: #1d6fb8; }
-@media (max-width: 720px) { html body .RedCheckOSS-consent-card { left: 8px; right: 8px; bottom: 8px; } html body .RedCheckOSS-consent-card__panel { padding: 18px 18px 16px; border-radius: 24px; } }
+@media (max-width: 720px) { html body .RedCheckOSS-consent-card { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } html body .RedCheckOSS-consent-card__panel { padding: 18px 18px 16px; border-radius: 24px; } }
 
-html body .RedCheckOSS-info-widget { right: 16px; bottom: 16px; padding: 4px; background: #fff; border: 1px solid #d5deee; border-radius: 999px; backdrop-filter: none; -webkit-backdrop-filter: none; font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; }
+html body .RedCheckOSS-info-widget { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 4px; background: #fff; border: 1px solid #d5deee; border-radius: 999px; backdrop-filter: none; -webkit-backdrop-filter: none; font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; }
 html body .RedCheckOSS-info-widget:hover { background: #fff; border-color: #051766; }
 html body .RedCheckOSS-info-widget__toggle { flex-basis: 28px; width: 28px; height: 28px; margin: 0; color: #051766; }
 html body .RedCheckOSS-info-widget__toggle img { width: 28px; height: 28px; border-radius: 22.4%; }
@@ -887,8 +887,8 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
   .am-back{display:none}
   .am-panel{position:absolute;inset:0;height:100vh!important;height:100dvh!important;padding-top:0;overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(-48px);transition:opacity .28s ease,transform .4s cubic-bezier(.22,1,.36,1)}
   .am-root.on .am-panel{opacity:1;transform:none;transition:opacity .3s ease,transform .55s cubic-bezier(.16,1,.3,1)}
-  .am-inner{width:100%;padding:0 0 40px}
-  .am-mbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 12px 0 4px;background:#f3f7fb}
+  .am-inner{width:100%;padding:0 0 calc(40px + env(safe-area-inset-bottom, 0px))}
+  .am-mbar{display:flex;align-items:center;justify-content:space-between;height:calc(56px + env(safe-area-inset-top, 0px));padding:env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(4px, env(safe-area-inset-left, 0px));background:#f3f7fb}
   .am-home,.am-x{display:grid;place-items:center;width:44px;height:44px;color:#051766;background:transparent;border:0;border-radius:50%;padding:0;cursor:pointer;text-decoration:none;font-weight:400;-webkit-appearance:none;appearance:none;transition:background-color .15s ease}
   .am-home:hover,.am-x:hover,.am-home:active,.am-x:active{background:#e1eff9}
   .am-home:focus-visible,.am-x:focus-visible{outline:2px solid #3a9fe0;outline-offset:2px}
@@ -903,8 +903,8 @@ html body .RedCheckOSS-info-widget__link:focus-visible { outline: 2px solid #3a9
   .am-head .am-card{flex:1 1 100%;width:100%;max-width:340px;justify-content:flex-start;gap:12px;margin-bottom:-84px;padding:16px 18px}
   .am-head .am-card-label{margin-top:8px;font-size:20px;font-weight:300}
   .am-head .am-card-name{display:none}
-  .am-body{grid-template-columns:1fr;gap:14px;padding:20px 20px 0}
-  .am-foot{padding:22px 20px 0;justify-content:flex-start;flex-wrap:wrap}
+  .am-body{grid-template-columns:1fr;gap:14px;padding:20px max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px))}
+  .am-foot{padding:22px max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));justify-content:flex-start;flex-wrap:wrap}
 }
 
 /* ロゴだけの帯（Artichoke Development Group のプレスなど）: 画像ではなく、元のページと同じ単色の面 */
@@ -1004,3 +1004,132 @@ html body button.RedCheckOSS-info-widget__head:focus-visible { outline: 2px soli
 
 /* ---- Redflag Checker のサイト情報ダイアログ（frameworks/check.js の .RedCheckOSS-set--info）。SK's Brand: 白・SK Navy・Wash・細線・影なし ---- */
 html body .RedCheckOSS-set--info { --ri-accent: #5b9bdc; --ri-divider: #eef2f7; --ri-link: #1d6fb8; }
+
+/* ===== スマホ（〜900px / 〜600px / 〜480px）の詰め方
+   390〜430px のスマートフォンで、余白が大きすぎる・2 列のままだと窮屈なところを整える。
+   900px より広い画面（タブレット・パソコン）の見た目は変えない。色・線・丸みは Sky Gureum のまま（影・カードなし） */
+@media (max-width: 900px) {
+  /* Y-FILTER. のヒーローは、後ろにある 2 列の指定のほうが優先されて 900px 以下でも 2 列のままだった */
+  .bp-hero.yfp .bp-wrap { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  /* トップ: ヒーローの上下の余白・見出し・ボタン・ドック */
+  .bx-hero { padding: 40px 0 44px; }
+  .bx-hero h1 { font-size: clamp(30px, 9vw, 38px); line-height: 1.32; }
+  .bx-hero .lead { margin-top: 18px; font-size: 15px; line-height: 1.9; }
+  .bx-btns { margin-top: 26px; gap: 10px; }
+  .bx-pill { min-height: 48px; padding: 14px 24px; justify-content: center; }
+  .bx-dock { margin-top: 32px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .bx-dock a { width: auto; height: auto; aspect-ratio: 1; border-radius: 24%; }
+  .bx-sec { padding-top: 56px; }
+  .bx-sec:last-of-type { padding-bottom: 56px; }
+  .bx-h { flex-direction: column; align-items: flex-start; margin-bottom: 22px; gap: 4px; }
+  .bx-h h2 { font-size: 26px; }
+  .bx-h p { font-size: 14px; line-height: 1.8; }
+  .bx-item { padding: 24px 0; gap: 4px 14px; }
+  .bx-item > img, .bx-item .ico { width: 48px; height: 48px; grid-row: span 2; }
+  .bx-item h3 { font-size: 21px; }
+  .bx-item .body { margin-top: 6px; }
+  .bx-item .body p { font-size: 14.5px; line-height: 1.85; }
+  .bx-item .body .bx-more { margin-top: 10px; }
+  /* 下線の位置はそのままに、指で押せる範囲だけ広げる */
+  .bx-more { position: relative; }
+  .bx-more::after { content: ""; position: absolute; inset: -8px; }
+  .bx-sub { margin: 40px 0 14px; }
+  .bx-plus { padding: 64px 0; margin-top: 56px; }
+  .bx-plus h2 { font-size: 32px; }
+  .bx-plus p { margin-top: 18px; font-size: 15px; line-height: 1.9; }
+  .bx-plus .bx-btns { margin-top: 26px; }
+  .bx-rows a { grid-template-columns: 78px minmax(0, 1fr); gap: 4px 12px; padding: 18px 0; font-size: 14.5px; }
+  .bx-rows a > .msr { display: none; }
+  .bx-rows time { font-size: 12.5px; }
+  .bx-rows .r.up { padding: 18px 0; }
+  .bx-after { margin-top: 18px; gap: 16px 24px; }
+  .bx-person { grid-template-columns: 56px minmax(0, 1fr); gap: 6px 16px; padding: 26px 0; }
+  .bx-person img { width: 56px; height: 56px; }
+  .bx-person h2 { font-size: 20px; }
+  .bx-person p { font-size: 14px; line-height: 1.85; }
+  .bx-person .bx-pill { margin-top: 10px; }
+  .bx-links { gap: 0 18px; }
+  .bx-links a { padding: 20px 0; margin-right: 0; }
+  .bx-links strong { font-size: 17px; }
+  .bx-links span { margin-top: 4px; font-size: 12.5px; line-height: 1.7; }
+  .bx-foot { padding-top: 64px; }
+  .bx-foot .top { gap: 36px; }
+  .bx-foot .tag { margin-top: 16px; }
+  .bx-foot .cols { gap: 28px 20px; }
+  .bx-foot ul { gap: 0; }
+  .bx-foot ul a { display: block; padding: 10px 0; } /* 1 つ 44px 以上のタップ領域に */
+  .bx-foot .legal { margin-top: 36px; padding-top: 20px; gap: 6px 16px; }
+
+  /* 内部ページ（bp-）: ヒーロー・セクションの余白、一覧・バナーの詰め方 */
+  .bp-hero .bp-wrap { padding-top: 40px; padding-bottom: 44px; gap: 24px; }
+  .bp-hero h1 { font-size: clamp(30px, 8.6vw, 40px); }
+  .bp-hero .lead { margin-top: 18px; font-size: 15px; line-height: 1.9; }
+  .bp-hero .sub { margin-top: 18px; }
+  .bp-actions { margin-top: 24px; gap: 10px; }
+  .bp-pill { min-height: 48px; padding: 14px 24px; }
+  .bp-sec { padding-top: 56px; }
+  .bp-sec:last-of-type { padding-bottom: 64px; }
+  .bp-sec > .bp-wrap > h2 { margin-bottom: 26px; }
+  .bp-state { padding-top: 48px; }
+  .bp-band { margin-top: 56px; padding: 56px 0; }
+  .bp-band .bp-wrap { gap: 18px; }
+  .bp-navy { margin-top: 56px; padding: 64px 0; }
+  .bp-chap { padding: 32px 0; }
+  .bp-imgrow { padding: 36px 0; }
+  .bp-feat { padding: 30px 0; }
+  .bp-feat > h3 { font-size: 26px; }
+  .bp-feat summary { min-height: 44px; padding: 9px 18px; }
+  .bp-info-head { padding: 40px 0 0; }
+  .bp-info-head h1 { margin-bottom: 20px; }
+  .bp-banner { border-radius: 22px; }
+  .bp-banner .pic { padding: 20px; }
+  .bp-banner .pic.sym img { height: 96px; }
+  .bp-banner .txt { padding: 22px 20px 24px; }
+  .bp-info { padding-top: 28px; padding-bottom: 64px; gap: 24px; }
+  .bp-side a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; }
+  .bp-ic { grid-template-columns: 64px minmax(0, 1fr) 18px; gap: 16px; padding: 22px 0; }
+  .bp-ic .tile { width: 64px; height: 64px; }
+  .bp-tool { min-height: 44px; }
+  .bp-wall { gap: 14px 12px; max-width: 100%; }
+  .bp-wall .w:nth-child(4n+2), .bp-wall .w:nth-child(4n+4) { transform: translateY(14px); }
+  .bp-labs { gap: 28px; }
+  .bp-labs .bp-pic .bp-ui { min-height: 280px; padding: 22px 5%; }
+  .bp-link { padding: 16px 0; }
+  .bp-link b { font-size: 18px; }
+  .bp-related { padding-top: 48px; }
+  .bp-related .rel a { padding: 18px; }
+  .pl-card { padding: 26px 22px 24px; }
+  .pl-tag { top: 18px; right: 26px; }
+
+  /* 2 列のままだと ~390px で窮屈になる並びを 1 列に */
+  .pm-dicts, .pm-toolgrid, .bp-cols4.c3, .bp-sen { grid-template-columns: 1fr; }
+  .pm-toolgrid .pm-ic { grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: 2px 16px; padding: 20px 0; }
+  .pm-toolgrid .tile { grid-row: span 2; width: 56px; height: 56px; }
+  .pm-toolgrid b { font-size: 17px; }
+  .pm-toolgrid small { font-size: 12.5px; }
+  .bp-cols4 > div { padding: 22px 0 0; }
+  .bp-sen { gap: 0; }
+  .bp-sen a { padding: 14px 0; gap: 14px; }
+  .bp-sen img, .bp-sen img:not([src*="yanlang"]) { width: 44px; height: 44px; transform: none; }
+  .bp-sen b { font-size: 15px; }
+  .pm-steps { padding: 22px 20px; }
+  .bp-ui .tgs { gap: 6px; }
+  .bp-ui .tg { padding: 7px 8px; font-size: 9.5px; }
+}
+
+@media (max-width: 480px) {
+  /* ボタンを横幅いっぱいに広げて、片手の親指で押しやすく */
+  .bx-hero .bx-btns .bx-pill { flex: 1 1 0; min-width: 0; padding-left: 16px; padding-right: 16px; }
+  .bx-person .bx-pill { justify-self: stretch; }
+  .bp-hero .bp-actions .bp-pill, .bp-banner .bp-actions .bp-pill { flex: 1 1 100%; }
+  .bx-dock { gap: 8px; }
+  .bx-foot .cols { gap: 24px 16px; }
+}
+
+@media (max-width: 360px) {
+  /* 320〜360px の小さなスマホでは、ドックを 3 列 × 2 段にして 1 つ 44px 以上を保つ */
+  .bx-dock { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+}

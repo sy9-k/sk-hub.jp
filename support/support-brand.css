@@ -223,3 +223,27 @@ body.sp-brand {
   .sp .contact-chips span{min-height:42px;padding:0 16px;font-size:13.5px}
   .sp .contact-form .btn-primary{width:100%;padding:0 24px}
 }
+
+/* 横持ちのときのノッチ（左右のセーフエリア）ぶん、中身を内側に寄せる */
+.sp .sp-wrap{padding-left:max(clamp(20px,3vw,40px), env(safe-area-inset-left, 0px));padding-right:max(clamp(20px,3vw,40px), env(safe-area-inset-right, 0px))}
+/* スマホ（〜600px）: トップ・記事の余白と押せる範囲を整える（色・線・丸みは Sky Gureum のまま） */
+@media (max-width:600px){
+  .sp .sp-grid{padding:24px 0 64px;gap:20px}
+  .sp .sp-main h1{font-size:clamp(28px,8vw,34px);margin-bottom:16px}
+  .sp .sp-main .lead{font-size:16px;line-height:1.85;margin-bottom:22px}
+  .sp .sp-search{gap:10px;padding:8px 8px 8px 16px;border-radius:18px}
+  .sp .sp-search button{padding:12px 22px;font-size:14.5px}
+  .sp .sp-main .sec{margin:48px 0 20px}
+  .sp .sp-side .it.big{display:inline-flex;align-items:center;min-height:44px}
+  .sp .ca{padding:20px 18px;gap:14px;border-radius:18px}
+  .sp .ca .tx b{font-size:16px}
+  .sp .rows a{padding:18px 2px;gap:8px}
+  .sp .tabs{gap:22px}
+  .sp .tabs a,.sp .tabs button{min-height:44px;padding:10px 2px}
+  .sp .art ol.stp{padding:20px;gap:16px;border-radius:20px 56px 20px 20px}
+  .sp .art ol.stp li{grid-template-columns:64px minmax(0,1fr);gap:10px}
+  .sp .help-steps{padding:20px 20px 20px 38px}
+  .sp .art .nt,.sp .help-note{padding:18px 18px}
+  .sp .idcopy{min-height:44px}
+  .sp .contact-chips span{min-height:44px}
+}

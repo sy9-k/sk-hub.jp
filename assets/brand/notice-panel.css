@@ -81,11 +81,13 @@
 @keyframes np-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .np-spin { animation-duration: 2s; } }
 
-/* スマホ: ヘッダーの下から画面の下まで（ほぼ全画面のシート） */
+/* スマホ: ヘッダーの下から画面の下まで（ほぼ全画面のシート）。ノッチ・ホームバーのセーフエリアぶん、左右と下を内側に寄せる */
 @media (max-width: 680px) {
-  .np.is-m { left: 10px; right: 10px; width: auto; bottom: 10px; max-width: none; overflow: auto; display: flex; flex-direction: column; }
+  .np.is-m { left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: auto; max-width: none; overflow: auto; display: flex; flex-direction: column; }
   .np.is-m .np-head { padding: 16px 18px 12px; }
+  .np.is-m .np-all { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; padding: 0 2px; }
   .np.is-m .np-it { padding: 14px 18px; }
   .np.is-m .np-foot { margin-top: auto; }
   .np.is-m .np-state { flex: 1; justify-content: center; padding-bottom: 48px; }
+  .np.is-m .np-state__link { height: auto; min-height: 44px; padding: 0 22px; }
 }

@@ -119,7 +119,8 @@
       panel.style.top = `${Math.max(8, Math.round(hr.bottom + 8))}px`;
       panel.style.left = "";
       panel.style.right = "";
-      panel.style.bottom = "10px";
+      // ホームバー（ノッチ端末の下の余白）ぶん、シートの下端を上げる（env() が使えない環境では 10px のまま）
+      panel.style.bottom = (window.CSS && CSS.supports && CSS.supports("bottom", "calc(10px + env(safe-area-inset-bottom, 0px))")) ? "calc(10px + env(safe-area-inset-bottom, 0px))" : "10px";
     } else {
       const r = (trigger || bell).getBoundingClientRect();
       panel.style.top = `${Math.round(r.bottom + 10)}px`;
