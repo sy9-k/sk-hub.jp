@@ -103,6 +103,9 @@ BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/acc
                "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css",
                "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css", "id-reset.html": "/account/id/id.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
+# スマホのノッチ・ホームバー（セーフエリア）に合わせて画面いっぱいに描くページ（viewport-fit=cover）。
+# トップ・主要ページの 4 枚だけ。共通の header.css・brand.css の env(safe-area-inset-*) は、この設定のページでだけ効く
+VIEWPORT_COVER = {"home.html", "products.html", "about.html", "account.html"}
 BRAND_TAIL_EXTRA = {"home.html": '  <script src="/assets/brand/home.js" defer></script>\n'}  # トップのお知らせ・アップデート
 BRAND_EXTRA = {
     "brands.html": '  <script src="/assets/fonts.js" data-fonts="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Cormorant+Garamond:wght@500&family=Google+Sans+Flex:wght@500&display=swap"></script>\n  <link rel="stylesheet" href="/brand/brands.css">\n',  # ブランド一覧（ロゴの欄）
@@ -439,6 +442,9 @@ def kr_alt_links(dst):
 
 def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
     h = re.sub(r"<title>.*?</title>", f"<title>{title}</title>", head)
+    if src in VIEWPORT_COVER:
+        h = h.replace('<meta name="viewport" content="width=device-width, initial-scale=1">',
+                      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">', 1)
     h = set_meta(h, r'(<meta name="description" content=")[^"]*(">)', desc)
     h = set_meta(h, r'(<meta property="og:title" content=")[^"]*(">)', title)
     h = set_meta(h, r'(<meta property="og:description" content=")[^"]*(">)', desc)
