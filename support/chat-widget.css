@@ -273,6 +273,11 @@ body.skcw-page-body { margin: 0; padding: 0; overflow: hidden; background: #fff;
 /* 応答の下の操作アイコン列＋控えめな問い合わせ導線 */
 .skcw-pending { display: flex; flex-direction: column; gap: 10px; }
 .skcw-pending > .skcw-msgrow { margin-left: 0; }
+/* 本文のストリーミング表示（タイプライター風）中は、下に続く即答ステップ・カード・操作アイコン列を隠しておき、
+   流れ終わったらふわっと出す（高さは先に確保してあるので、出るときに画面が飛ばない） */
+.skcw-pending--waiting > * { visibility: hidden; }
+.skcw-pending.skcw-pending--reveal > * { animation: skcw-stream-reveal .32s cubic-bezier(.2, .85, .3, 1) both; animation-delay: calc(var(--i, 0) * 26ms); }
+@keyframes skcw-stream-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 .skcw-msg-actions-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
 .skcw-msg-actions { display: flex; align-items: center; gap: 2px; margin-left: -8px; }
 .skcw-msg-actions .skcw-iconbtn { width: 36px; height: 36px; }
