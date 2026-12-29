@@ -6993,6 +6993,3485 @@
           ]
         }
       }
+    },
+    {
+      "id": "support-chat",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "お問い合わせチャットの使い方（ガイドから相談まで）",
+      "summary": "SK Hub Support へのお問い合わせは、画面右下のチャットから。先にガイドの記事を確かめ、解決しないときはそのままサポートへ相談できます。",
+      "body": [
+        {
+          "p": "SK Hub Support へのお問い合わせは、チャットに一本化されています。画面右下のチャットのボタンから開けます。[お問い合わせ](/contact/)のページを開くと、チャットが自動で開きます。"
+        },
+        {
+          "h": "チャットの画面"
+        },
+        {
+          "list": [
+            "ホーム … 「まずはガイドで解決する」と、トピックから探す入口があります。",
+            "チャット … ガイドのボタン分岐と、サポートとのやり取りをする画面です。",
+            "設定 … サポートIDの確認・コピーや、この端末のチャット履歴の削除ができます。"
+          ]
+        },
+        {
+          "h": "ガイドで調べてから相談する"
+        },
+        {
+          "steps": [
+            "ホームで「まずはガイドで解決する」を押すか、「トピックから探す」から近いものを選びます。",
+            "質問に答えて、近い記事を開きます。",
+            "記事で解決したら「解決した」を押します。まだのときは「まだ解決しない」を押すと、ほかの記事を探せます。",
+            "それでも解決しないときに「サポートに問い合わせる」を押します。",
+            "困っていることを書いて送ります（2000 文字まで）。選んだ項目と、サポートIDが設定されているときはサポートIDも一緒に送られます。"
+          ]
+        },
+        {
+          "p": "メッセージは Enter で送信、Shift＋Enter で改行できます。送信すると「お問い合わせありがとうございます。内容を確認のうえ、順次ご返信いたします。」と自動の受付メッセージが出て、返事は同じチャットの画面に届きます。"
+        },
+        {
+          "note": "送った内容は SK Hub Systems に保存し、対応のためだけに使います。解決済みにしてから 1 年で自動で消えます。ログインしていなくても相談できます。"
+        },
+        {
+          "p": "返事の見方や前回の相談の続き・履歴の削除は、[前回の相談の続き・返事・この端末のチャット履歴](/support/?a=support-chat-history)をご覧ください。サポートIDは、[サポートIDの確認とリセット](/support/?a=site-support-id)で確かめられます。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "Using the contact chat (from guides to contacting support)",
+          "summary": "Questions for SK Hub Support go through chat. Open it from the button at the bottom right. Check the guide articles first, and if they don't solve it, contact support right there.",
+          "body": [
+            {
+              "p": "Inquiries to SK Hub Support go through chat. Open it from the chat button at the bottom right of the screen. Opening the [Contact](/contact/) page opens the chat automatically."
+            },
+            {
+              "h": "Chat screens"
+            },
+            {
+              "list": [
+                "Home … \"Solve it with the guide first\" and an entry to browse by topic.",
+                "Chat … The guide's button flow and your conversation with support.",
+                "Settings … Check or copy your Support ID, and delete this device's chat history."
+              ]
+            },
+            {
+              "h": "Check the guide before you ask"
+            },
+            {
+              "steps": [
+                "On Home, press \"Solve it with the guide first,\" or choose the closest topic under \"Browse by topic.\"",
+                "Answer the questions to open the closest articles.",
+                "If an article solved it, press \"Solved.\" If not, press \"Not solved yet\" to find other articles.",
+                "If it is still not solved, press \"Contact support.\"",
+                "Write what is troubling you and send it (up to 2,000 characters). The items you chose and, when set, your Support ID are sent with it."
+              ]
+            },
+            {
+              "p": "Press Enter to send a message, and Shift+Enter for a new line. After you send, an automatic receipt message appears: \"Thank you for contacting us. We will review your message and reply in order.\" The reply arrives in the same chat screen."
+            },
+            {
+              "note": "Messages are stored in SK Hub Systems and used only to help you. They are deleted automatically one year after the chat is marked resolved. You can contact us without signing in."
+            },
+            {
+              "p": "For how replies appear and how to continue a previous chat or delete your history, see [Continue a previous chat, replies, and this device's chat history](/support/?a=support-chat-history). You can check your Support ID in [Find and reset your Support ID](/support/?a=site-support-id)."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "联系聊天使用方法（从指南到咨询）",
+          "summary": "向 SK Hub Support 的咨询统一使用聊天。可从屏幕右下角的聊天按钮打开。先查看指南文章，解决不了时可以直接联系支持。",
+          "body": [
+            {
+              "p": "向 SK Hub Support 的咨询统一使用聊天功能。可以从屏幕右下角的聊天按钮打开。打开[联系我们](/contact/)页面时，聊天会自动打开。"
+            },
+            {
+              "h": "聊天界面"
+            },
+            {
+              "list": [
+                "首页 … 有“先用指南解决”和按主题查找的入口。",
+                "聊天 … 使用指南的按钮分支并与支持沟通的界面。",
+                "设置 … 可以确认、复制支持 ID，以及删除此设备的聊天记录。"
+              ]
+            },
+            {
+              "h": "先用指南查找，再咨询"
+            },
+            {
+              "steps": [
+                "在首页点击“先用指南解决”，或从“按主题查找”中选择最接近的一项。",
+                "回答问题，打开接近的文章。",
+                "文章解决了就点“已解决”。还没解决就点“还没解决”，可以查找其他文章。",
+                "仍然无法解决时，点击“联系支持”。",
+                "写下遇到的问题并发送（最多 2000 个字符）。选中的项目和设置过支持 ID 时，支持 ID 也会一起发送。"
+              ]
+            },
+            {
+              "p": "按 Enter 发送消息，按 Shift+Enter 换行。发送后会显示自动受理消息“感谢您的咨询。我们会确认内容后依次回复。”，回复会送到同一个聊天界面。"
+            },
+            {
+              "note": "发送的内容保存在 SK Hub Systems，仅用于提供支持。标记为已解决后 1 年自动删除。未登录也可以咨询。"
+            },
+            {
+              "p": "关于回复的查看方式、继续上次咨询以及删除记录，请查看[继续上次咨询、回复与本设备的聊天记录](/support/?a=support-chat-history)。支持 ID 可在[确认与重置支持 ID](/support/?a=site-support-id)中查看。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "聯絡聊天使用方式（從指南到諮詢）",
+          "summary": "向 SK Hub Support 的諮詢統一使用聊天。可從螢幕右下角的聊天按鈕開啟。先查看指南文章，解決不了時可以直接聯絡支援。",
+          "body": [
+            {
+              "p": "向 SK Hub Support 的諮詢統一使用聊天功能。可以從螢幕右下角的聊天按鈕開啟。開啟[聯絡我們](/contact/)頁面時，聊天會自動開啟。"
+            },
+            {
+              "h": "聊天畫面"
+            },
+            {
+              "list": [
+                "首頁 … 有「先用指南解決」和依主題尋找的入口。",
+                "聊天 … 使用指南的按鈕分支並與支援溝通的畫面。",
+                "設定 … 可以確認、複製支援 ID，以及刪除此裝置的聊天記錄。"
+              ]
+            },
+            {
+              "h": "先用指南查詢，再諮詢"
+            },
+            {
+              "steps": [
+                "在首頁點按「先用指南解決」，或從「依主題尋找」中選擇最接近的一項。",
+                "回答問題，開啟接近的文章。",
+                "文章解決了就點「已解決」。還沒解決就點「還沒解決」，可以尋找其他文章。",
+                "仍然無法解決時，點按「聯絡支援」。",
+                "寫下遇到的問題並傳送（最多 2000 個字元）。選取的項目和設定過支援 ID 時，支援 ID 也會一起傳送。"
+              ]
+            },
+            {
+              "p": "按 Enter 傳送訊息，按 Shift+Enter 換行。傳送後會顯示自動受理訊息「感謝您的諮詢。我們會確認內容後依序回覆。」，回覆會送到同一個聊天畫面。"
+            },
+            {
+              "note": "傳送的內容儲存在 SK Hub Systems，僅用於提供支援。標記為已解決後 1 年自動刪除。未登入也可以諮詢。"
+            },
+            {
+              "p": "關於回覆的查看方式、繼續上次諮詢以及刪除記錄，請查看[繼續上次諮詢、回覆與本裝置的聊天記錄](/support/?a=support-chat-history)。支援 ID 可在[確認與重設支援 ID](/support/?a=site-support-id)中查看。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "문의 채팅 사용법(가이드부터 상담까지)",
+          "summary": "SK Hub Support 문의는 화면 오른쪽 아래의 채팅으로 합니다. 먼저 가이드 글을 확인하고, 해결되지 않으면 그대로 지원에 상담할 수 있습니다.",
+          "body": [
+            {
+              "p": "SK Hub Support 문의는 채팅으로 일원화되어 있습니다. 화면 오른쪽 아래의 채팅 버튼에서 열 수 있습니다. [문의](/contact/) 페이지를 열면 채팅이 자동으로 열립니다."
+            },
+            {
+              "h": "채팅 화면"
+            },
+            {
+              "list": [
+                "홈 … '먼저 가이드로 해결하기'와 주제별로 찾는 입구가 있습니다.",
+                "채팅 … 가이드의 버튼 분기와 지원과의 대화를 하는 화면입니다.",
+                "설정 … 지원 ID 확인·복사와 이 기기의 채팅 기록 삭제를 할 수 있습니다."
+              ]
+            },
+            {
+              "h": "가이드로 찾아본 뒤 상담하기"
+            },
+            {
+              "steps": [
+                "홈에서 '먼저 가이드로 해결하기'를 누르거나 '주제별로 찾기'에서 가까운 것을 고릅니다.",
+                "질문에 답하고 가까운 글을 엽니다.",
+                "글로 해결되었으면 '해결됐어요'를 누릅니다. 아직이면 '아직 해결되지 않았어요'를 눌러 다른 글을 찾을 수 있습니다.",
+                "그래도 해결되지 않을 때 '지원에 문의하기'를 누릅니다.",
+                "곤란한 점을 쓰고 보냅니다(최대 2000자). 고른 항목과 지원 ID가 설정되어 있으면 지원 ID도 함께 보내집니다."
+              ]
+            },
+            {
+              "p": "메시지는 Enter로 보내고 Shift+Enter로 줄을 바꿉니다. 보내면 '문의해 주셔서 감사합니다. 내용을 확인한 뒤 순서대로 답장하겠습니다.'라는 자동 접수 메시지가 나오고, 답장은 같은 채팅 화면으로 옵니다."
+            },
+            {
+              "note": "보낸 내용은 SK Hub Systems에 저장되어 지원을 위해서만 사용합니다. 해결됨으로 처리된 뒤 1년이 지나면 자동으로 지워집니다. 로그인하지 않아도 상담할 수 있습니다."
+            },
+            {
+              "p": "답장을 보는 방법과 이전 상담의 이어하기·기록 삭제는 [이전 상담 이어하기·답장·이 기기의 채팅 기록](/support/?a=support-chat-history)을 봐 주세요. 지원 ID는 [지원 ID 확인과 재설정](/support/?a=site-support-id)에서 확인할 수 있습니다."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "support-chat-history",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "前回の相談の続き・返事・この端末のチャット履歴",
+      "summary": "相談はこの端末に覚えていて、ホームの「前回のチャットを続ける」から続きを開けます。返事の確認と、チャット履歴の削除のしかたです。",
+      "body": [
+        {
+          "p": "送った相談とサポートからの返事は、同じチャットの画面に並びます。パネルを閉じても、進行中の相談はこの端末に覚えています。"
+        },
+        {
+          "h": "前回の相談を続ける"
+        },
+        {
+          "steps": [
+            "画面右下のチャットのボタンを開きます。",
+            "ホームの「前回のチャットを続ける」を押します。",
+            "進行中の相談が開くので、続きを書いて送ります。"
+          ]
+        },
+        {
+          "p": "相談の画面の左上にある「一覧・新しく始める」を押すと、ガイドの一覧に戻ります。進行中の相談に戻るときは「進行中のチャットに戻る」を押します。"
+        },
+        {
+          "h": "返事を確認する"
+        },
+        {
+          "list": [
+            "新しい返事の確認は、パネルを開いている間だけ 7 秒ごとに行います。閉じている間や、タブが裏にある間は通信しません。",
+            "未読の返事があると、チャットのボタンに印が付き、ヘッダーに「返信待ち」や「サポートから返信あり」と表示されます。",
+            "ほかの画面を見ているときに返事が届いても、チャットを開くと新しい返事が表示されます。"
+          ]
+        },
+        {
+          "h": "解決済みになったとき"
+        },
+        {
+          "p": "サポートが相談を解決済みにすると、「この相談は解決済みになりました。ありがとうございました。」と表示され、その相談には続きを送れなくなります。「まずはガイドで解決する」から新しい相談を始められます。"
+        },
+        {
+          "h": "この端末のチャット履歴を削除する"
+        },
+        {
+          "steps": [
+            "チャットの「設定」を開きます。",
+            "「この端末のチャット履歴」の「この端末のチャット履歴を削除」を押します。",
+            "確認の画面で「削除する」を押します。"
+          ]
+        },
+        {
+          "p": "削除するのは、この端末に保存しているチャットの鍵です。この端末から前回のチャットを開けなくなりますが、サーバーに届いた相談内容は残ります。"
+        },
+        {
+          "note": "相談の内容は、解決済みにしてから 1 年で自動で消えます（設定の「このチャットについて」にも書いてあります）。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "Continue a previous chat, replies, and this device's chat history",
+          "summary": "This device remembers your chat, so you can pick it up from \"Continue the previous chat\" on Home. Here is how to check replies and delete the chat history.",
+          "body": [
+            {
+              "p": "Your messages and support's replies appear in the same chat screen. Even if you close the panel, this device remembers the chat in progress."
+            },
+            {
+              "h": "Continue a previous chat"
+            },
+            {
+              "steps": [
+                "Open the chat button at the bottom right of the screen.",
+                "On Home, press \"Continue the previous chat.\"",
+                "The chat in progress opens, so write and send your follow-up."
+              ]
+            },
+            {
+              "p": "Press \"Back to list / Start new\" at the top left of the chat screen to return to the guide list. To go back to the chat in progress, press \"Back to the chat in progress.\""
+            },
+            {
+              "h": "Checking replies"
+            },
+            {
+              "list": [
+                "While the panel is open, it checks for new replies every 7 seconds. It does not connect while the panel is closed or the tab is in the background.",
+                "When there is an unread reply, a dot appears on the chat button, and the header shows \"Waiting for reply\" or \"Reply from support.\"",
+                "If a reply arrives while you are looking at another screen, it appears when you open the chat."
+              ]
+            },
+            {
+              "h": "When the chat is marked resolved"
+            },
+            {
+              "p": "When support marks the chat as resolved, the screen shows \"This chat has been resolved. Thank you.\" and you can no longer send follow-ups to it. Press \"Solve it with the guide first\" to start a new chat."
+            },
+            {
+              "h": "Deleting this device's chat history"
+            },
+            {
+              "steps": [
+                "Open \"Settings\" in the chat.",
+                "Under \"Chat history on this device,\" press \"Delete chat history on this device.\"",
+                "On the confirmation screen, press \"Delete.\""
+              ]
+            },
+            {
+              "p": "This deletes the chat key stored on this device. You can no longer reopen the previous chat from this device, but the messages received by the server remain."
+            },
+            {
+              "note": "Chat content is deleted automatically one year after the chat is marked resolved (this is also written under \"About this chat\" in Settings)."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "继续上次咨询、回复与本设备的聊天记录",
+          "summary": "此设备会记住咨询内容，可从首页的“继续上次的聊天”打开后续。这里介绍如何查看回复和删除聊天记录。",
+          "body": [
+            {
+              "p": "发送的咨询和支持的回复会排在同一个聊天界面中。即使关闭面板，此设备也会记住进行中的咨询。"
+            },
+            {
+              "h": "继续上次的咨询"
+            },
+            {
+              "steps": [
+                "打开屏幕右下角的聊天按钮。",
+                "在首页点击“继续上次的聊天”。",
+                "进行中的咨询会打开，接着写下并发送。"
+              ]
+            },
+            {
+              "p": "点击咨询界面左上方的“列表・重新开始”会返回指南列表。要回到进行中的咨询时，点击“返回进行中的聊天”。"
+            },
+            {
+              "h": "查看回复"
+            },
+            {
+              "list": [
+                "新的回复只在面板打开期间每 7 秒检查一次。关闭面板或标签页在后台时不会通信。",
+                "有未读回复时，聊天按钮会显示标记，标题栏会显示“等待回复”或“支持已回复”。",
+                "在看其他页面时有回复到达，打开聊天也会显示新的回复。"
+              ]
+            },
+            {
+              "h": "变成已解决时"
+            },
+            {
+              "p": "支持把咨询标记为已解决后，会显示“本次咨询已解决。谢谢。”，不能再向该咨询发送后续。可以从“先用指南解决”开始新的咨询。"
+            },
+            {
+              "h": "删除此设备的聊天记录"
+            },
+            {
+              "steps": [
+                "打开聊天的“设置”。",
+                "在“此设备的聊天记录”中点击“删除此设备的聊天记录”。",
+                "在确认界面点击“删除”。"
+              ]
+            },
+            {
+              "p": "删除的是保存在此设备上的聊天密钥。此设备将无法再打开上次的聊天，但服务器收到的咨询内容仍会保留。"
+            },
+            {
+              "note": "咨询内容在标记为已解决后 1 年自动删除（设置中的“关于此聊天”也有说明）。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "繼續上次諮詢、回覆與本裝置的聊天記錄",
+          "summary": "此裝置會記住諮詢內容，可從首頁的「繼續上次的聊天」開啟後續。這裡介紹如何查看回覆和刪除聊天記錄。",
+          "body": [
+            {
+              "p": "傳送的諮詢和支援的回覆會排在同一個聊天畫面中。即使關閉面板，此裝置也會記住進行中的諮詢。"
+            },
+            {
+              "h": "繼續上次的諮詢"
+            },
+            {
+              "steps": [
+                "開啟螢幕右下角的聊天按鈕。",
+                "在首頁點按「繼續上次的聊天」。",
+                "進行中的諮詢會開啟，接著寫下並傳送。"
+              ]
+            },
+            {
+              "p": "點按諮詢畫面左上方的「列表・重新開始」會返回指南列表。要回到進行中的諮詢時，點按「返回進行中的聊天」。"
+            },
+            {
+              "h": "查看回覆"
+            },
+            {
+              "list": [
+                "新的回覆只在面板開啟期間每 7 秒檢查一次。關閉面板或分頁在背景時不會通訊。",
+                "有未讀回覆時，聊天按鈕會顯示標記，標題列會顯示「等待回覆」或「支援已回覆」。",
+                "在看其他頁面時有回覆到達，開啟聊天也會顯示新的回覆。"
+              ]
+            },
+            {
+              "h": "變成已解決時"
+            },
+            {
+              "p": "支援把諮詢標記為已解決後，會顯示「本次諮詢已解決。謝謝。」，不能再向該諮詢傳送後續。可以從「先用指南解決」開始新的諮詢。"
+            },
+            {
+              "h": "刪除此裝置的聊天記錄"
+            },
+            {
+              "steps": [
+                "開啟聊天的「設定」。",
+                "在「此裝置的聊天記錄」中點按「刪除此裝置的聊天記錄」。",
+                "在確認畫面點按「刪除」。"
+              ]
+            },
+            {
+              "p": "刪除的是儲存在此裝置上的聊天金鑰。此裝置將無法再開啟上次的聊天，但伺服器收到的諮詢內容仍會保留。"
+            },
+            {
+              "note": "諮詢內容在標記為已解決後 1 年自動刪除（設定中的「關於此聊天」也有說明）。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "이전 상담 이어하기·답장·이 기기의 채팅 기록",
+          "summary": "상담은 이 기기가 기억하고 있어 홈의 '이전 채팅 계속하기'에서 이어서 열 수 있습니다. 답장 확인과 채팅 기록 삭제 방법입니다.",
+          "body": [
+            {
+              "p": "보낸 상담과 지원의 답장은 같은 채팅 화면에 나란히 표시됩니다. 패널을 닫아도 진행 중인 상담은 이 기기가 기억합니다."
+            },
+            {
+              "h": "이전 상담 이어하기"
+            },
+            {
+              "steps": [
+                "화면 오른쪽 아래의 채팅 버튼을 엽니다.",
+                "홈에서 '이전 채팅 계속하기'를 누릅니다.",
+                "진행 중인 상담이 열리므로 이어서 쓰고 보냅니다."
+              ]
+            },
+            {
+              "p": "상담 화면 왼쪽 위의 '목록·새로 시작'을 누르면 가이드 목록으로 돌아갑니다. 진행 중인 상담으로 돌아갈 때는 '진행 중인 채팅으로 돌아가기'를 누릅니다."
+            },
+            {
+              "h": "답장 확인"
+            },
+            {
+              "list": [
+                "새 답장 확인은 패널을 여는 동안에만 7초마다 합니다. 닫혀 있거나 탭이 뒤에 있을 때는 통신하지 않습니다.",
+                "읽지 않은 답장이 있으면 채팅 버튼에 표시가 붙고, 헤더에 '답장 대기' 또는 '지원에서 답장 옴'이라고 표시됩니다.",
+                "다른 화면을 보고 있을 때 답장이 와도 채팅을 열면 새 답장이 표시됩니다."
+              ]
+            },
+            {
+              "h": "해결됨이 되었을 때"
+            },
+            {
+              "p": "지원이 상담을 해결됨으로 처리하면 '이 상담은 해결되었습니다. 감사합니다.'라고 표시되고 그 상담에는 이어서 보낼 수 없습니다. '먼저 가이드로 해결하기'에서 새 상담을 시작할 수 있습니다."
+            },
+            {
+              "h": "이 기기의 채팅 기록 삭제"
+            },
+            {
+              "steps": [
+                "채팅의 '설정'을 엽니다.",
+                "'이 기기의 채팅 기록'에서 '이 기기의 채팅 기록 삭제'를 누릅니다.",
+                "확인 화면에서 '삭제'를 누릅니다."
+              ]
+            },
+            {
+              "p": "삭제되는 것은 이 기기에 저장된 채팅 열쇠입니다. 이 기기에서 이전 채팅을 열 수 없게 되지만 서버에 전달된 상담 내용은 남습니다."
+            },
+            {
+              "note": "상담 내용은 해결됨으로 처리된 뒤 1년이 지나면 자동으로 지워집니다(설정의 '이 채팅에 대하여'에도 적혀 있습니다)."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "site-theme",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "表示（ライト・ダーク・テーマカラー）を変える",
+      "summary": "ヘッダーのアカウントのメニューの「表示」から、ライト・ダークとテーマカラーを選べます。選んだ内容はこのブラウザに保存されます。",
+      "body": [
+        {
+          "p": "サイトの明るさ（ライト・ダーク）と、ボタンなどに使う色（テーマカラー）は、ヘッダーのアカウントのメニューの「表示」から変えられます。"
+        },
+        {
+          "steps": [
+            "ヘッダーの「アカウント」のメニューを開きます（ログインしていなくても開けます）。",
+            "メニューのいちばん下にある「表示」で、「自動」・「ライト」・「ダーク」から選びます。",
+            "同じところにあるテーマカラーの丸いボタンから、色を選びます。"
+          ]
+        },
+        {
+          "h": "選べるもの"
+        },
+        {
+          "list": [
+            "自動 … 端末のライト・ダークの設定に合わせます。",
+            "ライト・ダーク … いつも明るい表示・暗い表示にします。",
+            "テーマカラー … SK's Blue（いつもの青）・SK's Sakura（さくら）・SK's Matcha（抹茶）・SK's Mikan（みかん）・SK's Fuji（藤）・SK's Sora（空）・SK's Sumi（墨）の 7 色です。"
+          ]
+        },
+        {
+          "p": "選んだ表示はこのブラウザに保存され、次に開いたときも同じになります。サポートのページ（support.sk-hub.jp）でも、sk-hub.jp で選んだ表示がそのまま使われます。Nagi の画面も、サイトの「表示」で選んだ明るさに合わせます。"
+        },
+        {
+          "note": "「表示」はこのブラウザの中に保存されます。アカウントの設定の同期でそろうのは、表示言語と MALU・QR Drop の設定です（[設定をほかの端末と同期する](/support/?a=account-settings-sync)）。SK Study・SK's Toolbox・MALU には、アプリごとのテーマの設定もあります。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "Change the appearance (light, dark, and theme color)",
+          "summary": "Choose light or dark and a theme color from \"Appearance\" in the header's Account menu. Your choice is saved in this browser.",
+          "body": [
+            {
+              "p": "You can change how bright the site appears (light or dark) and the color used for buttons and accents (theme color) from \"Appearance\" in the Account menu in the header."
+            },
+            {
+              "steps": [
+                "Open the \"Account\" menu in the header (it opens even when you're not signed in).",
+                "At the bottom of the menu, under \"Appearance,\" choose \"Auto,\" \"Light,\" or \"Dark.\"",
+                "In the same place, choose a color from the round theme color buttons."
+              ]
+            },
+            {
+              "h": "What you can choose"
+            },
+            {
+              "list": [
+                "Auto … Follows your device's light or dark setting.",
+                "Light / Dark … Always show the light or dark appearance.",
+                "Theme color … Seven colors: SK's Blue (the usual blue), SK's Sakura (cherry blossom), SK's Matcha, SK's Mikan (mandarin orange), SK's Fuji (wisteria), SK's Sora (sky), and SK's Sumi (ink)."
+              ]
+            },
+            {
+              "p": "Your choice is saved in this browser and stays the same the next time you open the site. On the support site (support.sk-hub.jp), the appearance you chose on sk-hub.jp is used as is. Nagi also follows the brightness chosen in the site's \"Appearance.\""
+            },
+            {
+              "note": "The appearance is saved in this browser. What syncs across devices through account settings are the display language and MALU and QR Drop settings ([Sync your settings with other devices](/support/?a=account-settings-sync)). SK Study, SK's Toolbox, and MALU also have their own theme settings."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "更改显示（浅色、深色与主题色）",
+          "summary": "在标题栏账户菜单的“显示”中，可以选择浅色、深色和主题色。选择的内容保存在此浏览器中。",
+          "body": [
+            {
+              "p": "网站的明暗（浅色、深色）以及按钮等使用的颜色（主题色），可以在标题栏账户菜单的“显示”中更改。"
+            },
+            {
+              "steps": [
+                "打开标题栏的“账户”菜单（未登录也可以打开）。",
+                "在菜单最下方的“显示”中，选择“自动”、“浅色”或“深色”。",
+                "从同一处的主题色圆形按钮中选择颜色。"
+              ]
+            },
+            {
+              "h": "可选择的项目"
+            },
+            {
+              "list": [
+                "自动 … 跟随设备的浅色或深色设置。",
+                "浅色、深色 … 始终使用浅色或深色显示。",
+                "主题色 … 有 7 种颜色：SK's Blue（经典的蓝色）、SK's Sakura（樱花）、SK's Matcha（抹茶）、SK's Mikan（蜜柑）、SK's Fuji（紫藤）、SK's Sora（天空）、SK's Sumi（墨）。"
+              ]
+            },
+            {
+              "p": "选择的内容保存在此浏览器中，下次打开时也会保持相同。在支持站点（support.sk-hub.jp）上，也会直接使用在 sk-hub.jp 选择的显示。Nagi 的画面也会跟随网站“显示”中选择的明暗。"
+            },
+            {
+              "note": "“显示”保存在此浏览器中。通过账户设置同步统一的是显示语言以及 MALU、QR Drop 的设置（[与其他设备同步设置](/support/?a=account-settings-sync)）。SK Study、SK's Toolbox、MALU 也有各自应用的主题设置。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "變更顯示（淺色、深色與主題色）",
+          "summary": "在頁首帳戶選單的「顯示」中，可以選擇淺色、深色和主題色。選擇的內容儲存在此瀏覽器中。",
+          "body": [
+            {
+              "p": "網站的明暗（淺色、深色）以及按鈕等使用的顏色（主題色），可以在頁首帳戶選單的「顯示」中變更。"
+            },
+            {
+              "steps": [
+                "開啟頁首的「帳戶」選單（未登入也可以開啟）。",
+                "在選單最下方的「顯示」中，選擇「自動」、「淺色」或「深色」。",
+                "從同一處的主題色圓形按鈕中選擇顏色。"
+              ]
+            },
+            {
+              "h": "可選擇的項目"
+            },
+            {
+              "list": [
+                "自動 … 跟隨裝置的淺色或深色設定。",
+                "淺色、深色 … 始終使用淺色或深色顯示。",
+                "主題色 … 有 7 種顏色：SK's Blue（經典的藍色）、SK's Sakura（櫻花）、SK's Matcha（抹茶）、SK's Mikan（蜜柑）、SK's Fuji（紫藤）、SK's Sora（天空）、SK's Sumi（墨）。"
+              ]
+            },
+            {
+              "p": "選擇的內容儲存在此瀏覽器中，下次開啟時也會保持相同。在支援網站（support.sk-hub.jp）上，也會直接使用在 sk-hub.jp 選擇的顯示。Nagi 的畫面也會跟隨網站「顯示」中選擇的明暗。"
+            },
+            {
+              "note": "「顯示」儲存在此瀏覽器中。透過帳戶設定同步統一的內容是顯示語言以及 MALU、QR Drop 的設定（[與其他裝置同步設定](/support/?a=account-settings-sync)）。SK Study、SK's Toolbox、MALU 也有各自應用程式的主題設定。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "표시(라이트·다크·테마 색) 바꾸기",
+          "summary": "헤더의 계정 메뉴에 있는 '표시'에서 라이트·다크와 테마 색을 고를 수 있습니다. 고른 내용은 이 브라우저에 저장됩니다.",
+          "body": [
+            {
+              "p": "사이트의 밝기(라이트·다크)와 버튼 등에 쓰이는 색(테마 색)은 헤더의 계정 메뉴에 있는 '표시'에서 바꿀 수 있습니다."
+            },
+            {
+              "steps": [
+                "헤더의 '계정' 메뉴를 엽니다(로그인하지 않아도 열립니다).",
+                "메뉴 맨 아래의 '표시'에서 '자동'·'라이트'·'다크' 중에 고릅니다.",
+                "같은 곳의 테마 색 동그라미 버튼에서 색을 고릅니다."
+              ]
+            },
+            {
+              "h": "고를 수 있는 것"
+            },
+            {
+              "list": [
+                "자동 … 기기의 라이트·다크 설정에 맞춥니다.",
+                "라이트·다크 … 항상 밝은 표시·어두운 표시로 합니다.",
+                "테마 색 … SK's Blue(늘 쓰던 파랑)·SK's Sakura(벚꽃)·SK's Matcha(말차)·SK's Mikan(귤)·SK's Fuji(등나무)·SK's Sora(하늘)·SK's Sumi(먹)의 7가지 색입니다."
+              ]
+            },
+            {
+              "p": "고른 표시는 이 브라우저에 저장되어 다음에 열 때도 같습니다. 지원 페이지(support.sk-hub.jp)에서도 sk-hub.jp에서 고른 표시가 그대로 쓰입니다. Nagi 화면도 사이트의 '표시'에서 고른 밝기에 맞춥니다."
+            },
+            {
+              "note": "'표시'는 이 브라우저에 저장됩니다. 계정 설정 동기화로 맞춰지는 것은 표시 언어와 MALU·QR Drop 설정입니다([설정을 다른 기기와 동기화하기](/support/?a=account-settings-sync)). SK Study·SK's Toolbox·MALU에는 앱마다의 테마 설정도 있습니다."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "site-language",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "表示言語を変える（日本語・English・简体中文・繁體中文・한국어）",
+      "summary": "言語は「言語」のページ（/lang/）で、地域と言語を選んで切り替えます。選んだ言語はこのブラウザに保存され、ログイン中なら端末のあいだでそろいます。",
+      "body": [
+        {
+          "p": "SK のサイトとアプリの表示言語は、日本語・English・简体中文・繁體中文・한국어の 5 つから選べます。"
+        },
+        {
+          "h": "言語を切り替える"
+        },
+        {
+          "steps": [
+            "ヘッダーの「言語」（スマホはメニューの「言語」）を押して、[地域と言語](/lang/)のページを開きます。",
+            "地域のカードを選びます。いま使っている地域のカードには印が付いています。",
+            "下に出る言語から、表示したい言語を押します。"
+          ]
+        },
+        {
+          "p": "選んだ言語はこのブラウザに保存され、次に開いたときも同じ言語で表示されます。URL のアドレスは変わりません。"
+        },
+        {
+          "p": "地域のカードで別の地域を選ぶと、その地域のサイト（/kr/・/cn/・/tw/・/eu/・/global/）に移ります。地域ごとに選べる言語が決まっています（例: 日本は日本語・English・한국어、中国大陸は简体中文・English）。"
+        },
+        {
+          "h": "ほかの場所でも変えられる"
+        },
+        {
+          "list": [
+            "[アカウント](/account/)のページの「設定」でも、表示言語を選べます。",
+            "SK Study の「設定」の「表示言語」や、SK's Toolbox の「言語」の画面（/toolbox/lang/）からも変えられ、サイトと同じ言語になります。",
+            "システム稼働状況のページ（status.sk-hub.jp）は、ページの中の「日本語｜English」で切り替えます。"
+          ]
+        },
+        {
+          "note": "ログインしていると、表示言語はアカウントの設定の同期で、ほかの端末にもそろいます（[設定をほかの端末と同期する](/support/?a=account-settings-sync)）。"
+        },
+        {
+          "p": "地域によって使えるサービスは変わります。くわしくは[お住まいの地域で使えないサービスがあるとき](/support/?a=site-region-unavailable)をご覧ください。サポートのページの「言語」は、sk-hub.jp の[地域と言語](/lang/)のページを開き、選んだあと元のページに戻ります。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "Change the display language (日本語・English・简体中文・繁體中文・한국어)",
+          "summary": "Switch languages on the Language page (/lang/) by choosing a region and a language. Your choice is saved in this browser, and syncs across devices when you're signed in.",
+          "body": [
+            {
+              "p": "You can choose the display language of SK's site and apps from five languages: 日本語, English, 简体中文, 繁體中文, and 한국어."
+            },
+            {
+              "h": "Switch the language"
+            },
+            {
+              "steps": [
+                "Press \"Language\" in the header (in the menu on a phone) to open the [Region and language](/lang/) page.",
+                "Choose a region card. The card for your current region is marked.",
+                "Press the language you want from the list below."
+              ]
+            },
+            {
+              "p": "Your choice is saved in this browser and the same language is used the next time you open the site. The URL does not change."
+            },
+            {
+              "p": "If you choose another region card, you move to that region's site (/kr/, /cn/, /tw/, /eu/, /global/). The languages you can choose depend on the region (for example, Japan offers 日本語, English, and 한국어; mainland China offers 简体中文 and English)."
+            },
+            {
+              "h": "Where else you can change it"
+            },
+            {
+              "list": [
+                "You can also choose the display language under \"Settings\" on the [Account](/account/) page.",
+                "You can also change it under \"Display language\" in SK Study's settings, or on SK's Toolbox's \"Language\" screen (/toolbox/lang/); it becomes the same language as the site.",
+                "On the System status page (status.sk-hub.jp), switch with \"日本語 | English\" on the page."
+              ]
+            },
+            {
+              "note": "When you're signed in, your display language syncs to your other devices through account settings sync ([Sync your settings with other devices](/support/?a=account-settings-sync))."
+            },
+            {
+              "p": "Available services differ by region. See [When a service isn't available in your region](/support/?a=site-region-unavailable) for details. On the support site, \"Language\" opens sk-hub.jp's [Region and language](/lang/) page and returns you to the page you were on after you choose."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "更改显示语言（日本語・English・简体中文・繁體中文・한국어）",
+          "summary": "在“语言”页面（/lang/）选择地区与语言即可切换。选择的语言保存在此浏览器中，登录后会在设备之间统一。",
+          "body": [
+            {
+              "p": "SK 网站和应用的显示语言可从日本語、English、简体中文、繁體中文、한국어 5 种中选择。"
+            },
+            {
+              "h": "切换语言"
+            },
+            {
+              "steps": [
+                "点击标题栏的“语言”（手机在菜单中），打开[地区与语言](/lang/)页面。",
+                "选择地区卡片。当前使用的地区卡片带有标记。",
+                "从下方出现的语言中点击想要显示的语言。"
+              ]
+            },
+            {
+              "p": "选择的语言保存在此浏览器中，下次打开时也会以相同语言显示。网址不会改变。"
+            },
+            {
+              "p": "如果在地区卡片中选择其他地区，会转到该地区的网站（/kr/、/cn/、/tw/、/eu/、/global/）。各地区可选择的语言不同（例如：日本可选日本語、English、한국어；中国大陆可选简体中文、English）。"
+            },
+            {
+              "h": "也可以在其他地方更改"
+            },
+            {
+              "list": [
+                "在[账户](/account/)页面的“设置”中也可以选择显示语言。",
+                "SK Study 的“设置”中的“显示语言”以及 SK's Toolbox 的“语言”页面（/toolbox/lang/）也可以更改，并会与网站使用相同的语言。",
+                "系统运行状态页面（status.sk-hub.jp）可使用页面中的“日本語｜English”切换。"
+              ]
+            },
+            {
+              "note": "登录后，显示语言会通过账户设置同步在其他设备上也保持一致（[与其他设备同步设置](/support/?a=account-settings-sync)）。"
+            },
+            {
+              "p": "可使用的服务因地区而异。详情请查看[所在地区无法使用某些服务时](/support/?a=site-region-unavailable)。支持网站的“语言”会打开 sk-hub.jp 的[地区与语言](/lang/)页面，选择后会返回原来的页面。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "變更顯示語言（日本語・English・简体中文・繁體中文・한국어）",
+          "summary": "在「語言」頁面（/lang/）選擇地區與語言即可切換。選擇的語言儲存在此瀏覽器中，登入後會在裝置之間統一。",
+          "body": [
+            {
+              "p": "SK 網站和應用程式的顯示語言可從日本語、English、简体中文、繁體中文、한국어 5 種中選擇。"
+            },
+            {
+              "h": "切換語言"
+            },
+            {
+              "steps": [
+                "點按頁首的「語言」（手機在選單中），開啟[地區與語言](/lang/)頁面。",
+                "選擇地區卡片。目前使用的地區卡片帶有標記。",
+                "從下方出現的語言中點按想要顯示的語言。"
+              ]
+            },
+            {
+              "p": "選擇的語言儲存在此瀏覽器中，下次開啟時也會以相同語言顯示。網址不會改變。"
+            },
+            {
+              "p": "如果在地區卡片中選擇其他地區，會前往該地區的網站（/kr/、/cn/、/tw/、/eu/、/global/）。各地區可選擇的語言不同（例如：日本可選日本語、English、한국어；中國大陸可選简体中文、English）。"
+            },
+            {
+              "h": "也可以在其他地方變更"
+            },
+            {
+              "list": [
+                "在[帳戶](/account/)頁面的「設定」中也可以選擇顯示語言。",
+                "SK Study 的「設定」中的「顯示語言」以及 SK's Toolbox 的「語言」畫面（/toolbox/lang/）也可以變更，並會與網站使用相同的語言。",
+                "系統運作狀態頁面（status.sk-hub.jp）可使用頁面中的「日本語｜English」切換。"
+              ]
+            },
+            {
+              "note": "登入後，顯示語言會透過帳戶設定同步在其他裝置上也保持一致（[與其他裝置同步設定](/support/?a=account-settings-sync)）。"
+            },
+            {
+              "p": "可使用的服務因地區而異。詳情請查看[所在的地區無法使用某些服務時](/support/?a=site-region-unavailable)。支援網站的「語言」會開啟 sk-hub.jp 的[地區與語言](/lang/)頁面，選擇後會返回原本的頁面。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "표시 언어 바꾸기(日本語·English·简体中文·繁體中文·한국어)",
+          "summary": "언어는 '언어' 페이지(/lang/)에서 지역과 언어를 골라 바꿉니다. 고른 언어는 이 브라우저에 저장되고, 로그인 중이면 기기 사이에서 맞춰집니다.",
+          "body": [
+            {
+              "p": "SK 사이트와 앱의 표시 언어는 日本語·English·简体中文·繁體中文·한국어 5가지 중에서 고를 수 있습니다."
+            },
+            {
+              "h": "언어 바꾸기"
+            },
+            {
+              "steps": [
+                "헤더의 '언어'(휴대폰에서는 메뉴의 '언어')를 눌러 [지역과 언어](/lang/) 페이지를 엽니다.",
+                "지역 카드를 고릅니다. 지금 쓰는 지역의 카드에는 표시가 붙어 있습니다.",
+                "아래에 나오는 언어에서 표시하고 싶은 언어를 누릅니다."
+              ]
+            },
+            {
+              "p": "고른 언어는 이 브라우저에 저장되어 다음에 열 때도 같은 언어로 표시됩니다. URL 주소는 바뀌지 않습니다."
+            },
+            {
+              "p": "지역 카드에서 다른 지역을 고르면 그 지역의 사이트(/kr/·/cn/·/tw/·/eu/·/global/)로 이동합니다. 지역마다 고를 수 있는 언어가 정해져 있습니다(예: 일본은 日本語·English·한국어, 중국 본토는 简体中文·English)."
+            },
+            {
+              "h": "다른 곳에서도 바꿀 수 있음"
+            },
+            {
+              "list": [
+                "[계정](/account/) 페이지의 '설정'에서도 표시 언어를 고를 수 있습니다.",
+                "SK Study의 '설정'에 있는 '표시 언어'와 SK's Toolbox의 '언어' 화면(/toolbox/lang/)에서도 바꿀 수 있고, 사이트와 같은 언어가 됩니다.",
+                "시스템 가동 상태 페이지(status.sk-hub.jp)는 페이지 안의 '日本語｜English'로 바꿉니다."
+              ]
+            },
+            {
+              "note": "로그인하면 표시 언어는 계정 설정 동기화로 다른 기기에도 맞춰집니다([설정을 다른 기기와 동기화하기](/support/?a=account-settings-sync))."
+            },
+            {
+              "p": "지역에 따라 쓸 수 있는 서비스가 다릅니다. 자세한 내용은 [거주 지역에서 쓸 수 없는 서비스가 있을 때](/support/?a=site-region-unavailable)를 봐 주세요. 지원 페이지의 '언어'는 sk-hub.jp의 [지역과 언어](/lang/) 페이지를 열고, 고른 뒤 원래 페이지로 돌아옵니다."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "support-site-sync",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "サポートのサイトでログイン・言語・地域が合わないとき",
+      "summary": "support.sk-hub.jp は sk-hub.jp と別のサイトですが、ログイン表示・言語・地域・表示・サポートIDは sk-hub.jp と自動でそろいます。合わないときの確かめ方です。",
+      "body": [
+        {
+          "p": "SK Hub Support（support.sk-hub.jp）は sk-hub.jp とは別のサイトですが、次のものは sk-hub.jp と同じになるようにできています。"
+        },
+        {
+          "list": [
+            "ヘッダーのログイン表示と、アカウントのメニュー",
+            "表示言語・地域・表示（ライト・ダーク・テーマカラー）",
+            "利用規約に同意した記録と、アクセス解析の許可",
+            "サポートID"
+          ]
+        },
+        {
+          "h": "ログイン・ログアウトが合わないとき"
+        },
+        {
+          "steps": [
+            "サポートのページの「アカウント」から、sk-hub.jp のアカウントのページを開きます。",
+            "sk-hub.jp でログイン（またはログアウト）すると、元のサポートのページに戻ります。",
+            "ヘッダーの表示が合っていないときは、数秒待ってからサポートのページを読み込み直してください。"
+          ]
+        },
+        {
+          "p": "sk-hub.jp のほかのタブでログイン・言語・地域を変えたあと、サポートのタブに戻ってきたときも、表示がそろい直します。"
+        },
+        {
+          "p": "サポートのページでは、開いたときと、ほかのタブから戻ってきたときに、sk-hub.jp の設定とログインの状態を受け取ります。"
+        },
+        {
+          "h": "言語・地域を変えたとき"
+        },
+        {
+          "p": "サポートのページのヘッダーの「言語」を押すと、sk-hub.jp の[地域と言語](/lang/)のページが開きます。言語と地域を選ぶと、開いていたサポートのページに戻り、同じ内容が使われます。"
+        },
+        {
+          "p": "サポートのページに `?region=kr` のような `region` の付いたリンクから来たときは、その地域で表示します。地域を選び直したいときは、[地域と言語](/lang/)のページから選び直してください。"
+        },
+        {
+          "note": "利用規約に同意する前は、サポートIDはまだ発行されていません。同意すると発行され、sk-hub.jp とも同じ ID になります。"
+        },
+        {
+          "p": "地域による表示の違いは、[お住まいの地域で使えないサービスがあるとき](/support/?a=site-region-unavailable)をご覧ください。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "When sign-in, language, or region doesn't match on the support site",
+          "summary": "support.sk-hub.jp is a separate site from sk-hub.jp, but sign-in status, language, region, appearance, and Support ID sync with sk-hub.jp automatically. Here's what to check if they don't match.",
+          "body": [
+            {
+              "p": "SK Hub Support (support.sk-hub.jp) is a separate site from sk-hub.jp, but the following are kept the same as on sk-hub.jp."
+            },
+            {
+              "list": [
+                "The sign-in status in the header and the Account menu",
+                "Display language, region, and appearance (light, dark, and theme color)",
+                "Your record of agreeing to the Terms and your analytics permission",
+                "Support ID"
+              ]
+            },
+            {
+              "h": "When sign-in or sign-out doesn't match"
+            },
+            {
+              "steps": [
+                "From \"Account\" on the support page, open the sk-hub.jp Account page.",
+                "After you sign in (or sign out) on sk-hub.jp, you return to the support page you were on.",
+                "If the header still doesn't match, wait a few seconds and reload the support page."
+              ]
+            },
+            {
+              "p": "If you sign in or change language or region in another sk-hub.jp tab, the display also syncs when you come back to the support tab."
+            },
+            {
+              "p": "The support page receives sk-hub.jp's settings and sign-in status when it opens and when you return to it from another tab."
+            },
+            {
+              "h": "When you change language or region"
+            },
+            {
+              "p": "Pressing \"Language\" in the support page header opens sk-hub.jp's [Region and language](/lang/) page. After you choose a language and region, you return to the support page you were on, with the same settings applied."
+            },
+            {
+              "p": "If you arrive at the support page from a link with `region`, such as `?region=kr`, it is shown for that region. To choose your region again, use the [Region and language](/lang/) page."
+            },
+            {
+              "note": "Before you agree to the Terms, your Support ID hasn't been issued yet. Once you agree, it is issued and becomes the same ID as on sk-hub.jp."
+            },
+            {
+              "p": "For differences in what is shown by region, see [When a service isn't available in your region](/support/?a=site-region-unavailable)."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "支持网站的登录、语言、地区不一致时",
+          "summary": "support.sk-hub.jp 与 sk-hub.jp 是不同网站，但登录状态、语言、地区、显示、支持 ID 会自动与 sk-hub.jp 保持一致。这里介绍不一致时的确认方法。",
+          "body": [
+            {
+              "p": "SK Hub Support（support.sk-hub.jp）与 sk-hub.jp 是不同网站，但以下内容会与 sk-hub.jp 保持一致。"
+            },
+            {
+              "list": [
+                "标题栏的登录状态和账户菜单",
+                "显示语言、地区、显示（浅色、深色、主题色）",
+                "同意使用条款的记录和访问分析许可",
+                "支持 ID"
+              ]
+            },
+            {
+              "h": "登录、退出登录不一致时"
+            },
+            {
+              "steps": [
+                "从支持页面的“账户”打开 sk-hub.jp 的账户页面。",
+                "在 sk-hub.jp 登录（或退出登录）后，会返回原来的支持页面。",
+                "标题栏显示仍不一致时，请等待几秒后重新加载支持页面。"
+              ]
+            },
+            {
+              "p": "在 sk-hub.jp 的其他标签页中更改登录、语言、地区后，回到支持标签页时显示也会重新同步。"
+            },
+            {
+              "p": "支持页面在打开时以及从其他标签页返回时，会接收 sk-hub.jp 的设置和登录状态。"
+            },
+            {
+              "h": "更改语言、地区时"
+            },
+            {
+              "p": "点击支持页面标题栏的“语言”，会打开 sk-hub.jp 的[地区与语言](/lang/)页面。选好语言和地区后，会返回原来的支持页面，并应用相同的内容。"
+            },
+            {
+              "p": "从带有 `region` 的链接（例如 `?region=kr`）进入支持页面时，会按该地区显示。想重新选择地区时，请从[地区与语言](/lang/)页面选择。"
+            },
+            {
+              "note": "同意使用条款之前，支持 ID 尚未签发。同意后会签发，并与 sk-hub.jp 成为相同的 ID。"
+            },
+            {
+              "p": "地区不同导致显示差异的详情，请查看[所在地区无法使用某些服务时](/support/?a=site-region-unavailable)。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "支援網站的登入、語言、地區不一致時",
+          "summary": "support.sk-hub.jp 與 sk-hub.jp 是不同網站，但登入狀態、語言、地區、顯示、支援 ID 會自動與 sk-hub.jp 保持一致。這裡介紹不一致時的確認方式。",
+          "body": [
+            {
+              "p": "SK Hub Support（support.sk-hub.jp）與 sk-hub.jp 是不同網站，但以下內容會與 sk-hub.jp 保持一致。"
+            },
+            {
+              "list": [
+                "頁首的登入狀態和帳戶選單",
+                "顯示語言、地區、顯示（淺色、深色、主題色）",
+                "同意使用條款的紀錄和存取分析許可",
+                "支援 ID"
+              ]
+            },
+            {
+              "h": "登入、登出不一致時"
+            },
+            {
+              "steps": [
+                "從支援頁面的「帳戶」開啟 sk-hub.jp 的帳戶頁面。",
+                "在 sk-hub.jp 登入（或登出）後，會返回原本的支援頁面。",
+                "頁首顯示仍不一致時，請等待幾秒後重新載入支援頁面。"
+              ]
+            },
+            {
+              "p": "在 sk-hub.jp 的其他分頁中變更登入、語言、地區後，回到支援分頁時顯示也會重新同步。"
+            },
+            {
+              "p": "支援頁面在開啟時以及從其他分頁返回時，會接收 sk-hub.jp 的設定和登入狀態。"
+            },
+            {
+              "h": "變更語言、地區時"
+            },
+            {
+              "p": "點按支援頁面頁首的「語言」，會開啟 sk-hub.jp 的[地區與語言](/lang/)頁面。選好語言和地區後，會返回原本的支援頁面，並套用相同的內容。"
+            },
+            {
+              "p": "從帶有 `region` 的連結（例如 `?region=kr`）進入支援頁面時，會依該地區顯示。想重新選擇地區時，請從[地區與語言](/lang/)頁面選擇。"
+            },
+            {
+              "note": "同意使用條款之前，支援 ID 尚未核發。同意後會核發，並與 sk-hub.jp 成為相同的 ID。"
+            },
+            {
+              "p": "地區不同導致顯示差異的詳情，請查看[所在的地區無法使用某些服務時](/support/?a=site-region-unavailable)。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "지원 사이트에서 로그인·언어·지역이 맞지 않을 때",
+          "summary": "support.sk-hub.jp는 sk-hub.jp와 다른 사이트이지만 로그인 표시·언어·지역·표시·지원 ID는 sk-hub.jp와 자동으로 맞춰집니다. 맞지 않을 때 확인하는 방법입니다.",
+          "body": [
+            {
+              "p": "SK Hub Support(support.sk-hub.jp)는 sk-hub.jp와 다른 사이트이지만, 다음은 sk-hub.jp와 같아지도록 되어 있습니다."
+            },
+            {
+              "list": [
+                "헤더의 로그인 표시와 계정 메뉴",
+                "표시 언어·지역·표시(라이트·다크·테마 색)",
+                "이용약관에 동의한 기록과 접근 분석 허용",
+                "지원 ID"
+              ]
+            },
+            {
+              "h": "로그인·로그아웃이 맞지 않을 때"
+            },
+            {
+              "steps": [
+                "지원 페이지의 '계정'에서 sk-hub.jp의 계정 페이지를 엽니다.",
+                "sk-hub.jp에서 로그인(또는 로그아웃)하면 원래 보고 있던 지원 페이지로 돌아옵니다.",
+                "헤더 표시가 맞지 않을 때는 몇 초 기다린 뒤 지원 페이지를 다시 불러와 주세요."
+              ]
+            },
+            {
+              "p": "sk-hub.jp의 다른 탭에서 로그인·언어·지역을 바꾼 뒤 지원 탭으로 돌아왔을 때도 표시가 다시 맞춰집니다."
+            },
+            {
+              "p": "지원 페이지는 열었을 때와 다른 탭에서 돌아왔을 때 sk-hub.jp의 설정과 로그인 상태를 받습니다."
+            },
+            {
+              "h": "언어·지역을 바꿨을 때"
+            },
+            {
+              "p": "지원 페이지 헤더의 '언어'를 누르면 sk-hub.jp의 [지역과 언어](/lang/) 페이지가 열립니다. 언어와 지역을 고르면 보고 있던 지원 페이지로 돌아와 같은 내용이 적용됩니다."
+            },
+            {
+              "p": "지원 페이지에 `?region=kr`처럼 `region`이 붙은 링크로 들어오면 그 지역으로 표시합니다. 지역을 다시 고르고 싶을 때는 [지역과 언어](/lang/) 페이지에서 다시 골라 주세요."
+            },
+            {
+              "note": "이용약관에 동의하기 전에는 지원 ID가 아직 발급되지 않습니다. 동의하면 발급되어 sk-hub.jp와도 같은 ID가 됩니다."
+            },
+            {
+              "p": "지역에 따른 표시 차이는 [거주 지역에서 쓸 수 없는 서비스가 있을 때](/support/?a=site-region-unavailable)를 봐 주세요."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "status-page",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "システム稼働状況（status.sk-hub.jp）の見方",
+      "summary": "サイトやアプリ、SK Hub Systems がいま動いているかを確かめられるページです。画面の見方と、障害のときに確かめることをまとめました。",
+      "body": [
+        {
+          "p": "[システム稼働状況](https://status.sk-hub.jp/)は、SK のサイトやアプリ、SK Hub Systems がいま動いているかを確かめられるページです。ページは 1 分ごとに自動で更新します。"
+        },
+        {
+          "h": "画面の見方"
+        },
+        {
+          "list": [
+            "上のまとめ … 「すべてのシステムは正常に動いています」「一部のシステムの応答が遅くなっています」「一部のシステムで問題が起きています」のいずれかで、全体の状態を表示します。",
+            "各項目の状態 … 「正常」「遅延」「停止」のいずれかと、応答時間（ms）を表示します。",
+            "確認するもの … サイト（ウェブサイト・古いアドレス）、アプリ（MALU・Nagi・SK's Toolbox・SK's Lab・SK Share・管理コンソール）、SK Hub Systems（データベース・ブロックリストの配信・アクセスチェック・アカウントのログイン・お知らせとサポート記事の配信・お問い合わせ）、外部サービス（LINE ミニアプリ・Newtab）です。",
+            "90 日間のバー … 日本時間の 1 日ごとの稼働を並べます。履歴のデータがたまるまでは、「履歴データがたまり始めると表示されます」と表示されます。",
+            "最近の停止 … 過去 90 日で、つながらなかった回のあった日を表示します。"
+          ]
+        },
+        {
+          "h": "状態の決まり方"
+        },
+        {
+          "p": "確認は、このページのサーバーから各システムに接続して行っています。応答に 2.5 秒以上かかったときは「遅延」、つながらない・エラーになるときは「停止」になります。"
+        },
+        {
+          "note": "お使いのネットワークや地域によっては、表示と実際の使い心地が違うことがあります。ページは sk-hub.jp とは別の場所（Cloudflare）で動いているので、sk-hub.jp が開けないときもここで様子を確認できます。"
+        },
+        {
+          "h": "更新と読み込み"
+        },
+        {
+          "list": [
+            "ページは 1 分ごとに自動で更新します（タブが裏にあるときは止まります）。",
+            "「更新」を押すと、その場で確認し直します。続けて何度も押したときは、少し待ってからもう一度押してください。",
+            "日本語と English は、ページの「日本語｜English」で切り替えられます。",
+            "「状況を読み込めませんでした」と表示されたときは、通信の状態を確かめてから「更新」を押します。"
+          ]
+        },
+        {
+          "p": "メンテナンスや障害のお知らせは、[サポートのお知らせ](https://support.sk-hub.jp/?type=news)にも載ります。[メンテナンス・障害のお知らせが出ているとき](/support/?a=site-maintenance)もご覧ください。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "How to read System status (status.sk-hub.jp)",
+          "summary": "A page where you can check whether the site, apps, and SK Hub Systems are running right now. Here's how to read the screen and what to check during an outage.",
+          "body": [
+            {
+              "p": "[System status](https://status.sk-hub.jp/) is a page where you can check whether SK's site and apps, and SK Hub Systems, are running right now. The page refreshes automatically every minute."
+            },
+            {
+              "h": "Reading the screen"
+            },
+            {
+              "list": [
+                "The summary at the top … Shows the overall state: \"All systems are operating normally,\" \"Some systems are responding slowly,\" or \"Some systems are having problems.\"",
+                "Each item's state … Shows \"Operational,\" \"Slow,\" or \"Down,\" along with the response time (ms).",
+                "What is checked … The site (website and old address), apps (MALU, Nagi, SK's Toolbox, SK's Lab, SK Share, Admin console), SK Hub Systems (database, blocklist delivery, access check, account sign-in, news and support article delivery, contact), and external services (LINE mini app, Newtab).",
+                "90-day bars … Show each day's operation in Japan time. Until history builds up, they say \"The 90-day uptime bars will appear once history starts to build up.\"",
+                "Recent outages … Show days in the last 90 days when a service couldn't be reached."
+              ]
+            },
+            {
+              "h": "How the state is decided"
+            },
+            {
+              "p": "The checks connect from this page's server to each system. A response that takes 2.5 seconds or more is \"Slow,\" and one that can't connect or returns an error is \"Down.\""
+            },
+            {
+              "note": "Depending on your network or region, what you see here may differ from how services actually feel. The page runs on Cloudflare, separate from sk-hub.jp, so you can check here even when sk-hub.jp won't open."
+            },
+            {
+              "h": "Refreshing and loading"
+            },
+            {
+              "list": [
+                "The page refreshes automatically every minute (it pauses while the tab is in the background).",
+                "\"Refresh\" checks again right away. If you press it repeatedly, wait a little before pressing again.",
+                "You can switch between Japanese and English with \"日本語 | English\" on the page.",
+                "If it says \"Couldn't load the status,\" check your connection and press \"Refresh\"."
+              ]
+            },
+            {
+              "p": "Maintenance and outage notices also appear in [Support news](https://support.sk-hub.jp/?type=news). See [When a maintenance or outage notice is showing](/support/?a=site-maintenance) as well."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "如何查看系统运行状态（status.sk-hub.jp）",
+          "summary": "可以确认网站、应用和 SK Hub Systems 当前是否正常运行的页面。这里汇总了画面看法和发生故障时的确认事项。",
+          "body": [
+            {
+              "p": "[系统运行状态](https://status.sk-hub.jp/)是可以确认 SK 的网站、应用以及 SK Hub Systems 现在是否正常运行的页面。页面每 1 分钟自动更新。"
+            },
+            {
+              "h": "画面的看法"
+            },
+            {
+              "list": [
+                "上方汇总 … 用“所有系统运行正常”“部分系统响应变慢”“部分系统出现问题”之一显示整体状态。",
+                "各项目的状态 … 显示“正常”“延迟”“停止”之一，以及响应时间（ms）。",
+                "检查对象 … 网站（网站、旧地址）、应用（MALU、Nagi、SK's Toolbox、SK's Lab、SK Share、管理控制台）、SK Hub Systems（数据库、黑名单分发、访问检查、账户登录、公告与支持文章分发、咨询）、外部服务（LINE 小程序、Newtab）。",
+                "90 天条形 … 按日本时间每天运行情况排列。在历史数据积累之前，会显示“历史数据开始积累后就会显示”。",
+                "最近的停止 … 显示过去 90 天中曾有无法连接的日子。"
+              ]
+            },
+            {
+              "h": "状态的判定方式"
+            },
+            {
+              "p": "检查由本页面的服务器连接到各系统进行。响应耗时 2.5 秒以上时为“延迟”，无法连接或出错时为“停止”。"
+            },
+            {
+              "note": "根据您的网络或地区，显示可能与实际使用感受不同。该页面与 sk-hub.jp 分开运行（Cloudflare），因此即使 sk-hub.jp 打不开，也可以在这里确认情况。"
+            },
+            {
+              "h": "更新与加载"
+            },
+            {
+              "list": [
+                "页面每 1 分钟自动更新（标签页在后台时会暂停）。",
+                "点击“更新”会立即重新检查。连续多次点击时，请稍等片刻后再点。",
+                "日语和 English 可通过页面中的“日本語｜English”切换。",
+                "显示“无法加载状态”时，请确认网络连接后再点“更新”。"
+              ]
+            },
+            {
+              "p": "维护和故障公告也会登在[支持公告](https://support.sk-hub.jp/?type=news)中。也请查看[显示维护·故障公告时](/support/?a=site-maintenance)。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "如何查看系統運作狀態（status.sk-hub.jp）",
+          "summary": "可以確認網站、應用程式和 SK Hub Systems 目前是否正常運作的頁面。這裡彙整了畫面看法和發生故障時的確認事項。",
+          "body": [
+            {
+              "p": "[系統運作狀態](https://status.sk-hub.jp/)是可以確認 SK 的網站、應用程式以及 SK Hub Systems 現在是否正常運作的頁面。頁面每 1 分鐘自動更新。"
+            },
+            {
+              "h": "畫面的看法"
+            },
+            {
+              "list": [
+                "上方彙整 … 用「所有系統運作正常」「部分系統回應變慢」「部分系統發生問題」之一顯示整體狀態。",
+                "各項目的狀態 … 顯示「正常」「延遲」「停止」之一，以及回應時間（ms）。",
+                "檢查對象 … 網站（網站、舊網址）、應用程式（MALU、Nagi、SK's Toolbox、SK's Lab、SK Share、管理控制台）、SK Hub Systems（資料庫、黑名單派送、存取檢查、帳戶登入、公告與支援文章派送、聯絡我們）、外部服務（LINE 小程式、Newtab）。",
+                "90 天長條 … 依日本時間每天運作情況排列。在歷史資料累積之前，會顯示「歷史資料開始累積後就會顯示」。",
+                "最近的停止 … 顯示過去 90 天中曾有無法連線的日子。"
+              ]
+            },
+            {
+              "h": "狀態的判定方式"
+            },
+            {
+              "p": "檢查由本頁面的伺服器連接到各系統進行。回應耗時 2.5 秒以上時為「延遲」，無法連線或出錯時為「停止」。"
+            },
+            {
+              "note": "依您的網路或地區，顯示可能與實際使用感受不同。此頁面與 sk-hub.jp 分開運作（Cloudflare），因此即使 sk-hub.jp 打不開，也可以在這裡確認情況。"
+            },
+            {
+              "h": "更新與載入"
+            },
+            {
+              "list": [
+                "頁面每 1 分鐘自動更新（分頁在背景時會暫停）。",
+                "點按「更新」會立即重新檢查。連續多次點按時，請稍等片刻後再點。",
+                "日語和 English 可透過頁面中的「日本語｜English」切換。",
+                "顯示「無法載入狀態」時，請確認網路連線後再點按「更新」。"
+              ]
+            },
+            {
+              "p": "維護和故障公告也會登在[支援公告](https://support.sk-hub.jp/?type=news)中。也請查看[顯示維護·故障公告時](/support/?a=site-maintenance)。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "시스템 가동 상태(status.sk-hub.jp) 보는 법",
+          "summary": "사이트와 앱, SK Hub Systems가 지금 작동 중인지 확인할 수 있는 페이지입니다. 화면 보는 법과 장애 때 확인할 점을 정리했습니다.",
+          "body": [
+            {
+              "p": "[시스템 가동 상태](https://status.sk-hub.jp/)는 SK의 사이트와 앱, SK Hub Systems가 지금 작동 중인지 확인할 수 있는 페이지입니다. 페이지는 1분마다 자동으로 업데이트됩니다."
+            },
+            {
+              "h": "화면 보는 법"
+            },
+            {
+              "list": [
+                "위쪽 요약 … '모든 시스템이 정상적으로 작동 중입니다', '일부 시스템의 응답이 느려졌습니다', '일부 시스템에 문제가 있습니다' 중 하나로 전체 상태를 표시합니다.",
+                "각 항목의 상태 … '정상'·'지연'·'중단' 중 하나와 응답 시간(ms)을 표시합니다.",
+                "확인하는 대상 … 사이트(웹사이트·옛 주소), 앱(MALU·Nagi·SK's Toolbox·SK's Lab·SK Share·관리 콘솔), SK Hub Systems(데이터베이스·블록리스트 배포·접근 확인·계정 로그인·공지와 지원 기사 배포·문의), 외부 서비스(LINE 미니앱·Newtab)입니다.",
+                "90일 막대 … 일본 시간 기준 하루마다의 가동을 늘어놓습니다. 기록 데이터가 쌓이기 전까지는 '기록 데이터가 쌓이기 시작하면 표시됩니다'라고 표시됩니다.",
+                "최근 중단 … 지난 90일 중 연결되지 않은 회차가 있던 날을 표시합니다."
+              ]
+            },
+            {
+              "h": "상태가 정해지는 방식"
+            },
+            {
+              "p": "확인은 이 페이지의 서버에서 각 시스템에 연결해 합니다. 응답에 2.5초 이상 걸리면 '지연', 연결되지 않거나 오류가 나면 '중단'이 됩니다."
+            },
+            {
+              "note": "쓰시는 네트워크나 지역에 따라 표시와 실제 사용감이 다를 수 있습니다. 페이지는 sk-hub.jp와 다른 곳(Cloudflare)에서 움직이므로 sk-hub.jp가 열리지 않을 때도 여기서 상황을 확인할 수 있습니다."
+            },
+            {
+              "h": "업데이트와 불러오기"
+            },
+            {
+              "list": [
+                "페이지는 1분마다 자동으로 업데이트합니다(탭이 뒤에 있을 때는 멈춥니다).",
+                "'업데이트'를 누르면 그 자리에서 다시 확인합니다. 계속 여러 번 누를 때는 잠시 기다렸다가 다시 눌러 주세요.",
+                "日本語와 English는 페이지의 '日本語｜English'로 바꿀 수 있습니다.",
+                "'상태를 불러오지 못했습니다'라고 표시되면 통신 상태를 확인한 뒤 '업데이트'를 누릅니다."
+              ]
+            },
+            {
+              "p": "점검과 장애 안내는 [지원 공지사항](https://support.sk-hub.jp/?type=news)에도 게재됩니다. [점검·장애 안내가 나와 있을 때](/support/?a=site-maintenance)도 봐 주세요."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "site-maintenance",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "メンテナンス・障害のお知らせが出ているとき",
+      "summary": "メンテナンスや障害のあいだは、ページの上の帯や、ページ全体を閉じる画面が出ることがあります。見方と、確かめ方をまとめました。",
+      "body": [
+        {
+          "p": "メンテナンスや障害のあいだは、ページのいちばん上に帯が出たり、ページ全体が「ただいまメンテナンス中です」などの画面になったりします。"
+        },
+        {
+          "h": "帯が出るとき"
+        },
+        {
+          "list": [
+            "帯には「お知らせ」「障害」「メンテナンス」の種類と、内容が書かれています。期間が決まっているときは、始まりと終わりの日時も出ます。",
+            "帯の右の「×」を押すと、そのお知らせは閉じられます。閉じたお知らせは、同じタブではもう出ません。",
+            "お知らせがすべてのページのものではないときは、そのサービスのページと、ホーム・稼働状況・サポートのページにだけ出ます。"
+          ]
+        },
+        {
+          "h": "ページ全体が閉じるとき"
+        },
+        {
+          "p": "そのサービスの利用を止めるお知らせのあいだは、ページ全体が「ただいまメンテナンス中です」「ただいま障害のため使えません」「ただいま使えません」の画面になり、閉じられません。"
+        },
+        {
+          "list": [
+            "画面には、お知らせの内容と、決まっているときは「再開の予定」の日時が出ます。",
+            "「もう一度読み込む」を押すと、その場でもう一度確かめます。「稼働状況を見る」から稼働状況のページを開けます。",
+            "お知らせの期間が終わると、ページは自動で開き直します（1 分ごとに確かめます）。"
+          ]
+        },
+        {
+          "h": "閉じる画面のあいだに自分で確かめたいとき"
+        },
+        {
+          "p": "URL の最後に `?maintenance=skip` を付けて開くと、そのタブだけ、閉じる画面のかわりに帯が出ます（例: `https://sk-hub.jp/account/?maintenance=skip`）。"
+        },
+        {
+          "note": "稼働状況・利用規約・同意と制限の画面は、閉じる画面では閉じません。サポートのページも閉じず、帯だけを出します。"
+        },
+        {
+          "p": "いま動いているかは[システム稼働状況](https://status.sk-hub.jp/)で、詳しいお知らせは[サポートのお知らせ](https://support.sk-hub.jp/?type=news)で確かめられます。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "When a maintenance or outage notice is showing",
+          "summary": "During maintenance or an outage, a banner at the top of the page or a screen covering the whole page may appear. Here's what they mean and how to check.",
+          "body": [
+            {
+              "p": "During maintenance or an outage, a banner may appear at the very top of the page, or the whole page may show a screen such as \"Under maintenance.\""
+            },
+            {
+              "h": "When a banner appears"
+            },
+            {
+              "list": [
+                "The banner shows the type — \"Notice,\" \"Incident,\" or \"Maintenance\" — and the message. When a period is set, the start and end times are shown too.",
+                "Press \"×\" on the right of the banner to dismiss that notice. A dismissed notice won't appear again in the same tab.",
+                "When a notice isn't for all pages, it appears only on that service's pages and on Home, System status, and Support."
+              ]
+            },
+            {
+              "h": "When the whole page is closed"
+            },
+            {
+              "p": "While a notice is stopping use of that service, the whole page shows \"Under maintenance,\" \"Unavailable due to an outage,\" or \"Currently unavailable,\" and cannot be dismissed."
+            },
+            {
+              "list": [
+                "The screen shows the notice and, when set, the \"Scheduled resumption\" time.",
+                "\"Reload\" checks again right away. \"View status\" opens the System status page.",
+                "When the notice period ends, the page reloads automatically (it checks every minute)."
+              ]
+            },
+            {
+              "h": "When you want to check for yourself during the closing screen"
+            },
+            {
+              "p": "Add `?maintenance=skip` to the end of the URL to see a banner instead of the closing screen in that tab only (for example: `https://sk-hub.jp/account/?maintenance=skip`)."
+            },
+            {
+              "note": "The System status, Terms, and consent and restriction screens are not covered by the closing screen. The Support pages also stay open and show only the banner."
+            },
+            {
+              "p": "Check [System status](https://status.sk-hub.jp/) for what is running now, and [Support news](https://support.sk-hub.jp/?type=news) for detailed notices."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "显示维护·故障公告时",
+          "summary": "维护或故障期间，页面顶部会出现横幅，或者整个页面会被“正在维护中”等画面遮住。这里汇总了含义和确认方法。",
+          "body": [
+            {
+              "p": "维护或故障期间，页面最上方可能出现横幅，或者整个页面会变成“正在维护中”等画面。"
+            },
+            {
+              "h": "出现横幅时"
+            },
+            {
+              "list": [
+                "横幅上写着“公告”“故障”“维护”的种类和内容。期间已确定时，还会显示开始和结束的时间。",
+                "点击横幅右侧的“×”可以关闭该公告。关闭的公告在同一个标签页中不会再显示。",
+                "公告不是针对所有页面时，只会显示在该服务的页面以及首页、运行状态、支持页面。"
+              ]
+            },
+            {
+              "h": "整个页面被遮住时"
+            },
+            {
+              "p": "停止该服务使用的公告期间，整个页面会显示“正在维护中”“因故障暂时无法使用”“暂时无法使用”，并且无法关闭。"
+            },
+            {
+              "list": [
+                "画面上会显示公告内容，已确定时还会显示“预计恢复”的时间。",
+                "点击“重新加载”会立即重新确认。点击“查看运行状态”可以打开运行状态页面。",
+                "公告期间结束后，页面会自动重新打开（每 1 分钟确认一次）。"
+              ]
+            },
+            {
+              "h": "被遮住期间想自己确认时"
+            },
+            {
+              "p": "在 URL 末尾加上 `?maintenance=skip` 打开，则仅在该标签页中以横幅代替遮住画面的方式显示（例如：`https://sk-hub.jp/account/?maintenance=skip`）。"
+            },
+            {
+              "note": "运行状态、使用条款、同意与限制的页面不会被遮住。支持页面也不会被遮住，只显示横幅。"
+            },
+            {
+              "p": "现在是否正常运行可在[系统运行状态](https://status.sk-hub.jp/)确认，详细公告可在[支持公告](https://support.sk-hub.jp/?type=news)确认。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "顯示維護·故障公告時",
+          "summary": "維護或故障期間，頁面頂部會出現橫幅，或者整個頁面會被「正在維護中」等畫面遮住。這裡彙整了含義和確認方式。",
+          "body": [
+            {
+              "p": "維護或故障期間，頁面最上方可能出現橫幅，或者整個頁面會變成「正在維護中」等畫面。"
+            },
+            {
+              "h": "出現橫幅時"
+            },
+            {
+              "list": [
+                "橫幅上寫著「公告」「故障」「維護」的種類和內容。期間已確定時，還會顯示開始和結束的時間。",
+                "點按橫幅右側的「×」可以關閉該公告。關閉的公告在同一個分頁中不會再顯示。",
+                "公告不是針對所有頁面時，只會顯示在該服務的頁面以及首頁、運作狀態、支援頁面。"
+              ]
+            },
+            {
+              "h": "整個頁面被遮住時"
+            },
+            {
+              "p": "停止該服務使用的公告期間，整個頁面會顯示「正在維護中」「因故障暫時無法使用」「暫時無法使用」，並且無法關閉。"
+            },
+            {
+              "list": [
+                "畫面上會顯示公告內容，已確定時還會顯示「預計恢復」的時間。",
+                "點按「重新載入」會立即重新確認。點按「查看運作狀態」可以開啟運作狀態頁面。",
+                "公告期間結束後，頁面會自動重新開啟（每 1 分鐘確認一次）。"
+              ]
+            },
+            {
+              "h": "被遮住期間想自己確認時"
+            },
+            {
+              "p": "在 URL 末尾加上 `?maintenance=skip` 開啟，則僅在該分頁中以橫幅代替遮住畫面的方式顯示（例如：`https://sk-hub.jp/account/?maintenance=skip`）。"
+            },
+            {
+              "note": "運作狀態、使用條款、同意與限制的頁面不會被遮住。支援頁面也不會被遮住，只顯示橫幅。"
+            },
+            {
+              "p": "現在是否正常運作可在[系統運作狀態](https://status.sk-hub.jp/)確認，詳細公告可在[支援公告](https://support.sk-hub.jp/?type=news)確認。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "점검·장애 안내가 나와 있을 때",
+          "summary": "점검이나 장애 동안 페이지 위쪽의 띠나 페이지 전체를 덮는 화면이 나올 수 있습니다. 의미와 확인 방법을 정리했습니다.",
+          "body": [
+            {
+              "p": "점검이나 장애 동안 페이지 맨 위에 띠가 나오거나, 페이지 전체가 '점검 중입니다' 같은 화면이 될 수 있습니다."
+            },
+            {
+              "h": "띠가 나올 때"
+            },
+            {
+              "list": [
+                "띠에는 '공지'·'장애'·'점검'의 종류와 내용이 적혀 있습니다. 기간이 정해져 있으면 시작과 끝 시각도 나옵니다.",
+                "띠 오른쪽의 '×'를 누르면 그 안내를 닫을 수 있습니다. 닫은 안내는 같은 탭에서는 다시 나오지 않습니다.",
+                "안내가 모든 페이지 대상이 아닐 때는 그 서비스의 페이지와 홈·가동 상태·지원 페이지에만 나옵니다."
+              ]
+            },
+            {
+              "h": "페이지 전체가 닫힐 때"
+            },
+            {
+              "p": "그 서비스의 이용을 멈추는 안내 동안은 페이지 전체가 '점검 중입니다'·'장애로 인해 사용할 수 없습니다'·'현재 사용할 수 없습니다' 화면이 되고, 닫을 수 없습니다."
+            },
+            {
+              "list": [
+                "화면에는 안내 내용과, 정해져 있으면 '재개 예정' 시각이 나옵니다.",
+                "'다시 불러오기'를 누르면 그 자리에서 다시 확인합니다. '가동 상태 보기'에서 가동 상태 페이지를 열 수 있습니다.",
+                "안내 기간이 끝나면 페이지가 자동으로 다시 열립니다(1분마다 확인합니다)."
+              ]
+            },
+            {
+              "h": "닫힌 화면 동안 직접 확인하고 싶을 때"
+            },
+            {
+              "p": "URL 끝에 `?maintenance=skip`을 붙여 열면 그 탭에서만 닫힌 화면 대신 띠가 나옵니다(예: `https://sk-hub.jp/account/?maintenance=skip`)."
+            },
+            {
+              "note": "가동 상태·이용약관·동의와 제한의 화면은 닫힌 화면으로 덮이지 않습니다. 지원 페이지도 닫히지 않고 띠만 나옵니다."
+            },
+            {
+              "p": "지금 작동 중인지는 [시스템 가동 상태](https://status.sk-hub.jp/)에서, 자세한 안내는 [지원 공지사항](https://support.sk-hub.jp/?type=news)에서 확인할 수 있습니다."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "app-update",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "このサイト",
+      "title": "アプリが古い版のままのとき（更新の確認と再読み込み）",
+      "summary": "SK のアプリは、新しい版が見つかると「再読み込み」で反映できます。アプリごとの更新の確認のしかたと、更新してもデータが消えないことをまとめました。",
+      "body": [
+        {
+          "p": "SK's Toolbox・MALU・Nagi・SK Study は、ホーム画面に追加してアプリとしても使えます。新しい版が出たあと、古い版のまま表示されることがあります。"
+        },
+        {
+          "h": "SK's Toolbox"
+        },
+        {
+          "list": [
+            "新しい版が見つかると、画面の下に「SK's Toolbox が新しくなりました。更新すると反映されます」と出ます。「更新」を押すと開き直します。",
+            "自分で確かめるときは、「Toolbox の設定」の「このアプリについて」で「更新を確認」を押します。新しい版が見つかると「再読み込み」に変わります。",
+            "「最新の版に更新」を押すと、保存してある古いファイルを消して、最新の状態で読み込み直します。データは消えません。"
+          ]
+        },
+        {
+          "h": "MALU"
+        },
+        {
+          "list": [
+            "設定の「このアプリについて」で「更新を確認」を押します。新しい版が見つかると、再読み込みで反映できます。",
+            "設定の「データ」の「キャッシュ」では、保存してあるファイルを消して読み込み直せます。"
+          ]
+        },
+        {
+          "h": "Nagi"
+        },
+        {
+          "list": [
+            "設定の「このアプリについて」で「更新を確認」を押します。新しい版が見つかると「再読み込み」に変わります。",
+            "設定の「データ」の「キャッシュ」にある「再読み込み」では、オフライン用に保存してあるファイルを消して、Nagi を最新の状態で読み込み直します。記録と設定は消えません。"
+          ]
+        },
+        {
+          "h": "SK Study"
+        },
+        {
+          "list": [
+            "設定の「アプリ」の「アプリ情報」を開き、「更新を確認」を押します。新しい版が見つかると「再読み込み」に変わります。",
+            "更新は、開いたときにも自動で確かめて反映します。"
+          ]
+        },
+        {
+          "note": "更新や再読み込みで、メモ・タスク・学習の記録などのデータは消えません。新しい版が見つからないときは、インターネットの接続を確かめ、少し時間をおいてもう一度ためしてください。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "When an app is still on an old version (check for updates and reload)",
+          "summary": "When a new version of an SK app is available, \"Reload\" applies it. Here's how to check for updates in each app, and confirmation that updates don't erase your data.",
+          "body": [
+            {
+              "p": "SK's Toolbox, MALU, Nagi, and SK Study can also be used as apps by adding them to your home screen. After a new version is released, an old version may still be shown."
+            },
+            {
+              "h": "SK's Toolbox"
+            },
+            {
+              "list": [
+                "When a new version is found, the bottom of the screen shows \"SK's Toolbox has been updated. Reload to apply it.\" Press \"Update\" to reopen it.",
+                "To check yourself, press \"Check for updates\" under \"About this app\" in \"Toolbox settings.\" If a new version is found, the button changes to \"Reload.\"",
+                "\"Update to the latest version\" clears the old saved files and reloads the latest version. Your data isn't deleted."
+              ]
+            },
+            {
+              "h": "MALU"
+            },
+            {
+              "list": [
+                "Press \"Check for updates\" under \"About this app\" in Settings. If a new version is found, reload to apply it.",
+                "Under \"Cache\" in \"Data\" in Settings, you can clear the saved files and reload."
+              ]
+            },
+            {
+              "h": "Nagi"
+            },
+            {
+              "list": [
+                "Press \"Check for updates\" under \"About this app\" in Settings. If a new version is found, the button changes to \"Reload.\"",
+                "\"Reload\" under \"Cache\" in \"Data\" in Settings clears the files saved for offline use and reloads Nagi in its latest state. Your records and settings aren't deleted."
+              ]
+            },
+            {
+              "h": "SK Study"
+            },
+            {
+              "list": [
+                "Open \"App info\" under \"App\" in Settings, and press \"Check for updates.\" If a new version is found, the button changes to \"Reload.\"",
+                "Updates are also checked and applied automatically when you open the app."
+              ]
+            },
+            {
+              "note": "Updating or reloading doesn't delete data such as memos, tasks, or study records. If no new version is found, check your internet connection and try again after a little while."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "应用仍是旧版本时（检查更新与重新加载）",
+          "summary": "SK 的应用发现新版本后，点按“重新加载”即可生效。这里汇总了各应用检查更新的方法，并确认更新不会删除数据。",
+          "body": [
+            {
+              "p": "SK's Toolbox、MALU、Nagi、SK Study 添加到主屏幕后也可以作为应用使用。发布新版本后，有时仍会显示旧版本。"
+            },
+            {
+              "h": "SK's Toolbox"
+            },
+            {
+              "list": [
+                "发现有新版本时，屏幕下方会显示“SK's Toolbox 已更新。更新后生效”。点击“更新”即可重新打开。",
+                "想自己确认时，在“Toolbox 设置”的“关于此应用”中点击“检查更新”。发现新版本后，按钮会变为“重新加载”。",
+                "点击“更新到最新版本”会清除保存的旧文件，并以最新状态重新加载。数据不会删除。"
+              ]
+            },
+            {
+              "h": "MALU"
+            },
+            {
+              "list": [
+                "在设置的“关于此应用”中点击“检查更新”。发现新版本后，重新加载即可生效。",
+                "在设置的“数据”中的“缓存”里，可以清除保存的文件并重新加载。"
+              ]
+            },
+            {
+              "h": "Nagi"
+            },
+            {
+              "list": [
+                "在设置的“关于此应用”中点击“检查更新”。发现新版本后，按钮会变为“重新加载”。",
+                "在设置的“数据”中的“缓存”里点击“重新加载”，会清除为离线保存的文件，并以最新状态重新加载 Nagi。记录和设置不会删除。"
+              ]
+            },
+            {
+              "h": "SK Study"
+            },
+            {
+              "list": [
+                "打开设置中“应用”的“应用信息”，点击“检查更新”。发现新版本后，按钮会变为“重新加载”。",
+                "打开应用时也会自动检查更新并生效。"
+              ]
+            },
+            {
+              "note": "更新或重新加载不会删除备忘录、任务、学习记录等数据。找不到新版本时，请确认网络连接，稍等片刻后再试。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "應用程式仍是舊版本時（檢查更新與重新載入）",
+          "summary": "SK 的應用程式發現新版本後，點按「重新載入」即可生效。這裡彙整了各應用程式檢查更新的方法，並確認更新不會刪除資料。",
+          "body": [
+            {
+              "p": "SK's Toolbox、MALU、Nagi、SK Study 加入主畫面後也可以當作應用程式使用。發布新版本後，有時仍會顯示舊版本。"
+            },
+            {
+              "h": "SK's Toolbox"
+            },
+            {
+              "list": [
+                "發現新版本時，畫面下方會顯示「SK's Toolbox 已更新。更新後生效」。點按「更新」即可重新開啟。",
+                "想自己確認時，在「Toolbox 設定」的「關於此應用程式」中點按「檢查更新」。發現新版本後，按鈕會變成「重新載入」。",
+                "點按「更新到最新版本」會清除儲存的舊檔案，並以最新狀態重新載入。資料不會刪除。"
+              ]
+            },
+            {
+              "h": "MALU"
+            },
+            {
+              "list": [
+                "在設定的「關於此應用程式」中點按「檢查更新」。發現新版本後，重新載入即可生效。",
+                "在設定的「資料」中的「快取」裡，可以清除儲存的檔案並重新載入。"
+              ]
+            },
+            {
+              "h": "Nagi"
+            },
+            {
+              "list": [
+                "在設定的「關於此應用程式」中點按「檢查更新」。發現新版本後，按鈕會變成「重新載入」。",
+                "在設定的「資料」中的「快取」裡點按「重新載入」，會清除為離線儲存的檔案，並以最新狀態重新載入 Nagi。記錄和設定不會刪除。"
+              ]
+            },
+            {
+              "h": "SK Study"
+            },
+            {
+              "list": [
+                "開啟設定中「應用程式」的「應用程式資訊」，點按「檢查更新」。發現新版本後，按鈕會變成「重新載入」。",
+                "開啟應用程式時也會自動檢查更新並生效。"
+              ]
+            },
+            {
+              "note": "更新或重新載入不會刪除備忘錄、任務、學習紀錄等資料。找不到新版本時，請確認網路連線，稍等片刻後再試。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "앱이 예전 버전 그대로일 때(업데이트 확인과 다시 불러오기)",
+          "summary": "SK 앱은 새 버전을 찾으면 '다시 불러오기'로 반영할 수 있습니다. 앱마다 업데이트를 확인하는 방법과 업데이트해도 데이터가 지워지지 않는다는 점을 정리했습니다.",
+          "body": [
+            {
+              "p": "SK's Toolbox·MALU·Nagi·SK Study는 홈 화면에 추가해 앱으로도 쓸 수 있습니다. 새 버전이 나온 뒤에도 예전 버전 그대로 표시될 수 있습니다."
+            },
+            {
+              "h": "SK's Toolbox"
+            },
+            {
+              "list": [
+                "새 버전을 찾으면 화면 아래에 'SK's Toolbox가 새로워졌습니다. 업데이트하면 반영됩니다'라고 나옵니다. '업데이트'를 누르면 다시 엽니다.",
+                "직접 확인할 때는 'Toolbox 설정'의 '이 앱에 대하여'에서 '업데이트 확인'을 누릅니다. 새 버전을 찾으면 '다시 불러오기'로 바뀝니다.",
+                "'최신 버전으로 업데이트'를 누르면 저장된 오래된 파일을 지우고 최신 상태로 다시 불러옵니다. 데이터는 지워지지 않습니다."
+              ]
+            },
+            {
+              "h": "MALU"
+            },
+            {
+              "list": [
+                "설정의 '이 앱에 대하여'에서 '업데이트 확인'을 누릅니다. 새 버전을 찾으면 다시 불러와 반영할 수 있습니다.",
+                "설정의 '데이터'에 있는 '캐시'에서는 저장된 파일을 지우고 다시 불러올 수 있습니다."
+              ]
+            },
+            {
+              "h": "Nagi"
+            },
+            {
+              "list": [
+                "설정의 '이 앱에 대하여'에서 '업데이트 확인'을 누릅니다. 새 버전을 찾으면 '다시 불러오기'로 바뀝니다.",
+                "설정의 '데이터'에 있는 '캐시'의 '다시 불러오기'는 오프라인용으로 저장된 파일을 지우고 Nagi를 최신 상태로 다시 불러옵니다. 기록과 설정은 지워지지 않습니다."
+              ]
+            },
+            {
+              "h": "SK Study"
+            },
+            {
+              "list": [
+                "설정의 '앱'에 있는 '앱 정보'를 열고 '업데이트 확인'을 누릅니다. 새 버전을 찾으면 '다시 불러오기'로 바뀝니다.",
+                "업데이트는 열 때도 자동으로 확인해 반영합니다."
+              ]
+            },
+            {
+              "note": "업데이트나 다시 불러오기로 메모·할 일·학습 기록 같은 데이터는 지워지지 않습니다. 새 버전을 찾지 못하면 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "site-browser-storage",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "情報と規約",
+      "title": "このブラウザに保存される情報と、消したときのこと",
+      "summary": "言語・表示・サポートIDなどは、この端末のブラウザに保存されます。ブラウザのサイトデータを消すと何が起きるかと、データの消し方をまとめました。",
+      "body": [
+        {
+          "p": "SK Hub のサイトとアプリでは、アカウントのデータとは別に、このブラウザの中に保存されるものがあります。"
+        },
+        {
+          "h": "このブラウザに保存されるもの"
+        },
+        {
+          "list": [
+            "表示言語・地域・表示（ライト・ダーク・テーマカラー）の設定",
+            "利用規約に同意した記録と、アクセス解析（Google アナリティクス）の許可",
+            "サポートID",
+            "サポートチャットの鍵（前回の相談を開くために使います）",
+            "アプリのデータ … SK's Toolbox のメモ・タスクなど、MALU の検索履歴と設定、Nagi の記録、SK Study の個人プロファイルの学習の記録・マイ単語帳、SK Hub Office の版の履歴など"
+          ]
+        },
+        {
+          "h": "ブラウザのサイトデータを消すと"
+        },
+        {
+          "list": [
+            "表示言語・地域・表示の設定や、アクセス解析の許可は、最初の状態に戻ります。",
+            "サポートIDは新しく作られ、利用規約のお知らせがもう一度出ます。",
+            "この端末に保存されていたチャットの鍵が消え、前回の相談を開けなくなります。サーバーに届いた相談内容は残ります。",
+            "アプリのデータのうち、このブラウザにだけ保存されていたものは消えます。"
+          ]
+        },
+        {
+          "p": "ログインしているときは、表示言語と MALU・QR Drop の設定はアカウントに保存されていて、次に開いたときに読み込まれます。アカウントに保存したデータ（プロフィール・接続したサービス・お知らせなど）は、ブラウザのデータを消しても消えません。"
+        },
+        {
+          "h": "データを消すには"
+        },
+        {
+          "list": [
+            "ブラウザの中のアプリのデータ … それぞれのアプリの設定から消せます（例: Toolbox の「アプリごとのデータ」、MALU の「履歴を消去」、Nagi の「このブラウザの記録を消す」、SK Study の「記録を消す」）。",
+            "サービスごとのアカウントのデータ … [アカウント](/account/)の「サービス」から接続を解除し、データも消したいときにチェックを入れます。",
+            "アカウントをまとめて消す … [アカウントを削除する・データをダウンロードする](/support/?a=account-delete)をご覧ください。"
+          ]
+        },
+        {
+          "note": "SK Hub Office のファイルは SK のサーバーには置かれず、使っているブラウザや PC のフォルダに保存されます。ブラウザのデータを消す前に、必要なファイルを書き出しておいてください（[SK Hub Office のファイルの保存先](/support/?a=office-save)）。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "Information saved in this browser, and what happens when you clear it",
+          "summary": "Language, appearance, Support ID, and more are saved in this device's browser. Here's what happens when you clear site data in your browser, and how to delete your data.",
+          "body": [
+            {
+              "p": "In SK Hub's site and apps, some things are saved in this browser, separate from your account data."
+            },
+            {
+              "h": "What is saved in this browser"
+            },
+            {
+              "list": [
+                "Display language, region, and appearance (light, dark, and theme color) settings",
+                "Your record of agreeing to the Terms and your analytics (Google Analytics) permission",
+                "Support ID",
+                "The chat key (used to reopen your previous chat)",
+                "App data … SK's Toolbox memos and tasks, MALU search history and settings, Nagi records, SK Study study records and My word lists for the personal profile, SK Hub Office version history, and so on"
+              ]
+            },
+            {
+              "h": "When you clear site data in your browser"
+            },
+            {
+              "list": [
+                "Display language, region, and appearance settings, and your analytics permission, return to their initial state.",
+                "A new Support ID is created, and the Terms notice appears again.",
+                "The chat key saved on this device is deleted, and you can no longer reopen the previous chat. Messages received by the server remain.",
+                "App data that was saved only in this browser is deleted."
+              ]
+            },
+            {
+              "p": "When you're signed in, the display language and MALU and QR Drop settings are saved in your account and loaded the next time you open the site. Data saved in your account (profile, connected services, notices, and so on) is not deleted when you clear browser data."
+            },
+            {
+              "h": "To delete data"
+            },
+            {
+              "list": [
+                "App data in the browser … Delete it from each app's settings (for example, \"Data by app\" in Toolbox, \"Clear history\" in MALU, \"Delete records in this browser\" in Nagi, and \"Clear records\" in SK Study).",
+                "Account data for each service … Under \"Services\" on the [Account](/account/) page, disconnect the service and check the box if you also want to delete its data.",
+                "Delete the whole account … See [Delete your account or download your data](/support/?a=account-delete)."
+              ]
+            },
+            {
+              "note": "SK Hub Office files are not stored on SK's servers; they are saved in your browser or a folder on your PC. Export any files you need before clearing browser data ([Where SK Hub Office saves files](/support/?a=office-save))."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "保存在此浏览器中的信息和清除后的影响",
+          "summary": "语言、显示、支持 ID 等保存在此设备的浏览器中。这里汇总了清除浏览器网站数据时会发生什么，以及删除数据的方法。",
+          "body": [
+            {
+              "p": "SK Hub 的网站和应用中，有一些内容与账户数据分开，保存在此浏览器中。"
+            },
+            {
+              "h": "保存在此浏览器中的内容"
+            },
+            {
+              "list": [
+                "显示语言、地区、显示（浅色、深色、主题色）的设置",
+                "同意使用条款的记录和访问分析（Google 分析）的许可",
+                "支持 ID",
+                "联系聊天的密钥（用于打开上次的咨询）",
+                "应用数据 … SK's Toolbox 的备忘录、任务等，MALU 的搜索记录和设置，Nagi 的记录，SK Study 个人资料的学习记录和我的单词本，SK Hub Office 的版本历史等"
+              ]
+            },
+            {
+              "h": "清除浏览器网站数据后"
+            },
+            {
+              "list": [
+                "显示语言、地区、显示的设置以及访问分析许可会恢复到初始状态。",
+                "会重新生成支持 ID，并再次显示使用条款公告。",
+                "此设备保存的聊天密钥会被清除，无法再打开上次的咨询。服务器收到的咨询内容仍会保留。",
+                "应用数据中只保存在此浏览器的内容会被删除。"
+              ]
+            },
+            {
+              "p": "登录时，显示语言以及 MALU、QR Drop 的设置保存在账户中，下次打开时会读取。保存在账户中的数据（个人资料、连接的服务、公告等）即使清除浏览器数据也不会删除。"
+            },
+            {
+              "h": "删除数据的方法"
+            },
+            {
+              "list": [
+                "浏览器中的应用数据 … 可从各应用的设置中删除（例如：Toolbox 的“按应用分别的数据”、MALU 的“清除记录”、Nagi 的“删除此浏览器中的记录”、SK Study 的“清除记录”）。",
+                "各服务的账户数据 … 在[账户](/account/)的“服务”中解除连接，并勾选同时删除数据。",
+                "整体删除账户 … 请查看[删除账户与下载数据](/support/?a=account-delete)。"
+              ]
+            },
+            {
+              "note": "SK Hub Office 的文件不会放在 SK 的服务器上，而是保存在所使用的浏览器或 PC 文件夹中。清除浏览器数据前，请先导出需要的文件（[SK Hub Office 的文件保存位置](/support/?a=office-save)）。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "儲存在此瀏覽器中的資訊和清除後的影響",
+          "summary": "語言、顯示、支援 ID 等儲存在此裝置的瀏覽器中。這裡彙整了清除瀏覽器網站資料時會發生什麼，以及刪除資料的方法。",
+          "body": [
+            {
+              "p": "SK Hub 的網站和應用程式中，有一些內容與帳戶資料分開，儲存在此瀏覽器中。"
+            },
+            {
+              "h": "儲存在此瀏覽器中的內容"
+            },
+            {
+              "list": [
+                "顯示語言、地區、顯示（淺色、深色、主題色）的設定",
+                "同意使用條款的紀錄和存取分析（Google 分析）的許可",
+                "支援 ID",
+                "聯絡聊天的金鑰（用於開啟上次的諮詢）",
+                "應用程式資料 … SK's Toolbox 的備忘錄、任務等，MALU 的搜尋記錄和設定，Nagi 的記錄，SK Study 個人資料的學習紀錄和我的單字本，SK Hub Office 的版本歷史等"
+              ]
+            },
+            {
+              "h": "清除瀏覽器網站資料後"
+            },
+            {
+              "list": [
+                "顯示語言、地區、顯示的設定以及存取分析許可會恢復到初始狀態。",
+                "會重新產生支援 ID，並再次顯示使用條款公告。",
+                "此裝置儲存的聊天金鑰會被清除，無法再開啟上次的諮詢。伺服器收到的諮詢內容仍會保留。",
+                "應用程式資料中只儲存在此瀏覽器的內容會被刪除。"
+              ]
+            },
+            {
+              "p": "登入時，顯示語言以及 MALU、QR Drop 的設定儲存在帳戶中，下次開啟時會讀取。儲存在帳戶中的資料（個人資料、連接的服務、公告等）即使清除瀏覽器資料也不會刪除。"
+            },
+            {
+              "h": "刪除資料的方法"
+            },
+            {
+              "list": [
+                "瀏覽器中的應用程式資料 … 可從各應用程式的設定中刪除（例如：Toolbox 的「各應用程式的資料」、MALU 的「清除記錄」、Nagi 的「刪除此瀏覽器中的記錄」、SK Study 的「清除紀錄」）。",
+                "各服務的帳戶資料 … 在[帳戶](/account/)的「服務」中解除連接，並勾選同時刪除資料。",
+                "整體刪除帳戶 … 請查看[刪除帳戶與下載資料](/support/?a=account-delete)。"
+              ]
+            },
+            {
+              "note": "SK Hub Office 的檔案不會放在 SK 的伺服器上，而是儲存在所使用的瀏覽器或 PC 資料夾中。清除瀏覽器資料前，請先匯出需要的檔案（[SK Hub Office 的檔案儲存位置](/support/?a=office-save)）。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "이 브라우저에 저장되는 정보와 지웠을 때 일어나는 일",
+          "summary": "언어·표시·지원 ID 등은 이 기기의 브라우저에 저장됩니다. 브라우저 사이트 데이터를 지우면 어떻게 되는지와 데이터 삭제 방법을 정리했습니다.",
+          "body": [
+            {
+              "p": "SK Hub의 사이트와 앱에는 계정 데이터와 별도로 이 브라우저 안에 저장되는 것이 있습니다."
+            },
+            {
+              "h": "이 브라우저에 저장되는 것"
+            },
+            {
+              "list": [
+                "표시 언어·지역·표시(라이트·다크·테마 색) 설정",
+                "이용약관에 동의한 기록과 접근 분석(Google 애널리틱스) 허용",
+                "지원 ID",
+                "지원 채팅 열쇠(이전 상담을 여는 데 씁니다)",
+                "앱 데이터 … SK's Toolbox의 메모·할 일 등, MALU의 검색 기록과 설정, Nagi의 기록, SK Study 개인 프로필의 학습 기록·내 단어장, SK Hub Office의 버전 기록 등"
+              ]
+            },
+            {
+              "h": "브라우저 사이트 데이터를 지우면"
+            },
+            {
+              "list": [
+                "표시 언어·지역·표시 설정과 접근 분석 허용이 처음 상태로 돌아갑니다.",
+                "지원 ID가 새로 만들어지고, 이용약관 안내가 다시 나옵니다.",
+                "이 기기에 저장된 채팅 열쇠가 지워져 이전 상담을 열 수 없습니다. 서버에 전달된 상담 내용은 남습니다.",
+                "앱 데이터 중 이 브라우저에만 저장된 것은 지워집니다."
+              ]
+            },
+            {
+              "p": "로그인 중이면 표시 언어와 MALU·QR Drop 설정은 계정에 저장되어 다음에 열 때 불러옵니다. 계정에 저장한 데이터(프로필·연결한 서비스·공지 등)는 브라우저 데이터를 지워도 지워지지 않습니다."
+            },
+            {
+              "h": "데이터를 지우려면"
+            },
+            {
+              "list": [
+                "브라우저 안의 앱 데이터 … 각 앱의 설정에서 지울 수 있습니다(예: Toolbox의 '앱별 데이터', MALU의 '기록 지우기', Nagi의 '이 브라우저의 기록 삭제', SK Study의 '기록 지우기').",
+                "서비스별 계정 데이터 … [계정](/account/)의 '서비스'에서 연결을 해제하고, 데이터도 지우려면 체크합니다.",
+                "계정을 한꺼번에 지우기 … [계정 삭제·데이터 다운로드하기](/support/?a=account-delete)를 봐 주세요."
+              ]
+            },
+            {
+              "note": "SK Hub Office 파일은 SK 서버에 두지 않고 쓰는 브라우저나 PC 폴더에 저장됩니다. 브라우저 데이터를 지우기 전에 필요한 파일을 내보내 두세요([SK Hub Office 파일 저장 위치](/support/?a=office-save))."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "study-settings",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "SK Study",
+      "title": "SK Study の設定と学習の記録（表示・読み上げ・書き出し・消去）",
+      "summary": "SK Study の設定では、問題の数や形式、表示、読み上げを変えられます。学習の記録はファイル（JSON）に書き出したり、消したりできます。",
+      "body": [
+        {
+          "p": "SK Study の設定は、メニューの「設定」から開きます。設定はこのブラウザに保存されます。"
+        },
+        {
+          "h": "学習の設定"
+        },
+        {
+          "list": [
+            "問題の数 … 10・20・30・すべて",
+            "問題の形式 … おまかせ・4 択だけ・書き取りだけ",
+            "1 日の目標 … 10・20・30・50・100 問",
+            "クラスのプロファイルでは「締め切りが近い課題を知らせる」、先生のプロファイルでは「締め切りが近い配信を知らせる」の日数（1・2・3・5・7 日前から）も選べます。"
+          ]
+        },
+        {
+          "h": "表示の設定"
+        },
+        {
+          "list": [
+            "表示言語 … 日本語・English・简体中文・繁體中文・한국어。選ぶと画面を開き直します。",
+            "テーマ … 端末の設定にあわせる・ライト・ダーク",
+            "文字の大きさ … 小さめ・ふつう・大きめ",
+            "画面の動き … 端末の設定にあわせる・動きを減らす"
+          ]
+        },
+        {
+          "h": "読み上げの設定"
+        },
+        {
+          "list": [
+            "自動で読み上げる … 外国語を声で再生します。",
+            "速さと、言語ごとの声を選べます。声は端末に入っているものを使います。",
+            "この端末に声がない言語は「この端末には入っていません」と表示されます。iPhone・Mac では、端末の設定の「アクセシビリティ」→「読み上げコンテンツ」→「声」から声を追加できます。"
+          ]
+        },
+        {
+          "h": "学習の記録を書き出す・消す"
+        },
+        {
+          "steps": [
+            "「設定」の「学習の記録」で「記録を書き出す」を押します。",
+            "いまのプロファイルの学習の記録と設定が、ファイル（sk-study-records-日付.json）で保存されます。",
+            "記録を消したいときは「記録を消す」を押し、確認の画面で「消す」を押します。"
+          ]
+        },
+        {
+          "note": "個人のプロファイルでは、覚えぐあい・学習した日・小テストの記録を消せます（マイ単語帳やプリントは消えません。元に戻せません）。クラス・学校・先生のプロファイルの記録はオンラインに保存されているので、消せません。"
+        },
+        {
+          "p": "個人のプロファイルの学習の記録・マイ単語帳・プリントは、このブラウザの中に保存されます。クラス・学校のプロファイルではオンラインに保存され、ほかの端末でも同じものを使えます。"
+        },
+        {
+          "p": "アプリの更新を確かめたいときは、設定の「アプリ」の「アプリ情報」から「更新を確認」を押します（[アプリが古い版のままのとき](/support/?a=app-update)）。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "SK Study settings and study records (display, read-aloud, export, clear)",
+          "summary": "In SK Study settings you can change the number and format of questions, display, and read-aloud. You can export your study records to a file (JSON) or clear them.",
+          "body": [
+            {
+              "p": "Open SK Study settings from \"Settings\" in the menu. Settings are saved in this browser."
+            },
+            {
+              "h": "Study settings"
+            },
+            {
+              "list": [
+                "Number of questions … 10, 20, 30, or all",
+                "Question format … Auto, multiple choice only, or writing only",
+                "Daily goal … 10, 20, 30, 50, or 100 questions",
+                "In a class profile you can choose how many days before \"Notify me of assignments due soon,\" and in a teacher profile how many days before \"Notify me of deliveries due soon\" (from 1, 2, 3, 5, or 7 days before)."
+              ]
+            },
+            {
+              "h": "Display settings"
+            },
+            {
+              "list": [
+                "Display language … 日本語, English, 简体中文, 繁體中文, 한국어. Choosing one reloads the screen.",
+                "Theme … Match device setting, Light, or Dark",
+                "Text size … Small, Normal, or Large",
+                "Screen motion … Match device setting, or Reduce motion"
+              ]
+            },
+            {
+              "h": "Read-aloud settings"
+            },
+            {
+              "list": [
+                "Read aloud automatically … Speaks foreign-language words out loud.",
+                "You can choose the speed and a voice for each language. Voices come from your device.",
+                "A language with no voice on this device shows \"Not installed on this device.\" On iPhone and Mac, you can add voices in device settings under Accessibility → Spoken Content → Voices."
+              ]
+            },
+            {
+              "h": "Exporting and clearing study records"
+            },
+            {
+              "steps": [
+                "In \"Study records\" in Settings, press \"Export records.\"",
+                "The study records and settings of the current profile are saved as a file (sk-study-records-date.json).",
+                "To clear records, press \"Clear records,\" then press \"Clear\" on the confirmation screen."
+              ]
+            },
+            {
+              "note": "For the personal profile, you can clear mastery, study days, and quiz records (My word lists and worksheets are not deleted; this can't be undone). Records for class, school, and teacher profiles are saved online and can't be cleared."
+            },
+            {
+              "p": "For the personal profile, study records, My word lists, and worksheets are saved in this browser. For class and school profiles, they are saved online and can be used on other devices."
+            },
+            {
+              "p": "To check for app updates, open \"App info\" under \"App\" in Settings and press \"Check for updates\" ([When an app is still on an old version](/support/?a=app-update))."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "SK Study 的设置与学习记录（显示、朗读、导出、清除）",
+          "summary": "在 SK Study 的设置中，可以更改题目数量和形式、显示、朗读。学习记录可以导出为文件（JSON），也可以清除。",
+          "body": [
+            {
+              "p": "SK Study 的设置从菜单的“设置”打开。设置保存在此浏览器中。"
+            },
+            {
+              "h": "学习设置"
+            },
+            {
+              "list": [
+                "题目数量 … 10、20、30、全部",
+                "题目形式 … 自动、仅 4 选 1、仅拼写",
+                "每日目标 … 10、20、30、50、100 题",
+                "在班级资料中可以选择“提醒临近截止的作业”、在老师资料中可以选择“提醒临近截止的分发”的天数（1、2、3、5、7 天前）。"
+              ]
+            },
+            {
+              "h": "显示设置"
+            },
+            {
+              "list": [
+                "显示语言 … 日本語、English、简体中文、繁體中文、한국어。选择后会重新加载画面。",
+                "主题 … 跟随设备设置、浅色、深色",
+                "字号 … 较小、普通、较大",
+                "屏幕动画 … 跟随设备设置、减少动态效果"
+              ]
+            },
+            {
+              "h": "朗读设置"
+            },
+            {
+              "list": [
+                "自动朗读 … 用声音播放外语。",
+                "可以选择速度和每种语言的声音。声音使用设备中已安装的。",
+                "此设备没有该语言的声音时，会显示“此设备上没有”。在 iPhone·Mac 上，可在设备设置的“辅助功能”→“朗读内容”→“声音”中添加声音。"
+              ]
+            },
+            {
+              "h": "导出、清除学习记录"
+            },
+            {
+              "steps": [
+                "在“设置”的“学习记录”中点击“导出记录”。",
+                "当前资料的学习记录和设置会保存为文件（sk-study-records-日期.json）。",
+                "想清除记录时点击“清除记录”，在确认画面点击“清除”。"
+              ]
+            },
+            {
+              "note": "在个人资料中，可以清除掌握程度、学习日期和小测验的记录（我的单词本和练习卷不会删除。无法撤销）。班级、学校、老师资料的记录保存在线上，无法清除。"
+            },
+            {
+              "p": "个人资料的学习记录、我的单词本和练习卷保存在此浏览器中。班级和学校资料则保存在线上，可以在其他设备上使用相同内容。"
+            },
+            {
+              "p": "想确认应用更新时，在设置的“应用”中的“应用信息”里点击“检查更新”（[应用仍是旧版本时](/support/?a=app-update)）。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "SK Study 的設定與學習紀錄（顯示、朗讀、匯出、清除）",
+          "summary": "在 SK Study 的設定中，可以變更題目數量和形式、顯示、朗讀。學習紀錄可以匯出為檔案（JSON），也可以清除。",
+          "body": [
+            {
+              "p": "SK Study 的設定從選單的「設定」開啟。設定儲存在此瀏覽器中。"
+            },
+            {
+              "h": "學習設定"
+            },
+            {
+              "list": [
+                "題目數量 … 10、20、30、全部",
+                "題目形式 … 自動、僅 4 選 1、僅拼寫",
+                "每日目標 … 10、20、30、50、100 題",
+                "在班級資料中可以選擇「提醒臨近截止的作業」、在老師資料中可以選擇「提醒臨近截止的派送」的天數（1、2、3、5、7 天前）。"
+              ]
+            },
+            {
+              "h": "顯示設定"
+            },
+            {
+              "list": [
+                "顯示語言 … 日本語、English、简体中文、繁體中文、한국어。選擇後會重新載入畫面。",
+                "主題 … 跟隨裝置設定、淺色、深色",
+                "字級 … 較小、普通、較大",
+                "螢幕動畫 … 跟隨裝置設定、減少動態效果"
+              ]
+            },
+            {
+              "h": "朗讀設定"
+            },
+            {
+              "list": [
+                "自動朗讀 … 用聲音播放外語。",
+                "可以選擇速度和每種語言的聲音。聲音使用裝置中已安裝的。",
+                "此裝置沒有該語言的聲音時，會顯示「此裝置上沒有」。在 iPhone·Mac 上，可在裝置設定的「輔助使用」→「朗讀內容」→「聲音」中新增聲音。"
+              ]
+            },
+            {
+              "h": "匯出、清除學習紀錄"
+            },
+            {
+              "steps": [
+                "在「設定」的「學習紀錄」中點按「匯出紀錄」。",
+                "目前資料的學習紀錄和設定會儲存為檔案（sk-study-records-日期.json）。",
+                "想清除紀錄時點按「清除紀錄」，在確認畫面點按「清除」。"
+              ]
+            },
+            {
+              "note": "在個人資料中，可以清除掌握程度、學習日期和小測驗的紀錄（我的單字本和練習卷不會刪除。無法復原）。班級、學校、老師資料的紀錄儲存在線上，無法清除。"
+            },
+            {
+              "p": "個人資料的學習紀錄、我的單字本和練習卷儲存在此瀏覽器中。班級和學校資料則儲存在線上，可以在其他裝置上使用相同內容。"
+            },
+            {
+              "p": "想確認應用程式更新時，在設定的「應用程式」中的「應用程式資訊」裡點按「檢查更新」（[應用程式仍是舊版本時](/support/?a=app-update)）。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "SK Study 설정과 학습 기록(표시·읽어 주기·내보내기·지우기)",
+          "summary": "SK Study 설정에서 문제 수와 형식, 표시, 읽어 주기를 바꿀 수 있습니다. 학습 기록은 파일(JSON)로 내보내거나 지울 수 있습니다.",
+          "body": [
+            {
+              "p": "SK Study 설정은 메뉴의 '설정'에서 엽니다. 설정은 이 브라우저에 저장됩니다."
+            },
+            {
+              "h": "학습 설정"
+            },
+            {
+              "list": [
+                "문제 수 … 10·20·30·전부",
+                "문제 형식 … 자동·4지선다만·받아쓰기만",
+                "1일 목표 … 10·20·30·50·100문제",
+                "반 프로필에서는 '마감이 가까운 과제 알리기', 선생님 프로필에서는 '마감이 가까운 배포 알리기' 일수(1·2·3·5·7일 전부터)도 고를 수 있습니다."
+              ]
+            },
+            {
+              "h": "표시 설정"
+            },
+            {
+              "list": [
+                "표시 언어 … 日本語·English·简体中文·繁體中文·한국어. 고르면 화면을 다시 엽니다.",
+                "테마 … 기기 설정에 맞추기·라이트·다크",
+                "글자 크기 … 작게·보통·크게",
+                "화면 움직임 … 기기 설정에 맞추기·움직임 줄이기"
+              ]
+            },
+            {
+              "h": "읽어 주기 설정"
+            },
+            {
+              "list": [
+                "자동으로 읽어 주기 … 외국어를 소리로 재생합니다.",
+                "속도와 언어별 목소리를 고를 수 있습니다. 목소리는 기기에 들어 있는 것을 씁니다.",
+                "이 기기에 목소리가 없는 언어는 '이 기기에는 들어 있지 않습니다'라고 표시됩니다. iPhone·Mac에서는 기기 설정의 '손쉬운 사용'→'콘텐츠 읽어 주기'→'목소리'에서 목소리를 추가할 수 있습니다."
+              ]
+            },
+            {
+              "h": "학습 기록 내보내기·지우기"
+            },
+            {
+              "steps": [
+                "'설정'의 '학습 기록'에서 '기록 내보내기'를 누릅니다.",
+                "지금 프로필의 학습 기록과 설정이 파일(sk-study-records-날짜.json)로 저장됩니다.",
+                "기록을 지우려면 '기록 지우기'를 누르고 확인 화면에서 '지우기'를 누릅니다."
+              ]
+            },
+            {
+              "note": "개인 프로필에서는 기억 정도·학습한 날·쪽지 시험 기록을 지울 수 있습니다(내 단어장과 프린트는 지워지지 않습니다. 되돌릴 수 없습니다). 반·학교·선생님 프로필의 기록은 온라인에 저장되어 있어 지울 수 없습니다."
+            },
+            {
+              "p": "개인 프로필의 학습 기록·내 단어장·프린트는 이 브라우저에 저장됩니다. 반·학교 프로필에서는 온라인에 저장되어 다른 기기에서도 같은 것을 쓸 수 있습니다."
+            },
+            {
+              "p": "앱 업데이트를 확인하고 싶을 때는 설정의 '앱'에 있는 '앱 정보'에서 '업데이트 확인'을 누릅니다([앱이 예전 버전 그대로일 때](/support/?a=app-update))."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "malu-settings",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "MALU",
+      "title": "MALU の設定（既定の辞書・結果の開き方・取得元・テーマ）",
+      "summary": "MALU の右上の設定ボタンから、既定の辞書や結果の開き方、検索結果の取得元、テーマなどを変えられます。",
+      "body": [
+        {
+          "p": "MALU の右上の設定ボタンを押すと、「MALU 設定」が開きます。左の一覧から変えたい項目を選びます。"
+        },
+        {
+          "h": "基本設定"
+        },
+        {
+          "list": [
+            "デフォルト辞書 … 検索を始めるときに最初に選ばれる辞書を決めます。",
+            "結果表示 … 検索結果を「新しいタブ」と「同じタブ」のどちらで開くかを選びます。",
+            "検索結果の取得元 … 「外部の辞書サイト」は、選んだ辞書のサイトをそのまま開きます。「MALU の画面」は、公開 API から取り込んで、MALU の結果ページに表示します。",
+            "テーマ … 自動・ライト・ダークから選びます。"
+          ]
+        },
+        {
+          "h": "「MALU の画面」で検索するとき"
+        },
+        {
+          "p": "検索結果の取得元を「MALU の画面」にすると、ホームの検索画面が切り替わり、引く先（取得元）を選べるようになります。引く先は次の 5 つです。"
+        },
+        {
+          "list": [
+            "おまかせ … 入力した文字に合わせて、ふさわしい取得元を自動で選びます。",
+            "ウィクショナリー（日本語版）… ほとんどの言語の語を、日本語の意味で引けます。",
+            "ウィキペディア … 人名・地名・用語などの要約を引けます。",
+            "英語の定義 … 英単語の発音・品詞・英語での定義と用例を引けます。",
+            "Wiktionary（英語版）… 英語で書かれた語義です。語源や活用までくわしく引けます。"
+          ]
+        },
+        {
+          "p": "引く先はいくつでも選べます（「おまかせ」を選ぶと、それだけになります）。収録されている辞書サイトの数は減りません。外部の辞書サイトを開く方法には、いつでも戻せます。"
+        },
+        {
+          "note": "検索履歴の消し方や、保存される情報は[検索履歴と、保存される情報](/support/?a=malu-history-data)をご覧ください。設定の一部（既定の辞書・結果の開き方・テーマ）は、SK Hub Account でログインしていると端末のあいだでそろいます。"
+        },
+        {
+          "p": "この画面の内容は、Wiktionary・Wikipedia・Free Dictionary API から取得しています。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "MALU settings (default dictionary, how results open, result source, theme)",
+          "summary": "From the settings button at the top right of MALU, you can change the default dictionary, how results open, where search results come from, and the theme.",
+          "body": [
+            {
+              "p": "Press the settings button at the top right of MALU to open \"MALU Settings.\" Choose what you want to change from the list on the left."
+            },
+            {
+              "h": "Basic settings"
+            },
+            {
+              "list": [
+                "Default dictionary … Choose which dictionary is selected first when you start a search.",
+                "Open results in … Choose whether search results open in a \"new tab\" or the \"same tab.\"",
+                "Where search results come from … \"External dictionary sites\" opens the site of the dictionary you chose as is. \"MALU view\" pulls results from public APIs and shows them on MALU's results page.",
+                "Theme … Choose Auto, Light, or Dark."
+              ]
+            },
+            {
+              "h": "Searching in \"MALU view\""
+            },
+            {
+              "p": "When you set the result source to \"MALU view,\" the search screen on Home changes so you can choose the source to look up. There are five sources."
+            },
+            {
+              "list": [
+                "Auto … Automatically chooses a suitable source based on the text you enter.",
+                "Wiktionary (Japanese) … Look up words in most languages with Japanese meanings.",
+                "Wikipedia … Look up summaries of people, places, and terms.",
+                "English definitions … Look up pronunciation, part of speech, definitions, and examples for English words.",
+                "Wiktionary (English) … Definitions written in English, with detailed etymology and inflections."
+              ]
+            },
+            {
+              "p": "You can choose any number of sources (choosing \"Auto\" makes it the only one). The number of listed dictionary sites doesn't decrease, and you can switch back to opening external dictionary sites anytime."
+            },
+            {
+              "note": "For how to clear search history and what is saved, see [Search history and saved information](/support/?a=malu-history-data). Some settings (default dictionary, how results open, theme) sync across devices when you're signed in with an SK Hub Account."
+            },
+            {
+              "p": "This screen's content comes from Wiktionary, Wikipedia, and the Free Dictionary API."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "MALU 的设置（默认字典、结果打开方式、来源、主题）",
+          "summary": "点击 MALU 右上角的设置按钮，可以更改默认字典、结果打开方式、搜索结果的来源、主题等。",
+          "body": [
+            {
+              "p": "点击 MALU 右上角的设置按钮，会打开“MALU 设置”。从左侧列表中选择想更改的项目。"
+            },
+            {
+              "h": "基本设置"
+            },
+            {
+              "list": [
+                "默认字典 … 决定开始搜索时最先选中的字典。",
+                "结果显示 … 选择搜索结果是在“新标签页”还是“同一标签页”中打开。",
+                "搜索结果的来源 … “外部辞典网站”会直接打开所选辞典的网站。“MALU 界面”会从公开 API 获取内容，显示在 MALU 的结果页面中。",
+                "主题 … 从自动、浅色、深色中选择。"
+              ]
+            },
+            {
+              "h": "在“MALU 界面”中搜索时"
+            },
+            {
+              "p": "将搜索结果的来源设为“MALU 界面”后，首页的搜索画面会切换，可以选择查询来源。来源有以下 5 种。"
+            },
+            {
+              "list": [
+                "自动 … 根据输入的文字自动选择合适的来源。",
+                "Wiktionary（日语版）… 可以用日语的含义查询大多数语言的词语。",
+                "维基百科 … 可以查询人名、地名、术语等的摘要。",
+                "英语定义 … 可以查询英语单词的发音、词性、英语定义和例句。",
+                "Wiktionary（英语版）… 用英语写成的词义，可以详细查询词源和词形变化。"
+              ]
+            },
+            {
+              "p": "来源可以选择多个（选择“自动”后只使用自动）。收录的辞典网站数量不会减少，随时可以切回打开外部辞典网站的方式。"
+            },
+            {
+              "note": "搜索记录的清除方法以及保存的信息，请查看[搜索记录与保存的信息](/support/?a=malu-history-data)。部分设置（默认字典、结果打开方式、主题）在使用 SK Hub Account 登录时会在设备之间统一。"
+            },
+            {
+              "p": "此画面的内容取自 Wiktionary、Wikipedia、Free Dictionary API。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "MALU 的設定（預設字典、結果開啟方式、來源、主題）",
+          "summary": "點按 MALU 右上角的設定按鈕，可以變更預設字典、結果開啟方式、搜尋結果的來源、主題等。",
+          "body": [
+            {
+              "p": "點按 MALU 右上角的設定按鈕，會開啟「MALU 設定」。從左側列表選擇想變更的項目。"
+            },
+            {
+              "h": "基本設定"
+            },
+            {
+              "list": [
+                "預設字典 … 決定開始搜尋時最先選中的字典。",
+                "結果顯示 … 選擇搜尋結果是在「新分頁」還是「同一分頁」中開啟。",
+                "搜尋結果的來源 … 「外部辭典網站」會直接開啟所選辭典的網站。「MALU 介面」會從公開 API 取得內容，顯示在 MALU 的結果頁面中。",
+                "主題 … 從自動、淺色、深色中選擇。"
+              ]
+            },
+            {
+              "h": "在「MALU 介面」中搜尋時"
+            },
+            {
+              "p": "將搜尋結果的來源設為「MALU 介面」後，首頁的搜尋畫面會切換，可以選擇查詢來源。來源有以下 5 種。"
+            },
+            {
+              "list": [
+                "自動 … 根據輸入的文字自動選擇合適的來源。",
+                "Wiktionary（日語版）… 可以用日語的含義查詢大多數語言的詞語。",
+                "維基百科 … 可以查詢人名、地名、術語等的摘要。",
+                "英語定義 … 可以查詢英語單字的發音、詞性、英語定義和例句。",
+                "Wiktionary（英語版）… 用英語寫成的詞義，可以詳細查詢詞源和詞形變化。"
+              ]
+            },
+            {
+              "p": "來源可以選擇多個（選擇「自動」後只使用自動）。收錄的辭典網站數量不會減少，隨時可以切回開啟外部辭典網站的方式。"
+            },
+            {
+              "note": "搜尋記錄的清除方式以及儲存的資訊，請查看[搜尋記錄與儲存的資訊](/support/?a=malu-history-data)。部分設定（預設字典、結果開啟方式、主題）在使用 SK Hub Account 登入時會在裝置之間統一。"
+            },
+            {
+              "p": "此畫面的內容取自 Wiktionary、Wikipedia、Free Dictionary API。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "MALU 설정(기본 사전·결과 여는 방법·출처·테마)",
+          "summary": "MALU 오른쪽 위의 설정 버튼에서 기본 사전, 결과 여는 방법, 검색 결과 출처, 테마 등을 바꿀 수 있습니다.",
+          "body": [
+            {
+              "p": "MALU 오른쪽 위의 설정 버튼을 누르면 'MALU 설정'이 열립니다. 왼쪽 목록에서 바꾸고 싶은 항목을 고릅니다."
+            },
+            {
+              "h": "기본 설정"
+            },
+            {
+              "list": [
+                "기본 사전 … 검색을 시작할 때 처음 선택되는 사전을 정합니다.",
+                "결과 표시 … 검색 결과를 '새 탭'과 '같은 탭' 중 어디에서 열지 고릅니다.",
+                "검색 결과 출처 … '외부 사전 사이트'는 고른 사전의 사이트를 그대로 엽니다. 'MALU 화면'은 공개 API에서 가져와 MALU의 결과 페이지에 표시합니다.",
+                "테마 … 자동·라이트·다크 중에서 고릅니다."
+              ]
+            },
+            {
+              "h": "'MALU 화면'에서 검색할 때"
+            },
+            {
+              "p": "검색 결과 출처를 'MALU 화면'으로 하면 홈의 검색 화면이 바뀌어 찾을 출처를 고를 수 있습니다. 출처는 다음 5가지입니다."
+            },
+            {
+              "list": [
+                "자동 … 입력한 글자에 맞춰 알맞은 출처를 자동으로 고릅니다.",
+                "위키낱말사전(일본어판) … 대부분 언어의 단어를 일본어 뜻으로 찾을 수 있습니다.",
+                "위키백과 … 인명·지명·용어 등의 요약을 찾을 수 있습니다.",
+                "영어 정의 … 영어 단어의 발음·품사·영어 정의와 용례를 찾을 수 있습니다.",
+                "Wiktionary(영어판) … 영어로 쓰인 뜻풀이로, 어원과 활용까지 자세히 찾을 수 있습니다."
+              ]
+            },
+            {
+              "p": "출처는 여러 개 고를 수 있습니다('자동'을 고르면 그것만 됩니다). 수록된 사전 사이트 수는 줄지 않고, 외부 사전 사이트를 여는 방법으로 언제든 되돌릴 수 있습니다."
+            },
+            {
+              "note": "검색 기록 지우는 법과 저장되는 정보는 [검색 기록과 저장되는 정보](/support/?a=malu-history-data)를 봐 주세요. 설정 일부(기본 사전·결과 여는 방법·테마)는 SK Hub Account로 로그인 중이면 기기 사이에서 맞춰집니다."
+            },
+            {
+              "p": "이 화면의 내용은 Wiktionary, Wikipedia, Free Dictionary API에서 가져옵니다."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "toolbox-settings",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "SK's Toolbox",
+      "title": "Toolbox の設定で変えられること",
+      "summary": "SK's Toolbox の設定では、言語やホームの最初の画面、見た目とテーマカラー、通知、データの保護などを変えられます。",
+      "body": [
+        {
+          "p": "SK's Toolbox の設定は、「Toolbox の設定」から開きます。左の分類から項目を選びます。設定はこのブラウザに保存されます。"
+        },
+        {
+          "h": "全般・基本"
+        },
+        {
+          "list": [
+            "言語 … サイトとすべてのアプリで使う言語です（/toolbox/lang/）。",
+            "ホームの最初の画面 … 前回の画面・ウィジェット・アプリ一覧から選びます。"
+          ]
+        },
+        {
+          "h": "見た目"
+        },
+        {
+          "list": [
+            "テーマ … 端末に合わせる・ライト・ダーク。Clock の画面は、時計の下のボタンでテーマを選びます。",
+            "テーマカラー … Sky Gureum の 7 色から選びます。Toolbox とアプリのアイコン、Calc・Memo・Todo などのボタンや背景の色になります。Clock の画面は空の色のままです。",
+            "動きを減らす … 画面の切りかえや、ボタンのアニメーションを少なくします。"
+          ]
+        },
+        {
+          "h": "操作とアイコン"
+        },
+        {
+          "list": [
+            "押したときに振動する … Calc のキーと、Todo のチェック。対応している端末（Android など）だけです。",
+            "アイコンに数字を出す … アプリとして入れたとき、アイコンに期限切れと今日の Todo の数を出します。",
+            "タイトルバー … パソコンでアプリとして入れたときの、ウィンドウのいちばん上の帯に出すものとボタンを選べます。"
+          ]
+        },
+        {
+          "h": "通知"
+        },
+        {
+          "list": [
+            "通知の許可 … Todo のリマインダーと、Clock のアラーム・タイマーを、通知で知らせるための許可です。",
+            "Todo のリマインダーと、Clock のアラーム・タイマーは、それぞれ通知するかを選べます。",
+            "ブラウザで通知がブロックされているときは、ブラウザの設定で許可してください。"
+          ]
+        },
+        {
+          "h": "データ"
+        },
+        {
+          "list": [
+            "データの保護 … オンにすると、端末の空きが少なくなってもブラウザが Toolbox のデータを自動で消しません。",
+            "アプリごとのデータ … アプリごとに、保存しているデータと大きさを確かめて、消去できます。",
+            "バックアップ … 「まとめてバックアップ」で、すべてのアプリのデータを 1 つのファイルに書き出し・読み込みできます。",
+            "Toolbox のデータをすべて消去 … すべてのアプリのデータと設定を消します（元に戻せません）。"
+          ]
+        },
+        {
+          "h": "アプリごとの設定"
+        },
+        {
+          "p": "Clock のアラームとタイマーの通知、Calc の計算の履歴を残すか・3 けたごとに区切るか、Memo のごみ箱に残す日数（7・30・90 日）、Todo のリマインダーの通知なども、設定から変えられます。"
+        },
+        {
+          "p": "オンライン同期・アカウント・このアプリについて（更新の確認）も、この設定の画面にあります。くわしくは[Toolbox のオンライン同期を使うには](/support/?a=toolbox-sync)と[アプリが古い版のままのとき](/support/?a=app-update)をご覧ください。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "What you can change in Toolbox settings",
+          "summary": "In SK's Toolbox settings you can change the language, the first screen of Home, the look and theme color, notifications, data protection, and more.",
+          "body": [
+            {
+              "p": "Open SK's Toolbox settings from \"Toolbox settings.\" Choose an item from the categories on the left. Settings are saved in this browser."
+            },
+            {
+              "h": "General / Basic"
+            },
+            {
+              "list": [
+                "Language … The language used on the site and in all apps (/toolbox/lang/).",
+                "First screen of Home … Choose Last screen, Widgets, or App list."
+              ]
+            },
+            {
+              "h": "Look"
+            },
+            {
+              "list": [
+                "Theme … Match device, Light, or Dark. On the Clock screen, choose the theme with the button below the clock.",
+                "Theme color … Choose from the 7 Sky Gureum colors. It colors Toolbox and app icons and buttons and backgrounds in Calc, Memo, Todo, and so on. The Clock screen stays the sky color.",
+                "Reduce motion … Reduces screen transitions and button animations."
+              ]
+            },
+            {
+              "h": "Touch and icons"
+            },
+            {
+              "list": [
+                "Vibrate on press … Calc keys and Todo checkboxes. Only on supported devices (such as Android).",
+                "Show numbers on icons … When installed as an app, shows the number of overdue and today's Todos on the icon.",
+                "Title bar … When installed as an app on a computer, choose what and which buttons appear in the bar at the top of the window."
+              ]
+            },
+            {
+              "h": "Notifications"
+            },
+            {
+              "list": [
+                "Notification permission … Permission to notify you of Todo reminders and Clock alarms and timers.",
+                "You can choose whether to notify for Todo reminders and for Clock alarms and timers separately.",
+                "If notifications are blocked in your browser, allow them in the browser settings."
+              ]
+            },
+            {
+              "h": "Data"
+            },
+            {
+              "list": [
+                "Data protection … When on, the browser won't automatically delete Toolbox data even when the device is low on space.",
+                "Data by app … Check the data and size saved for each app, and clear it.",
+                "Backup … \"Full backup\" exports and imports all app data in one file.",
+                "Delete all Toolbox data … Deletes all app data and settings (this can't be undone)."
+              ]
+            },
+            {
+              "h": "Settings for each app"
+            },
+            {
+              "p": "You can also change Clock alarm and timer notifications, whether to keep Calc history and group digits by threes, how many days Memo keeps deleted notes in the trash (7, 30, or 90 days), Todo reminder notifications, and more from settings."
+            },
+            {
+              "p": "Online sync, Account, and About this app (check for updates) are also on this settings screen. For details, see [How to use Toolbox online sync](/support/?a=toolbox-sync) and [When an app is still on an old version](/support/?a=app-update)."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "在 Toolbox 设置中可以更改的内容",
+          "summary": "在 SK's Toolbox 的设置中，可以更改语言、首页的第一个画面、外观与主题色、通知、数据保护等。",
+          "body": [
+            {
+              "p": "SK's Toolbox 的设置从“Toolbox 设置”打开。从左侧分类中选择项目。设置保存在此浏览器中。"
+            },
+            {
+              "h": "常规·基本"
+            },
+            {
+              "list": [
+                "语言 … 网站和所有应用使用的语言（/toolbox/lang/）。",
+                "首页的第一个画面 … 从上次的画面、小组件、应用列表中选择。"
+              ]
+            },
+            {
+              "h": "外观"
+            },
+            {
+              "list": [
+                "主题 … 跟随设备、浅色、深色。Clock 画面用时钟下方的按钮选择主题。",
+                "主题色 … 从 Sky Gureum 的 7 种颜色中选择。会用于 Toolbox 和应用图标，以及 Calc、Memo、Todo 等的按钮和背景。Clock 画面保持天空的颜色。",
+                "减少动态效果 … 减少画面切换和按钮动画。"
+              ]
+            },
+            {
+              "h": "操作与图标"
+            },
+            {
+              "list": [
+                "按下时振动 … Calc 的按键和 Todo 的勾选。仅限支持的设备（Android 等）。",
+                "在图标上显示数字 … 作为应用安装后，在图标上显示已过期和今天的 Todo 数量。",
+                "标题栏 … 在电脑上作为应用安装后，可以选择显示在窗口最上方横条中的内容和按钮。"
+              ]
+            },
+            {
+              "h": "通知"
+            },
+            {
+              "list": [
+                "通知许可 … 用于通过通知告知 Todo 提醒以及 Clock 的闹钟和计时器的许可。",
+                "Todo 提醒和 Clock 的闹钟、计时器可以分别选择是否通知。",
+                "浏览器中通知被阻止时，请在浏览器设置中允许。"
+              ]
+            },
+            {
+              "h": "数据"
+            },
+            {
+              "list": [
+                "数据保护 … 开启后，即使设备空间不足，浏览器也不会自动删除 Toolbox 的数据。",
+                "按应用分别的数据 … 可以确认每个应用保存的数据和大小，并清除。",
+                "备份 … 用“完整备份”可以把所有应用的数据导出到一个文件并导入。",
+                "删除 Toolbox 的全部数据 … 删除所有应用的数据和设置（无法撤销）。"
+              ]
+            },
+            {
+              "h": "按应用分别的设置"
+            },
+            {
+              "p": "Clock 的闹钟和计时器通知、Calc 是否保留计算历史以及是否每 3 位分隔、Memo 回收站保留天数（7、30、90 天）、Todo 提醒通知等，也可以从设置中更改。"
+            },
+            {
+              "p": "在线同步、账户、关于此应用（检查更新）也在这个设置画面中。详情请查看[使用 Toolbox 在线同步](/support/?a=toolbox-sync)和[应用仍是旧版本时](/support/?a=app-update)。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "在 Toolbox 設定中可以變更的內容",
+          "summary": "在 SK's Toolbox 的設定中，可以變更語言、首頁的第一個畫面、外觀與主題色、通知、資料保護等。",
+          "body": [
+            {
+              "p": "SK's Toolbox 的設定從「Toolbox 設定」開啟。從左側分類中選擇項目。設定儲存在此瀏覽器中。"
+            },
+            {
+              "h": "一般·基本"
+            },
+            {
+              "list": [
+                "語言 … 網站和所有應用程式使用的語言（/toolbox/lang/）。",
+                "首頁的第一個畫面 … 從上次的畫面、小工具、應用程式列表中選擇。"
+              ]
+            },
+            {
+              "h": "外觀"
+            },
+            {
+              "list": [
+                "主題 … 跟隨裝置、淺色、深色。Clock 畫面用時鐘下方的按鈕選擇主題。",
+                "主題色 … 從 Sky Gureum 的 7 種顏色中選擇。會用於 Toolbox 和應用程式圖示，以及 Calc、Memo、Todo 等的按鈕和背景。Clock 畫面保持天空的顏色。",
+                "減少動態效果 … 減少畫面切換和按鈕動畫。"
+              ]
+            },
+            {
+              "h": "操作與圖示"
+            },
+            {
+              "list": [
+                "按下時震動 … Calc 的按鍵和 Todo 的勾選。僅限支援的裝置（Android 等）。",
+                "在圖示上顯示數字 … 作為應用程式安裝後，在圖示上顯示已過期和今天的 Todo 數量。",
+                "標題列 … 在電腦上作為應用程式安裝後，可以選擇顯示在視窗最上方橫條中的內容和按鈕。"
+              ]
+            },
+            {
+              "h": "通知"
+            },
+            {
+              "list": [
+                "通知許可 … 用於透過通知告知 Todo 提醒以及 Clock 的鬧鐘和計時器的許可。",
+                "Todo 提醒和 Clock 的鬧鐘、計時器可以分別選擇是否通知。",
+                "瀏覽器中通知被封鎖時，請在瀏覽器設定中允許。"
+              ]
+            },
+            {
+              "h": "資料"
+            },
+            {
+              "list": [
+                "資料保護 … 開啟後，即使裝置空間不足，瀏覽器也不會自動刪除 Toolbox 的資料。",
+                "各應用程式的資料 … 可以確認每個應用程式儲存的資料和大小，並清除。",
+                "備份 … 用「完整備份」可以把所有應用程式的資料匯出到一個檔案並匯入。",
+                "刪除 Toolbox 的全部資料 … 刪除所有應用程式的資料和設定（無法復原）。"
+              ]
+            },
+            {
+              "h": "各應用程式的設定"
+            },
+            {
+              "p": "Clock 的鬧鐘和計時器通知、Calc 是否保留計算歷史以及是否每 3 位分隔、Memo 垃圾桶保留天數（7、30、90 天）、Todo 提醒通知等，也可以從設定中變更。"
+            },
+            {
+              "p": "線上同步、帳戶、關於此應用程式（檢查更新）也在這個設定畫面中。詳情請查看[使用 Toolbox 線上同步](/support/?a=toolbox-sync)和[應用程式仍是舊版本時](/support/?a=app-update)。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "Toolbox 설정에서 바꿀 수 있는 것",
+          "summary": "SK's Toolbox 설정에서는 언어, 홈의 첫 화면, 모양과 테마 색, 알림, 데이터 보호 등을 바꿀 수 있습니다.",
+          "body": [
+            {
+              "p": "SK's Toolbox 설정은 'Toolbox 설정'에서 엽니다. 왼쪽 분류에서 항목을 고릅니다. 설정은 이 브라우저에 저장됩니다."
+            },
+            {
+              "h": "일반·기본"
+            },
+            {
+              "list": [
+                "언어 … 사이트와 모든 앱에서 쓰는 언어입니다(/toolbox/lang/).",
+                "홈의 첫 화면 … 이전 화면·위젯·앱 목록 중에서 고릅니다."
+              ]
+            },
+            {
+              "h": "모양"
+            },
+            {
+              "list": [
+                "테마 … 기기에 맞추기·라이트·다크. Clock 화면은 시계 아래의 버튼으로 테마를 고릅니다.",
+                "테마 색 … Sky Gureum의 7가지 색 중에서 고릅니다. Toolbox와 앱 아이콘, Calc·Memo·Todo 등의 버튼과 배경 색이 됩니다. Clock 화면은 하늘 색 그대로입니다.",
+                "움직임 줄이기 … 화면 전환과 버튼 애니메이션을 줄입니다."
+              ]
+            },
+            {
+              "h": "조작과 아이콘"
+            },
+            {
+              "list": [
+                "누를 때 진동 … Calc 키와 Todo 체크. 대응하는 기기(Android 등)에서만 됩니다.",
+                "아이콘에 숫자 표시 … 앱으로 설치했을 때 아이콘에 기한이 지난 것과 오늘의 Todo 수를 표시합니다.",
+                "타이틀 바 … PC에서 앱으로 설치했을 때 창 맨 위 띠에 표시할 것과 버튼을 고를 수 있습니다."
+              ]
+            },
+            {
+              "h": "알림"
+            },
+            {
+              "list": [
+                "알림 허용 … Todo 리마인더와 Clock 알람·타이머를 알림으로 알리기 위한 허용입니다.",
+                "Todo 리마인더와 Clock 알람·타이머는 각각 알릴지 고를 수 있습니다.",
+                "브라우저에서 알림이 차단되어 있을 때는 브라우저 설정에서 허용해 주세요."
+              ]
+            },
+            {
+              "h": "데이터"
+            },
+            {
+              "list": [
+                "데이터 보호 … 켜면 기기 저장 공간이 부족해도 브라우저가 Toolbox 데이터를 자동으로 지우지 않습니다.",
+                "앱별 데이터 … 앱마다 저장한 데이터와 크기를 확인하고 지울 수 있습니다.",
+                "백업 … '전체 백업'으로 모든 앱의 데이터를 파일 하나로 내보내고 불러올 수 있습니다.",
+                "Toolbox 데이터 모두 지우기 … 모든 앱의 데이터와 설정을 지웁니다(되돌릴 수 없습니다)."
+              ]
+            },
+            {
+              "h": "앱별 설정"
+            },
+            {
+              "p": "Clock 알람·타이머 알림, Calc의 계산 기록 남기기·3자리마다 쉼표, Memo 휴지통 보관 일수(7·30·90일), Todo 리마인더 알림 등도 설정에서 바꿀 수 있습니다."
+            },
+            {
+              "p": "온라인 동기화·계정·이 앱에 대하여(업데이트 확인)도 이 설정 화면에 있습니다. 자세한 내용은 [Toolbox 온라인 동기화 사용하기](/support/?a=toolbox-sync)와 [앱이 예전 버전 그대로일 때](/support/?a=app-update)를 봐 주세요."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "toolbox-reset",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "SK's Toolbox",
+      "title": "Toolbox のデータを消す・バックアップから戻す",
+      "summary": "Toolbox のアプリごとのデータや、すべてのデータを消す手順と、まとめてバックアップから戻す手順です。消したあとに元へ戻せる範囲もまとめました。",
+      "body": [
+        {
+          "p": "データは、「Toolbox の設定」の「データ」から消したり、バックアップから戻したりできます。"
+        },
+        {
+          "h": "アプリごとに消す"
+        },
+        {
+          "steps": [
+            "「Toolbox の設定」の「データ」を開きます。",
+            "「アプリごとのデータ」から、消したいアプリの「消去」を押します。",
+            "確認の画面で「消去」を押します。"
+          ]
+        },
+        {
+          "p": "消えるものは、アプリごとに決まっています（例: Clock の表示の設定・アラーム・世界時計、Calc の計算の履歴、Memo のメモと画像、Todo のタスク、Countdown の日の一覧、Timetable の時間割と配信された時間割、Roulette のルーレットと結果の履歴）。元に戻せません。"
+        },
+        {
+          "h": "バックアップから戻す"
+        },
+        {
+          "steps": [
+            "「データ」の「バックアップ」で「書き出す」を押すと、すべてのアプリのデータを 1 つのファイルに保存できます。ほかの端末に移すときにも使えます。",
+            "戻すときは「読み込む」を押して、書き出したファイルを選びます。",
+            "確認の画面で「読み込む」を押します。"
+          ]
+        },
+        {
+          "note": "読み込むと、いまの Toolbox のデータはバックアップの内容に置きかわります。元に戻せません。"
+        },
+        {
+          "h": "すべてのデータを消す"
+        },
+        {
+          "p": "「Toolbox のデータをすべて消去」を押すと、Clock・Calc・Memo・Todo・Countdown・Timetable・Roulette のデータと、この設定をまとめて消します。元に戻せません。"
+        },
+        {
+          "h": "オンライン同期を使っているとき"
+        },
+        {
+          "p": "オンライン同期をオンにしているときは、この端末のデータを消去しても、次に同期するときにアカウントから読み込み直します。アカウントに保存したデータは、[アカウント](/account/)の「サービス」で接続を解除するときにデータも消すチェックを入れるか、Toolbox の設定からアカウントの同期のデータを削除して消します。"
+        },
+        {
+          "note": "ブラウザのデータは、端末の空きが少なくなると、ブラウザが自動で消すことがあります。「データ」の「データの保護」をオンにすると、消されにくくなります（アプリとして入れると、オンになりやすくなります）。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "Delete Toolbox data or restore it from a backup",
+          "summary": "How to delete data for each Toolbox app or all data, and how to restore from a full backup. It also covers what can and can't be brought back after deleting.",
+          "body": [
+            {
+              "p": "You can delete data and restore it from a backup under \"Data\" in \"Toolbox settings.\""
+            },
+            {
+              "h": "Delete data for an app"
+            },
+            {
+              "steps": [
+                "Open \"Data\" in \"Toolbox settings.\"",
+                "Under \"Data by app,\" press \"Clear\" for the app you want to clear.",
+                "On the confirmation screen, press \"Clear.\""
+              ]
+            },
+            {
+              "p": "What is cleared is fixed per app (for example, Clock's display settings, alarms, and world clocks; Calc's calculation history; Memo's notes and images; Todo's tasks; Countdown's list of days; Timetable's timetable and delivered timetables; Roulette's roulette and result history). This can't be undone."
+            },
+            {
+              "h": "Restore from a backup"
+            },
+            {
+              "steps": [
+                "Under \"Backup\" in \"Data,\" press \"Export\" to save all app data in one file. You can also use it to move to another device.",
+                "To restore, press \"Import\" and choose the exported file.",
+                "On the confirmation screen, press \"Import.\""
+              ]
+            },
+            {
+              "note": "Importing replaces your current Toolbox data with the backup. This can't be undone."
+            },
+            {
+              "h": "Delete all data"
+            },
+            {
+              "p": "Pressing \"Delete all Toolbox data\" deletes the data of Clock, Calc, Memo, Todo, Countdown, Timetable, and Roulette, along with these settings. This can't be undone."
+            },
+            {
+              "h": "When using online sync"
+            },
+            {
+              "p": "When online sync is on, even if you clear the data on this device, it is loaded again from your account the next time it syncs. To delete the data saved in your account, disconnect the service under \"Services\" on the [Account](/account/) page and check to delete the data too, or delete the account's sync data from Toolbox settings."
+            },
+            {
+              "note": "The browser may automatically delete browser data when the device is low on space. Turning on \"Data protection\" in \"Data\" makes it less likely to be deleted (it is more likely to turn on when installed as an app)."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "删除 Toolbox 数据或从备份恢复",
+          "summary": "删除 Toolbox 各应用数据或全部数据的步骤，以及从完整备份恢复的步骤。也汇总了删除后能恢复的范围。",
+          "body": [
+            {
+              "p": "数据可以在“Toolbox 设置”的“数据”中删除，或从备份恢复。"
+            },
+            {
+              "h": "按应用分别删除"
+            },
+            {
+              "steps": [
+                "打开“Toolbox 设置”的“数据”。",
+                "在“按应用分别的数据”中，点击想清除的应用的“清除”。",
+                "在确认画面点击“清除”。"
+              ]
+            },
+            {
+              "p": "清除的内容按应用而定（例如：Clock 的显示设置、闹钟、世界时钟；Calc 的计算历史；Memo 的备忘录和图片；Todo 的任务；Countdown 的日期列表；Timetable 的课程表和分发的课程表；Roulette 的轮盘和结果历史）。无法撤销。"
+            },
+            {
+              "h": "从备份恢复"
+            },
+            {
+              "steps": [
+                "在“数据”的“备份”中点击“导出”，可以把所有应用的数据保存到一个文件。也可以用于迁移到其他设备。",
+                "恢复时点击“导入”，选择导出的文件。",
+                "在确认画面点击“导入”。"
+              ]
+            },
+            {
+              "note": "导入后，当前的 Toolbox 数据会被备份的内容替换。无法撤销。"
+            },
+            {
+              "h": "删除全部数据"
+            },
+            {
+              "p": "点击“删除 Toolbox 的全部数据”会一并删除 Clock、Calc、Memo、Todo、Countdown、Timetable、Roulette 的数据以及此设置。无法撤销。"
+            },
+            {
+              "h": "使用在线同步时"
+            },
+            {
+              "p": "开启在线同步时，即使清除此设备的数据，下次同步时也会从账户重新读取。保存在账户中的数据，可以在[账户](/account/)的“服务”中解除连接时勾选同时删除数据，或在 Toolbox 的设置中删除账户的同步数据。"
+            },
+            {
+              "note": "当设备空间不足时，浏览器可能会自动删除浏览器数据。开启“数据”中的“数据保护”后，就不容易被删除（作为应用安装后更容易开启）。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "刪除 Toolbox 資料或從備份還原",
+          "summary": "刪除 Toolbox 各應用程式資料或全部資料的步驟，以及從完整備份還原的步驟。也彙整了刪除後能還原的範圍。",
+          "body": [
+            {
+              "p": "資料可以在「Toolbox 設定」的「資料」中刪除，或從備份還原。"
+            },
+            {
+              "h": "按應用程式分別刪除"
+            },
+            {
+              "steps": [
+                "開啟「Toolbox 設定」的「資料」。",
+                "在「各應用程式的資料」中，點按想清除的應用程式的「清除」。",
+                "在確認畫面點按「清除」。"
+              ]
+            },
+            {
+              "p": "清除的內容依應用程式而定（例如：Clock 的顯示設定、鬧鐘、世界時鐘；Calc 的計算歷史；Memo 的備忘錄和圖片；Todo 的任務；Countdown 的日期列表；Timetable 的課表和派送的課表；Roulette 的輪盤和結果歷史）。無法復原。"
+            },
+            {
+              "h": "從備份還原"
+            },
+            {
+              "steps": [
+                "在「資料」的「備份」中點按「匯出」，可以把所有應用程式的資料儲存到一個檔案。也可以用於移轉到其他裝置。",
+                "還原時點按「匯入」，選擇匯出的檔案。",
+                "在確認畫面點按「匯入」。"
+              ]
+            },
+            {
+              "note": "匯入後，目前的 Toolbox 資料會被備份的內容取代。無法復原。"
+            },
+            {
+              "h": "刪除全部資料"
+            },
+            {
+              "p": "點按「刪除 Toolbox 的全部資料」會一併刪除 Clock、Calc、Memo、Todo、Countdown、Timetable、Roulette 的資料以及此設定。無法復原。"
+            },
+            {
+              "h": "使用線上同步時"
+            },
+            {
+              "p": "開啟線上同步時，即使清除此裝置的資料，下次同步時也會從帳戶重新讀取。儲存在帳戶中的資料，可以在[帳戶](/account/)的「服務」中解除連接時勾選同時刪除資料，或在 Toolbox 的設定中刪除帳戶的同步資料。"
+            },
+            {
+              "note": "當裝置空間不足時，瀏覽器可能會自動刪除瀏覽器資料。開啟「資料」中的「資料保護」後，就比較不容易被刪除（作為應用程式安裝後更容易開啟）。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "Toolbox 데이터 지우기·백업에서 되돌리기",
+          "summary": "Toolbox의 앱별 데이터나 모든 데이터를 지우는 절차와, 전체 백업에서 되돌리는 절차입니다. 지운 뒤 되돌릴 수 있는 범위도 정리했습니다.",
+          "body": [
+            {
+              "p": "데이터는 'Toolbox 설정'의 '데이터'에서 지우거나 백업에서 되돌릴 수 있습니다."
+            },
+            {
+              "h": "앱별로 지우기"
+            },
+            {
+              "steps": [
+                "'Toolbox 설정'의 '데이터'를 엽니다.",
+                "'앱별 데이터'에서 지우고 싶은 앱의 '지우기'를 누릅니다.",
+                "확인 화면에서 '지우기'를 누릅니다."
+              ]
+            },
+            {
+              "p": "지워지는 것은 앱마다 정해져 있습니다(예: Clock의 표시 설정·알람·세계 시계, Calc의 계산 기록, Memo의 메모와 이미지, Todo의 할 일, Countdown의 날짜 목록, Timetable의 시간표와 배포된 시간표, Roulette의 룰렛과 결과 기록). 되돌릴 수 없습니다."
+            },
+            {
+              "h": "백업에서 되돌리기"
+            },
+            {
+              "steps": [
+                "'데이터'의 '백업'에서 '내보내기'를 누르면 모든 앱의 데이터를 파일 하나로 저장할 수 있습니다. 다른 기기로 옮길 때도 쓸 수 있습니다.",
+                "되돌릴 때는 '불러오기'를 누르고 내보낸 파일을 고릅니다.",
+                "확인 화면에서 '불러오기'를 누릅니다."
+              ]
+            },
+            {
+              "note": "불러오면 지금의 Toolbox 데이터가 백업 내용으로 바뀝니다. 되돌릴 수 없습니다."
+            },
+            {
+              "h": "모든 데이터 지우기"
+            },
+            {
+              "p": "'Toolbox 데이터 모두 지우기'를 누르면 Clock·Calc·Memo·Todo·Countdown·Timetable·Roulette의 데이터와 이 설정을 한꺼번에 지웁니다. 되돌릴 수 없습니다."
+            },
+            {
+              "h": "온라인 동기화를 쓰고 있을 때"
+            },
+            {
+              "p": "온라인 동기화를 켜고 있을 때는 이 기기의 데이터를 지워도 다음에 동기화할 때 계정에서 다시 불러옵니다. 계정에 저장한 데이터는 [계정](/account/)의 '서비스'에서 연결을 해제할 때 데이터도 지우기 체크를 하거나, Toolbox 설정에서 계정의 동기화 데이터를 삭제해 지웁니다."
+            },
+            {
+              "note": "브라우저 데이터는 기기 저장 공간이 부족해지면 브라우저가 자동으로 지울 수 있습니다. '데이터'의 '데이터 보호'를 켜면 지워지기 어려워집니다(앱으로 설치하면 켜지기 쉬워집니다)."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "toolbox-sync-trouble",
+      "type": "guide",
+      "date": "2026-12-29",
+      "category": "SK's Toolbox",
+      "title": "Toolbox のオンライン同期でつまずいたとき",
+      "summary": "パスフレーズが違う、ほかの端末と合わない、パスフレーズを忘れた…。Toolbox のオンライン同期の困ったときの直し方をまとめました。",
+      "body": [
+        {
+          "p": "Toolbox のオンライン同期は、「Toolbox の設定」の「オンライン同期」で状態（同期はオン・オフ）と、最後に同期した日時を確かめられます。"
+        },
+        {
+          "h": "パスフレーズを聞かれたとき"
+        },
+        {
+          "list": [
+            "はじめて同期するとき … 同期用のパスフレーズを 8 文字以上で 2 回決めます。",
+            "ほかの端末でもう同期しているとき … 先に決めたものと同じパスフレーズを入れます。",
+            "「パスフレーズが違います」と出るとき … ほかの端末で決めたパスフレーズと違っています。確かめて、入れ直してください。",
+            "「ほかの端末で、もうパスフレーズが決まっています」と出るとき … 閉じてから、もう一度「同期を始める」を選び、決めてあるパスフレーズを入れます。",
+            "「ほかの端末で、同期用のパスフレーズが変わりました」と出るとき … 新しいパスフレーズを入れると、同期を続けられます。"
+          ]
+        },
+        {
+          "h": "パスフレーズを忘れたとき"
+        },
+        {
+          "steps": [
+            "パスフレーズの画面で「パスフレーズを忘れたとき」を押します。",
+            "確認の画面で「削除してやり直す」を押します。",
+            "新しいパスフレーズを決めて、同期を始めます。"
+          ]
+        },
+        {
+          "note": "このとき、アカウントに保存した Toolbox の同期のデータを削除して、新しいパスフレーズを決め直します。この端末のデータは消えず、そのままアカウントに保存し直します。ほかの端末では、新しいパスフレーズを入れ直す必要があります。"
+        },
+        {
+          "h": "同期できないとき"
+        },
+        {
+          "list": [
+            "「オフラインです。つながったら同期します」… インターネットの接続を確かめてください。つながると、自動で同期します。",
+            "「同期できませんでした。時間をおいてもう一度お試しください」… 少し待ってから「今すぐ同期」を押してください。",
+            "「データが大きすぎるため、アカウントに保存できませんでした」… アプリごとに決まった大きさの上限を超えています。データを減らしてから、もう一度ためしてください。",
+            "「ロックのパスワードが端末ごとに違うため、同期できません」… Memo のロックのパスワードが、ほかの端末と違うためです。ロックしたメモがある端末では、ロックのパスワードを確かめてください。"
+          ]
+        },
+        {
+          "h": "この端末で同期をやめる・アカウントの同期のデータを消す"
+        },
+        {
+          "list": [
+            "この端末で同期をやめる … この端末のデータはそのまま残ります。アカウントに保存したデータも残るので、ほかの端末ではそのまま同期できます。",
+            "アカウントの同期のデータを削除 … アカウントに保存した Toolbox のデータと同期用のパスフレーズを消し、この端末の同期も止めます。どの端末のデータも消えませんが、ほかの端末の同期も止まります。元に戻せません。"
+          ]
+        },
+        {
+          "p": "同期できるものや始め方は、[Toolbox のオンライン同期を使うには](/support/?a=toolbox-sync)をご覧ください。"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "title": "When Toolbox online sync isn't working",
+          "summary": "Wrong passphrase, not matching another device, forgot the passphrase… Here's how to fix common problems with Toolbox online sync.",
+          "body": [
+            {
+              "p": "For Toolbox online sync, check the state (Sync on or off) and the last sync time under \"Online sync\" in \"Toolbox settings.\""
+            },
+            {
+              "h": "When you're asked for a passphrase"
+            },
+            {
+              "list": [
+                "First time syncing … Choose a sync passphrase of at least 8 characters and enter it twice.",
+                "When another device is already syncing … Enter the same passphrase you chose first.",
+                "If it says \"Wrong passphrase\" … It doesn't match the passphrase chosen on the other device. Check it and enter it again.",
+                "If it says \"A passphrase has already been set on another device\" … Close, choose \"Start sync\" again, and enter the passphrase you set.",
+                "If it says \"The sync passphrase was changed on another device\" … Enter the new passphrase to continue syncing."
+              ]
+            },
+            {
+              "h": "If you forgot your passphrase"
+            },
+            {
+              "steps": [
+                "On the passphrase screen, press \"Forgot your passphrase?\"",
+                "On the confirmation screen, press \"Delete and start over.\"",
+                "Choose a new passphrase and start syncing."
+              ]
+            },
+            {
+              "note": "This deletes the Toolbox sync data saved in your account and lets you choose a new passphrase. The data on this device isn't deleted and is saved to your account again as is. On your other devices, you need to enter the new passphrase."
+            },
+            {
+              "h": "When sync doesn't work"
+            },
+            {
+              "list": [
+                "\"You're offline. It will sync when you're back online.\" … Check your internet connection. It syncs automatically when you connect.",
+                "\"Couldn't sync. Please try again later.\" … Wait a little, then press \"Sync now.\"",
+                "\"The data is too large to save to your account.\" … It exceeds the size limit set for each app. Reduce the data and try again.",
+                "\"Sync isn't possible because the lock password differs by device.\" … The Memo lock password differs from your other devices. On devices with locked notes, check the lock password."
+              ]
+            },
+            {
+              "h": "Stopping sync on this device / deleting the account's sync data"
+            },
+            {
+              "list": [
+                "Stop sync on this device … The data on this device stays as is. The data saved in your account also stays, so other devices keep syncing.",
+                "Delete the account's sync data … Deletes the Toolbox data and sync passphrase saved in your account, and stops sync on this device too. Data on your devices isn't deleted, but sync on your other devices also stops. This can't be undone."
+              ]
+            },
+            {
+              "p": "For what can be synced and how to start, see [How to use Toolbox online sync](/support/?a=toolbox-sync)."
+            }
+          ]
+        },
+        "zh-CN": {
+          "title": "Toolbox 在线同步遇到问题时",
+          "summary": "密码短语错误、与其他设备不一致、忘记密码短语……。这里汇总了 Toolbox 在线同步遇到问题时怎么解决。",
+          "body": [
+            {
+              "p": "Toolbox 的在线同步，可以在“Toolbox 设置”的“在线同步”中确认状态（同步开·关）和最后同步的时间。"
+            },
+            {
+              "h": "被要求输入密码短语时"
+            },
+            {
+              "list": [
+                "第一次同步时 … 设定至少 8 个字符的同步密码短语，并输入两次。",
+                "其他设备已经在同步时 … 输入之前设定的相同密码短语。",
+                "显示“密码短语不正确”时 … 与其他设备设定的密码短语不一致。请确认后重新输入。",
+                "显示“其他设备已经设定了密码短语”时 … 关闭后再次选择“开始同步”，并输入已设定的密码短语。",
+                "显示“其他设备更改了同步密码短语”时 … 输入新的密码短语即可继续同步。"
+              ]
+            },
+            {
+              "h": "忘记密码短语时"
+            },
+            {
+              "steps": [
+                "在密码短语画面点击“忘记密码短语时”。",
+                "在确认画面点击“删除并重来”。",
+                "设定新的密码短语并开始同步。"
+              ]
+            },
+            {
+              "note": "此时会删除保存在账户中的 Toolbox 同步数据，并重新设定新的密码短语。此设备的数据不会删除，会直接重新保存到账户。其他设备需要重新输入新的密码短语。"
+            },
+            {
+              "h": "无法同步时"
+            },
+            {
+              "list": [
+                "“当前离线。连接后会同步”… 请确认网络连接。连接后会自动同步。",
+                "“同步失败。请稍后再试”… 请稍等片刻后再点击“立即同步”。",
+                "“数据太大，无法保存到账户”… 超过了各应用规定的上限。请减少数据后再试。",
+                "“由于各设备的锁定密码不同，无法同步”… Memo 的锁定密码与其他设备不同。有锁定备忘录的设备请确认锁定密码。"
+              ]
+            },
+            {
+              "h": "在此设备上停止同步·删除账户的同步数据"
+            },
+            {
+              "list": [
+                "在此设备上停止同步 … 此设备的数据会原样保留。保存在账户中的数据也会保留，其他设备仍可继续同步。",
+                "删除账户的同步数据 … 删除保存在账户中的 Toolbox 数据和同步密码短语，并停止此设备的同步。任何设备的数据都不会删除，但其他设备的同步也会停止。无法撤销。"
+              ]
+            },
+            {
+              "p": "可以同步的内容和开始方法，请查看[使用 Toolbox 在线同步](/support/?a=toolbox-sync)。"
+            }
+          ]
+        },
+        "zh-TW": {
+          "title": "Toolbox 線上同步遇到問題時",
+          "summary": "密碼片語錯誤、與其他裝置不一致、忘記密碼片語……。這裡彙整了 Toolbox 線上同步遇到問題時怎麼解決。",
+          "body": [
+            {
+              "p": "Toolbox 的線上同步，可以在「Toolbox 設定」的「線上同步」中確認狀態（同步開·關）和最後同步的時間。"
+            },
+            {
+              "h": "被要求輸入密碼片語時"
+            },
+            {
+              "list": [
+                "第一次同步時 … 設定至少 8 個字元的同步密碼片語，並輸入兩次。",
+                "其他裝置已經在同步時 … 輸入之前設定的相同密碼片語。",
+                "顯示「密碼片語不正確」時 … 與其他裝置設定的密碼片語不一致。請確認後重新輸入。",
+                "顯示「其他裝置已經設定了密碼片語」時 … 關閉後再次選擇「開始同步」，並輸入已設定的密碼片語。",
+                "顯示「其他裝置更改了同步密碼片語」時 … 輸入新的密碼片語即可繼續同步。"
+              ]
+            },
+            {
+              "h": "忘記密碼片語時"
+            },
+            {
+              "steps": [
+                "在密碼片語畫面點按「忘記密碼片語時」。",
+                "在確認畫面點按「刪除並重來」。",
+                "設定新的密碼片語並開始同步。"
+              ]
+            },
+            {
+              "note": "此時會刪除儲存在帳戶中的 Toolbox 同步資料，並重新設定新的密碼片語。此裝置的資料不會刪除，會直接重新儲存到帳戶。其他裝置需要重新輸入新的密碼片語。"
+            },
+            {
+              "h": "無法同步時"
+            },
+            {
+              "list": [
+                "「目前離線。連線後會同步」… 請確認網路連線。連線後會自動同步。",
+                "「同步失敗。請稍後再試」… 請稍等片刻後再點按「立即同步」。",
+                "「資料太大，無法儲存到帳戶」… 超過了各應用程式規定的上限。請減少資料後再試。",
+                "「由於各裝置的鎖定密碼不同，無法同步」… Memo 的鎖定密碼與其他裝置不同。有鎖定備忘錄的裝置請確認鎖定密碼。"
+              ]
+            },
+            {
+              "h": "在此裝置上停止同步·刪除帳戶的同步資料"
+            },
+            {
+              "list": [
+                "在此裝置上停止同步 … 此裝置的資料會原樣保留。儲存在帳戶中的資料也會保留，其他裝置仍可繼續同步。",
+                "刪除帳戶的同步資料 … 刪除儲存在帳戶中的 Toolbox 資料和同步密碼片語，並停止此裝置的同步。任何裝置的資料都不會刪除，但其他裝置的同步也會停止。無法復原。"
+              ]
+            },
+            {
+              "p": "可以同步的內容和開始方法，請查看[使用 Toolbox 線上同步](/support/?a=toolbox-sync)。"
+            }
+          ]
+        },
+        "ko": {
+          "title": "Toolbox 온라인 동기화가 잘 안 될 때",
+          "summary": "암호 문구가 다르다, 다른 기기와 맞지 않는다, 암호 문구를 잊었다… Toolbox 온라인 동기화의 문제 해결 방법을 정리했습니다.",
+          "body": [
+            {
+              "p": "Toolbox 온라인 동기화는 'Toolbox 설정'의 '온라인 동기화'에서 상태(동기화 켜짐·꺼짐)와 마지막 동기화 시각을 확인할 수 있습니다."
+            },
+            {
+              "h": "암호 문구를 물어볼 때"
+            },
+            {
+              "list": [
+                "처음 동기화할 때 … 동기화용 암호 문구를 8자 이상으로 두 번 정합니다.",
+                "다른 기기에서 이미 동기화 중일 때 … 먼저 정한 것과 같은 암호 문구를 입력합니다.",
+                "'암호 문구가 다릅니다'라고 나올 때 … 다른 기기에서 정한 암호 문구와 다릅니다. 확인하고 다시 입력해 주세요.",
+                "'다른 기기에서 이미 암호 문구가 정해져 있습니다'라고 나올 때 … 닫은 뒤 다시 '동기화 시작'을 골라 정해 둔 암호 문구를 입력합니다.",
+                "'다른 기기에서 동기화용 암호 문구가 바뀌었습니다'라고 나올 때 … 새 암호 문구를 입력하면 동기화를 계속할 수 있습니다."
+              ]
+            },
+            {
+              "h": "암호 문구를 잊었을 때"
+            },
+            {
+              "steps": [
+                "암호 문구 화면에서 '암호 문구를 잊었을 때'를 누릅니다.",
+                "확인 화면에서 '삭제하고 다시 하기'를 누릅니다.",
+                "새 암호 문구를 정하고 동기화를 시작합니다."
+              ]
+            },
+            {
+              "note": "이때 계정에 저장한 Toolbox 동기화 데이터를 삭제하고 새 암호 문구를 다시 정합니다. 이 기기의 데이터는 지워지지 않고 그대로 계정에 다시 저장합니다. 다른 기기에서는 새 암호 문구를 다시 입력해야 합니다."
+            },
+            {
+              "h": "동기화가 안 될 때"
+            },
+            {
+              "list": [
+                "'오프라인입니다. 연결되면 동기화합니다' … 인터넷 연결을 확인해 주세요. 연결되면 자동으로 동기화합니다.",
+                "'동기화하지 못했습니다. 시간을 두고 다시 시도해 주세요' … 잠시 기다린 뒤 '지금 동기화'를 눌러 주세요.",
+                "'데이터가 너무 커서 계정에 저장하지 못했습니다' … 앱마다 정해진 크기 상한을 넘었습니다. 데이터를 줄인 뒤 다시 시도해 주세요.",
+                "'잠금 비밀번호가 기기마다 달라 동기화할 수 없습니다' … Memo의 잠금 비밀번호가 다른 기기와 다릅니다. 잠근 메모가 있는 기기에서는 잠금 비밀번호를 확인해 주세요."
+              ]
+            },
+            {
+              "h": "이 기기에서 동기화 그만두기·계정의 동기화 데이터 지우기"
+            },
+            {
+              "list": [
+                "이 기기에서 동기화 그만두기 … 이 기기의 데이터는 그대로 남습니다. 계정에 저장한 데이터도 남으므로 다른 기기에서는 그대로 동기화됩니다.",
+                "계정의 동기화 데이터 삭제 … 계정에 저장한 Toolbox 데이터와 동기화용 암호 문구를 지우고 이 기기의 동기화도 멈춥니다. 어느 기기의 데이터도 지워지지 않지만 다른 기기의 동기화도 멈춥니다. 되돌릴 수 없습니다."
+              ]
+            },
+            {
+              "p": "동기화할 수 있는 것과 시작 방법은 [Toolbox 온라인 동기화 사용하기](/support/?a=toolbox-sync)를 봐 주세요."
+            }
+          ]
+        }
+      }
     }
   ]
 }
