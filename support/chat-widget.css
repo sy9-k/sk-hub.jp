@@ -7,7 +7,7 @@
 .skcw {
   --ink: #051766; --ink-2: #0a2288; --wash: #e1eff9; --wash-soft: #f1f6fc; --sky: #c3e1f5;
   --line: #d5deee; --mute: #52618f; --link: #1d6fb8; --danger: #b42318;
-  --chat-size: 56px; --info-size: 52px; --top-size: 48px; --dock-gap: 10px;
+  --chat-size: 52px; --info-size: 52px; --top-size: 52px; --dock-gap: 10px;
   --dock-r: max(16px, env(safe-area-inset-right, 0px));
   --dock-b: calc(16px + env(safe-area-inset-bottom, 0px));
   font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif;
@@ -20,9 +20,10 @@
 .skcw .msr { font-size: 20px; line-height: 1; flex: none; }
 
 /* ---------- 右下のドック（↑ トップへ戻る＋情報アイコン＋チャットランチャー） ----------
-   ↑: 白い丸ボタン 48×48（スクロール > 240px のときだけ .is-shown でスッと出る）
-   情報アイコン（RedCheckOSS-info-widget・frameworks/check.js が挿入）: その右に 52×52 の白い丸ボタン
-   チャット: 56×56 の紺の丸ボタン（チャットアイコン・未読ドット対応）
+   3 つとも真円（border-radius: 50%）・完全同サイズ: PC は 52×52（横間隔 10px）、スマホ（<= 640px）は 48×48（横間隔 8px）。
+   ↑: 白い丸ボタン（スクロール > 240px のときだけ .is-shown でスッと出る）
+   情報アイコン（RedCheckOSS-info-widget・frameworks/check.js が挿入）: 白い丸ボタン
+   チャット: 紺の丸ボタン（チャットアイコン・未読ドット対応）
    どれも「右下からの距離」で位置を決め、下端をそろえて横に並べる（チャットが右端、その左に情報アイコン、その左に ↑）。
    情報アイコンが無いページ（check.js を読まないページ）は .skcw--no-info で ↑ をチャットの左どなりに寄せる。 */
 .skcw-top {
@@ -37,7 +38,7 @@
 .skcw-top.is-shown { opacity: 1; visibility: visible; transform: none; transition: opacity .18s ease, transform .18s ease, visibility 0s, border-color .15s ease; }
 .skcw-top:hover { border-color: var(--ink); transform: translateY(-1px); }
 .skcw-top:active { transform: translateY(0); }
-.skcw-top svg { display: block; width: 22px; height: 22px; }
+.skcw-top svg { display: block; width: 24px; height: 24px; }
 .skcw--no-info .skcw-top { right: calc(var(--dock-r) + var(--chat-size) + var(--dock-gap)); }
 /* パネルを開いている間は ↑ も隠す（スマホの全画面で送信ボタン等を邪魔しない） */
 .skcw.is-open .skcw-top { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px); }
@@ -51,7 +52,7 @@
 }
 .skcw-launcher:hover { background: var(--ink-2); transform: translateY(-1px); }
 .skcw-launcher:active { transform: translateY(0); }
-.skcw-launcher .msr { font-size: 27px; }
+.skcw-launcher .msr { font-size: 26px; }
 .skcw-launcher-badge {
   position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -63,11 +64,12 @@
 /* 情報アイコン（このページだけ・ほかのページの .RedCheckOSS-info-widget は変えない）
    assets/brand/brand.css の html body 指定より後に読み込まれる同じ強さの指定で、サイズと位置を上書きする */
 html body .RedCheckOSS-info-widget {
-  right: calc(max(16px, env(safe-area-inset-right, 0px)) + 56px + 10px);
+  right: calc(max(16px, env(safe-area-inset-right, 0px)) + 52px + 10px);
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   width: 52px; height: 52px; padding: 0; box-sizing: border-box;
   align-items: center; justify-content: center;
   background: #fff; border: 1px solid var(--line, #d5deee); border-radius: 50%;
+  corner-shape: round; /* check.js の superellipse を打ち消して真円にする */
   box-shadow: 0 8px 20px -14px rgba(5, 23, 102, .45);
   transition: border-color .15s ease, transform .15s ease;
 }
@@ -76,20 +78,20 @@ html body .RedCheckOSS-info-widget__toggle {
   flex: 0 0 100%; width: 100%; height: 100%; margin: 0; padding: 0;
   display: flex; align-items: center; justify-content: center; color: #051766;
 }
-html body .RedCheckOSS-info-widget__toggle img { width: 32px; height: 32px; border-radius: 22.4%; }
+html body .RedCheckOSS-info-widget__toggle img { width: 30px; height: 30px; border-radius: 22.4%; }
 html body .RedCheckOSS-info-widget__links { right: -4px; }
 
 @media (max-width: 640px) {
-  .skcw { --chat-size: 52px; --info-size: 48px; --top-size: 44px; --dock-gap: 8px; --dock-r: max(14px, env(safe-area-inset-right, 0px)); --dock-b: calc(14px + env(safe-area-inset-bottom, 0px)); }
-  .skcw-launcher { right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; }
-  .skcw-launcher .msr { font-size: 25px; }
-  .skcw-top svg { width: 20px; height: 20px; }
+  .skcw { --chat-size: 48px; --info-size: 48px; --top-size: 48px; --dock-gap: 8px; --dock-r: max(14px, env(safe-area-inset-right, 0px)); --dock-b: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .skcw-launcher { right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 48px; height: 48px; }
+  .skcw-launcher .msr { font-size: 24px; }
+  .skcw-top svg { width: 22px; height: 22px; }
   html body .RedCheckOSS-info-widget {
-    right: calc(max(14px, env(safe-area-inset-right, 0px)) + 52px + 8px);
+    right: calc(max(14px, env(safe-area-inset-right, 0px)) + 48px + 8px);
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     width: 48px; height: 48px;
   }
-  html body .RedCheckOSS-info-widget__toggle img { width: 29px; height: 29px; }
+  html body .RedCheckOSS-info-widget__toggle img { width: 28px; height: 28px; }
 }
 
 /* ---------- パネル ---------- */
@@ -372,6 +374,9 @@ button.skcw-linkrow { width: 100%; text-align: left; cursor: pointer; font: inhe
 .skcw-linkrow-tx small { font-size: 11px; color: var(--mute); line-height: 1.5; }
 .skcw-linkrow .skcw-chev { font-size: 20px; color: var(--mute); }
 .skcw-confirm-q { font-size: 12.5px; line-height: 1.7; color: var(--ink); }
+/* 記事で解決しない場合のみ（設定タブの一番下に小さく置くお問い合わせチャット） */
+.skcw-settings-contact { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px 0; text-align: center; }
+.skcw-settings-contact .skcw-btn { min-height: 36px; padding: 6px 12px; }
 
 /* フォーカス */
 .skcw-launcher:focus-visible, .skcw-top:focus-visible, .skcw button:focus-visible, .skcw a:focus-visible, .skcw textarea:focus-visible {

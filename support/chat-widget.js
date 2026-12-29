@@ -4,11 +4,13 @@
 //   ・右下の統一ドック: ↑ ページの先頭へ戻る（スクロール > 240px のときだけ）＋ SK 情報アイコン（frameworks/check.js）＋ チャットランチャー（未読ドット付き）
 //     パネルを開いている間（スマホの全画面シートを含む）は ↑ を隠す。
 //   ・ランチャー → 開くと 3 タブ（ホーム／チャット／設定）のパネル。
-//   ・ホーム: 挨拶・「新しい相談をはじめる」・前回のチャットを続けるカード・6 カテゴリのトピック
-//   ・チャット: ボタン分岐を Bot との会話（吹き出し＋選択ボタン）として流す → 記事カード →「解決した／まだ困ってる」
-//              「このままチャットで相談」で D1 のスレッドを作る。進行中のスレッドがあれば会話画面（左右吹き出し＋入力欄）。
-//              左上の「一覧・新しく始める」でボタン分岐の一覧へ戻れる。
-//   ・設定: サポートID（表示・コピー・確認/リセットの記事）・お問い合わせチャット（チャットタブへ）・この端末のチャット履歴の削除
+//   ・ホーム: 挨拶・「まずはガイドで解決する」・前回のチャットを続けるカード・5 カテゴリのトピック（「解決しない・直接相談したい」は出さない）
+//   ・チャット: ボタン分岐を Bot との会話（吹き出し＋選択ボタン）として流す → 記事カード →「✅ 解決した／まだ解決しない」
+//              「まだ解決しない」のあとも、まず同じカテゴリの別の項目・カテゴリの記事一覧で粘る導線を出す。
+//              それでも解決しないときだけ「それでも解決しないので問い合わせる」で入力欄へ進み、送信で D1 のスレッドを作る。
+//              進行中のスレッドがあれば会話画面（左右吹き出し＋入力欄）。左上の「一覧・新しく始める」でボタン分岐の一覧へ戻れる。
+//   ・設定: ガイドで解決する（チャットタブへ）・サポートID（表示・コピー・確認/リセットの記事）・この端末のチャット履歴の削除・お問い合わせチャット（一番下に小さく）
+//   ・詰み防止: 分岐・記事の読込失敗（エラー時フォールバック）と、/contact/ から開かれたときは、そのままチャット入力へ進める
 //   ・お問い合わせはチャットに一本化（お問い合わせフォームへの誘導リンクは持たない）。/contact/ を開くとチャットを自動で開く（window.SK_CHAT_OPEN で指定も可）
 //   ・ほかのページから開くため window.SKChatWidget.open()/close() と [data-skcw-open] のクリックを用意する
 //   ・記事カードは window.SKArticles.load()（Firestore の公開記事 + support/articles.json の合算）から取る。
@@ -41,6 +43,12 @@
       if (/\/contact\/?$/.test(location.pathname)) return "chat";
     } catch (e) { /* 何もしない */ }
     return "";
+  })();
+  // お問い合わせページ（/contact/・window.SK_CHAT_OPEN="chat"）から開かれたときだけの詰み防止（そのままチャットへ進める）
+  const CONTACT_ENTRY = (function () {
+    try {
+      return AUTO_OPEN === "chat" || /\/contact\/?$/.test(location.pathname);
+    } catch (e) { return false; }
   })();
 
   const t = (s) => (window.SKI18N && typeof window.SKI18N.t === "function") ? window.SKI18N.t(s) : s;
@@ -157,8 +165,9 @@
   function visibleCategories() {
     const cats = (state.flows && state.flows.categories) || [];
     return cats.filter((c) => {
+      // 「解決しない・直接相談したい」のような直接相談カテゴリは最初から出さない（記事確認のあとだけ問い合わせ導線を出す）
+      if (c.direct) return false;
       if (!productAllowed(c.product, state.region)) return false;
-      if (c.direct) return true;
       if (Array.isArray(c.groups) && c.groups.length) return visibleGroups(c).length > 0;
       return visibleItems(c.items, null, c).length > 0;
     });
@@ -575,11 +584,7 @@
     f.cat = cat; f.grp = null; f.item = null;
     f.route = [cat.label];
     f.product = cat.product || "";
-    if (cat.direct) {
-      f.stage = "unresolved";
-      flowPush("bot", "直接相談しますか？ここで選んだ内容を担当者にそのまま伝えられます。");
-      f.pending = { kind: "unresolved" };
-    } else if (Array.isArray(cat.groups) && cat.groups.length) {
+    if (Array.isArray(cat.groups) && cat.groups.length) {
       f.stage = "groups";
       flowPush("bot", "どのアプリについてですか？");
       f.pending = { kind: "groups" };
@@ -628,10 +633,30 @@
       f.stage = "resolved";
       f.pending = { kind: "resolved" };
     } else {
-      flowPush("user", "💬 まだ困ってる");
-      flowPush("bot", "直接相談しますか？ここで選んだ内容を担当者にそのまま伝えられます。");
+      flowPush("user", "まだ解決しない");
+      flowPush("bot", "ほかに近い記事がないか、もう一度探してみましょう。それでも解決しない場合は、ここから問い合わせできます。");
       f.stage = "unresolved";
       f.pending = { kind: "unresolved" };
+    }
+    renderChatTab();
+  }
+  // 「まだ解決しない」のあと、同じカテゴリの別の項目に戻ってもう一度探してもらう（問い合わせの前の粘り）
+  function flowRetryCategory() {
+    const f = state.flow;
+    if (!f.cat) { flowStartRoot(); renderChatTab(); return; }
+    f.history.push(snapFlow());
+    flowPush("user", "同じカテゴリの別の項目を探す");
+    f.grp = null; f.item = null;
+    f.route = [f.cat.label];
+    f.product = f.cat.product || "";
+    if (Array.isArray(f.cat.groups) && f.cat.groups.length) {
+      f.stage = "groups";
+      flowPush("bot", "どのアプリについてですか？");
+      f.pending = { kind: "groups" };
+    } else {
+      f.stage = "items";
+      flowPush("bot", "いちばん近いものを選んでください。");
+      f.pending = { kind: "items" };
     }
     renderChatTab();
   }
@@ -806,7 +831,8 @@
     card.append(more);
     return card;
   }
-  // チャットに一本化したあとの「このままチャットで相談」ボタン（進行中のスレッドがあれば戻る、なければ入力欄へ）
+  // 問い合わせチャットのボタン（進行中のスレッドがあれば戻る、なければ入力欄へ）。
+  // 使うのは「記事確認のあと、それでも解決しないとき」と「エラー時のフォールバック」「/contact/ から来たとき」だけ
   function chatActionBtn(label, primary) {
     const b = h("button", "skcw-btn " + (primary ? "skcw-btn--primary" : "skcw-btn--tonal"));
     b.type = "button";
@@ -821,7 +847,7 @@
     const ok = h("button", "skcw-btn skcw-btn--tonal", "✅ 解決した");
     ok.type = "button";
     ok.addEventListener("click", () => flowFeedback("resolved"));
-    const ng = h("button", "skcw-btn skcw-btn--primary", "💬 まだ困ってる");
+    const ng = h("button", "skcw-btn skcw-btn--primary", "まだ解決しない");
     ng.type = "button";
     ng.addEventListener("click", () => flowFeedback("unresolved"));
     row.append(ok, ng);
@@ -974,14 +1000,14 @@
     greet.append(h("p", "skcw-sub", "まずはボタン選択ですぐ解決できます。"));
     wrap.append(greet);
 
-    // メインの CTA（チャネルトークの「問い合わせる」風）
+    // メインの CTA（まずはガイドで自己解決。押したら必ずボタン分岐の先頭から）
     const cta = h("button", "skcw-cta");
     cta.setAttribute("data-skcw-cta", "");
     cta.type = "button";
     const ctaIc = h("span", "skcw-cta-ic");
-    ctaIc.append(msr("chat_bubble"));
+    ctaIc.append(msr("menu_book"));
     const ctaTx = h("span", "skcw-cta-tx");
-    ctaTx.append(h("b", null, "新しい相談をはじめる"), h("small", null, "ボタンを選んで、気になる記事を探せます"));
+    ctaTx.append(h("b", null, "まずはガイドで解決する"), h("small", null, "困っていることを選んで、近い記事を探します"));
     const ctaChev = msr("chevron_right");
     ctaChev.classList.add("skcw-chev");
     cta.append(ctaIc, ctaTx, ctaChev);
@@ -991,7 +1017,7 @@
     // 進行中のスレッドがあれば「前回のチャットを続ける」
     if (state.thread && state.threadStatus === "open") wrap.append(resumeCard());
 
-    // トピック（6 カテゴリ）
+    // トピック（5 カテゴリ。直接相談は出さない）
     const topics = h("section", "skcw-topics");
     topics.append(h("h3", "skcw-sec-title", "トピックから探す"));
     if (state.flows) {
@@ -1016,7 +1042,7 @@
     wrap.append(topics);
 
     const foot = h("div", "skcw-home-foot");
-    foot.append(h("p", "skcw-small", "お問い合わせはチャットに一本化しました。ここからそのまま相談できます。"));
+    foot.append(h("p", "skcw-small", "記事で解決しない場合は、ガイドの最後からそのまま相談できます。"));
     wrap.append(foot);
 
     setBody(wrap);
@@ -1058,6 +1084,15 @@
 
     if (kind === "categories") {
       if (state.thread && state.threadStatus === "open" && !isViewingThread()) pend.append(miniResume());
+      // /contact/（廃止案内ページ）から開かれたときは、本人がわざわざ来たので詰まないよう、そのままチャットへ進める
+      if (CONTACT_ENTRY) {
+        const cc = h("div", "skcw-col");
+        cc.append(noteEl("お問い合わせページから開きました。そのままチャットで相談できます。"));
+        const direct = chatActionBtn("このままチャットで相談", true);
+        direct.setAttribute("data-skcw-contact", "");
+        cc.append(direct);
+        pend.append(cc);
+      }
       if (!state.flows) {
         if (state.flowsError) {
           pend.append(noteEl("サポートチャットの案内を読み込めませんでした。"));
@@ -1125,6 +1160,23 @@
 
     if (kind === "unresolved") {
       if (f.route.length) pend.append(h("p", "skcw-picked", "選んだ内容: " + f.route.join(" › ")));
+      // 粘り: まず同じカテゴリの別の項目に戻る・カテゴリの記事一覧を見る（記事確認ステップを通ったあとだけ出す）
+      if (f.cat) {
+        const col = h("div", "skcw-col");
+        const retry = h("button", "skcw-btn skcw-btn--tonal");
+        retry.type = "button";
+        retry.setAttribute("data-skcw-retry", "");
+        retry.append(msr("arrow_back"), document.createTextNode(f.cat.groups && f.cat.groups.length ? "同じカテゴリの別のアプリ・項目を見る" : "同じカテゴリの別の項目を見る"));
+        retry.addEventListener("click", flowRetryCategory);
+        col.append(retry);
+        const hash = (f.grp && f.grp.hash) || f.cat.hash || "";
+        const listLink = linkBtn("skcw-btn skcw-btn--tonal", "?type=guide" + (hash ? "#" + hash : ""), "カテゴリの記事一覧を見る", "menu_book");
+        listLink.target = "_blank";
+        listLink.rel = "noopener";
+        col.append(listLink);
+        pend.append(col);
+      }
+      pend.append(h("p", "skcw-small", "それでも解決しない場合は、ここから問い合わせできます。"));
       const col = h("div", "skcw-col");
       if (state.thread && state.threadStatus === "open") {
         const resume = h("button", "skcw-btn skcw-btn--primary");
@@ -1133,9 +1185,8 @@
         resume.addEventListener("click", () => { state.chatMode = "thread"; enterThread(); });
         col.append(resume);
       } else {
-        const chat = h("button", "skcw-btn skcw-btn--primary", "このままチャットで相談");
-        chat.type = "button";
-        chat.addEventListener("click", flowUnresolvedAction);
+        const chat = chatActionBtn("それでも解決しないので問い合わせる", true);
+        chat.setAttribute("data-skcw-contact", "");
         col.append(chat);
       }
       pend.append(col);
@@ -1301,7 +1352,7 @@
           foot.append(note);
         }
         const row = h("div", "skcw-row");
-        const again = h("button", "skcw-btn skcw-btn--primary", "新しい相談をはじめる");
+        const again = h("button", "skcw-btn skcw-btn--primary", "まずはガイドで解決する");
         again.type = "button";
         again.addEventListener("click", resetThreadForNew);
         const home = h("button", "skcw-btn skcw-btn--tonal", "ホームに戻る");
@@ -1330,6 +1381,20 @@
   function renderSettings() {
     const wrap = h("div", "skcw-settings");
     wrap.append(h("h3", "skcw-settings-title", "設定"));
+
+    // まずはガイド（記事）から。押すとチャットタブのボタン分岐へ（進行中のスレッドがあればそのスレッド）
+    const guideLink = h("button", "skcw-linkrow");
+    guideLink.type = "button";
+    guideLink.setAttribute("data-skcw-goto-guide", "");
+    const gIc = h("span", "skcw-linkrow-ic");
+    gIc.append(msr("menu_book"));
+    const gTx = h("span", "skcw-linkrow-tx");
+    gTx.append(h("b", null, "ガイドで解決する"), h("small", null, "困っていることを選んで、近い記事を探します"));
+    const gChev = msr("chevron_right");
+    gChev.classList.add("skcw-chev");
+    guideLink.append(gIc, gTx, gChev);
+    guideLink.addEventListener("click", () => { setTab("chat"); });
+    wrap.append(guideLink);
 
     // サポートID
     const idCard = h("section", "skcw-card");
@@ -1360,20 +1425,6 @@
     idCard.append(idHead, idVal, idBtns);
     idCard.append(h("p", "skcw-small", "お問い合わせや、解決しないときの相談に使います。"));
     wrap.append(idCard);
-
-    // お問い合わせチャット（チャットに一本化。押すとチャットタブへ）
-    const contactLink = h("button", "skcw-linkrow");
-    contactLink.type = "button";
-    contactLink.setAttribute("data-skcw-goto-chat", "");
-    const cIc = h("span", "skcw-linkrow-ic");
-    cIc.append(msr("chat_bubble"));
-    const cTx = h("span", "skcw-linkrow-tx");
-    cTx.append(h("b", null, "お問い合わせチャット"), h("small", null, "チャットで質問・不具合の報告・ご要望を送れます"));
-    const cChev = msr("chevron_right");
-    cChev.classList.add("skcw-chev");
-    contactLink.append(cIc, cTx, cChev);
-    contactLink.addEventListener("click", () => { setTab("chat"); });
-    wrap.append(contactLink);
 
     // この端末のチャット履歴の削除
     const hist = h("section", "skcw-card");
@@ -1426,6 +1477,17 @@
       "・内容は SK Hub Systems に保存し、対応のためだけに使います（解決済みにしてから 1 年で自動で消えます）。\n" +
       "・新しい返事の確認（7 秒ごと）は、パネルを開いている間だけ行います。"));
     wrap.append(about);
+
+    // お問い合わせチャット（記事で解決しない場合のみ。目立たないよう一番下に小さく置く。押すとチャットタブへ＝ガイドの分岐から）
+    const contactWrap = h("section", "skcw-settings-contact");
+    contactWrap.append(h("p", "skcw-small", "記事で解決しない場合は、下のチャットから問い合わせできます。"));
+    const contactLink = h("button", "skcw-btn skcw-btn--text skcw-btn--sm");
+    contactLink.type = "button";
+    contactLink.setAttribute("data-skcw-goto-chat", "");
+    contactLink.append(msr("chat_bubble"), document.createTextNode("お問い合わせチャット"));
+    contactLink.addEventListener("click", () => { setTab("chat"); });
+    contactWrap.append(contactLink);
+    wrap.append(contactWrap);
 
     setBody(wrap);
   }

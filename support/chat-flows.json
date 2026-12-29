@@ -460,13 +460,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "direct",
-      "label": "解決しない・直接相談したい",
-      "icon": "chat_bubble",
-      "product": null,
-      "direct": true
     }
   ]
 }
