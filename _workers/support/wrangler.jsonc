@@ -19,7 +19,7 @@
       "binding": "DB",
       "database_name": "sk-support-chat",
       // 未確定の仮の値。`npx wrangler d1 create sk-support-chat` の表示値に置き換える
-      "database_id": "00000000-0000-4000-8000-000000000000"
+      "database_id": "a7e4cdd1-49a1-44cb-840f-b8f468204419"
     }
   ],
   "vars": {
