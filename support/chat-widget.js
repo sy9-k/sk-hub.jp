@@ -5,9 +5,10 @@
 //     パネルを開いている間（スマホの全画面シートを含む）は ↑ を隠す。
 //   ・ランチャー → 開くと 3 タブ（ホーム／チャット／設定）のパネル。
 //   ・ホーム: 挨拶・「まずはガイドで解決する」・前回のチャットを続けるカード・5 カテゴリのトピック（「解決しない・直接相談したい」は出さない）
-//   ・チャット: ボタン分岐を Bot との会話（吹き出し＋選択ボタン）として流す → 記事カード →「✅ 解決した／まだ解決しない」
+//   ・チャット: ボタン分岐を Bot との会話（吹き出し＋選択ボタン）として流す → 記事カード →「解決した／まだ解決しない」
+//              分岐を進める前には「ガイドを確認しています…」などのタイピング表示を短く挟む（prefers-reduced-motion では省く）。
 //              「まだ解決しない」のあとも、まず同じカテゴリの別の項目・カテゴリの記事一覧で粘る導線を出す。
-//              それでも解決しないときだけ「それでも解決しないので問い合わせる」で入力欄へ進み、送信で D1 のスレッドを作る。
+//              それでも解決しないときだけ「サポートに問い合わせる」で入力欄へ進み、送信で D1 のスレッドを作る。
 //              進行中のスレッドがあれば会話画面（左右吹き出し＋入力欄）。左上の「一覧・新しく始める」でボタン分岐の一覧へ戻れる。
 //   ・設定: ガイドで解決する（チャットタブへ）・サポートID（表示・コピー・確認/リセットの記事）・この端末のチャット履歴の削除・お問い合わせチャット（一番下に小さく）
 //   ・詰み防止: 分岐・記事の読込失敗（エラー時フォールバック）と、/contact/ から開かれたときは、そのままチャット入力へ進める
@@ -150,8 +151,22 @@
     pollTimer: null,
     settingsConfirm: false,
     historyNote: "",
+    pendingMsg: null,     // スレッド送信中に画面へ出す控えのユーザー吹き出し { body, at }
+    seenMsgIds: new Set(), // すでに表示したメッセージ（出現アニメーションを 1 回だけにする）
+    newBelow: false,      // 下にスクロールしていないときに新着が届いた
   };
   const els = {};
+  // タイピング（確認中）の待ちと、パネルを閉じるアニメーションのタイマー
+  let flowTimer = null, flowSeq = 0, flowStep = null;
+  let closeTimer = null;
+  function prefersReduced() {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
+  }
+  function resetThreadView() {
+    state.pendingMsg = null;
+    state.seenMsgIds = new Set();
+    state.newBelow = false;
+  }
 
   // ---------- 地域（SKRegion）とボタンの表示 ----------
   function productAllowed(product, region) {
@@ -359,6 +374,7 @@
     state.messagesLoaded = false;
     state.threadStatus = "open";
     state.unread = 0;
+    resetThreadView();
     state.chatNotice = status === 403
       ? "前回の相談を開けませんでした。新しくご相談ください。"
       : "前回の相談は見つかりませんでした。新しくご相談ください。";
@@ -381,7 +397,8 @@
     if (state.busy || !text) return;
     state.busy = true;
     state.chatError = "";
-    redrawComposer();
+    if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab(); // 「送信しています…」を出す
+    else redrawComposer();
     try {
       let token = "";
       try {
@@ -405,6 +422,7 @@
         return;
       }
       const first = res.data.message ? [res.data.message] : [];
+      const firstAt = (first[0] && first[0].created_at) || Date.now();
       const th = {
         id: res.data.thread.id,
         token: res.data.threadToken,
@@ -414,10 +432,13 @@
         updatedAt: res.data.thread.updated_at || Date.now(),
         lastBody: text,
         lastRole: "user",
-        lastAt: (first[0] && first[0].created_at) || Date.now(),
+        lastAt: firstAt,
         lastId: (first[0] && first[0].id) || "",
         lastReadId: (first[0] && first[0].id) || "",
         unread: 0,
+        // 新規スレッドの初回受け付けメッセージ（画面に 1 回だけ出す確認応答。D1 には保存しない）
+        ack: true,
+        ackAt: firstAt,
       };
       state.thread = th;
       state.threadStatus = state.thread.status === "done" ? "done" : "open";
@@ -442,7 +463,9 @@
     if (state.busy || !state.thread || !text) return;
     state.busy = true;
     state.chatError = "";
-    redrawComposer();
+    state.pendingMsg = { body: text, at: Date.now() };
+    if (state.open && state.tab === "chat" && state.chatMode === "thread") { render(); scrollThreadBottom(); }
+    else redrawComposer();
     const th = state.thread;
     try {
       const res = await apiFetch("/api/chat/threads/" + encodeURIComponent(th.id) + "/messages", {
@@ -461,6 +484,7 @@
         state.messages = [];
         state.messagesLoaded = false;
         state.threadStatus = "open";
+        resetThreadView();
         state.chatMode = "flow";
         state.chatNotice = "この相談は見つかりませんでした。最初に戻って新しくご相談ください。";
         flowStartRoot();
@@ -479,6 +503,7 @@
       state.chatError = "通信できませんでした。インターネットの接続を確かめてください。";
     } finally {
       state.busy = false;
+      state.pendingMsg = null;
       if (state.open && state.tab === "chat") { render(); scrollThreadBottom(); }
       updateBadges();
       updatePolling();
@@ -492,14 +517,26 @@
     const before = lastMsgId();
     const beforeStatus = state.threadStatus;
     const beforeUnread = state.unread;
+    const beforeCount = state.messages.length;
     await fetchMessages();
     if (!state.open) return;
     const after = lastMsgId();
     const changed = after !== before || state.threadStatus !== beforeStatus || state.thread !== th;
+    const grew = state.messages.length > beforeCount;
     if (state.tab === "chat" && state.chatMode === "thread") {
       if (state.thread) {
-        if (changed) { render(); scrollThreadBottom(); }
-        else if (state.chatError) refreshThreadMessages();
+        if (changed) {
+          if (state.threadStatus !== "done" && els.threadScroll && els.body.querySelector("[data-skcw-msgs]")) {
+            // 画面全体は作り直さずメッセージだけ差し替える（スクロール位置を保ち、「新着メッセージ」のピルを出せるようにする）
+            const near = isThreadNearBottom();
+            refreshThreadMessages();
+            const last = state.messages[state.messages.length - 1];
+            if (near) scrollThreadBottom();
+            else if (grew && last && last.role === "admin") { state.newBelow = true; updateJumpBtn(); }
+          } else {
+            render(); scrollThreadBottom();
+          }
+        } else if (state.chatError) refreshThreadMessages();
       }
     } else if (state.tab === "home") {
       if (changed || state.unread !== beforeUnread) renderHome();
@@ -541,15 +578,16 @@
 
   // ---------- ボタン分岐（Bot との会話） ----------
   function flowStartRoot() {
+    cancelFlowTimer(false);
     state.flow = freshFlow();
     state.flow.stage = "root";
     state.draft = "";
     state.chatError = "";
     if (state.chatNotice) {
-      state.flow.log.push({ who: "bot", text: state.chatNotice });
+      flowPush("bot", state.chatNotice);
       state.chatNotice = "";
     }
-    state.flow.log.push({ who: "bot", text: "こんにちは！SK Hub Support です。どのようなことでお困りですか？" });
+    flowPush("bot", "こんにちは！SK Hub Support です。どのようなことでお困りですか？");
     state.flow.pending = { kind: "categories" };
     if (!state.flows && !state.flowsError) {
       ensureFlows().then((d) => {
@@ -569,111 +607,169 @@
     f.log = s.log.slice(); f.pending = s.pending;
   }
   function flowBack() {
+    cancelFlowTimer(false);
     const prev = state.flow.history.pop();
     if (!prev) return;
     restoreFlow(prev);
     state.chatError = "";
     renderChatTab();
   }
-  function flowPush(b, text) { state.flow.log.push({ who: b, text }); }
+  function flowPush(b, text) { state.flow.log.push({ who: b, text, at: Date.now() }); }
+
+  // タイピング表示（「ガイドを確認しています…」）を短く挟んでから次を出す。
+  // 連続操作・タブ切替・リセット・パネルを閉じたときは cancelFlowTimer で必ず止める（runPending=true なら待たずに確定）。
+  function flowTyping(label, step) {
+    cancelFlowTimer(false);
+    const f = state.flow;
+    if (!f || prefersReduced()) { if (f) f.pending = null; step(); return; }
+    const seq = ++flowSeq;
+    f.pending = { kind: "typing", label };
+    flowStep = step;
+    renderChatTab();
+    flowTimer = setTimeout(() => {
+      flowTimer = null;
+      if (seq !== flowSeq) return;
+      flowStep = null;
+      step();
+    }, 380 + Math.round(Math.random() * 260));
+  }
+  function cancelFlowTimer(runPending) {
+    if (flowTimer) { clearTimeout(flowTimer); flowTimer = null; }
+    flowSeq += 1;
+    const step = flowStep;
+    flowStep = null;
+    if (runPending && step) { try { step(); } catch (e) { /* 何もしない */ } }
+  }
 
   function flowPickCategory(cat) {
     const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return; // タイピング中の二重押しを無視
+    cancelFlowTimer(false);
     f.history.push(snapFlow());
     flowPush("user", cat.label);
-    f.cat = cat; f.grp = null; f.item = null;
-    f.route = [cat.label];
-    f.product = cat.product || "";
-    if (Array.isArray(cat.groups) && cat.groups.length) {
-      f.stage = "groups";
-      flowPush("bot", "どのアプリについてですか？");
-      f.pending = { kind: "groups" };
-    } else {
-      f.stage = "items";
-      flowPush("bot", "いちばん近いものを選んでください。");
-      f.pending = { kind: "items" };
-    }
-    renderChatTab();
+    flowTyping("ガイドを確認しています…", () => {
+      const g = state.flow;
+      g.cat = cat; g.grp = null; g.item = null;
+      g.route = [cat.label];
+      g.product = cat.product || "";
+      if (Array.isArray(cat.groups) && cat.groups.length) {
+        g.stage = "groups";
+        flowPush("bot", "どのアプリについてですか？");
+        g.pending = { kind: "groups" };
+      } else {
+        g.stage = "items";
+        flowPush("bot", "いちばん近いものを選んでください。");
+        g.pending = { kind: "items" };
+      }
+      renderChatTab();
+    });
   }
   function flowPickGroup(g) {
     const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return;
+    cancelFlowTimer(false);
     f.history.push(snapFlow());
     flowPush("user", g.label);
-    f.grp = g; f.item = null;
-    f.route = [f.cat.label, g.label];
-    f.product = g.product || f.cat.product || "";
-    f.stage = "items";
-    flowPush("bot", "いちばん近いものを選んでください。");
-    f.pending = { kind: "items" };
-    renderChatTab();
+    flowTyping("項目を確認しています…", () => {
+      const n = state.flow;
+      n.grp = g; n.item = null;
+      n.route = [n.cat.label, g.label];
+      n.product = g.product || n.cat.product || "";
+      n.stage = "items";
+      flowPush("bot", "いちばん近いものを選んでください。");
+      n.pending = { kind: "items" };
+      renderChatTab();
+    });
   }
   function flowPickItem(it) {
     const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return;
+    cancelFlowTimer(false);
     f.history.push(snapFlow());
     flowPush("user", it.label);
-    f.item = it;
-    f.route = [...f.route, it.label].slice(0, 12);
-    f.product = itemProduct(it, f.grp, f.cat);
-    f.stage = "articles";
-    flowPush("bot", "こちらの記事が近いかもしれません。");
-    f.pending = { kind: "articles" };
-    if (!state.articles && !state.articlesFailed) {
-      ensureArticles().then(() => {
-        if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab();
-      });
-    }
-    renderChatTab();
+    flowTyping("記事を探しています…", () => {
+      const n = state.flow;
+      n.item = it;
+      n.route = [...n.route, it.label].slice(0, 12);
+      n.product = itemProduct(it, n.grp, n.cat);
+      n.stage = "articles";
+      flowPush("bot", "こちらの記事が近いかもしれません。");
+      n.pending = { kind: "articles" };
+      if (!state.articles && !state.articlesFailed) {
+        ensureArticles().then(() => {
+          if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab();
+        });
+      }
+      renderChatTab();
+    });
   }
   function flowFeedback(kind) {
     const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return;
+    cancelFlowTimer(false);
     f.history.push(snapFlow());
     if (kind === "resolved") {
-      flowPush("user", "✅ 解決した");
-      flowPush("bot", "解決してよかったです！ほかに困ったことがあれば、いつでもこのボタンから開いてください。");
-      f.stage = "resolved";
-      f.pending = { kind: "resolved" };
+      flowPush("user", "解決した");
+      flowTyping("回答をまとめています…", () => {
+        flowPush("bot", "解決してよかったです！ほかに困ったことがあれば、いつでもこのボタンから開いてください。");
+        state.flow.stage = "resolved";
+        state.flow.pending = { kind: "resolved" };
+        renderChatTab();
+      });
     } else {
       flowPush("user", "まだ解決しない");
-      flowPush("bot", "ほかに近い記事がないか、もう一度探してみましょう。それでも解決しない場合は、ここから問い合わせできます。");
-      f.stage = "unresolved";
-      f.pending = { kind: "unresolved" };
+      flowTyping("別の記事を探しています…", () => {
+        flowPush("bot", "ほかに近い記事がないか、もう一度探してみましょう。それでも解決しない場合は、サポートへ問い合わせることもできます。");
+        state.flow.stage = "unresolved";
+        state.flow.pending = { kind: "unresolved" };
+        renderChatTab();
+      });
     }
-    renderChatTab();
   }
   // 「まだ解決しない」のあと、同じカテゴリの別の項目に戻ってもう一度探してもらう（問い合わせの前の粘り）
   function flowRetryCategory() {
     const f = state.flow;
     if (!f.cat) { flowStartRoot(); renderChatTab(); return; }
+    if (f.pending && f.pending.kind === "typing") return;
+    cancelFlowTimer(false);
     f.history.push(snapFlow());
     flowPush("user", "同じカテゴリの別の項目を探す");
-    f.grp = null; f.item = null;
-    f.route = [f.cat.label];
-    f.product = f.cat.product || "";
-    if (Array.isArray(f.cat.groups) && f.cat.groups.length) {
-      f.stage = "groups";
-      flowPush("bot", "どのアプリについてですか？");
-      f.pending = { kind: "groups" };
-    } else {
-      f.stage = "items";
-      flowPush("bot", "いちばん近いものを選んでください。");
-      f.pending = { kind: "items" };
-    }
-    renderChatTab();
+    flowTyping("同じカテゴリの項目を確認しています…", () => {
+      const n = state.flow;
+      n.grp = null; n.item = null;
+      n.route = [n.cat.label];
+      n.product = n.cat.product || "";
+      if (Array.isArray(n.cat.groups) && n.cat.groups.length) {
+        n.stage = "groups";
+        flowPush("bot", "どのアプリについてですか？");
+        n.pending = { kind: "groups" };
+      } else {
+        n.stage = "items";
+        flowPush("bot", "いちばん近いものを選んでください。");
+        n.pending = { kind: "items" };
+      }
+      renderChatTab();
+    });
   }
   function flowStartComposer() {
     const f = state.flow;
+    cancelFlowTimer(false);
     f.history.push(snapFlow());
-    f.stage = "composer";
-    flowPush("bot", "メッセージを書いて送ってください。返事はこの画面に届きます。");
-    f.pending = { kind: "composer" };
-    if (!state.draft) {
-      const last = f.route.length ? f.route[f.route.length - 1] : "";
-      state.draft = last ? "「" + last + "」のことで困っています。\n" : "";
-    }
-    renderChatTab();
-    focusThreadInput();
+    flowTyping("お問い合わせを準備しています…", () => {
+      const n = state.flow;
+      n.stage = "composer";
+      flowPush("bot", "お問い合わせ内容を書いて送ってください。サポート担当者が確認して、この画面に返信します。");
+      n.pending = { kind: "composer" };
+      if (!state.draft) {
+        const last = n.route.length ? n.route[n.route.length - 1] : "";
+        state.draft = last ? "「" + last + "」のことで困っています。\n" : "";
+      }
+      renderChatTab();
+      focusThreadInput();
+    });
   }
   function flowUnresolvedAction() {
+    if (state.flow && state.flow.pending && state.flow.pending.kind === "typing") return;
     if (state.thread && state.threadStatus === "open") {
       state.chatMode = "thread";
       enterThread();
@@ -681,6 +777,7 @@
       if (state.thread && state.threadStatus === "done") {
         clearThread();
         state.thread = null; state.messages = []; state.messagesLoaded = false; state.threadStatus = "open"; state.unread = 0;
+        resetThreadView();
       }
       flowStartComposer();
     }
@@ -688,7 +785,9 @@
 
   // ---------- 遷移（タブ・スレッド） ----------
   function enterThread() {
+    cancelFlowTimer(false);
     state.chatError = "";
+    state.newBelow = false;
     if (!state.thread) {
       const stored = loadThread();
       if (stored) {
@@ -730,13 +829,16 @@
     state.chatMode = "flow";
     flowStartRoot();
     render();
+    flashTabEnter();
     updatePolling();
   }
 
   function resetThreadForNew() {
+    cancelFlowTimer(false);
     clearThread();
     state.thread = null; state.messages = []; state.messagesLoaded = false; state.threadStatus = "open";
     state.unread = 0; state.draft = ""; state.chatError = ""; state.chatNotice = "";
+    resetThreadView();
     state.chatMode = "flow";
     flowStartRoot();
     updateBadges(); updatePolling();
@@ -745,21 +847,25 @@
 
   function setTab(tab) {
     if (tab !== "home" && tab !== "chat" && tab !== "settings") return;
+    if (state.tab !== tab) cancelFlowTimer(true); // タイピング中に移る場合は待たずに確定してから移る
     state.tab = tab;
     if (tab === "chat") {
       if (state.thread) {
         state.chatMode = "thread";
         enterThread();
+        flashTabEnter();
       } else {
         state.chatMode = "flow";
         if (!state.flow || state.flow.stage === "loading") flowStartRoot();
         render();
+        flashTabEnter();
         updatePolling();
       }
       updateBadges();
       return;
     }
     render();
+    flashTabEnter();
     updatePolling();
     if (state.thread && tab === "home") refreshThreadInBackground();
   }
@@ -769,21 +875,56 @@
     state.chatMode = "flow";
     flowStartRoot();
     render();
+    flashTabEnter();
     updatePolling();
+  }
+
+  // タブを切り替えたときだけ、新しい画面をそっと下から出す（分岐を進めたときの再描画では揺らさない）
+  function flashTabEnter() {
+    if (prefersReduced()) return;
+    const first = els.body && els.body.firstElementChild;
+    if (!first) return;
+    first.classList.remove("skcw-tabenter");
+    void first.offsetWidth;
+    first.classList.add("skcw-tabenter");
+    setTimeout(() => { try { first.classList.remove("skcw-tabenter"); } catch (e) { /* 何もしない */ } }, 340);
   }
 
   // ---------- 画面の部品 ----------
   function setBody(...nodes) {
     els.body.classList.remove("skcw-body--thread");
     els.threadScroll = null;
-    els.chatForm = null;
+    els.threadJump = null;
     els.body.replaceChildren(...nodes);
     els.body.scrollTop = 0;
+    // buildPending が作った入力欄を、差し替え後も参照できるようにする（フォーカス・送信ボタンの状態更新に使う）
+    els.chatForm = els.body.querySelector("[data-skcw-chat-form]");
+    updateHeaderStatus();
   }
-  function scrollThreadBottom() {
+  function scrollThreadBottom(smooth) {
     requestAnimationFrame(() => {
-      try { if (els.threadScroll) els.threadScroll.scrollTop = els.threadScroll.scrollHeight; } catch (e) { /* 何もしない */ }
+      try {
+        if (!els.threadScroll) return;
+        if (smooth && !prefersReduced()) els.threadScroll.scrollTo({ top: els.threadScroll.scrollHeight, behavior: "smooth" });
+        else els.threadScroll.scrollTop = els.threadScroll.scrollHeight;
+        state.newBelow = false;
+        updateJumpBtn();
+      } catch (e) { /* 何もしない */ }
     });
+  }
+  // 「新着メッセージへ」の小さなピル（スレッドの下にスクロールしていないときに新着が届いたときだけ出す）
+  function isThreadNearBottom() {
+    const sc = els.threadScroll;
+    if (!sc) return true;
+    return sc.scrollHeight - sc.scrollTop - sc.clientHeight < 56;
+  }
+  function updateJumpBtn() {
+    if (!els.threadJump) return;
+    els.threadJump.hidden = !(state.newBelow && !isThreadNearBottom());
+  }
+  function onThreadScroll() {
+    if (isThreadNearBottom()) state.newBelow = false;
+    updateJumpBtn();
   }
   function linkTo(rel) { return new URL(rel, BASE).toString(); }
   function noteEl(text, kind) { return h("p", "skcw-note" + (kind ? " skcw-note--" + kind : ""), text); }
@@ -819,17 +960,33 @@
     b.addEventListener("click", onClick);
     return b;
   }
-  function articleCard(a) {
+  function articleCard(a, index) {
     const card = h("a", "skcw-article");
     card.href = new URL("?a=" + encodeURIComponent(a.id), BASE).toString();
     card.target = "_blank";
     card.rel = "noopener";
+    if (index != null) card.style.setProperty("--i", String(index));
     card.append(h("span", "skcw-article-title", a.title || a.id));
     if (a.summary) card.append(h("span", "skcw-article-summary", a.summary));
     const more = h("span", "skcw-article-more", "記事を読む");
     more.append(msr("arrow_forward"));
     card.append(more);
     return card;
+  }
+  // タイピング表示（吹き出しの中で 3 点ドットが波打つ＋「ガイドを確認しています…」などの短いラベル）
+  function typingRow(label) {
+    const row = h("div", "skcw-msgrow skcw-msgrow--bot skcw-msgrow--typing");
+    row.setAttribute("data-skcw-typing", "");
+    row.append(logoAvatar());
+    const bubble = h("div", "skcw-bubble skcw-bubble--bot skcw-typing-bubble");
+    bubble.setAttribute("role", "status");
+    bubble.setAttribute("aria-live", "polite");
+    const dots = h("span", "skcw-dots");
+    dots.setAttribute("aria-hidden", "true");
+    dots.append(h("i", "skcw-dot"), h("i", "skcw-dot"), h("i", "skcw-dot"));
+    bubble.append(dots, h("span", "skcw-typing-label", label));
+    row.append(bubble);
+    return row;
   }
   // 問い合わせチャットのボタン（進行中のスレッドがあれば戻る、なければ入力欄へ）。
   // 使うのは「記事確認のあと、それでも解決しないとき」と「エラー時のフォールバック」「/contact/ から来たとき」だけ
@@ -844,11 +1001,16 @@
     const wrap = h("div", "skcw-feedback");
     wrap.append(h("p", "skcw-feedback-q", "これで解決しましたか？"));
     const row = h("div", "skcw-row");
-    const ok = h("button", "skcw-btn skcw-btn--tonal", "✅ 解決した");
+    // チェックは絵文字ではなく、サイトのアイコン（Material Symbols の check_circle）
+    const ok = h("button", "skcw-btn skcw-btn--tonal");
     ok.type = "button";
+    ok.setAttribute("data-skcw-resolved", "");
+    ok.append(msr("check_circle"), document.createTextNode("解決した"));
     ok.addEventListener("click", () => flowFeedback("resolved"));
-    const ng = h("button", "skcw-btn skcw-btn--primary", "まだ解決しない");
+    const ng = h("button", "skcw-btn skcw-btn--primary");
     ng.type = "button";
+    ng.setAttribute("data-skcw-unresolved", "");
+    ng.append(document.createTextNode("まだ解決しない"));
     ng.addEventListener("click", () => flowFeedback("unresolved"));
     row.append(ok, ng);
     wrap.append(row);
@@ -940,7 +1102,29 @@
     els.launcher.setAttribute("aria-label", state.open ? "サポートチャットを閉じる" : "サポートチャットを開く");
     els.launcher.setAttribute("aria-expanded", String(state.open));
   }
-  function updateBadges() { updateTabs(); updateLauncher(); }
+  // ヘッダーのさりげない状態表示（ガイド案内中 / 確認中… / 返信待ち / サポートから返信あり / 解決済み）
+  function computeHeaderStatus() {
+    if (state.tab === "chat" && state.chatMode === "thread" && state.thread) {
+      if (state.threadStatus === "done") return { kind: "done", label: "解決済み" };
+      if (state.busy) return { kind: "waiting", label: "送信中…" };
+      const last = state.messages[state.messages.length - 1];
+      if (last && last.role === "user") return { kind: "waiting", label: "返信待ち" };
+      if (last && last.role === "admin") return { kind: "replied", label: "サポートから返信あり" };
+      return { kind: "guide", label: "お問い合わせ窓口" };
+    }
+    if (state.tab === "chat" && state.flow && state.flow.pending && state.flow.pending.kind === "typing") {
+      return { kind: "waiting", label: "確認中…" };
+    }
+    return { kind: "guide", label: "ガイド案内中" };
+  }
+  function updateHeaderStatus() {
+    if (!els.status) return;
+    const info = computeHeaderStatus();
+    els.status.className = "skcw-head-status is-" + info.kind;
+    const lab = els.status.querySelector(".skcw-status-label");
+    if (lab) lab.textContent = info.label;
+  }
+  function updateBadges() { updateTabs(); updateLauncher(); updateHeaderStatus(); }
 
   function render() {
     if (!els.body) return;
@@ -1042,7 +1226,7 @@
     wrap.append(topics);
 
     const foot = h("div", "skcw-home-foot");
-    foot.append(h("p", "skcw-small", "記事で解決しない場合は、ガイドの最後からそのまま相談できます。"));
+    foot.append(h("p", "skcw-small", "記事で解決しない場合は、ガイドの最後からそのままサポートへお問い合わせいただけます。"));
     wrap.append(foot);
 
     setBody(wrap);
@@ -1057,11 +1241,19 @@
     renderFlowView();
   }
 
-  function flowBubbleRow(b, showAvatar) {
+  function flowBubbleRow(b, opts) {
+    // opts: { cont（同じ人の連続吹き出しの 2 つ目以降）, sameNext（次も同じ人）, isNew, index }
     const isUser = b.who === "user";
-    const row = h("div", "skcw-msgrow skcw-msgrow--" + (isUser ? "user" : "bot") + (isUser ? "" : (showAvatar ? "" : " skcw-msgrow--cont")));
-    if (!isUser && showAvatar) row.append(logoAvatar());
-    row.append(h("div", "skcw-bubble skcw-bubble--" + (isUser ? "user" : "bot"), b.text));
+    const cls = ["skcw-msgrow", "skcw-msgrow--" + (isUser ? "user" : "bot")];
+    if (opts.cont) cls.push(isUser ? "skcw-msgrow--usercont" : "skcw-msgrow--cont");
+    if (opts.isNew) cls.push("skcw-msgrow--new");
+    const row = h("div", cls.join(" "));
+    if (opts.isNew) row.style.setProperty("--d", Math.min(opts.index || 0, 6) * 40 + "ms");
+    if (!isUser && !opts.cont) row.append(logoAvatar());
+    const col = h("div", "skcw-flow-col");
+    col.append(h("div", "skcw-bubble skcw-bubble--" + (isUser ? "user" : "bot"), b.text));
+    if (!opts.sameNext && b.at) col.append(h("span", "skcw-flow-meta", fmtClock(b.at)));
+    row.append(col);
     return row;
   }
 
@@ -1082,13 +1274,25 @@
   function buildPending(pend, f) {
     const kind = f.pending && f.pending.kind;
 
+    if (kind === "typing") {
+      pend.append(typingRow(f.pending.label || "確認しています…"));
+      return;
+    }
+
+    // 選択肢リスト。チップは上から順に少しずつ遅らせて出す（--i は CSS の animation-delay に使う）
+    const addChoice = (list, icon, label, onClick) => {
+      const b = choiceButton(icon, label, onClick);
+      b.style.setProperty("--i", String(list.childElementCount));
+      list.append(b);
+    };
+
     if (kind === "categories") {
       if (state.thread && state.threadStatus === "open" && !isViewingThread()) pend.append(miniResume());
-      // /contact/（廃止案内ページ）から開かれたときは、本人がわざわざ来たので詰まないよう、そのままチャットへ進める
+      // /contact/（廃止案内ページ）から開かれたときは、本人がわざわざ来たので詰まないよう、そのままサポートへ進める
       if (CONTACT_ENTRY) {
         const cc = h("div", "skcw-col");
-        cc.append(noteEl("お問い合わせページから開きました。そのままチャットで相談できます。"));
-        const direct = chatActionBtn("このままチャットで相談", true);
+        cc.append(noteEl("お問い合わせページから開きました。そのままサポートに問い合わせできます。"));
+        const direct = chatActionBtn("このままサポートに問い合わせる", true);
         direct.setAttribute("data-skcw-contact", "");
         cc.append(direct);
         pend.append(cc);
@@ -1103,23 +1307,23 @@
             state.flowsError = false; flowsPromise = null; renderChatTab();
             ensureFlows().then((d) => { if (d && state.open && state.tab === "chat") renderChatTab(); });
           });
-          col.append(retry, chatActionBtn("このままチャットで相談", true));
+          col.append(retry, chatActionBtn("このままサポートに問い合わせる", true));
           pend.append(col);
         } else {
-          pend.append(h("p", "skcw-loading", "読み込み中…"));
+          pend.append(typingRow("ガイドを準備しています…"));
           ensureFlows().then((d) => { if (d && state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab(); });
         }
         return;
       }
       const list = h("div", "skcw-list");
-      visibleCategories().forEach((cat) => list.append(choiceButton(cat.icon, cat.label, () => flowPickCategory(cat))));
+      visibleCategories().forEach((cat) => addChoice(list, cat.icon, cat.label, () => flowPickCategory(cat)));
       pend.append(list);
       return;
     }
 
     if (kind === "groups") {
       const list = h("div", "skcw-list");
-      visibleGroups(f.cat).forEach((g) => list.append(choiceButton("apps", g.label, () => flowPickGroup(g))));
+      visibleGroups(f.cat).forEach((g) => addChoice(list, "apps", g.label, () => flowPickGroup(g)));
       pend.append(list);
       if (f.history.length) pend.append(backChip());
       return;
@@ -1128,7 +1332,7 @@
     if (kind === "items") {
       const items = visibleItems(f.grp ? f.grp.items : f.cat.items, f.grp, f.cat);
       const list = h("div", "skcw-list");
-      items.forEach((it) => list.append(choiceButton("help", it.label, () => flowPickItem(it))));
+      items.forEach((it) => addChoice(list, "help", it.label, () => flowPickItem(it)));
       pend.append(list);
       if (f.history.length) pend.append(backChip());
       return;
@@ -1137,7 +1341,7 @@
     if (kind === "articles") {
       if (!state.articles) {
         if (state.articlesFailed) { buildFallback(pend, f); return; }
-        pend.append(h("p", "skcw-loading", "記事を読み込み中…"));
+        pend.append(typingRow("記事を探しています…"));
         ensureArticles().then(() => { if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab(); });
         return;
       }
@@ -1150,7 +1354,7 @@
       });
       if (!found.length) { buildFallback(pend, f); return; }
       const cards = h("div", "skcw-cards");
-      found.forEach((a) => cards.append(articleCard(a)));
+      found.forEach((a, i) => cards.append(articleCard(a, i)));
       pend.append(cards);
       if (missing) pend.append(h("p", "skcw-small", "ほかの記事は、いまは見つかりませんでした。"));
       pend.append(feedbackBlock());
@@ -1176,7 +1380,7 @@
         col.append(listLink);
         pend.append(col);
       }
-      pend.append(h("p", "skcw-small", "それでも解決しない場合は、ここから問い合わせできます。"));
+      pend.append(h("p", "skcw-small", "それでも解決しない場合は、サポートに問い合わせできます。"));
       const col = h("div", "skcw-col");
       if (state.thread && state.threadStatus === "open") {
         const resume = h("button", "skcw-btn skcw-btn--primary");
@@ -1185,18 +1389,19 @@
         resume.addEventListener("click", () => { state.chatMode = "thread"; enterThread(); });
         col.append(resume);
       } else {
-        const chat = chatActionBtn("それでも解決しないので問い合わせる", true);
+        const chat = chatActionBtn("サポートに問い合わせる", true);
         chat.setAttribute("data-skcw-contact", "");
         col.append(chat);
       }
       pend.append(col);
-      pend.append(h("p", "skcw-small", "チャットは SK が返事をします。返事はこの画面に届きます。"));
+      pend.append(h("p", "skcw-small", "サポート担当者が確認して返信します。返事はこの画面に届きます。"));
       if (f.history.length) pend.append(backChip());
       return;
     }
 
     if (kind === "composer") {
       if (f.route.length) pend.append(h("p", "skcw-picked", "選んだ内容: " + f.route.join(" › ")));
+      if (state.busy) pend.append(typingRow("送信しています…"));
       pend.append(messageComposer(true));
       const err = h("p", "skcw-error", state.chatError || "");
       err.hidden = !state.chatError;
@@ -1234,7 +1439,7 @@
       resume.addEventListener("click", () => { state.chatMode = "thread"; enterThread(); });
       col.append(resume);
     } else {
-      const chat = h("button", "skcw-btn skcw-btn--primary", "このままチャットで相談");
+      const chat = h("button", "skcw-btn skcw-btn--primary", "サポートに問い合わせる");
       chat.type = "button";
       chat.addEventListener("click", flowUnresolvedAction);
       col.append(chat);
@@ -1253,8 +1458,13 @@
     const log = h("div", "skcw-flow-log");
     let prevWho = "";
     let lastBotEl = null;
-    f.log.forEach((b) => {
-      const row = flowBubbleRow(b, b.who !== "bot" || prevWho !== "bot");
+    let newIdx = 0;
+    f.log.forEach((b, i) => {
+      const cont = b.who !== "bot" && prevWho === b.who;
+      const sameNext = i < f.log.length - 1 && f.log[i + 1].who === b.who;
+      const isNew = !b._seen;
+      const row = flowBubbleRow(b, { cont, sameNext, isNew, index: newIdx });
+      if (isNew) { b._seen = true; newIdx += 1; }
       if (b.who !== "user") lastBotEl = row;
       log.append(row);
       prevWho = b.who;
@@ -1262,9 +1472,10 @@
     const pend = h("div", "skcw-pending");
     pend.setAttribute("data-skcw-pending", "");
     buildPending(pend, f);
+    if (f.pending && f.pending.kind === "typing" && pend.firstElementChild) lastBotEl = pend.firstElementChild;
     wrap.append(log, pend);
     setBody(wrap);
-    // 直近の Bot の吹き出しを上にそろえる（質問と選択肢が見えるように。チャネルトーク風）
+    // 直近の Bot の吹き出し（タイピング中ならその吹き出し）を上にそろえる（質問と選択肢が見えるように。チャネルトーク風）
     if (lastBotEl) {
       requestAnimationFrame(() => {
         try {
@@ -1278,29 +1489,106 @@
   }
 
   // ---------- チャットタブ: 会話（スレッド） ----------
+  // 新規のお問い合わせ（スレッド作成）の直後に 1 回だけ出す受付メッセージ。D1 には保存しない画面だけの確認応答。
+  const THREAD_ACK_TEXT = "お問い合わせありがとうございます。内容を確認のうえ、順次ご返信いたします。";
+
+  function dayDivider(ms) {
+    const d = h("div", "skcw-day");
+    d.append(h("span", null, fmtDay(ms)));
+    return d;
+  }
+  function awaitRow() {
+    const row = h("div", "skcw-await");
+    row.setAttribute("data-skcw-await", "");
+    const dots = h("span", "skcw-dots skcw-dots--sm");
+    dots.setAttribute("aria-hidden", "true");
+    dots.append(h("i", "skcw-dot"), h("i", "skcw-dot"), h("i", "skcw-dot"));
+    row.append(dots, h("span", null, "サポートからの返信を待っています"));
+    return row;
+  }
+  function ackRow(at) {
+    const item = h("div", "skcw-msg skcw-msg--admin skcw-msg--ack skcw-msg--new");
+    item.style.setProperty("--d", "60ms");
+    item.setAttribute("data-skcw-ack", "");
+    item.append(logoAvatar());
+    const col = h("div", "skcw-msg-col");
+    col.append(h("p", "skcw-msg-body", THREAD_ACK_TEXT));
+    const meta = h("div", "skcw-msg-meta");
+    meta.append(h("span", "skcw-msg-who", "自動応答"), h("span", "skcw-msg-time", fmtClock(at)));
+    col.append(meta);
+    item.append(col);
+    return item;
+  }
+  function msgRow(m, o) {
+    // o: { admin, cont, sameNext, isNew, index, status }
+    const cls = "skcw-msg " + (o.admin ? "skcw-msg--admin" : "skcw-msg--user")
+      + (o.cont ? " skcw-msg--cont" : "") + (o.isNew ? " skcw-msg--new" : "");
+    const item = h("div", cls);
+    if (o.isNew) item.style.setProperty("--d", Math.min(o.index || 0, 6) * 45 + "ms");
+    if (o.admin && !o.cont) item.append(logoAvatar());
+    const col = h("div", "skcw-msg-col");
+    col.append(h("p", "skcw-msg-body", m.body));
+    if (!o.sameNext) {
+      const meta = h("div", "skcw-msg-meta");
+      if (o.admin) meta.append(h("span", "skcw-msg-who", "サポート"));
+      const t = m.created_at != null ? m.created_at : m.createdAt;
+      if (t) meta.append(h("span", "skcw-msg-time", fmtClock(t)));
+      if (!o.admin && o.status) meta.append(h("span", "skcw-msg-status", o.status));
+      col.append(meta);
+    }
+    item.append(col);
+    return item;
+  }
+
   function buildMessages(list) {
     list.replaceChildren();
-    if (!state.messages.length) {
+    const msgs = state.messages;
+    if (!msgs.length && !state.pendingMsg) {
       list.append(h("p", "skcw-loading", "まだメッセージがありません。"));
       return;
     }
+    const ackOn = !!(state.thread && state.thread.ack);
+    let ackPlaced = !ackOn;
     let prevDay = null;
-    state.messages.forEach((m) => {
+    let newIdx = 0;
+    msgs.forEach((m, i) => {
       const admin = m.role === "admin";
       const dk = dayKey(m.created_at);
       if (dk && dk !== prevDay) {
-        list.append(h("div", "skcw-day", fmtDay(m.created_at)));
+        list.append(dayDivider(m.created_at));
         prevDay = dk;
       }
-      const item = h("div", "skcw-msg " + (admin ? "skcw-msg--admin" : "skcw-msg--user"));
-      if (admin) item.append(logoAvatar());
-      const col = h("div", "skcw-msg-col");
-      const meta = h("div", "skcw-msg-meta");
-      meta.append(h("span", "skcw-msg-who", admin ? "サポート" : "あなた"), h("span", "skcw-msg-time", fmtClock(m.created_at)));
-      col.append(meta, h("p", "skcw-msg-body", m.body));
-      item.append(col);
-      list.append(item);
+      const prev = msgs[i - 1]; const next = msgs[i + 1];
+      const samePrevDay = prev && dayKey(prev.created_at) === dk;
+      const sameNextDay = next && dayKey(next.created_at) === dk;
+      const cont = !!(prev && prev.role === m.role && samePrevDay);
+      const sameNext = !!(next && next.role === m.role && sameNextDay);
+      const key = m.id || (m.created_at + ":" + m.body);
+      const isNew = !state.seenMsgIds.has(key);
+      if (isNew) { state.seenMsgIds.add(key); newIdx += 1; }
+      const isLast = i === msgs.length - 1 && !state.pendingMsg;
+      list.append(msgRow(m, {
+        admin, cont, sameNext, isNew, index: newIdx - 1,
+        status: (!admin && isLast) ? "送信済み" : "",
+      }));
+      // 新規スレッドの受付メッセージ（初回のお問い合わせのすぐ後に 1 回だけ）
+      if (!ackPlaced && !admin) {
+        const ackKey = "__ack__:" + (state.thread && state.thread.id || "");
+        const ackNew = !state.seenMsgIds.has(ackKey);
+        if (ackNew) state.seenMsgIds.add(ackKey);
+        const ack = ackRow(state.thread.ackAt || m.created_at);
+        if (!ackNew) ack.classList.remove("skcw-msg--new");
+        list.append(ack);
+        ackPlaced = true;
+      }
     });
+    if (state.pendingMsg) {
+      const pm = state.pendingMsg;
+      list.append(msgRow({ body: pm.body, created_at: pm.at }, { admin: false, cont: false, sameNext: false, isNew: true, index: newIdx, status: "送信中…" }));
+    } else {
+      const last = msgs[msgs.length - 1];
+      if (state.threadStatus !== "done" && last && last.role === "user") list.append(awaitRow());
+    }
   }
 
   function refreshThreadMessages() {
@@ -1312,6 +1600,7 @@
       notice.textContent = state.chatError || "";
       notice.hidden = !state.chatError;
     }
+    updateHeaderStatus();
   }
 
   function renderThreadView() {
@@ -1324,24 +1613,33 @@
     listBtn.setAttribute("data-skcw-tolist", "");
     listBtn.append(msr("arrow_back"), document.createTextNode("一覧・新しく始める"));
     listBtn.addEventListener("click", openFlowFromThread);
-    bar.append(listBtn, h("span", "skcw-thread-title", "チャットで相談"));
+    bar.append(listBtn, h("span", "skcw-thread-title", "サポートへのお問い合わせ"));
 
+    const mid = h("div", "skcw-thread-mid");
     const sc = h("div", "skcw-thread-scroll");
     if (state.chatLoading) {
-      sc.append(h("p", "skcw-loading", "読み込み中…"));
+      sc.append(typingRow("チャットを読み込んでいます…"));
     } else {
       if (Array.isArray(th.route) && th.route.length) {
         sc.append(h("div", "skcw-route", "選んだ内容: " + th.route.join(" › ")));
       }
       sc.append(h("p", "skcw-sys", state.threadStatus === "done"
         ? "この相談は解決済みになりました。ありがとうございました。"
-        : "SK が返事をします。返事はこの画面に届きます。"));
+        : "サポート担当者が確認して返信します。返事はこの画面に届きます。"));
       if (state.chatNotice) sc.append(noteEl(state.chatNotice));
       const list = h("div", "skcw-msgs");
       list.setAttribute("data-skcw-msgs", "");
       buildMessages(list);
       sc.append(list);
     }
+    sc.addEventListener("scroll", onThreadScroll, { passive: true });
+    const jump = h("button", "skcw-jump");
+    jump.type = "button";
+    jump.setAttribute("data-skcw-jump", "");
+    jump.append(msr("arrow_downward"), document.createTextNode("新着メッセージ"));
+    jump.addEventListener("click", () => { state.newBelow = false; jump.hidden = true; scrollThreadBottom(true); });
+    jump.hidden = true;
+    mid.append(sc, jump);
 
     const foot = h("div", "skcw-thread-foot");
     if (!state.chatLoading) {
@@ -1369,12 +1667,14 @@
       }
     }
 
-    wrap.append(bar, sc, foot);
+    wrap.append(bar, mid, foot);
     els.body.classList.add("skcw-body--thread");
     els.threadScroll = sc;
+    els.threadJump = jump;
     els.body.replaceChildren(wrap);
     els.body.scrollTop = 0;
     scrollThreadBottom();
+    updateHeaderStatus();
   }
 
   // ---------- 設定タブ ----------
@@ -1449,9 +1749,11 @@
       yes.type = "button";
       yes.setAttribute("data-skcw-clear-yes", "");
       yes.addEventListener("click", () => {
+        cancelFlowTimer(false);
         clearThread();
         state.thread = null; state.messages = []; state.messagesLoaded = false; state.threadStatus = "open";
         state.unread = 0; state.chatNotice = ""; state.chatError = ""; state.draft = "";
+        resetThreadView();
         if (state.chatMode === "thread") { state.chatMode = "flow"; }
         state.settingsConfirm = false;
         state.historyNote = "この端末のチャット履歴を削除しました。";
@@ -1478,13 +1780,13 @@
       "・新しい返事の確認（7 秒ごと）は、パネルを開いている間だけ行います。"));
     wrap.append(about);
 
-    // お問い合わせチャット（記事で解決しない場合のみ。目立たないよう一番下に小さく置く。押すとチャットタブへ＝ガイドの分岐から）
+    // お問い合わせ窓口（記事で解決しない場合のみ。目立たないよう一番下に小さく置く。押すとチャットタブへ＝ガイドの分岐から）
     const contactWrap = h("section", "skcw-settings-contact");
-    contactWrap.append(h("p", "skcw-small", "記事で解決しない場合は、下のチャットから問い合わせできます。"));
+    contactWrap.append(h("p", "skcw-small", "記事で解決しない場合は、サポートへお問い合わせいただけます。"));
     const contactLink = h("button", "skcw-btn skcw-btn--text skcw-btn--sm");
     contactLink.type = "button";
     contactLink.setAttribute("data-skcw-goto-chat", "");
-    contactLink.append(msr("chat_bubble"), document.createTextNode("お問い合わせチャット"));
+    contactLink.append(msr("chat_bubble"), document.createTextNode("サポートへのお問い合わせ"));
     contactLink.addEventListener("click", () => { setTab("chat"); });
     contactWrap.append(contactLink);
     wrap.append(contactWrap);
@@ -1540,14 +1842,20 @@
   function setOpen(open) {
     state.open = open;
     els.root.classList.toggle("is-open", open);
-    els.panel.hidden = !open;
-    updateLauncher();
-    updateTopBtn();
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     if (open) {
+      els.panel.classList.remove("is-closing");
+      els.panel.hidden = false;
+      // 開くアニメーションを毎回やり直す
+      if (!prefersReduced()) { els.panel.style.animation = "none"; void els.panel.offsetWidth; els.panel.style.animation = ""; }
+      updateLauncher();
+      updateTopBtn();
       if (state.tab === "chat" && state.chatMode === "thread" && state.thread) {
         enterThread();
+        flashTabEnter();
       } else {
         render();
+        flashTabEnter();
         if (!(state.tab === "chat" && state.chatMode === "thread")) refreshThreadInBackground();
       }
       if (state.tab === "chat" && state.chatMode === "flow" && !state.flows && !state.flowsError) {
@@ -1556,7 +1864,22 @@
       requestAnimationFrame(() => { try { const c = els.panel.querySelector("[data-skcw-close]"); if (c) c.focus({ preventScroll: true }); } catch (e) { /* 何もしない */ } });
       updatePolling();
     } else {
+      cancelFlowTimer(true); // タイピング中なら待たずに確定（閉じたまま止まらないように）
       stopPolling();
+      state.newBelow = false;
+      updateLauncher();
+      updateTopBtn();
+      if (!els.panel.hidden) {
+        if (prefersReduced()) {
+          els.panel.hidden = true;
+        } else {
+          els.panel.classList.add("is-closing");
+          closeTimer = setTimeout(() => {
+            closeTimer = null;
+            if (!state.open) { els.panel.hidden = true; els.panel.classList.remove("is-closing"); }
+          }, 200);
+        }
+      }
     }
   }
 
@@ -1626,9 +1949,15 @@
     logo.alt = "";
     logo.width = 26;
     logo.height = 26;
-    const names = h("span");
-    names.append(h("b", null, "SK Hub Support"), h("small", null, "記事案内・チャット相談"));
+    const names = h("span", "skcw-head-names");
+    names.append(h("b", null, "SK Hub Support"));
+    const status = h("small", "skcw-head-status is-guide");
+    status.setAttribute("data-skcw-status", "");
+    status.setAttribute("aria-live", "polite");
+    status.append(h("i", "skcw-status-dot"), h("span", "skcw-status-label", "ガイド案内中"));
+    names.append(status);
     title.append(logo, names);
+    els.status = status;
     const closeBtn = h("button", "skcw-iconbtn");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", "閉じる");

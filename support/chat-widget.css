@@ -7,6 +7,8 @@
 .skcw {
   --ink: #051766; --ink-2: #0a2288; --wash: #e1eff9; --wash-soft: #f1f6fc; --sky: #c3e1f5;
   --line: #d5deee; --mute: #52618f; --link: #1d6fb8; --danger: #b42318;
+  --ok: #15803d; --warn: #d97706;
+  --spring: cubic-bezier(.22, 1.15, .36, 1);
   --chat-size: 52px; --info-size: 52px; --top-size: 52px; --dock-gap: 10px;
   --dock-r: max(16px, env(safe-area-inset-right, 0px));
   --dock-b: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -33,11 +35,11 @@
   border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink);
   cursor: pointer; box-shadow: 0 8px 20px -14px rgba(5, 23, 102, .45);
   opacity: 0; visibility: hidden; transform: translateY(8px);
-  transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s, border-color .15s ease;
+  transition: opacity .18s ease, transform .22s var(--spring), visibility 0s linear .18s, border-color .15s ease, background .15s ease;
 }
-.skcw-top.is-shown { opacity: 1; visibility: visible; transform: none; transition: opacity .18s ease, transform .18s ease, visibility 0s, border-color .15s ease; }
-.skcw-top:hover { border-color: var(--ink); transform: translateY(-1px); }
-.skcw-top:active { transform: translateY(0); }
+.skcw-top.is-shown { opacity: 1; visibility: visible; transform: none; transition: opacity .18s ease, transform .22s var(--spring), visibility 0s, border-color .15s ease, background .15s ease; }
+.skcw-top.is-shown:hover { border-color: var(--ink); background: var(--wash-soft); transform: translateY(-2px) scale(1.03); }
+.skcw-top.is-shown:active { transform: scale(.93); }
 .skcw-top svg { display: block; width: 24px; height: 24px; }
 .skcw--no-info .skcw-top { right: calc(var(--dock-r) + var(--chat-size) + var(--dock-gap)); }
 /* パネルを開いている間は ↑ も隠す（スマホの全画面で送信ボタン等を邪魔しない） */
@@ -48,11 +50,12 @@
   display: inline-grid; place-items: center; width: var(--chat-size); height: var(--chat-size);
   padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff;
   cursor: pointer; box-shadow: 0 10px 22px -14px rgba(5, 23, 102, .55);
-  transition: background .15s ease, transform .15s ease;
+  transition: background .15s ease, transform .22s var(--spring), box-shadow .2s ease;
 }
-.skcw-launcher:hover { background: var(--ink-2); transform: translateY(-1px); }
-.skcw-launcher:active { transform: translateY(0); }
-.skcw-launcher .msr { font-size: 26px; }
+.skcw-launcher:hover { background: var(--ink-2); transform: translateY(-2px) scale(1.05); box-shadow: 0 14px 26px -14px rgba(5, 23, 102, .6); }
+.skcw-launcher:active { transform: translateY(0) scale(.92); }
+.skcw-launcher .msr { font-size: 26px; transition: transform .22s var(--spring); }
+.skcw-launcher:active .msr { transform: scale(.9); }
 .skcw-launcher-badge {
   position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -101,7 +104,18 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
   display: flex; flex-direction: column; overflow: hidden;
   background: #fff; border: 1px solid var(--line); border-radius: 24px;
   box-shadow: 0 18px 40px -28px rgba(5, 23, 102, .5);
+  transform-origin: calc(100% - 26px) calc(100% + 34px);
+  animation: skcw-panel-in .34s cubic-bezier(.2, .95, .3, 1.08) both;
 }
+.skcw-panel.is-closing { animation: skcw-panel-out .18s cubic-bezier(.4, 0, .7, .2) both; pointer-events: none; }
+@keyframes skcw-panel-in { from { opacity: 0; transform: translateY(18px) scale(.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes skcw-panel-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(10px) scale(.95); } }
+@keyframes skcw-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes skcw-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes skcw-dot-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-4px); opacity: 1; } }
+@keyframes skcw-status-pulse { 0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, .4); } 70%, 100% { box-shadow: 0 0 0 5px rgba(217, 119, 6, 0); } }
+@keyframes skcw-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
 .skcw-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
   padding: 14px 12px 13px 18px; border-bottom: 1px solid var(--line); background: #fff;
@@ -110,6 +124,11 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-head-title img { display: block; width: 26px; height: 26px; border-radius: 22.4%; flex: none; }
 .skcw-head-title b { display: block; font-size: 15px; font-weight: 500; line-height: 1.4; letter-spacing: -0.005em; }
 .skcw-head-title small { display: block; font-size: 11px; color: var(--mute); line-height: 1.5; }
+.skcw-head-title .skcw-head-status { display: inline-flex; align-items: center; gap: 5px; }
+.skcw-status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--link); flex: none; }
+.skcw-head-status.is-waiting .skcw-status-dot { background: var(--warn); animation: skcw-status-pulse 1.5s ease-out infinite; }
+.skcw-head-status.is-replied .skcw-status-dot { background: var(--ok); }
+.skcw-head-status.is-done .skcw-status-dot { background: var(--mute); }
 .skcw-iconbtn {
   display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none;
   border: 0; border-radius: 50%; background: transparent; cursor: pointer;
@@ -149,7 +168,7 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-pre { white-space: pre-line; }
 .skcw-h { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.55; }
 .skcw-picked { font-size: 12px; color: var(--mute); background: var(--wash-soft); border: 1px solid var(--line); border-radius: 12px; padding: 7px 11px; line-height: 1.65; overflow-wrap: anywhere; }
-.skcw-loading { padding: 16px 0; text-align: center; font-size: 13px; color: var(--mute); }
+.skcw-loading { padding: 16px 0; text-align: center; font-size: 13px; color: var(--mute); animation: skcw-pulse 1.3s ease-in-out infinite; }
 .skcw-error { font-size: 12.5px; color: var(--danger); line-height: 1.7; }
 .skcw-note { font-size: 13px; line-height: 1.8; color: var(--ink); background: var(--wash-soft); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; }
 .skcw-link { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--link); text-underline-offset: 3px; }
@@ -228,26 +247,47 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 
 /* ---------- チャットタブ: ボタン分岐（Bot 会話） ---------- */
 .skcw-flow { display: flex; flex-direction: column; gap: 8px; padding: 16px 14px 20px; }
-.skcw-flow-log { display: flex; flex-direction: column; gap: 8px; }
+.skcw-flow-log { display: flex; flex-direction: column; gap: 10px; }
 .skcw-msgrow { display: flex; align-items: flex-end; gap: 8px; max-width: 94%; }
 .skcw-msgrow--bot { align-self: flex-start; }
 .skcw-msgrow--user { align-self: flex-end; }
+/* 同じ人の連続吹き出しは、少し詰めて角をなじませる */
+.skcw-msgrow--cont, .skcw-msgrow--usercont { margin-top: -4px; }
 .skcw-msgrow--cont { padding-left: 36px; }
+.skcw-msgrow--new { animation: skcw-rise .3s cubic-bezier(.2, .85, .3, 1) backwards; animation-delay: var(--d, 0ms); }
 .skcw-avatar { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--wash); flex: none; overflow: hidden; }
 .skcw-avatar img { display: block; width: 20px; height: 20px; border-radius: 22%; }
+.skcw-flow-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.skcw-msgrow--user .skcw-flow-col { align-items: flex-end; }
 .skcw-bubble { padding: 10px 14px; border-radius: 18px; font-size: 13.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
-.skcw-bubble--bot { background: var(--wash); color: var(--ink); border-bottom-left-radius: 6px; }
-.skcw-bubble--user { background: var(--ink); color: #fff; border-bottom-right-radius: 6px; }
+.skcw-bubble--bot { background: var(--wash); color: var(--ink); border-radius: 18px 18px 18px 6px; }
+.skcw-bubble--user { background: var(--ink); color: #fff; border-radius: 18px 18px 6px 18px; }
+.skcw-msgrow--cont .skcw-bubble--bot { border-top-left-radius: 6px; }
+.skcw-msgrow--usercont .skcw-bubble--user { border-top-right-radius: 6px; }
+.skcw-flow-meta { padding: 0 5px; font-size: 10.5px; color: var(--mute); line-height: 1.5; }
+
+/* タイピング表示（3 点ドットが波打つ＋短いラベル） */
+.skcw-msgrow--typing { animation: skcw-rise .2s ease backwards; }
+.skcw-typing-bubble { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--wash); }
+.skcw-typing-label { font-size: 12px; line-height: 1.6; color: var(--mute); }
+.skcw-dots { display: inline-flex; align-items: center; gap: 4px; height: 12px; }
+.skcw-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-2); opacity: .35; animation: skcw-dot-bounce 1.15s ease-in-out infinite; }
+.skcw-dot:nth-child(2) { animation-delay: .16s; }
+.skcw-dot:nth-child(3) { animation-delay: .32s; }
+.skcw-dots--sm .skcw-dot { width: 5px; height: 5px; }
 
 .skcw-pending { display: flex; flex-direction: column; gap: 8px; padding-left: 36px; }
+.skcw-pending > .skcw-msgrow { margin-left: -36px; }
 .skcw-pending > .skcw-picked { padding: 7px 11px; }
 .skcw-list { display: flex; flex-direction: column; gap: 7px; }
 .skcw-choice {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 12px 10px 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: #fff;
-  cursor: pointer; transition: background .15s ease, border-color .15s ease;
+  cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .12s ease;
+  animation: skcw-rise .24s cubic-bezier(.2, .85, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 30ms);
 }
 .skcw-choice:hover { background: var(--wash-soft); border-color: var(--sky); }
+.skcw-choice:active { transform: scale(.97); }
 .skcw-choice > .msr:first-child { font-size: 21px; color: var(--ink); }
 .skcw-choice-label { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 400; line-height: 1.6; word-break: auto-phrase; text-wrap: balance; }
 .skcw-choice .skcw-chev { color: var(--mute); font-size: 20px; }
@@ -265,17 +305,21 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-article {
   display: flex; flex-direction: column; gap: 3px; padding: 14px 14px 12px;
   border: 1px solid var(--line); border-radius: 16px; background: #fff; text-decoration: none;
-  transition: background .15s ease, border-color .15s ease;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
+  animation: skcw-rise .24s cubic-bezier(.2, .85, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 35ms);
 }
 .skcw-article:hover { background: var(--wash-soft); border-color: var(--sky); }
+.skcw-article:active { transform: scale(.97); }
 .skcw-article-title { font-size: 14px; font-weight: 500; line-height: 1.6; word-break: auto-phrase; text-wrap: balance; }
 .skcw-article-summary { font-size: 12.5px; color: var(--mute); line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .skcw-article-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; color: var(--link); }
 .skcw-article-more .msr { font-size: 16px; }
 
 /* 解決したか？ */
-.skcw-feedback { margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+.skcw-feedback { margin-top: 4px; display: flex; flex-direction: column; gap: 8px; animation: skcw-rise .24s cubic-bezier(.2, .85, .3, 1) backwards; }
 .skcw-feedback-q { font-size: 13px; font-weight: 400; padding: 0 2px; }
+.skcw-feedback .skcw-btn, .skcw-col .skcw-btn, .skcw-btnrow .skcw-btn, .skcw-row .skcw-btn { transition: opacity .15s ease, transform .12s ease, background .15s ease; }
+.skcw-btn:active:not(:disabled) { transform: scale(.97); }
 
 /* Bot の先頭に出す「前回のチャットを続ける」 */
 .skcw-mini-resume {
@@ -290,7 +334,8 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-mini-resume .skcw-chev { font-size: 20px; color: var(--mute); }
 
 /* ---------- チャットタブ: 会話（スレッド） ---------- */
-.skcw-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.skcw-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative; }
+.skcw-thread-mid { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .skcw-thread-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #fff; }
 .skcw-listbtn {
   display: inline-flex; align-items: center; gap: 2px; height: 34px; padding: 0 12px 0 6px;
@@ -304,22 +349,42 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-thread-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; -webkit-overflow-scrolling: touch; }
 .skcw-route { align-self: stretch; font-size: 11.5px; color: var(--mute); background: var(--wash-soft); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; line-height: 1.6; overflow-wrap: anywhere; }
 .skcw-sys { align-self: center; font-size: 11px; color: var(--mute); background: var(--wash-soft); border-radius: 999px; padding: 4px 12px; line-height: 1.6; text-align: center; }
-.skcw-day { align-self: center; font-size: 11px; color: var(--mute); padding: 2px 0; }
+.skcw-day { display: flex; align-items: center; gap: 12px; align-self: stretch; font-size: 11px; color: var(--mute); padding: 4px 0; }
+.skcw-day::before, .skcw-day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .skcw-msgs { display: flex; flex-direction: column; gap: 10px; }
 .skcw-msg { display: flex; align-items: flex-end; gap: 8px; max-width: 90%; }
 .skcw-msg--admin { align-self: flex-start; }
 .skcw-msg--user { align-self: flex-end; justify-content: flex-end; }
+.skcw-msg--cont { margin-top: -4px; }
+.skcw-msg--new { animation: skcw-rise .3s cubic-bezier(.2, .85, .3, 1) backwards; animation-delay: var(--d, 0ms); }
 .skcw-msg-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .skcw-msg--user .skcw-msg-col { align-items: flex-end; }
 .skcw-msg-meta { display: flex; gap: 6px; align-items: baseline; padding: 0 5px; font-size: 10.5px; color: var(--mute); line-height: 1.5; }
 .skcw-msg-who { font-weight: 500; color: var(--mute); }
 .skcw-msg--admin .skcw-msg-who { color: var(--ink); }
+.skcw-msg-status { color: var(--mute); }
 .skcw-msg-body {
   padding: 10px 14px; border-radius: 18px; font-size: 13.5px; line-height: 1.75;
   white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
 }
-.skcw-msg--admin .skcw-msg-body { background: var(--wash); color: var(--ink); border-bottom-left-radius: 6px; }
-.skcw-msg--user .skcw-msg-body { background: var(--ink); color: #fff; border-bottom-right-radius: 6px; }
+.skcw-msg--admin .skcw-msg-body { background: var(--wash); color: var(--ink); border-radius: 18px 18px 18px 6px; }
+.skcw-msg--user .skcw-msg-body { background: var(--ink); color: #fff; border-radius: 18px 18px 6px 18px; }
+.skcw-msg--admin.skcw-msg--cont .skcw-msg-body { border-top-left-radius: 6px; }
+.skcw-msg--user.skcw-msg--cont .skcw-msg-body { border-top-right-radius: 6px; }
+.skcw-msg--ack .skcw-msg-body { border: 1px solid var(--sky); }
+.skcw-await { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 2px 4px; font-size: 11.5px; color: var(--mute); animation: skcw-fade .25s ease backwards; }
+
+/* 「新着メッセージへ」の小さなピル */
+.skcw-jump {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 8px;
+  border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink);
+  font-size: 11.5px; cursor: pointer; box-shadow: 0 8px 18px -12px rgba(5, 23, 102, .5);
+  animation: skcw-fade .2s ease backwards; transition: border-color .15s ease, background .15s ease, transform .12s ease;
+}
+.skcw-jump .msr { font-size: 16px; }
+.skcw-jump:hover { border-color: var(--sky); background: var(--wash-soft); }
+.skcw-jump:active { transform: translateX(-50%) scale(.95); }
 
 .skcw-thread-foot { flex: none; padding: 8px 12px 12px; border-top: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; gap: 8px; }
 
@@ -328,9 +393,9 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-inputrow {
   display: flex; align-items: flex-end; gap: 6px; padding: 4px 5px 4px 16px;
   border: 1px solid var(--line); border-radius: 24px; background: #fff;
-  transition: border-color .15s ease;
+  transition: border-color .15s ease, box-shadow .2s ease;
 }
-.skcw-inputrow:focus-within { border-color: var(--ink); }
+.skcw-inputrow:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(5, 23, 102, .08); }
 .skcw-input {
   flex: 1; min-width: 0; min-height: 32px; max-height: 120px; margin: 0; padding: 8px 0 7px;
   border: 0; outline: 0; resize: none; background: transparent; color: var(--ink);
@@ -340,10 +405,11 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-send {
   flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
   border: 0; border-radius: 50%; background: var(--ink); color: #fff; cursor: pointer;
-  transition: background .15s ease;
+  transition: background .15s ease, transform .14s var(--spring);
 }
 .skcw-send .msr { font-size: 20px; }
-.skcw-send:hover { background: var(--ink-2); }
+.skcw-send:hover:not(:disabled) { background: var(--ink-2); transform: scale(1.06); }
+.skcw-send:active:not(:disabled) { transform: scale(.9); }
 .skcw-send:disabled { background: var(--sky); cursor: default; }
 .skcw-compose-meta { display: flex; justify-content: space-between; gap: 8px; padding: 0 8px; font-size: 10.5px; color: var(--mute); line-height: 1.6; }
 .skcw-hint { color: var(--mute); }
@@ -389,7 +455,7 @@ button.skcw-linkrow { width: 100%; text-align: left; cursor: pointer; font: inhe
   .skcw.is-open .skcw-launcher { display: none; }
   .skcw-panel {
     inset: 0; right: 0; bottom: 0; width: auto; height: auto; max-height: none;
-    border: 0; border-radius: 0;
+    border: 0; border-radius: 0; transform-origin: 50% 100%;
     /* せまい画面では画面いっぱいに開く。右下に常駐する既存の情報ボタン（z-index が最大）より上に置いて、送信ボタン等を隠させない */
     z-index: 2147483647;
   }
@@ -398,6 +464,14 @@ button.skcw-linkrow { width: 100%; text-align: left; cursor: pointer; font: inhe
   .skcw-home, .skcw-flow, .skcw-settings { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* タブを切り替えたときの、控えめなフェードイン */
+.skcw-tabenter { animation: skcw-fade .22s cubic-bezier(.2, .85, .3, 1) backwards; }
+
 @media (prefers-reduced-motion: reduce) {
+  .skcw *, .skcw *::before, .skcw *::after { animation: none !important; transition: none !important; }
   .skcw-launcher, .skcw-top, .skcw-cta, .skcw-tab-ic, html body .RedCheckOSS-info-widget { transition: none; }
+  .skcw-launcher:hover, .skcw-launcher:active, .skcw-top.is-shown:hover, .skcw-top.is-shown:active,
+  .skcw-choice:hover, .skcw-choice:active, .skcw-article:active, .skcw-send:hover, .skcw-send:active, .skcw-jump:active, .skcw-btn:active { transform: none !important; }
+  .skcw-dot { opacity: .6 !important; }
+  .skcw-panel, .skcw-panel.is-closing { animation: none !important; }
 }
