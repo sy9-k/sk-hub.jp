@@ -1,0 +1,472 @@
+{
+  "version": 1,
+  "note": "サポートチャットのボタン分岐（support/chat-widget.js が読む）。categories[].items[] / categories[].groups[].items[] の articles は、サポート記事の実 ID（Firestore の公開記事と support/articles.json の合算。support/chat-widget.js は window.SKArticles.load() で取得する）。product は地域ごとに出さないプロダクトの判定（assets/regions.js・support/support.js の SKRegion.hasProduct）に使う。hash は記事一覧（?type=guide#…）へのフォールバック用。",
+  "categories": [
+    {
+      "id": "account",
+      "label": "アカウント・ログイン",
+      "icon": "account_circle",
+      "product": "systems",
+      "hash": "account",
+      "items": [
+        {
+          "id": "ac-cannot-login",
+          "label": "ログインできない・ログインの方法が知りたい",
+          "articles": [
+            "account-cannot-login",
+            "account-login-methods",
+            "account-passkey",
+            "login-methods-added"
+          ]
+        },
+        {
+          "id": "ac-hub-id",
+          "label": "SK Hub ID と SK Hub Account の違いを知りたい",
+          "articles": [
+            "account-hub-id-about",
+            "account-about"
+          ]
+        },
+        {
+          "id": "ac-security",
+          "label": "見覚えのないログイン・アカウントの安全が心配",
+          "articles": [
+            "account-security",
+            "account-signout"
+          ]
+        },
+        {
+          "id": "ac-artichoke",
+          "label": "Artichoke Account とつなぎたい",
+          "articles": [
+            "account-artichoke",
+            "news-2026-12-20-artichoke-account",
+            "news-2026-12-21-of8-account-end"
+          ]
+        },
+        {
+          "id": "ac-services",
+          "label": "サービスを接続・解除したい（Search3958 など）",
+          "articles": [
+            "account-services",
+            "search3958-login"
+          ]
+        },
+        {
+          "id": "ac-profile",
+          "label": "表示名・アイコン・設定の同期を変えたい",
+          "articles": [
+            "account-profile",
+            "account-settings-sync"
+          ]
+        },
+        {
+          "id": "ac-notices",
+          "label": "アカウントのお知らせを見たい",
+          "articles": [
+            "account-notices",
+            "news-2026-12-20-account-support"
+          ]
+        },
+        {
+          "id": "ac-console",
+          "label": "管理コンソールにログインしたら、アカウントのページが開いた",
+          "articles": [
+            "account-console-login"
+          ]
+        },
+        {
+          "id": "ac-delete",
+          "label": "アカウントを削除したい・データをダウンロードしたい",
+          "articles": [
+            "account-delete"
+          ]
+        },
+        {
+          "id": "ac-plus",
+          "label": "SK+（有料プラン）について",
+          "product": "plus",
+          "articles": [
+            "plan-sk-plus"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "y-filter",
+      "label": "Y-FILTER.",
+      "icon": "shield",
+      "product": "y-filter",
+      "hash": "y-filter",
+      "items": [
+        {
+          "id": "yf-blocking",
+          "label": "必要なサイトがブロックされる・ブロックしたいサイトが開けてしまう",
+          "articles": [
+            "yfilter-adjust-blocking"
+          ]
+        },
+        {
+          "id": "yf-consent",
+          "label": "更新後に同意の画面が開き、フィルタリングが止まった",
+          "articles": [
+            "yfilter-consent-after-update"
+          ]
+        },
+        {
+          "id": "yf-code",
+          "label": "設定画面を開くとアクセスコードを聞かれる",
+          "articles": [
+            "yfilter-access-code"
+          ]
+        },
+        {
+          "id": "yf-incognito",
+          "label": "シークレットモードでフィルターがかからない",
+          "articles": [
+            "yfilter-incognito"
+          ]
+        },
+        {
+          "id": "yf-release",
+          "label": "Y-FILTER. はいつから使える？",
+          "articles": [
+            "yfilter-release",
+            "yfilter-sk-terms-required"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "systems",
+      "label": "SK Hub Systems",
+      "icon": "computer",
+      "product": "systems",
+      "hash": "hub",
+      "items": [
+        {
+          "id": "sy-add-device",
+          "label": "端末を追加したい（ペアリングコード）",
+          "articles": [
+            "hub-add-device"
+          ]
+        },
+        {
+          "id": "sy-not-applied",
+          "label": "配信した設定が端末に反映されない",
+          "articles": [
+            "hub-settings-not-applied"
+          ]
+        },
+        {
+          "id": "sy-co-admin",
+          "label": "ほかの保護者や先生と一緒に管理したい",
+          "articles": [
+            "hub-co-admins"
+          ]
+        },
+        {
+          "id": "sy-disconnect",
+          "label": "端末の接続を解除する・情報を削除したい",
+          "articles": [
+            "hub-disconnect"
+          ]
+        },
+        {
+          "id": "sy-name",
+          "label": "ログインの画面に「y-filter-systems」と表示される",
+          "articles": [
+            "hub-internal-name"
+          ]
+        },
+        {
+          "id": "sy-status",
+          "label": "障害やメンテナンスの状況を知りたい",
+          "articles": [
+            "status-sk-hub-online",
+            "renamed-sk-hub-systems",
+            "search3958-remote-migration"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "label": "アプリ（Toolbox・MALU・Nagi・Office）",
+      "icon": "apps",
+      "product": null,
+      "groups": [
+        {
+          "id": "toolbox",
+          "label": "SK's Toolbox",
+          "product": "toolbox",
+          "hash": "toolbox",
+          "items": [
+            {
+              "id": "tb-about",
+              "label": "SK's Toolbox でできること",
+              "articles": [
+                "toolbox-about"
+              ]
+            },
+            {
+              "id": "tb-install",
+              "label": "アプリとして入れたい",
+              "articles": [
+                "toolbox-install"
+              ]
+            },
+            {
+              "id": "tb-notif",
+              "label": "通知（リマインダー・アラーム）が届かない",
+              "articles": [
+                "toolbox-notifications"
+              ]
+            },
+            {
+              "id": "tb-data",
+              "label": "データの保存先とバックアップ",
+              "articles": [
+                "toolbox-data"
+              ]
+            },
+            {
+              "id": "tb-sync",
+              "label": "オンライン同期を使うには",
+              "articles": [
+                "toolbox-sync"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "malu",
+          "label": "MALU",
+          "product": "malu",
+          "hash": "malu",
+          "items": [
+            {
+              "id": "ml-home",
+              "label": "MALU をホーム画面に追加したい",
+              "articles": [
+                "malu-add-to-home"
+              ]
+            },
+            {
+              "id": "ml-popup",
+              "label": "検索しても辞書のページが開かない",
+              "articles": [
+                "malu-popup-blocked"
+              ]
+            },
+            {
+              "id": "ml-history",
+              "label": "検索履歴と保存される情報",
+              "articles": [
+                "malu-history-data"
+              ]
+            },
+            {
+              "id": "ml-wordbook",
+              "label": "単語帳を使う",
+              "articles": [
+                "malu-wordbook"
+              ]
+            },
+            {
+              "id": "ml-sync",
+              "label": "検索履歴をほかの端末と同期する",
+              "articles": [
+                "malu-history-sync"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nagi",
+          "label": "Nagi",
+          "product": "nagi",
+          "hash": "nagi",
+          "items": [
+            {
+              "id": "ng-about",
+              "label": "Nagi の使い方",
+              "articles": [
+                "nagi-about"
+              ]
+            },
+            {
+              "id": "ng-sync",
+              "label": "記録をほかの端末と同期する",
+              "articles": [
+                "nagi-sync"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "office",
+          "label": "SK Hub Office",
+          "product": "office",
+          "hash": "office",
+          "items": [
+            {
+              "id": "of-about",
+              "label": "SK Hub Office とは",
+              "articles": [
+                "office-about",
+                "office-preview"
+              ]
+            },
+            {
+              "id": "of-save",
+              "label": "ファイルの保存先",
+              "articles": [
+                "office-save"
+              ]
+            },
+            {
+              "id": "of-export",
+              "label": "Word・Excel・PowerPoint で開きたい",
+              "articles": [
+                "office-export"
+              ]
+            },
+            {
+              "id": "of-history",
+              "label": "前の版に戻したい",
+              "articles": [
+                "office-history"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "study",
+          "label": "SK Study",
+          "product": "study",
+          "hash": "study",
+          "items": [
+            {
+              "id": "st-study-start",
+              "label": "SK Study を使い始める（招待・ログイン・プロファイル）",
+              "articles": [
+                "study-getting-started"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lab",
+          "label": "yeorm（SK's Lab）",
+          "product": "yeorm",
+          "hash": "lab",
+          "items": [
+            {
+              "id": "lb-qr",
+              "label": "QR Drop で QR コードが読み取れない",
+              "articles": [
+                "lab-qr-drop-reading"
+              ]
+            },
+            {
+              "id": "lb-dash",
+              "label": "スマートダッシュボードの天気が「デモ」のまま",
+              "articles": [
+                "lab-dashboard-weather"
+              ]
+            },
+            {
+              "id": "lb-support",
+              "label": "SK's Lab のツールのサポートについて",
+              "articles": [
+                "lab-support"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "site",
+      "label": "サイト・規約・データ削除",
+      "icon": "description",
+      "product": null,
+      "hash": "site",
+      "items": [
+        {
+          "id": "si-delete",
+          "label": "保存されている情報を削除したい",
+          "articles": [
+            "site-delete-data",
+            "account-data-limits"
+          ]
+        },
+        {
+          "id": "si-support-id",
+          "label": "サポートIDを確認・リセットしたい",
+          "articles": [
+            "site-support-id"
+          ]
+        },
+        {
+          "id": "si-region",
+          "label": "住んでいる地域で使えないサービスがある",
+          "articles": [
+            "site-region-unavailable"
+          ]
+        },
+        {
+          "id": "si-access",
+          "label": "「アクセスが制限されています」と表示される",
+          "articles": [
+            "site-access-restricted"
+          ]
+        },
+        {
+          "id": "si-notices",
+          "label": "お知らせはどこで見られる？",
+          "articles": [
+            "notices-where-to-see"
+          ]
+        },
+        {
+          "id": "si-share",
+          "label": "SK Share の動画・文書をパスワードで見たい",
+          "articles": [
+            "view-share-guide"
+          ]
+        },
+        {
+          "id": "si-consent",
+          "label": "画面の下に出る「ようこそ！」の表示について",
+          "articles": [
+            "site-consent-card"
+          ]
+        },
+        {
+          "id": "si-analytics",
+          "label": "アクセス解析（Google アナリティクス）について",
+          "articles": [
+            "site-analytics"
+          ]
+        },
+        {
+          "id": "si-terms",
+          "label": "利用規約・プライバシーポリシーについて",
+          "articles": [
+            "policies-revised-2026-09-27",
+            "sk-terms-established"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "label": "解決しない・直接相談したい",
+      "icon": "chat_bubble",
+      "product": null,
+      "direct": true
+    }
+  ]
+}

@@ -1,4 +1,9 @@
 // SK Hub Support（support.sk-hub.jp）の Worker。手順は README.md
+// ・2026-12-29 追加: サポートチャットの API（/api/chat/…・/api/admin/chats…）と D1（DB）。
+//   D1 の database_id はまだ確定していない（下は仮の値）。README の「サポートチャット（D1）」の手順で
+//   `npx wrangler d1 create sk-support-chat` を実行し、表示された database_id に置き換えてから deploy する。
+//   置き換えるまで deploy は失敗する（＝それまでの support.sk-hub.jp は今のまま動き続ける）。
+// ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・hub-id=2004・artichoke-adapter=2005・pickle-bridge=2006・support=2007）
 {
   "name": "sk-support",
   "main": "src/worker.js",
@@ -8,5 +13,22 @@
     { "pattern": "support.sk-hub.jp", "custom_domain": true }
   ],
   "workers_dev": false,
+  // サポートチャットの履歴（schema.sql を適用する）
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sk-support-chat",
+      // 未確定の仮の値。`npx wrangler d1 create sk-support-chat` の表示値に置き換える
+      "database_id": "00000000-0000-4000-8000-000000000000"
+    }
+  ],
+  "vars": {
+    // Firebase のプロジェクト（y-filter-systems。SK Hub Account と同じ。ID トークンの aud と Firestore の確認に使う）
+    "FIREBASE_PROJECT": "y-filter-systems"
+  },
+  // 公開 API の書き込み（相談の開始・返信）だけ、IP ごとに 1 分 30 回まで（admin.sk-hub.jp は認証つきなので対象外）
+  "ratelimits": [
+    { "name": "RATE_LIMIT", "namespace_id": "2007", "simple": { "limit": 30, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }

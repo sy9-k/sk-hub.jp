@@ -1,0 +1,392 @@
+// node _workers/support/test.mjs
+//   ローカルの D1 シム（node:sqlite のインメモリ）とテスト用の使い捨て RSA 鍵だけで、サポートチャット API の振る舞いを確かめる。
+//   外部通信・本番環境・実在の秘密値は一切使わない。Node 22（node:sqlite）で動かす。
+import { DatabaseSync } from "node:sqlite";
+import { readFile } from "node:fs/promises";
+import crypto from "node:crypto";
+import worker from "./src/worker.js";
+
+// ---------- テスト用の使い捨て RSA 鍵（このプロセスのなかだけ。実在の鍵ではない） ----------
+const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const { privateKey: otherPrivateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = publicKey.export({ format: "jwk" });
+Object.assign(jwk, { kid: "test-kid-1", alg: "RS256", use: "sig" });
+const JWKS_URL = "https://jwks.test/securetoken/keys";
+
+const PROJECT = "y-filter-systems";
+const EXPECTED_ISS = `https://securetoken.google.com/${PROJECT}`;
+const ADMIN_EMAIL = "sakueinakai2023@gmail.com";
+const USER_EMAIL = "someone@example.com";
+const OTHER_EMAIL = "other@example.com";
+const ADMIN_ORIGIN = "https://admin.sk-hub.jp";
+const BASE = "https://support.sk-hub.jp";
+
+function b64url(obj) {
+  return Buffer.from(JSON.stringify(obj)).toString("base64url");
+}
+
+function signToken(payload, { key = privateKey, kid = "test-kid-1", alg = "RS256", typ = "JWT" } = {}) {
+  const h = b64url({ alg, kid, typ });
+  const p = b64url(payload);
+  const sig = crypto.sign("RSA-SHA256", Buffer.from(`${h}.${p}`), key).toString("base64url");
+  return `${h}.${p}.${sig}`;
+}
+
+function payloadFor(email, over = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    iss: EXPECTED_ISS,
+    aud: PROJECT,
+    sub: "uid-" + email.replace(/[^a-z0-9]/gi, "-"),
+    user_id: "uid-" + email.replace(/[^a-z0-9]/gi, "-"),
+    email,
+    email_verified: true,
+    iat: now - 10,
+    exp: now + 3600,
+    auth_time: now - 10,
+    firebase: { sign_in_provider: "google.com", identities: { email: [String(email).toLowerCase()] } },
+    ...over,
+  };
+}
+
+const ADMIN_TOKEN = signToken(payloadFor(ADMIN_EMAIL));
+const USER_TOKEN = signToken(payloadFor(USER_EMAIL));
+const OTHER_TOKEN = signToken(payloadFor(OTHER_EMAIL));
+
+// JWKS と Firestore（config/developers）のモックだけを差し替える（外部通信なし）
+globalThis.fetch = async (input, init = {}) => {
+  const url = typeof input === "string" ? input : input.url;
+  if (url === JWKS_URL) {
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+    });
+  }
+  if (url === `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/developers`) {
+    const auth = (init.headers && (init.headers.Authorization || init.headers.authorization)) || "";
+    const token = String(auth).replace(/^Bearer\s+/i, "");
+    if (token === ADMIN_TOKEN) return new Response(JSON.stringify({ name: "projects/x/databases/(default)/documents/config/developers" }), { status: 200 });
+    if (token === USER_TOKEN || token === OTHER_TOKEN) return new Response(JSON.stringify({ error: { code: 403 } }), { status: 403 });
+    return new Response(JSON.stringify({ error: { code: 401 } }), { status: 401 });
+  }
+  throw new Error("unexpected fetch: " + url);
+};
+
+// ---------- 最小の D1 シム（_workers/pickle-bridge/test.mjs と同じ方式 + batch） ----------
+function norm(v) {
+  if (v === undefined || v === null) return null;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "number" || typeof v === "bigint" || typeof v === "string") return v;
+  if (v instanceof Uint8Array) return v;
+  return JSON.stringify(v);
+}
+
+class SqliteD1 {
+  constructor() {
+    this.raw = new DatabaseSync(":memory:");
+  }
+  exec(sql) { this.raw.exec(sql); }
+  prepare(sql) {
+    const raw = this.raw;
+    return {
+      _params: [],
+      bind(...params) {
+        this._params = params.map(norm);
+        return this;
+      },
+      async first() {
+        const row = raw.prepare(sql).get(...this._params);
+        return row ? { ...row } : null;
+      },
+      async all() {
+        const rows = raw.prepare(sql).all(...this._params);
+        return { success: true, results: rows.map((r) => ({ ...r })) };
+      },
+      async run() {
+        const info = raw.prepare(sql).run(...this._params);
+        return { success: true, meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) }, results: [] };
+      },
+    };
+  }
+  async batch(statements) {
+    const results = [];
+    this.raw.exec("BEGIN");
+    try {
+      for (const st of statements) results.push(await st.run());
+      this.raw.exec("COMMIT");
+    } catch (e) {
+      this.raw.exec("ROLLBACK");
+      throw e;
+    }
+    return results;
+  }
+}
+
+const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
+const db = new SqliteD1();
+db.exec(schema);
+
+function makeEnv(overrides = {}) {
+  return {
+    DB: db,
+    FIREBASE_PROJECT: PROJECT,
+    JWKS_URL,
+    ADMIN_ORIGINS: ADMIN_ORIGIN,
+    ...overrides,
+  };
+}
+let env = makeEnv();
+
+async function call(method, path, { token, origin, body, headers } = {}) {
+  const h = { ...(headers || {}) };
+  if (token) h.Authorization = `Bearer ${token}`;
+  if (origin) h.Origin = origin;
+  if (body !== undefined) h["Content-Type"] = "application/json";
+  const req = new Request(BASE + path, {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body)),
+  });
+  const res = await worker.fetch(req, env);
+  let data = null;
+  try { data = await res.json(); } catch { /* 204 など */ }
+  return { status: res.status, headers: res.headers, data };
+}
+
+let passed = 0;
+function ok(name, cond, extra) {
+  if (!cond) {
+    console.error("FAIL:", name, extra === undefined ? "" : JSON.stringify(extra));
+    process.exit(1);
+  }
+  passed++;
+}
+function statusIs(name, res, status) {
+  ok(name, res.status === status, { got: res.status, body: res.data });
+}
+
+const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
+
+// ---------- ヘルス・ルーティング ----------
+{
+  const res = await call("GET", "/api/health");
+  statusIs("GET /api/health 200", res, 200);
+  ok("health body", res.data.ok === true && res.data.service === "sk-support-chat" && res.data.d1 === true, res.data);
+  statusIs("POST /api/health 405", await call("POST", "/api/health"), 405);
+  statusIs("unknown /api path 404", await call("GET", "/api/nope"), 404);
+  statusIs("GET /api/chat/threads 405", await call("GET", "/api/chat/threads"), 405);
+  statusIs("bad thread id 404", await call("GET", "/api/chat/threads/not-a-uuid/messages"), 404);
+  // DB が無いときは 503（not-configured）
+  const old = env; env = makeEnv({ DB: null });
+  const res503 = await call("POST", "/api/chat/threads", { body: { message: "hi" } });
+  statusIs("no DB → 503", res503, 503);
+  ok("no DB error", res503.data.error === "not-configured", res503.data);
+  env = old;
+}
+
+// ---------- 入力の検証 ----------
+{
+  statusIs("empty message → 400", await call("POST", "/api/chat/threads", { body: { message: "   " } }), 400);
+  statusIs("missing message → 400", await call("POST", "/api/chat/threads", { body: {} }), 400);
+  statusIs("message > 2000 → 400", await call("POST", "/api/chat/threads", { body: { message: "a".repeat(2001) } }), 400);
+  statusIs("message not string → 400", await call("POST", "/api/chat/threads", { body: { message: 12 } }), 400);
+  statusIs("route not array → 400", await call("POST", "/api/chat/threads", { body: { message: "hi", route_path: "x" } }), 400);
+  statusIs("route too long → 400", await call("POST", "/api/chat/threads", { body: { message: "hi", route_path: Array(13).fill("x") } }), 400);
+  statusIs("route step too long → 400", await call("POST", "/api/chat/threads", { body: { message: "hi", route_path: ["x".repeat(81)] } }), 400);
+  statusIs("route with non-string → 400", await call("POST", "/api/chat/threads", { body: { message: "hi", route_path: [1] } }), 400);
+  statusIs("bad product → 400", await call("POST", "/api/chat/threads", { body: { message: "hi", product: "Bad Product!" } }), 400);
+  statusIs("bad support_id → 400", await call("POST", "/api/chat/threads", { body: { message: "hi", support_id: "not-uuid" } }), 400);
+  statusIs("bad json → 400", await call("POST", "/api/chat/threads", { body: "{not json" }), 400);
+  statusIs("huge body → 413", await call("POST", "/api/chat/threads", { body: { message: "x".repeat(20000) } }), 413);
+  statusIs("invalid bearer on create → 401", await call("POST", "/api/chat/threads", { token: "not-a-jwt", body: { message: "hi" } }), 401);
+}
+
+// ---------- 公開 API: 未ログインの相談（threadToken） ----------
+let anon = null;
+{
+  const res = await call("POST", "/api/chat/threads", {
+    body: {
+      message: "  アプリが動きません\n\n再現する手順も書きます  ",
+      route_path: ["アプリ（Toolbox・MALU・Nagi・Office）", "SK's Toolbox", "通知が届かない"],
+      product: "toolbox",
+      support_id: "12345678-1234-4123-8123-1234567890ab",
+    },
+  });
+  statusIs("create anonymous thread → 201", res, 201);
+  ok("returns threadToken (43 chars base64url)", typeof res.data.threadToken === "string" && /^[A-Za-z0-9_-]{43}$/.test(res.data.threadToken), res.data.threadToken);
+  ok("thread fields", res.data.thread.status === "open" && res.data.thread.product === "toolbox"
+    && res.data.thread.route_path.length === 3 && res.data.thread.expire_at === null, res.data.thread);
+  ok("message trimmed and stored", res.data.message.role === "user" && res.data.message.body === "アプリが動きません\n\n再現する手順も書きます", res.data.message);
+  statusIs("XSS-ish message accepted as text", await call("POST", "/api/chat/threads", { body: { message: "<script>alert(1)</script>" } }), 201);
+
+  const id = res.data.thread.id;
+  const token = res.data.threadToken;
+  anon = { id, token };
+  ok("thread id is UUID", /^[0-9a-f-]{36}$/i.test(id), id);
+
+  // DB には平文トークンがなく、SHA-256 のハッシュだけ
+  const row = await db.prepare("SELECT * FROM chat_threads WHERE id = ?").bind(id).first();
+  ok("token hash stored (sha-256)", row.thread_token_hash === sha256(token) && /^[0-9a-f]{64}$/.test(row.thread_token_hash), row.thread_token_hash);
+  ok("plaintext token not in DB row", !JSON.stringify(row).includes(token), "token leaked into row");
+  ok("uid is NULL for anonymous", row.uid === null, row.uid);
+  ok("support_id stored", row.support_id === "12345678-1234-4123-8123-1234567890ab", row.support_id);
+
+  // 認可: トークン無し・ちがうトークン → 403
+  statusIs("GET without token → 403", await call("GET", `/api/chat/threads/${id}/messages`), 403);
+  statusIs("GET wrong token → 403", await call("GET", `/api/chat/threads/${id}/messages`, { headers: { "X-Thread-Token": "x".repeat(43) } }), 403);
+  statusIs("GET with user token (not owner) → 403", await call("GET", `/api/chat/threads/${id}/messages`, { token: USER_TOKEN }), 403);
+
+  // 正しいトークンで取得
+  const got = await call("GET", `/api/chat/threads/${id}/messages`, { headers: { "X-Thread-Token": token } });
+  statusIs("GET with thread token → 200", got, 200);
+  ok("GET returns message list", got.data.messages.length === 1 && got.data.messages[0].body === "アプリが動きません\n\n再現する手順も書きます", got.data);
+  ok("GET does not leak token hash or uid", !JSON.stringify(got.data).includes(row.thread_token_hash) && !("uid" in got.data.thread), got.data.thread);
+
+  // 返信
+  const post = await call("POST", `/api/chat/threads/${id}/messages`, { headers: { "X-Thread-Token": token }, body: { message: "追加で知りたいです" } });
+  statusIs("POST reply → 201", post, 201);
+  ok("reply role user", post.data.message.role === "user" && post.data.thread.updated_at >= post.data.message.created_at, post.data);
+  statusIs("POST reply empty → 400", await call("POST", `/api/chat/threads/${id}/messages`, { headers: { "X-Thread-Token": token }, body: { message: "" } }), 400);
+  const got2 = await call("GET", `/api/chat/threads/${id}/messages`, { headers: { "X-Thread-Token": token } });
+  ok("two messages in order", got2.data.messages.length === 2 && got2.data.messages[0].body.includes("アプリ") && got2.data.messages[1].body === "追加で知りたいです", got2.data.messages);
+  statusIs("unknown thread GET → 404", await call("GET", `/api/chat/threads/${crypto.randomUUID()}/messages`, { headers: { "X-Thread-Token": token } }), 404);
+}
+
+// ---------- 公開 API: ログイン中の相談（uid 一致） ----------
+let userThread = null;
+{
+  const res = await call("POST", "/api/chat/threads", { token: USER_TOKEN, body: { message: "ログインできない", route_path: ["アカウント・ログイン"], product: "systems" } });
+  statusIs("create logged-in thread → 201", res, 201);
+  const id = res.data.thread.id;
+  userThread = { id, token: res.data.threadToken };
+  const row = await db.prepare("SELECT uid FROM chat_threads WHERE id = ?").bind(id).first();
+  ok("uid stored from verified token", row.uid === payloadFor(USER_EMAIL).sub, row.uid);
+  statusIs("GET by owner Bearer → 200", await call("GET", `/api/chat/threads/${id}/messages`, { token: USER_TOKEN }), 200);
+  statusIs("GET by other Bearer → 403", await call("GET", `/api/chat/threads/${id}/messages`, { token: OTHER_TOKEN }), 403);
+  statusIs("POST by owner Bearer → 201", await call("POST", `/api/chat/threads/${id}/messages`, { token: USER_TOKEN, body: { message: "再現手順です" } }), 201);
+  statusIs("GET by thread token also works → 200", await call("GET", `/api/chat/threads/${id}/messages`, { headers: { "X-Thread-Token": res.data.threadToken } }), 200);
+}
+
+// ---------- 管理者 API: CORS と認証 ----------
+{
+  // 許可された Origin 以外は 403（CORS ヘッダーも付けない）
+  const bad = await call("GET", "/api/admin/chats", { origin: "https://evil.example", token: ADMIN_TOKEN });
+  statusIs("admin wrong origin → 403", bad, 403);
+  ok("wrong origin has no ACAO", !bad.headers.get("Access-Control-Allow-Origin"), bad.headers.get("Access-Control-Allow-Origin"));
+  statusIs("admin no origin → 403", await call("GET", "/api/admin/chats", { token: ADMIN_TOKEN }), 403);
+
+  // preflight
+  const pre = await call("OPTIONS", "/api/admin/chats", { origin: ADMIN_ORIGIN });
+  statusIs("preflight → 204", pre, 204);
+  ok("preflight ACAO", pre.headers.get("Access-Control-Allow-Origin") === ADMIN_ORIGIN, pre.headers.get("Access-Control-Allow-Origin"));
+  ok("preflight allows PATCH/DELETE", /PATCH/.test(pre.headers.get("Access-Control-Allow-Methods") || "") && /DELETE/.test(pre.headers.get("Access-Control-Allow-Methods") || ""), pre.headers.get("Access-Control-Allow-Methods"));
+  statusIs("preflight other origin → 403", await call("OPTIONS", "/api/admin/chats", { origin: "https://evil.example" }), 403);
+
+  // 認証
+  statusIs("admin no token → 401", await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN }), 401);
+  statusIs("admin garbage token → 401", await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: "garbage" }), 401);
+  statusIs("admin expired token → 401", await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: signToken(payloadFor(ADMIN_EMAIL, { iat: Math.floor(Date.now() / 1000) - 7200, exp: Math.floor(Date.now() / 1000) - 60 })) }), 401);
+  statusIs("admin wrong aud → 401", await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: signToken(payloadFor(ADMIN_EMAIL, { aud: "other-project" })) }), 401);
+  statusIs("admin wrong key → 401", await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: signToken(payloadFor(ADMIN_EMAIL), { key: otherPrivateKey }) }), 401);
+  const notDev = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: USER_TOKEN });
+  statusIs("admin non-developer → 403", notDev, 403);
+  ok("non-developer error", notDev.data.error === "not-developer", notDev.data);
+}
+
+// ---------- 管理者 API: 一覧・詳細・返信・状態・削除 ----------
+{
+  const list = await call("GET", "/api/admin/chats?status=all", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  statusIs("admin list → 200", list, 200);
+  ok("list CORS ACAO", list.headers.get("Access-Control-Allow-Origin") === ADMIN_ORIGIN, list.headers.get("Access-Control-Allow-Origin"));
+  ok("list has threads (3)", list.data.threads.length === 3, list.data.threads.length);
+  ok("counts open=3 done=0", list.data.counts.open === 3 && list.data.counts.done === 0, list.data.counts);
+  const t = list.data.threads.find((x) => x.id === anon.id);
+  ok("list thread has last message preview + unread", t && t.last_message && t.last_message.role === "user" && t.last_message.body === "追加で知りたいです" && t.unread === true, t);
+  ok("list thread has route_path array + support_id", t.route_path.length === 3 && t.support_id === "12345678-1234-4123-8123-1234567890ab" && t.uid === null, t);
+
+  const listOpen = await call("GET", "/api/admin/chats?status=open", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  ok("filter open → 3", listOpen.data.threads.length === 3, listOpen.data.threads.length);
+  const listDone = await call("GET", "/api/admin/chats?status=done", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  ok("filter done → 0", listDone.data.threads.length === 0, listDone.data.threads.length);
+
+  // 詳細を開くと既読になる
+  const detail = await call("GET", `/api/admin/chats/${anon.id}/messages`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  statusIs("admin detail → 200", detail, 200);
+  ok("detail has 2 messages", detail.data.messages.length === 2, detail.data.messages.length);
+  ok("detail marks read", typeof detail.data.thread.admin_read_at === "number", detail.data.thread.admin_read_at);
+  const listAfterRead = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  ok("unread cleared after opening", listAfterRead.data.threads.find((x) => x.id === anon.id).unread === false, listAfterRead.data.threads.find((x) => x.id === anon.id));
+
+  // 管理者の返信 → 利用者の GET で見える
+  const reply = await call("POST", `/api/admin/chats/${anon.id}/reply`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { message: "設定画面の『通知』から確認してください。" } });
+  statusIs("admin reply → 201", reply, 201);
+  ok("reply role admin", reply.data.message.role === "admin", reply.data.message);
+  const got = await call("GET", `/api/chat/threads/${anon.id}/messages`, { headers: { "X-Thread-Token": anon.token } });
+  ok("user sees admin reply", got.data.messages.length === 3 && got.data.messages[2].role === "admin" && got.data.messages[2].body === "設定画面の『通知』から確認してください。", got.data.messages);
+  statusIs("admin reply empty → 400", await call("POST", `/api/admin/chats/${anon.id}/reply`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { message: "" } }), 400);
+  statusIs("admin reply unknown thread → 404", await call("POST", `/api/admin/chats/${crypto.randomUUID()}/reply`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { message: "x" } }), 404);
+
+  // 状態: done（expire_at = 1 年後）→ 利用者の返信は 409
+  const before = Date.now();
+  const done = await call("PATCH", `/api/admin/chats/${anon.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { status: "done" } });
+  statusIs("PATCH done → 200", done, 200);
+  ok("done status + expire_at ≈ +365d", done.data.thread.status === "done" && done.data.thread.expire_at >= before + 365 * 864e5 && done.data.thread.expire_at <= Date.now() + 365 * 864e5, done.data.thread);
+  const closed = await call("POST", `/api/chat/threads/${anon.id}/messages`, { headers: { "X-Thread-Token": anon.token }, body: { message: "まだ困っています" } });
+  statusIs("user post on done thread → 409", closed, 409);
+  ok("closed error", closed.data.error === "closed", closed.data);
+  const listDone2 = await call("GET", "/api/admin/chats?status=done", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  ok("filter done → 1", listDone2.data.threads.length === 1 && listDone2.data.threads[0].id === anon.id, listDone2.data.threads.length);
+  statusIs("PATCH bad status → 400", await call("PATCH", `/api/admin/chats/${anon.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { status: "closed" } }), 400);
+
+  // done のスレッドに管理者が返信したら open に戻る（利用者の画面が受け取れるように）
+  const reReply = await call("POST", `/api/admin/chats/${anon.id}/reply`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { message: "ほかに気になる点はありますか？" } });
+  statusIs("admin reply on done thread → 201", reReply, 201);
+  ok("admin reply reopens done thread", reReply.data.thread.status === "open" && reReply.data.thread.expire_at === null, reReply.data.thread);
+  statusIs("user post after admin reply → 201", await call("POST", `/api/chat/threads/${anon.id}/messages`, { headers: { "X-Thread-Token": anon.token }, body: { message: "解決しました！" } }), 201);
+
+  // もう一度 done → open に戻すと expire_at が消えて返信できる
+  await call("PATCH", `/api/admin/chats/${anon.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { status: "done" } });
+  const reopened = await call("PATCH", `/api/admin/chats/${anon.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { status: "open" } });
+  ok("reopen clears expire_at", reopened.data.thread.status === "open" && reopened.data.thread.expire_at === null, reopened.data.thread);
+  statusIs("user post after reopen → 201", await call("POST", `/api/chat/threads/${anon.id}/messages`, { headers: { "X-Thread-Token": anon.token }, body: { message: "ありがとうございました" } }), 201);
+
+  // 期限切れの掃除（done + expire_at を過去にして一覧を開く）
+  const expiredId = crypto.randomUUID();
+  const now = Date.now();
+  await db.batch([
+    db.prepare("INSERT INTO chat_threads (id, status, uid, support_id, product, route_path, thread_token_hash, created_at, updated_at, expire_at) VALUES (?, 'done', NULL, NULL, '', '[]', ?, ?, ?, ?)").bind(expiredId, sha256("expired-token-0123456789"), now - 400 * 864e5, now - 400 * 864e5, now - 1000),
+    db.prepare("INSERT INTO chat_messages (id, thread_id, role, body, created_at) VALUES (?, ?, 'user', '古い相談', ?)").bind(crypto.randomUUID(), expiredId, now - 400 * 864e5),
+  ]);
+  const purged = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  ok("expired thread purged from list", !purged.data.threads.some((x) => x.id === expiredId), "expired still listed");
+  const remainMsgs = await db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE thread_id = ?").bind(expiredId).first();
+  ok("expired thread messages purged", Number(remainMsgs.n) === 0, remainMsgs);
+  statusIs("expired thread GET → 404", await call("GET", `/api/chat/threads/${expiredId}/messages`, { headers: { "X-Thread-Token": "expired-token-0123456789" } }), 404);
+
+  // 削除
+  const del = await call("DELETE", `/api/admin/chats/${userThread.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  statusIs("DELETE → 200", del, 200);
+  ok("DELETE ok", del.data.ok === true, del.data);
+  statusIs("deleted thread → 404", await call("GET", `/api/chat/threads/${userThread.id}/messages`, { token: USER_TOKEN }), 404);
+  statusIs("DELETE again → 404", await call("DELETE", `/api/admin/chats/${userThread.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 404);
+  const left = await db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE thread_id = ?").bind(userThread.id).first();
+  ok("deleted thread messages gone", Number(left.n) === 0, left);
+  statusIs("admin detail of deleted → 404", await call("GET", `/api/admin/chats/${userThread.id}/messages`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 404);
+  statusIs("admin POST /api/admin/chats → 405", await call("POST", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 405);
+  statusIs("admin GET reply path → 405", await call("GET", `/api/admin/chats/${anon.id}/reply`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 405);
+}
+
+// ---------- レート制限 ----------
+{
+  const old = env;
+  env = makeEnv({ RATE_LIMIT: { limit: async () => ({ success: false }) } });
+  const limited = await call("POST", "/api/chat/threads", { body: { message: "rate limit test" } });
+  statusIs("rate limited create → 429", limited, 429);
+  ok("rate limited error", limited.data.error === "rate-limited", limited.data);
+  // 管理 API はレート制限の対象外（認証が通れば 200）
+  const adminRes = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  statusIs("admin list unaffected by public rate limit", adminRes, 200);
+  env = old;
+}
+
+console.log(`OK: ${passed} checks passed`);

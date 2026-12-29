@@ -1,0 +1,144 @@
+// SK Hub Support チャットの認証（_workers/support/src/auth.js）
+//   ・Firebase Auth（y-filter-systems）の ID トークンを Firebase の公開鍵（JWKS）で確かめる（_workers/pickle-bridge と同じ方式）
+//   ・管理者（開発者）かどうかは、そのトークンで Firestore の config/developers を読めるかで確かめる
+//     （Firestore のルールで、登録された本人だけが読める。招待メールの _workers/admin/src/invite-mail.js と同じ確かめ方）
+//   ・トークン・本文・秘密値はログにもレスポンスにも出さない
+
+const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const DEFAULT_PROJECT = "y-filter-systems";
+
+const enc = new TextEncoder();
+
+export function projectId(env) {
+  return typeof env.FIREBASE_PROJECT === "string" && env.FIREBASE_PROJECT ? env.FIREBASE_PROJECT : DEFAULT_PROJECT;
+}
+
+export function bearer(request) {
+  const header = request.headers.get("Authorization") || "";
+  const m = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return m ? m[1].trim() : "";
+}
+
+function b64urlDecode(part) {
+  const pad = part.length % 4 ? "=".repeat(4 - (part.length % 4)) : "";
+  const b64 = part.split("-").join("+").split("_").join("/") + pad;
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function b64urlJson(part) {
+  return JSON.parse(new TextDecoder().decode(b64urlDecode(part)));
+}
+
+function isValidSub(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 128
+    && !value.includes("/") && value !== "." && value !== ".." && !/^__.*__$/.test(value);
+}
+
+// ---------- Firebase ID トークンの検証（JWKS。_workers/pickle-bridge と同じ方式） ----------
+
+let jwksCache = { url: "", keys: new Map(), exp: 0 };
+
+async function googleJwks(env, { force = false } = {}) {
+  const url = typeof env.JWKS_URL === "string" && env.JWKS_URL ? env.JWKS_URL : GOOGLE_JWKS_URL;
+  const nowMs = Date.now();
+  if (!force && jwksCache.url === url && jwksCache.exp > nowMs && jwksCache.keys.size) return jwksCache;
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error("jwks-" + res.status);
+  const data = await res.json();
+  const m = /max-age=(\d+)/.exec(res.headers.get("cache-control") || "");
+  const ttl = Math.min(Math.max(Number(m ? m[1] : 3600), 60), 24 * 3600);
+  const keys = new Map();
+  for (const jwk of data.keys || []) {
+    if (jwk && typeof jwk.kid === "string" && jwk.kty === "RSA" && jwk.n && jwk.e
+      && (!jwk.alg || jwk.alg === "RS256") && (!jwk.use || jwk.use === "sig")) keys.set(jwk.kid, jwk);
+  }
+  jwksCache = { url, keys, exp: nowMs + ttl * 1000 };
+  return jwksCache;
+}
+
+// Firebase の ID トークンを確かめる。だめなら null。
+//   alg RS256 / kid / 署名 / aud（プロジェクト ID）/ iss（securetoken.google.com/<project>）/ exp・iat / sub（UID）
+//   返り値: { uid, email, emailVerified, provider }
+export async function verifyIdToken(env, token) {
+  if (typeof token !== "string" || !token || token.length > 4096) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+  let head, payload;
+  try {
+    head = b64urlJson(parts[0]);
+    payload = b64urlJson(parts[1]);
+  } catch {
+    return null;
+  }
+  if (!head || head.alg !== "RS256" || typeof head.kid !== "string" || !head.kid) return null;
+  if (head.typ && head.typ !== "JWT") return null;
+  if (!payload || typeof payload !== "object") return null;
+
+  let set;
+  let jwk;
+  try {
+    set = await googleJwks(env);
+    jwk = set.keys.get(head.kid);
+    if (!jwk) {
+      // 鍵が回った直後かもしれないので、1 回だけ取り直す
+      set = await googleJwks(env, { force: true });
+      jwk = set.keys.get(head.kid);
+    }
+  } catch {
+    return null;
+  }
+  if (!jwk) return null;
+
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey(
+      "jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+    );
+    ok = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5", key, b64urlDecode(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`)
+    );
+  } catch {
+    ok = false;
+  }
+  if (!ok) return null;
+
+  const now = Math.floor(Date.now() / 1000);
+  const project = projectId(env);
+  if (payload.aud !== project) return null;
+  if (payload.iss !== `https://securetoken.google.com/${project}`) return null;
+  if (typeof payload.exp !== "number" || payload.exp <= now) return null;
+  if (typeof payload.iat !== "number" || payload.iat > now + 60) return null;
+  const uid = typeof payload.sub === "string" ? payload.sub : "";
+  if (!isValidSub(uid)) return null;
+  if (payload.user_id && payload.user_id !== uid) return null;
+
+  const fb = payload.firebase && typeof payload.firebase === "object" ? payload.firebase : {};
+  return {
+    uid,
+    email: typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "",
+    emailVerified: payload.email_verified === true,
+    provider: String(fb.sign_in_provider || ""),
+  };
+}
+
+// 既存の管理者チェック。Firestore の config/developers を、その ID トークンで読めるかで決める。
+//   （ルールで登録された開発者の UID だけが読める。トークンが本物かも Firestore が確かめる）
+//   → { ok: true } | { ok: false, status: 401 | 403 | 502, error }
+export async function checkDeveloper(env, token) {
+  const project = projectId(env);
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(project)}/databases/(default)/documents/config/developers`;
+  let res;
+  try {
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    return { ok: false, status: 502, error: "firestore" };
+  }
+  if (res.status === 401) return { ok: false, status: 401, error: "signed-out" };
+  if (res.status === 403) return { ok: false, status: 403, error: "not-developer" };
+  if (!res.ok) return { ok: false, status: 502, error: "firestore" };
+  return { ok: true };
+}

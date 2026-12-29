@@ -1,0 +1,176 @@
+/* SK Hub Support のサポートチャットウィジェット（support/chat-widget.css）
+   SK's Brand 準拠: ライトだけ・白地・SK Navy (#051766)・Wash (#e1eff9)・Sky (#c3e1f5)・細い文字・角丸・影は最小限
+   外部依存なし。クラスはすべて .skcw- で始める（ほかのページの見た目とぶつけない） */
+.skcw {
+  --ink: #051766; --wash: #e1eff9; --sky: #c3e1f5; --line: #d5deee; --mute: #52618f; --link: #1d6fb8; --danger: #b42318;
+  font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif;
+  font-weight: 300; line-height: 1.8; color: var(--ink); -webkit-font-smoothing: antialiased;
+}
+.skcw *, .skcw *::before, .skcw *::after { box-sizing: border-box; }
+.skcw [hidden] { display: none !important; }
+.skcw :where(button, a) { font: inherit; color: inherit; }
+.skcw p { margin: 0; }
+.skcw .msr { font-size: 20px; line-height: 1; flex: none; }
+
+/* フローティングボタン
+   右下の既存の情報ボタン（RedCheckOSS-info-widget。right 16px・約 34px 幅）と重ならないよう、その左に置く */
+.skcw-launcher {
+  position: fixed; right: calc(16px + 34px + 12px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 2850;
+  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px 0 18px;
+  border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 400;
+  cursor: pointer; box-shadow: 0 10px 24px -16px rgba(5, 23, 102, .45);
+}
+.skcw-launcher:hover { opacity: .9; }
+.skcw-launcher:focus-visible, .skcw button:focus-visible, .skcw a:focus-visible {
+  outline: 2px solid var(--link); outline-offset: 2px;
+}
+.skcw.is-open .skcw-launcher .msr { font-size: 22px; }
+
+/* パネル */
+.skcw-panel {
+  position: fixed; right: 20px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 2860;
+  width: min(400px, calc(100vw - 24px)); height: min(620px, calc(100vh - 104px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; border: 1px solid var(--line); border-radius: 24px;
+  box-shadow: 0 16px 36px -24px rgba(5, 23, 102, .45);
+}
+.skcw-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px 14px 14px 20px; border-bottom: 1px solid var(--line); background: #fff; flex: none;
+}
+.skcw-head-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.skcw-head-title img { display: block; width: 24px; height: 24px; border-radius: 22.4%; flex: none; }
+.skcw-head-title b { display: block; font-size: 15px; font-weight: 500; line-height: 1.4; }
+.skcw-head-title small { display: block; font-size: 11px; color: var(--mute); line-height: 1.5; }
+.skcw-iconbtn {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.skcw-iconbtn:hover { background: var(--wash); }
+
+.skcw-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 22px;
+  display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch;
+}
+.skcw-body > * { flex: none; }
+
+/* 文字 */
+.skcw-hello { font-size: 18px; font-weight: 400; line-height: 1.6; }
+.skcw-sub { font-size: 13px; color: var(--mute); line-height: 1.85; }
+.skcw-small { font-size: 11.5px; color: var(--mute); line-height: 1.75; }
+.skcw-h { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.55; }
+.skcw-picked { font-size: 12px; color: var(--mute); background: var(--wash); border-radius: 12px; padding: 8px 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.skcw-loading { padding: 24px 0; text-align: center; font-size: 13px; color: var(--mute); }
+.skcw-error { font-size: 12.5px; color: var(--danger); line-height: 1.7; }
+.skcw-note { font-size: 13px; line-height: 1.8; color: var(--ink); background: var(--wash); border-radius: 16px; padding: 12px 14px; }
+.skcw-chat-lead { font-size: 12px; color: var(--mute); }
+
+/* 戻る */
+.skcw-back {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; height: 32px;
+  padding: 0 12px 0 6px; border: 1px solid var(--line); border-radius: 999px; background: #fff;
+  font-size: 12.5px; color: var(--mute); cursor: pointer;
+}
+.skcw-back .msr { font-size: 18px; }
+.skcw-back:hover { color: var(--ink); border-color: var(--ink); }
+
+/* 分岐のボタン */
+.skcw-list { display: flex; flex-direction: column; gap: 8px; }
+.skcw-choice {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 14px 12px 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
+  cursor: pointer; transition: background .15s, border-color .15s;
+}
+.skcw-choice:hover { background: var(--wash); border-color: var(--wash); }
+.skcw-choice > .msr:first-child { font-size: 22px; color: var(--ink); }
+.skcw-choice-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 400; line-height: 1.6; word-break: auto-phrase; text-wrap: balance; }
+.skcw-choice .skcw-chev { color: var(--mute); font-size: 20px; }
+
+.skcw-foot { padding-top: 6px; text-align: center; }
+.skcw-link { font-size: 12.5px; color: var(--link); text-underline-offset: 3px; }
+
+/* 記事カード */
+.skcw-cards { display: flex; flex-direction: column; gap: 10px; }
+.skcw-article {
+  display: flex; flex-direction: column; gap: 4px; padding: 16px 16px 14px;
+  border: 1px solid var(--line); border-radius: 18px; background: #fff; text-decoration: none;
+  transition: background .15s, border-color .15s;
+}
+.skcw-article:hover { background: var(--wash); border-color: var(--wash); }
+.skcw-article-title { font-size: 14.5px; font-weight: 500; line-height: 1.6; word-break: auto-phrase; text-wrap: balance; }
+.skcw-article-summary { font-size: 12.5px; color: var(--mute); line-height: 1.75; }
+.skcw-article-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--link); }
+.skcw-article-more .msr { font-size: 16px; }
+
+/* 解決したか？ */
+.skcw-feedback { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.skcw-feedback-q { font-size: 13px; font-weight: 400; }
+.skcw-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.skcw-row > * { flex: 1 1 0; min-width: 0; }
+.skcw-col { display: flex; flex-direction: column; gap: 8px; }
+
+.skcw-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 16px;
+  border: 1px solid transparent; border-radius: 999px; font-size: 13.5px; font-weight: 400; line-height: 1.5;
+  text-align: center; text-decoration: none; cursor: pointer; background: #fff; color: var(--ink);
+}
+.skcw-btn--primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.skcw-btn--tonal { background: #fff; border-color: var(--ink); color: var(--ink); }
+.skcw-btn--text { background: transparent; border-color: transparent; color: var(--link); min-height: 36px; }
+.skcw-btn:hover { opacity: .88; }
+.skcw-btn:disabled { opacity: .45; cursor: default; }
+
+.skcw-done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 0 8px; text-align: center; }
+.skcw-done-ico .msr { font-size: 48px; color: var(--ink); }
+.skcw-done .skcw-row { width: 100%; margin-top: 10px; }
+
+/* チャット */
+.skcw-chat-head { display: flex; align-items: center; gap: 10px; }
+.skcw-chat-title { font-size: 15px; font-weight: 500; }
+.skcw-msgs { display: flex; flex-direction: column; gap: 10px; }
+.skcw-msg { max-width: 88%; display: flex; flex-direction: column; gap: 2px; }
+.skcw-msg--user { align-self: flex-end; align-items: flex-end; }
+.skcw-msg--admin { align-self: flex-start; align-items: flex-start; }
+.skcw-msg-meta { display: flex; gap: 8px; align-items: baseline; padding: 0 6px; font-size: 10.5px; color: var(--mute); }
+.skcw-msg-who { font-weight: 500; color: var(--mute); }
+.skcw-msg-body {
+  padding: 11px 14px; border-radius: 18px; font-size: 13.5px; line-height: 1.8;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+}
+.skcw-msg--user .skcw-msg-body { background: var(--ink); color: #fff; border-bottom-right-radius: 6px; }
+.skcw-msg--admin .skcw-msg-body { background: var(--wash); color: var(--ink); border-bottom-left-radius: 6px; }
+.skcw-msg--admin .skcw-msg-who { color: var(--ink); }
+
+.skcw-compose { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.skcw-field {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 8px;
+  border: 1px solid var(--line); border-radius: 18px; background: #fff;
+}
+.skcw-field:focus-within { border-color: var(--ink); }
+.skcw-input {
+  width: 100%; min-height: 44px; max-height: 160px; resize: vertical; border: 0; outline: 0;
+  background: transparent; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.7;
+}
+.skcw-input::placeholder { color: #8b97b8; }
+.skcw-count { align-self: flex-end; font-size: 10.5px; color: var(--mute); }
+.skcw-send {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px;
+  border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 400; cursor: pointer;
+}
+.skcw-send .msr { font-size: 18px; }
+.skcw-send:hover { opacity: .9; }
+.skcw-send:disabled { opacity: .45; cursor: default; }
+
+/* せまい画面: パネルは画面いっぱいのシートにする */
+@media (max-width: 640px) {
+  .skcw-launcher { right: calc(14px + 34px + 10px); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); height: 48px; padding: 0 18px 0 14px; font-size: 13px; }
+  .skcw.is-open .skcw-launcher { display: none; }
+  .skcw-panel {
+    inset: 0; right: 0; bottom: 0; width: auto; height: auto; max-height: none;
+    border: 0; border-radius: 0;
+    /* せまい画面では画面いっぱいに開く。右下に常駐する既存の情報ボタン（z-index が最大）より上に置いて、送信ボタン等を隠させない */
+    z-index: 2147483647;
+  }
+  .skcw-head { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .skcw-body { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+}
