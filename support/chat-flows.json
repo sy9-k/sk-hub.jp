@@ -1,6 +1,18 @@
 {
   "version": 2,
   "note": "サポートチャットのボタン分岐（support/chat-widget.js が読む）。quick はホームの「よくある質問・すぐ解決」チップ（cat は『同じカテゴリの別の項目を見る』の戻り先）。categories[].items[] / categories[].groups[].items[] / quick[] の articles は、サポート記事の実 ID（Cloudflare D1 の GET /api/articles と support/articles.json の合算。support/chat-widget.js は window.SKArticles.load() で取得する）。steps は記事カードの前に出す即答ステップ（確認ポイント 2〜3 行）。product は地域ごとに出さないプロダクトの判定（assets/regions.js・support/support.js の SKRegion.hasProduct）に使う。hash は記事一覧（?type=guide#…）へのフォールバック用。keywords はクライアント側のルールベース検索（AI 不使用）の辞書で、categories[].items[] / categories[].groups[].items[] / quick[] のキーワードとして使う。",
+  "inquiryNotice": {
+    "lead": "お問い合わせありがとうございます。内容を確認のうえ、順次ご返信いたします。",
+    "guideTitle": "お問い合わせについてのご案内",
+    "guide": [
+      "返信は、このチャット画面に届きます。",
+      "追加したい内容やスクリーンショット（画面の画像）があれば、このまま続けて送ってください。",
+      "お急ぎの場合はその旨を書き添えてください。内容や時間帯によっては、お返事まで少しお時間をいただく場合があります。",
+      "パスワードやカード番号などの個人情報は書き込まないでください。"
+    ],
+    "hoursTitle": "対応可能時間について",
+    "hours": "確認できたものから順次ご返信します。内容や時間帯によっては、お返事まで少しお時間をいただく場合があります。"
+  },
   "quick": [
     {
       "id": "q-login",
