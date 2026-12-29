@@ -407,13 +407,14 @@
 
   // ---------- sk-hub.jp との橋渡し ----------
   // SKBridge.ready … sk-hub.jp の設定をこのページに写し終わったら解決する（届かなければ 4 秒であきらめる）
+  // SKBridge.refresh() … sk-hub.jp の設定をもう一度受け取る（ほかのタブでログイン・言語・地域を変えたあと、このタブに戻ったとき）
   // SKBridge.token() … ログイン中なら { uid, token }（お問い合わせ）
-  // SKBridge.set(key, value) … このページで変えたものを sk-hub.jp にも保存する
-  const SYNCED = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_region"];
+  // SKBridge.set(key, value) … このページで変えたものを sk-hub.jp にも保存する（保存できたかを返す Promise）
+  const SYNCED = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_region", "sk_region"];
   const bridge = (function () {
     if (!ON_SUBDOMAIN) {
       // sk-hub.jp の /support/ をそのまま開いているとき（手元での確認など）は、同じ保存場所なので何もしない
-      return { ready: Promise.resolve(false), token: () => Promise.resolve(null), set: () => {} };
+      return { ready: Promise.resolve(false), refresh: () => Promise.resolve(false), token: () => Promise.resolve(null), set: () => Promise.resolve(null) };
     }
     const waiting = new Map();
     let seq = 0;
@@ -441,16 +442,19 @@
           waiting.set(id, resolve);
           frame.contentWindow.postMessage({ sk: "bridge", id, op, ...extra }, BRIDGE_ORIGIN);
         })),
-        new Promise((resolve) => setTimeout(() => resolve(null), timeout))
+        new Promise((resolve) => setTimeout(() => resolve(undefined), timeout)) // 届かなかったときは undefined（答えが null のときと区別する）
       ]);
     }
 
-    const ready = ask("prefs", {}, 4000).then((prefs) => {
+    // sk-hub.jp の設定（prefs）をこのページに写す。言語が変わって開き直すときは true
+    function applyPrefs(prefs) {
       if (!prefs) return false;
       const lang = read("sk_lang");
       const theme = read("sk_theme");
-      // 言語・表示などは、sk-hub.jp に何もなければこのページの値を残す
+      // 言語・表示・地域などは、sk-hub.jp に何もなければこのページの値を残す
       SYNCED.forEach((key) => { if (prefs[key] != null) write(key, prefs[key]); });
+      // 言語: sk-hub.jp に言語の記録がなければ日本語。このページにだけ言語があれば（?setlang= で先に選んだとき）、sk-hub.jp にも渡す
+      if (prefs.sk_lang == null && lang) ask("set", { key: "sk_lang", value: lang }, 4000);
       // サポートID とログイン中かのヒントは sk-hub.jp と同じにする（ログアウトしていれば消す）。
       // sk-hub.jp にサポートID がなく、このページにだけあるとき（ここで同意した）は、sk-hub.jp に渡す
       if (prefs.skhub_uuid) write("skhub_uuid", prefs.skhub_uuid);
@@ -461,22 +465,59 @@
         return true;
       }
       if (read("sk_theme") !== theme) applyTheme(); // 表示が変わったら、そのまま切り替える
-      // サポートID やログインのヒントが変わったことを site.js に知らせる（サポートID の表示を出し直す）
+      // ヘッダーのログイン表示とサポートID の表示を、受け取った値で出し直す（site.js が聞く）
+      document.dispatchEvent(new Event("skhub:account"));
       document.dispatchEvent(new Event("skhub:ready"));
-      return true;
-    });
+      return false;
+    }
+
+    // ログイン中かのヒントを、account のログイン・ログアウトにもそろえる（sk-hub.jp のページと同じ。見えない iframe で account に聞く）。
+    //   account.sk-hub.jp でログインして戻ってきたとき・ログアウトしたあとに、ヘッダーの表示を合わせる（変わったときだけ知らせる）
+    function syncAccount() {
+      return ask("account", {}, 8000).then((account) => {
+        if (account === undefined || account === read("skhub_account")) return;
+        write("skhub_account", account);
+        document.dispatchEvent(new Event("skhub:account"));
+        document.dispatchEvent(new Event("skhub:ready"));
+      });
+    }
+
+    let lastLoad = 0;
+    let inflight = null;
+    // sk-hub.jp の設定を受け取る（ログインのヒントはこのあと裏で確かめる）
+    function load() {
+      lastLoad = Date.now();
+      inflight = ask("prefs", {}, 4000).then((prefs) => {
+        if (!prefs) return false;
+        if (applyPrefs(prefs)) return true;
+        syncAccount();
+        return true;
+      }).catch(() => false).finally(() => { inflight = null; });
+      return inflight;
+    }
+    const ready = load();
+
+    // ほかのタブで sk-hub.jp のログイン・言語・地域を変えたあと、このタブに戻ってきたとき
+    function refresh() { return load(); }
+    function refreshIfStale() {
+      if (document.hidden || inflight || Date.now() - lastLoad < 1500) return;
+      refresh();
+    }
+    document.addEventListener("visibilitychange", refreshIfStale);
+    window.addEventListener("pageshow", (event) => { if (event.persisted) refresh(); });
 
     return {
       ready,
-      token: () => ask("token", {}, 15000),
-      set: (key, value) => { ask("set", { key, value }, 4000); }
+      refresh,
+      token: () => ask("token", {}, 15000).then((v) => (v === undefined ? null : v)),
+      set: (key, value) => ask("set", { key, value }, 4000)
     };
   })();
   window.SKBridge = bridge;
 
   // ---------- 地域（window.SKRegion） ----------
-  // いまの地域: ①?region=（地域のサイトからのリンクが付ける。覚えておく）②覚えておいた地域 ③アカウントの地域（sk-hub.jp の skhub_region を橋渡しで受け取る）
-  // どれもなければ "" （絞り込まない。日本のサイトから来た人もここ）。
+  // いまの地域: ①?region=（地域のサイトからのリンクが付ける。覚えておく）②sk-hub.jp と共通の地域（sk_region。地域のサイト・/lang/・言語のダイアログが保存し、橋渡しで受け取る）
+  //   ③アカウントの地域（skhub_region）④覚えておいた地域 ⑤どれもなければ "" （絞り込まない。日本のサイトから来た人もここ）。
   // 地域ごとに出すプロダクトは、共通設定（assets/regions.js の window.SK_REGION_CONFIG。_workers/kr/src/worker.js の REGIONS と同じ内容）から読む。
   //   読み込まれていないとき（お問い合わせのページなど）のために、下の REGION_PRODUCTS も同じ内容にそろえておく（変えるときは 3 か所そろえる。ズレは assets/regions.test.mjs が見つける）
   const REGION_CODES = ["jp", "kr", "cn", "tw", "eu", "global"];
@@ -506,11 +547,18 @@
     codes: REGION_CODES,
     get() {
       const fromUrl = new URLSearchParams(location.search).get("region");
-      if (REGION_CODES.includes(fromUrl)) { write("sk_support_region", fromUrl); return fromUrl; }
-      const saved = read("sk_support_region");
-      if (REGION_CODES.includes(saved)) return saved;
+      if (REGION_CODES.includes(fromUrl)) {
+        // 地域のサイトからのリンクで来た: このページの地域として覚え、sk-hub.jp と共通の地域にも合わせる
+        write("sk_support_region", fromUrl);
+        if (read("sk_region") !== fromUrl) { write("sk_region", fromUrl); bridge.set("sk_region", fromUrl); }
+        return fromUrl;
+      }
+      const shared = read("sk_region");
+      if (REGION_CODES.includes(shared)) return shared;
       const account = read("skhub_region");
-      return REGION_CODES.includes(account) ? account : "";
+      if (REGION_CODES.includes(account)) return account;
+      const saved = read("sk_support_region");
+      return REGION_CODES.includes(saved) ? saved : "";
     },
     // プロダクト（nagi・study など）をこの地域で出すか
     hasProduct(region, product) {

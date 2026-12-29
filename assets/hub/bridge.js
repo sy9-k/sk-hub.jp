@@ -1,8 +1,9 @@
 // sk-hub.jp とサブドメインの橋渡し（/assets/hub/bridge.html の中身）
 // support.sk-hub.jp などは別の場所なので、sk-hub.jp の localStorage やログインが見えない。
 // そのページが見えない iframe でこのページを開き、postMessage で次のものを受け取る・渡す。
-//   { sk: "bridge", id, op: "prefs" }             → 言語・表示・アクセス解析の設定・利用規約の同意・サポートID・ログイン中かのヒント
-//   { sk: "bridge", id, op: "set", key, value }   → 言語・表示・アクセス解析・利用規約の同意を sk-hub.jp にも保存する（サブドメインで変えたとき）。
+//   { sk: "bridge", id, op: "prefs" }             → 言語・表示・アクセス解析の設定・利用規約の同意・サポートID・地域（sk_region）・ログイン中かのヒント
+//   { sk: "bridge", id, op: "account" }           → ログイン中かのヒントを account のログイン・ログアウトにもそろえてから返す（なければ null。ログイン・ログアウトのあとにサブドメインのヘッダーを合わせるため）
+//   { sk: "bridge", id, op: "set", key, value }   → 言語・表示・アクセス解析・利用規約の同意・地域を sk-hub.jp にも保存する（サブドメインで変えたとき）。
 //                                                  サポートID は、sk-hub.jp にまだないときだけ（RedFlag Checker がサブドメインで発行したもの）
 //   { sk: "bridge", id, op: "token" }             → ログイン中なら { uid, token }（お問い合わせで、返事をアカウントで受け取るため）
 //   { sk: "bridge", id, op: "invite", product }  → 招待制のプロダクト（study / office）に招待されているか { ok, reason }。ログインしていなければ null
@@ -12,8 +13,8 @@
 //   office.sk-hub.jp（SK Hub Office）は、ログイン中かのヒント（skhub_account）と、招待されているか（op: "invite"。office/shared/invite-gate.js）を使う
 
 const ORIGINS = ["https://support.sk-hub.jp", "https://office.sk-hub.jp"];
-const PREFS = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_uuid", "skhub_account", "skhub_region"];
-const WRITABLE = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown"];
+const PREFS = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "skhub_uuid", "skhub_account", "skhub_region", "sk_region"];
+const WRITABLE = ["sk_lang", "sk_theme", "sk_analytics", "skhub_terms_accepted", "skhub_terms_notice_shown", "sk_region"];
 const WRITE_IF_EMPTY = ["skhub_uuid"];
 const INVITE_PRODUCTS = ["study", "office"];
 
@@ -21,6 +22,13 @@ const INVITE_PRODUCTS = ["study", "office"];
 async function syncHint() {
   if (read("skhub_account")) return;
   try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 今までどおり */ }
+}
+
+// ログイン中かのヒントを、account のログイン・ログアウトにそろえる（ヒントがあっても確かめる。account でログアウトしたときに消すため）。
+//   ssoHeaderSync は、この iframe（sk-hub.jp）の保存場所のヒントを書き換える。書き換えたあとの値を返す
+async function syncAccount() {
+  try { const m = await import("/assets/hub/sso-client.js"); await m.ssoHeaderSync(); } catch (e) { /* 今までどおり */ }
+  return read("skhub_account");
 }
 
 const read = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
@@ -37,6 +45,7 @@ async function answer(msg) {
     if (!WRITABLE.includes(msg.key) && !WRITE_IF_EMPTY.includes(msg.key)) return false;
     try { localStorage.setItem(msg.key, msg.value); return true; } catch (e) { return false; }
   }
+  if (msg.op === "account") return syncAccount();
   if (msg.op === "token") {
     await syncHint();
     if (!read("skhub_account")) return null; // ログインしていなければ Firebase を読み込まない

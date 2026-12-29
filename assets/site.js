@@ -56,7 +56,17 @@
       return !!(window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: fullscreen), (display-mode: minimal-ui)").matches);
     } catch (e) { return false; }
   })();
-  if (accountLink && isPwa) accountLink.setAttribute("href", "/login/");
+  // サポートのサブドメイン（support.sk-hub.jp）は、ログインは sk-hub.jp にある。ログインのあと、いま見ているページに戻れるように next を付ける
+  //   （next は account.js の safeNext が許可したサイトだけ。サポートのサブドメインも許可リストにある）
+  // 戻り先は account.sk-hub.jp（PC）か sk-hub.jp の /login/（iPhone・PWA。上の isPwa）
+  const ON_SUPPORT = location.hostname === "support.sk-hub.jp";
+  function loginUrlWithReturn() {
+    return "https://sk-hub.jp" + (isPwa ? "/login/" : "/account/") + "?next=" + encodeURIComponent(location.href);
+  }
+  if (accountLink) {
+    if (ON_SUPPORT) accountLink.setAttribute("href", loginUrlWithReturn());
+    else if (isPwa) accountLink.setAttribute("href", "/login/");
+  }
   let accountLabel = null;
   function renderAccountLink() {
     if (!accountLink) return;
@@ -108,7 +118,7 @@
       title: t("SK Hub Account"),
       appearance: true,
       items: [
-        [t("ログイン・アカウントを作成"), lp("/account/")],
+        [t("ログイン・アカウントを作成"), ON_SUPPORT ? loginUrlWithReturn() : lp("/account/")],
         [t("SK Hub ID"), lp("/account/id/settings/")],
         [t("SK Hub Account とは"), lp("https://support.sk-hub.jp/?a=account-about")],
         [t("SK+ について"), lp("/plus/")],

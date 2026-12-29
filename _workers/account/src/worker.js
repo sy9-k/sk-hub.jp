@@ -17,7 +17,9 @@ const SHARED = [
   /^\/(dictionary\/ico|nagi\/ico|toolbox\/icon|study\/ico|study\/icon)/
 ];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
-const FRAME_ALLOW = "frame-ancestors https://sk-hub.jp https://yeorm.sk-hub.jp https://obang.sk-hub.jp"; // assets/hub/sso.js の ALLOWED_ORIGINS と同じにする
+// sso.html を iframe に入れていいページ。assets/hub/sso.js の ALLOWED_ORIGINS（実際に聞いてくるページ）に加えて、
+// support.sk-hub.jp（そのページの見えない iframe が sk-hub.jp の bridge.html を開き、その中の iframe が sso.html を開くので、祖先に support.sk-hub.jp が入る）
+const FRAME_ALLOW = "frame-ancestors https://sk-hub.jp https://yeorm.sk-hub.jp https://obang.sk-hub.jp https://support.sk-hub.jp";
 const isHtml = (res) => (res.headers.get("Content-Type") || "").includes("text/html");
 const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",

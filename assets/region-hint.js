@@ -15,6 +15,12 @@
   var CFG = window.SK_REGION_CONFIG;
   if (!CFG) return;
 
+  // いま見ているサイトの地域を、sk-hub.jp の共通の地域（localStorage の sk_region）として覚える。
+  //   サポートのサイト（support.sk-hub.jp）の SKRegion が、橋渡し（/assets/hub/bridge.html）で受け取る。
+  //   /lang/ で選んだときは lang/lang.js・言語のダイアログが、それぞれ選んだ地域を保存する
+  var HERE_REGION = window.SK_REGION && CFG.regions[window.SK_REGION] ? window.SK_REGION : CFG.regionFromPath(location.pathname);
+  try { if (location.hostname === "sk-hub.jp") localStorage.setItem("sk_region", HERE_REGION); } catch (e) { /* 保存できなくても続ける */ }
+
   var DAY = 24 * 60 * 60 * 1000;
   var KEY = "sk_region_hint";
 
@@ -71,7 +77,7 @@
   };
 
   // いま見ているサイトの地域
-  var here = window.SK_REGION && CFG.regions[window.SK_REGION] ? window.SK_REGION : CFG.regionFromPath(location.pathname);
+  var here = HERE_REGION;
   var REL_PATH = CFG.stripRegion(location.pathname);
 
   // いまいる地域: 端末のタイムゾーンから（国までは分からないので、おおまかに）
