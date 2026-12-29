@@ -1,8 +1,10 @@
 // サポートの記事（お知らせ・サポート記事）の読み込みと、本文の変換（window.SKArticles）
-// 記事は SK Hub Systems（Cloud Firestore の articles。公開中のものだけ誰でも読める）と /support/articles.json（予備。記事エディターの
-// 「バックアップ」で書き出したもの）の両方から読む。同じ ID は SK Hub Systems のほうを使い、articles.json にしかない記事も出す。
-// （そのため、記事エディターで記事を削除・非公開にしても articles.json に残っていれば出る。そのときは「バックアップ」で articles.json も新しくする）
-// 記事を書くのは /studio/（開発者だけ）。
+// 2026-12-29: 記事の正（唯一の置き場所）を Cloudflare に一本化した。ふだんは support.sk-hub.jp の Worker＋D1 の
+//   GET /api/articles（Cloudflare D1 の articles。公開中のものだけ）から読む。
+//   ここが空・届かないときだけ、これまでどおりの予備から読む：SK Hub Systems（Cloud Firestore の articles。読み取り専用で残している）と
+//   /support/articles.json（記事エディターの「バックアップ」で書き出したもの。同じ ID は Firestore のほうを使う）。
+// 記事を書くのは admin.sk-hub.jp/articles/（記事エディター。開発者だけ）。保存先は Cloudflare D1 の articles。
+// 本文の parseBody の規則は _workers/support/src/articles.js（Worker 側）と同じ。変えるときは両方そろえる。
 (function () {
   "use strict";
 
@@ -10,6 +12,9 @@
   const QUERY_URL = `https://firestore.googleapis.com/v1/projects/${HUB.projectId}/databases/(default)/documents:runQuery?key=${HUB.apiKey}`;
   const CACHE_KEY = "skhub_articles";
   const CACHE_MS = 5 * 60 * 1000; // 同じタブでは 5 分間は読み直さない（読み取りの回数を減らす）
+  // Cloudflare（Worker＋D1）の公開の記事 API。support.sk-hub.jp では同じ場所（相対パス）、ほかのページからは support.sk-hub.jp へ
+  const API_ORIGIN = location.hostname === "support.sk-hub.jp" ? "" : "https://support.sk-hub.jp";
+  const ARTICLES_API = `${API_ORIGIN}/api/articles`;
 
   // カテゴリの並び順（記事にこれ以外のカテゴリがあれば後ろに足す）
   const CATEGORIES = ["MALU", "Nagi", "Y-FILTER.", "SK Hub Systems", "SK's Toolbox", "SK Hub Office", "SK Study", "アカウント", "SK's Lab", "このサイト", "情報と規約"];
@@ -154,6 +159,15 @@
     return data.articles || [];
   }
 
+  // Cloudflare D1 の記事（正）。articles.json と同じ形（本文は段落のリスト、訳は i18n）で返ってくる
+  async function fromCloudflare() {
+    const res = await fetch(ARTICLES_API, { cache: "no-cache" });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (!data || !Array.isArray(data.articles)) throw new Error("shape");
+    return data.articles;
+  }
+
   // その地域で出さないプロダクトの記事（と、regions に入っていない記事）は外し、カテゴリも空になったものは出さない
   function withCategories(articles, region) {
     const R = window.SKRegion;
@@ -172,9 +186,17 @@
         const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
         if (cached && Date.now() - cached.t < CACHE_MS) return withCategories(cached.articles, region);
       } catch (e) { /* 読めなければ読み直す */ }
-      const [hub, json] = await Promise.all([fromHub().catch(() => []), fromJson().catch(() => [])]);
-      const ids = new Set(hub.map((a) => a.id));
-      const articles = hub.concat(json.filter((a) => !ids.has(a.id)));
+      // ① Cloudflare（正）。1 本でも返ってきたらそれを使う（Firestore は読まない）
+      const cloudflare = await fromCloudflare().catch(() => null);
+      let articles;
+      if (cloudflare && cloudflare.length) {
+        articles = cloudflare;
+      } else {
+        // ② 予備: Cloudflare が空・届かないときだけ、これまでどおり Firestore（優先）＋ articles.json の合算
+        const [hub, json] = await Promise.all([fromHub().catch(() => []), fromJson().catch(() => [])]);
+        const ids = new Set(hub.map((a) => a.id));
+        articles = hub.concat(json.filter((a) => !ids.has(a.id)));
+      }
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), articles })); } catch (e) { /* 保存できなくても動く */ }
       return withCategories(articles, region);
     })();
@@ -187,5 +209,5 @@
     pending = null;
   }
 
-  window.SKArticles = { CATEGORIES, load, clearCache, parseBody, bodyToText, renderBody, inline, fromJson };
+  window.SKArticles = { CATEGORIES, load, clearCache, parseBody, bodyToText, renderBody, inline, fromJson, fromCloudflare, ARTICLES_API };
 })();

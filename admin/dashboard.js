@@ -7,12 +7,24 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "/y-filter/firebase-config.js";
 import {
-  DAY_MS, LOG_LABEL, NEW_ORIGIN, $, ago, badge, card, countWhere, db, el, empty, errorNote, fmtAgo, fmtDateTime, icon, listItem, num,
+  DAY_MS, LOG_LABEL, NEW_ORIGIN, $, ago, badge, card, countWhere, db, el, empty, errorNote, fmtAgo, fmtDateTime, icon, listItem, me, num,
   setBadge, startAdmin, toMillis
 } from "/shared/admin.js";
 import { autoCleanup } from "/shared/housekeeping.js";
 
 const KIND = { bug: "不具合", question: "質問", request: "要望", data: "データ", other: "その他" };
+
+// 記事は Cloudflare D1（support.sk-hub.jp の /api/admin/articles）が正（2026-12-29〜。以前は Firestore の articles を数えていた）
+const SUPPORT_API = typeof window.SK_SUPPORT_API === "string" ? window.SK_SUPPORT_API.replace(/\/$/, "") : "https://support.sk-hub.jp";
+async function supportArticles() {
+  const user = me();
+  if (!user) throw new Error("signed-out");
+  const token = await user.getIdToken();
+  const res = await fetch(SUPPORT_API + "/api/admin/articles", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const data = await res.json();
+  return Array.isArray(data.articles) ? data.articles : [];
+}
 
 function hello() {
   const h = new Date().getHours();
@@ -87,10 +99,9 @@ function renderStats() {
     statCard({
       iconName: "edit_note", title: "公開中の記事", href: "/articles/",
       load: async () => {
-        const [pub, total] = await Promise.all([
-          countWhere(query(collection(db, "articles"), where("published", "==", true))),
-          countWhere(collection(db, "articles"))
-        ]);
+        const all = await supportArticles();
+        const pub = all.filter((a) => a.published).length;
+        const total = all.length;
         return { value: pub, unit: "件", sub: total > pub ? `下書き ${num(total - pub)} 件` : "" };
       }
     })

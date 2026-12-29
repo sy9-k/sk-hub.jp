@@ -1,1 +1,3 @@
 .wrangler/
+# 移行スクリプト（scripts/migrate-articles.mjs）の出力。記事の中身が入るのでコミットしない
+scripts/out/

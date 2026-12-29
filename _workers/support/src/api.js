@@ -14,11 +14,19 @@
 //   POST   /api/admin/chats/:id/reply       → 201 { thread, message }（body: { message }）
 //   PATCH  /api/admin/chats/:id             → 200 { thread }（body: { status: "open" | "done" }。done で expire_at = 1 年後）
 //   DELETE /api/admin/chats/:id             → 200 { ok: true }
+//   GET    /api/admin/articles              → 200 { articles }（下書きも含む。記事エディターが読む）
+//   PUT    /api/admin/articles/:id          → 200/201 { article }（保存。body は記事エディターの入力そのまま）
+//   DELETE /api/admin/articles/:id          → 200 { ok: true }
+//
+// 公開の記事 API（記事の正は Cloudflare D1 の articles。詳細は src/articles.js）
+//   GET    /api/articles                    → 200 { source, version, count, articles }（公開中のものだけ。ETag つき）
+//   OPTIONS /api/articles                   → 204（プリフライト）
 //
 // 入力はすべて検証する（文字数・配列の長さ・形）。本文は文字としてそのまま保存し、HTML としては読まない
 // （画面側も textContent で出す）。threadToken は 32 バイトのランダム値を base64url にしたもの（43 文字）。
 
 import { bearer, checkDeveloper, projectId, verifyIdToken } from "./auth.js";
+import { adminDeleteArticle, adminListArticles, adminSaveArticle, handlePublicArticles } from "./articles.js";
 
 const MAX_MESSAGE = 2000;
 const MAX_ROUTE_STEPS = 12;
@@ -357,7 +365,7 @@ function adminCors(request, env) {
   if (!origin || !adminOrigins(env).includes(origin)) return null;
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "600",
     "Vary": "Origin",
@@ -379,6 +387,21 @@ async function handleAdmin(request, env, url) {
   if (!dev.ok) return json(dev.status, { error: dev.error }, cors);
 
   const path = url.pathname;
+
+  // サポート記事（Cloudflare D1 の articles。記事エディターから使う。詳細は src/articles.js）
+  if (path === "/api/admin/articles") {
+    if (request.method !== "GET") return withCors(methodNotAllowed("GET"), cors);
+    return adminListArticles(env, cors);
+  }
+  const articleM = /^\/api\/admin\/articles\/([^/]+)$/.exec(path);
+  if (articleM) {
+    let id; try { id = decodeURIComponent(articleM[1]); } catch { return json(404, { error: "not-found" }, cors); }
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return json(400, { error: "invalid-id" }, cors);
+    if (request.method === "PUT") return adminSaveArticle(request, env, id, cors);
+    if (request.method === "DELETE") return adminDeleteArticle(env, id, cors);
+    return withCors(methodNotAllowed("PUT, DELETE"), cors);
+  }
+
   const replyM = /^\/api\/admin\/chats\/([^/]+)\/reply$/.exec(path);
   if (replyM) {
     let id; try { id = decodeURIComponent(replyM[1]); } catch { return json(404, { error: "not-found" }, cors); }
@@ -508,7 +531,18 @@ export async function handleApi(request, env) {
     if (request.method !== "GET") return methodNotAllowed("GET");
     return json(200, { ok: true, service: "sk-support-chat", d1: !!env.DB, project: projectId(env) });
   }
+  if (path === "/api/articles") {
+    // 公開の記事 API（Cloudflare D1 が正）。CORS は公開 API と同じ許可した Origin にだけ付ける
+    const cors = publicCors(request, env);
+    if (request.method === "OPTIONS") {
+      if (!cors) return json(403, { error: "origin" });
+      return new Response(null, { status: 204, headers: cors });
+    }
+    const res = await handlePublicArticles(request, env);
+    return cors ? withCors(res, cors) : res;
+  }
   if (path === "/api/admin/chats" || path.startsWith("/api/admin/chats/")) return handleAdmin(request, env, url);
+  if (path === "/api/admin/articles" || path.startsWith("/api/admin/articles/")) return handleAdmin(request, env, url);
   if (path === "/api/chat/threads" || path.startsWith("/api/chat/threads/")) return handlePublic(request, env, url);
   return json(404, { error: "not-found" });
 }

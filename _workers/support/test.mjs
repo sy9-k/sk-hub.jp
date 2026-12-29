@@ -428,4 +428,135 @@ let userThread = null;
   env = old;
 }
 
+// ---------- サポート記事（Cloudflare D1 の articles）: 公開 API ----------
+{
+  const empty = await call("GET", "/api/articles");
+  statusIs("GET /api/articles (empty) → 200", empty, 200);
+  ok("empty articles + count 0 + ETag + source cloudflare", Array.isArray(empty.data.articles) && empty.data.articles.length === 0 && empty.data.count === 0 && empty.data.source === "cloudflare" && !!empty.headers.get("ETag"), empty.data);
+  statusIs("POST /api/articles → 405", await call("POST", "/api/articles"), 405);
+  const pre = await call("OPTIONS", "/api/articles", { origin: "https://sk-hub.jp" });
+  statusIs("OPTIONS /api/articles (sk-hub.jp) → 204", pre, 204);
+  ok("articles preflight ACAO", pre.headers.get("Access-Control-Allow-Origin") === "https://sk-hub.jp", pre.headers.get("Access-Control-Allow-Origin"));
+  statusIs("OPTIONS /api/articles (evil.example) → 403", await call("OPTIONS", "/api/articles", { origin: "https://evil.example" }), 403);
+  const old = env; env = makeEnv({ DB: null });
+  statusIs("GET /api/articles no DB → 503", await call("GET", "/api/articles"), 503);
+  statusIs("GET /api/admin/articles no DB → 503", await call("GET", "/api/admin/articles", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 503);
+  env = old;
+}
+
+// ---------- サポート記事: 管理 API の認証・CORS ----------
+{
+  statusIs("admin articles no origin → 403", await call("GET", "/api/admin/articles", { token: ADMIN_TOKEN }), 403);
+  statusIs("admin articles no token → 401", await call("GET", "/api/admin/articles", { origin: ADMIN_ORIGIN }), 401);
+  statusIs("admin articles non-developer → 403", await call("GET", "/api/admin/articles", { origin: ADMIN_ORIGIN, token: USER_TOKEN }), 403);
+  const pre = await call("OPTIONS", "/api/admin/articles", { origin: ADMIN_ORIGIN });
+  statusIs("admin articles preflight → 204", pre, 204);
+  ok("admin articles preflight allows PUT + DELETE", /PUT/.test(pre.headers.get("Access-Control-Allow-Methods") || "") && /DELETE/.test(pre.headers.get("Access-Control-Allow-Methods") || ""), pre.headers.get("Access-Control-Allow-Methods"));
+  statusIs("admin articles evil origin → 403", await call("PUT", "/api/admin/articles/x", { origin: "https://evil.example", token: ADMIN_TOKEN, body: {} }), 403);
+  statusIs("admin articles POST collection → 405", await call("POST", "/api/admin/articles", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 405);
+}
+
+// ---------- サポート記事: 保存（新規・更新・下書き）と公開一覧 ----------
+let articleFirst = null;
+{
+  const ART = {
+    type: "guide", date: "2026-12-29", category: "アカウント", title: "移行テストの記事", summary: "要約です",
+    body: "## 見出し\n本文の段落です。\n> 補足\n1. 手順一\n2. 手順二\n- 箇条書き", published: true, order: 3,
+    regions: ["jp", "kr"],
+    translations: {
+      en: { title: "Migration test article", summary: "Summary", body: "## Heading\nParagraph.\n- Bullet" },
+      "zh-CN": { title: "迁移测试文章", summary: "摘要", body: "正文" },
+      "zh-TW": { title: "遷移測試文章", summary: "摘要", body: "正文" },
+      ko: { title: "이전 테스트 기사", summary: "요약", body: "본문" },
+    },
+  };
+  const created = await call("PUT", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: ART });
+  statusIs("PUT new article → 201", created, 201);
+  ok("PUT response ACAO", created.headers.get("Access-Control-Allow-Origin") === ADMIN_ORIGIN, created.headers.get("Access-Control-Allow-Origin"));
+  const a = created.data.article;
+  ok("created article keeps text body + fields", a.id === "test-article-1" && a.title === "移行テストの記事" && a.body.includes("## 見出し") && a.order === 3 && a.published === true && a.important === false && a.regions.length === 2 && a.translations.en.title === "Migration test article", a);
+  ok("created_at == updated_at on create", a.created_at === a.updated_at, { c: a.created_at, u: a.updated_at });
+  articleFirst = a;
+
+  // 公開一覧（日本語の本文は段落のリスト、訳は i18n。4 言語とも欠けずに返る）
+  const pub = await call("GET", "/api/articles", { origin: "https://sk-hub.jp" });
+  statusIs("GET /api/articles → 200", pub, 200);
+  ok("public response ACAO sk-hub.jp", pub.headers.get("Access-Control-Allow-Origin") === "https://sk-hub.jp", pub.headers.get("Access-Control-Allow-Origin"));
+  ok("public count 1 + version", pub.data.count === 1 && pub.data.articles.length === 1 && /^a1-/.test(pub.data.version), pub.data.version);
+  const p = pub.data.articles[0];
+  ok("public article shape matches articles.json", p.id === "test-article-1" && p.type === "guide" && !("important" in p) && p.order === 3 && Array.isArray(p.body) && p.body.length === 5, p);
+  ok("body blocks parsed like the client", JSON.stringify(p.body) === JSON.stringify([{ h: "見出し" }, { p: "本文の段落です。" }, { note: "補足" }, { steps: ["手順一", "手順二"] }, { list: ["箇条書き"] }]), p.body);
+  ok("all 4 translations returned with blocks", ["en", "zh-CN", "zh-TW", "ko"].every((c) => p.i18n && p.i18n[c] && p.i18n[c].title && Array.isArray(p.i18n[c].body)), Object.keys(p.i18n || {}));
+  ok("en translation blocks parsed", JSON.stringify(p.i18n.en.body) === JSON.stringify([{ h: "Heading" }, { p: "Paragraph." }, { list: ["Bullet"] }]), p.i18n.en.body);
+  ok("regions returned", JSON.stringify(p.regions) === JSON.stringify(["jp", "kr"]), p.regions);
+
+  // ETag → 304、変わったら 200
+  const etag = pub.headers.get("ETag");
+  const notMod = await call("GET", "/api/articles", { headers: { "If-None-Match": etag } });
+  statusIs("If-None-Match → 304", notMod, 304);
+  const head = await call("HEAD", "/api/articles");
+  statusIs("HEAD /api/articles → 200", head, 200);
+
+  // 更新（created_at は保たれ、updated_at が進む。下書きにすると公開一覧から消える）
+  await new Promise((r) => setTimeout(r, 3));
+  const upd = await call("PUT", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...ART, title: "移行テストの記事（改）", published: false, important: true } });
+  statusIs("PUT existing → 200", upd, 200);
+  ok("update keeps created_at and bumps updated_at", upd.data.article.created_at === articleFirst.created_at && upd.data.article.updated_at > articleFirst.updated_at, { before: articleFirst, after: upd.data.article });
+  ok("guide cannot be important", upd.data.article.important === false, upd.data.article.important);
+  ok("draft is hidden in admin list as published:false", upd.data.article.published === false, upd.data.article);
+  const pubDraft = await call("GET", "/api/articles");
+  ok("draft not in public list", pubDraft.data.count === 0 && pubDraft.data.articles.length === 0, pubDraft.data);
+  const adminList = await call("GET", "/api/admin/articles", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  statusIs("admin list → 200", adminList, 200);
+  ok("admin list includes drafts + text body", adminList.data.articles.length === 1 && adminList.data.articles[0].published === false && adminList.data.articles[0].body.includes("## 見出し"), adminList.data.articles[0]);
+
+  // 公開に戻す → ETag が変わる
+  const rep = await call("PUT", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...ART, title: "移行テストの記事（改）" } });
+  statusIs("PUT republish → 200", rep, 200);
+  const pub2 = await call("GET", "/api/articles", { headers: { "If-None-Match": etag } });
+  statusIs("changed article → 200 (ETag changed)", pub2, 200);
+  ok("new title visible", pub2.data.articles[0].title === "移行テストの記事（改）" && pub2.headers.get("ETag") !== etag, pub2.headers.get("ETag"));
+
+  // 重要なお知らせ（news）は important: true が返る。訳のタイトルが空の言語は保存しない
+  const news = await call("PUT", "/api/admin/articles/test-news-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: {
+    type: "news", important: true, date: "2026-12-30", category: "このサイト", title: "お知らせテスト", summary: "", body: "本文", published: true, order: 1,
+    translations: { en: { title: "News test", summary: "", body: "Body" }, ko: { title: "", summary: "", body: "무시" } }
+  } });
+  statusIs("PUT news → 201", news, 201);
+  ok("news important true + empty-title translation skipped", news.data.article.important === true && Object.keys(news.data.article.translations).join() === "en", news.data.article);
+  const pub3 = await call("GET", "/api/articles");
+  ok("news sorted before older date and important returned", pub3.data.articles.length === 2 && pub3.data.articles[0].id === "test-news-1" && pub3.data.articles[0].important === true && pub3.data.articles[1].id === "test-article-1", pub3.data.articles.map((x) => x.id));
+
+  // 同じ日付は order（sort_order）の小さい順
+  await call("PUT", "/api/admin/articles/test-same-date-b", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { type: "guide", date: "2026-12-29", category: "アカウント", title: "同日B", body: "b", order: 9 } });
+  await call("PUT", "/api/admin/articles/test-same-date-a", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { type: "guide", date: "2026-12-29", category: "アカウント", title: "同日A", body: "a", order: 2 } });
+  const pub4 = await call("GET", "/api/articles");
+  const same = pub4.data.articles.filter((x) => x.date === "2026-12-29").map((x) => x.id);
+  ok("same date ordered by sort_order", same.indexOf("test-same-date-a") < same.indexOf("test-article-1") && same.indexOf("test-article-1") < same.indexOf("test-same-date-b"), same);
+
+  // 入力の検証
+  const base = { type: "guide", date: "2026-12-29", category: "アカウント", title: "検証", body: "x", published: true, order: 0 };
+  statusIs("bad id in path → 400", await call("PUT", "/api/admin/articles/Bad_ID", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: base }), 400);
+  statusIs("missing title → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, title: "  " } }), 400);
+  statusIs("bad date → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, date: "2026/12/29" } }), 400);
+  statusIs("bad type → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, type: "blog" } }), 400);
+  statusIs("empty category → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, category: "" } }), 400);
+  statusIs("bad region → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, regions: ["mars"] } }), 400);
+  statusIs("bad language code → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, translations: { fr: { title: "x", body: "y" } } } }), 400);
+  statusIs("title too long → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, title: "a".repeat(201) } }), 400);
+  statusIs("body too long → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, body: "a".repeat(30001) } }), 400);
+  statusIs("huge request → 413", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: { ...base, body: "x".repeat(600000) } }), 413);
+  statusIs("bad json → 400", await call("PUT", "/api/admin/articles/val-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: "{nope" }), 400);
+  const listAfterBad = await call("GET", "/api/admin/articles", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  ok("no invalid article saved", !listAfterBad.data.articles.some((x) => x.id === "val-1"), listAfterBad.data.articles.map((x) => x.id));
+
+  // 削除
+  statusIs("DELETE article → 200", await call("DELETE", "/api/admin/articles/test-news-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 200);
+  statusIs("DELETE again → 404", await call("DELETE", "/api/admin/articles/test-news-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 404);
+  ok("deleted article not in public list", !(await call("GET", "/api/articles")).data.articles.some((x) => x.id === "test-news-1"), "still listed");
+  statusIs("GET admin article item → 405", await call("GET", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 405);
+  statusIs("POST admin article item → 405", await call("POST", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: {} }), 405);
+  statusIs("DELETE article no token → 401", await call("DELETE", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN }), 401);
+}
+
 console.log(`OK: ${passed} checks passed`);

@@ -1,13 +1,15 @@
 // 記事エディター（/articles/）。もとは /studio/（そこからはここへ転送する）
-// 記事は Cloud Firestore の articles（ID = 記事 ID = URL の /support/?a=ID）。保存するとサポートページ（sk-hub.jp/support/）にすぐ出る。
+// 記事の正は Cloudflare D1（sk-support-chat の articles）。読み書きは support.sk-hub.jp の Worker の管理者 API
+//   GET /api/admin/articles・PUT /api/admin/articles/:id・DELETE /api/admin/articles/:id（CORS は admin.sk-hub.jp からだけ許可）
+//   Authorization: Bearer <Firebase の ID トークン>（Worker が config/developers で管理者を確かめる）
+// 2026-12-29 まで保存先は Cloud Firestore の articles だった（移行の経緯は _workers/support/README.md）。
+// 保存するとサポートページ（sk-hub.jp/support/）にすぐ出る。
 // 本文の書き方・表示は support/articles.js（window.SKArticles）と同じ
 import {
-  collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc, writeBatch
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {
-  NEW_ORIGIN, $, $$, badge, confirmDialog, db, el, empty, explain, logAction, startAdmin, toast
+  NEW_ORIGIN, $, $$, badge, confirmDialog, el, empty, explain, logAction, me, startAdmin, toast
 } from "/shared/admin.js";
 
+const SUPPORT_API = typeof window.SK_SUPPORT_API === "string" ? window.SK_SUPPORT_API.replace(/\/$/, "") : "https://support.sk-hub.jp";
 const SK = () => window.SKArticles; // support/articles.js（defer で読み込む。使うときに取る）
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const TYPE_LABEL = { news: "お知らせ", guide: "サポート記事" };
@@ -18,12 +20,46 @@ const listEl = $("[data-studio-list]");
 const previewEl = $("[data-studio-preview]");
 const msgEl = $("[data-studio-msg]");
 
-let items = [];          // Firestore の記事（下書きも含む）
+let items = [];          // Cloudflare D1 の記事（下書きも含む）
 let editingId = null;    // 編集中の記事 ID（新しい記事なら null）
 let dirty = false;
 // 言語ごとのタイトル・要約・本文。ja が元（title / summary / body）、ほかは translations に入る
 let drafts = {};
 let currentLang = "ja";
+
+// 管理者 API を呼ぶ（ログインの ID トークンを Authorization に付ける）
+async function supportApi(path, { method = "GET", body } = {}) {
+  const user = me();
+  if (!user) throw Object.assign(new Error("signed-out"), { status: 401, error: "signed-out" });
+  const token = await user.getIdToken();
+  const headers = { Authorization: "Bearer " + token };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(SUPPORT_API + path, {
+    method, headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* 空の応答 */ }
+  if (!res.ok) throw Object.assign(new Error((data && data.error) || String(res.status)), { status: res.status, error: data && data.error });
+  return data || {};
+}
+
+function apiError(err) {
+  if (!err) return "うまくいきませんでした。";
+  if (err.status === 401) return "ログインの有効期限が切れました。ログインし直してください。";
+  if (err.status === 403) return "管理者（開発者）のアカウントでログインしてください。";
+  if (err.status === 503) return "記事の保存先（Cloudflare D1）がまだ設定されていません。_workers/support/README.md の手順が必要です。";
+  if (err instanceof TypeError) return "support.sk-hub.jp に届きませんでした。インターネットの接続を確認してください。";
+  return explain(err);
+}
+
+// 一覧を読み直す（保存・削除のあとにも呼ぶ）
+async function reload() {
+  const data = await supportApi("/api/admin/articles");
+  items = Array.isArray(data.articles) ? data.articles : [];
+  renderList();
+}
 
 const today = () => {
   const d = new Date();
@@ -191,10 +227,11 @@ form.addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.classList.add("is-busy");
   try {
-    const ref = doc(db, "articles", id);
-    if (!editingId && (await getDoc(ref)).exists()) { message("その記事 ID はもう使われています。", true); return; }
+    if (!editingId && items.some((x) => x.id === id)) { message("その記事 ID はもう使われています。", true); return; }
+    // 出す地域（regions）は記事エディターの画面にはない項目。保存で消えないよう、いまの値をそのまま渡す
     const existing = items.find((x) => x.id === id);
-    await setDoc(ref, { ...data, createdAt: (existing && existing.createdAt) || serverTimestamp(), updatedAt: serverTimestamp() });
+    if (existing && Array.isArray(existing.regions) && existing.regions.length) data.regions = existing.regions;
+    await supportApi(`/api/admin/articles/${encodeURIComponent(id)}`, { method: "PUT", body: data });
     SK().clearCache();
     editingId = id;
     dirty = false;
@@ -203,10 +240,11 @@ form.addEventListener("submit", async (e) => {
     $("[data-studio-mode]").textContent = "記事を編集";
     $("[data-studio-delete]").hidden = false;
     setLink(id);
+    await reload();
     logAction("article.save", id, `${data.published ? "公開" : "下書き"}「${data.title}」`);
     message(data.published ? "保存しました。サポートのページに公開されています。" : "下書きとして保存しました（サイトには出ません）。");
   } catch (err) {
-    message(explain(err), true);
+    message(apiError(err), true);
   } finally {
     btn.disabled = false;
     btn.classList.remove("is-busy");
@@ -220,14 +258,15 @@ $("[data-studio-delete]").addEventListener("click", async () => {
   try {
     const id = editingId;
     const title = (items.find((x) => x.id === id) || {}).title || "";
-    await deleteDoc(doc(db, "articles", id));
+    await supportApi(`/api/admin/articles/${encodeURIComponent(id)}`, { method: "DELETE" });
     SK().clearCache();
     editingId = null;
+    await reload();
     setForm({});
     logAction("article.delete", id, `「${title}」`);
     toast("削除しました");
   } catch (err) {
-    message(explain(err), true);
+    message(apiError(err), true);
   }
 });
 
@@ -243,28 +282,29 @@ $("[data-studio-import-btn]").addEventListener("click", async (e) => {
   btn.disabled = true;
   try {
     const articles = await SK().fromJson();
-    const batch = writeBatch(db);
-    articles.forEach((a, i) => {
-      batch.set(doc(db, "articles", a.id), {
-        type: a.type === "news" ? "news" : "guide",
-        important: !!a.important,
-        date: a.date,
-        category: a.category,
-        title: a.title,
-        summary: a.summary || "",
-        body: SK().bodyToText(a.body),
-        published: true,
-        order: i,
-        translations: Object.fromEntries(Object.entries(a.i18n || {}).map(([code, tr]) => [code, { title: tr.title || "", summary: tr.summary || "", body: SK().bodyToText(tr.body) }])),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+    for (const [i, a] of articles.entries()) {
+      await supportApi(`/api/admin/articles/${encodeURIComponent(a.id)}`, {
+        method: "PUT",
+        body: {
+          type: a.type === "news" ? "news" : "guide",
+          important: !!a.important,
+          date: a.date,
+          category: a.category,
+          title: a.title,
+          summary: a.summary || "",
+          body: SK().bodyToText(a.body),
+          published: true,
+          order: i,
+          regions: Array.isArray(a.regions) ? a.regions : [],
+          translations: Object.fromEntries(Object.entries(a.i18n || {}).map(([code, tr]) => [code, { title: tr.title || "", summary: tr.summary || "", body: SK().bodyToText(tr.body) }]))
+        }
       });
-    });
-    await batch.commit();
+    }
     SK().clearCache();
+    await reload();
     message(`${articles.length} 件の記事を取り込みました。`);
   } catch (err) {
-    message(explain(err), true);
+    message(apiError(err), true);
   } finally {
     btn.disabled = false;
   }
@@ -301,9 +341,10 @@ startAdmin({
     await new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r, { once: true }) : r()));
     $("[data-studio-categories]").replaceChildren(...SK().CATEGORIES.map((c) => { const o = el("option"); o.value = c; return o; }));
     if (!form.elements.date.value) setForm({});
-    return onSnapshot(collection(db, "articles"), (snap) => {
-      items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      renderList();
-    }, (err) => message(explain(err), true));
+    try {
+      await reload();
+    } catch (err) {
+      message(apiError(err), true);
+    }
   }
 });
