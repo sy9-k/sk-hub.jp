@@ -1163,6 +1163,9 @@ export function accountPageUrl(next = location.pathname + location.search + loca
   return `${base}?${connect ? `connect=${encodeURIComponent(connect)}&` : ""}next=${encodeURIComponent(back)}`;
 }
 
+// ログイン・ログアウトのあとに戻ってよいサイト: ログインを引き継ぐサイト（SSO_RP_ORIGINS）と、サポートのサブドメイン
+//   （support.sk-hub.jp の「ログイン」から来て、ログインのあと元のページに戻るため。SSO の相手には加えない）
+export const RETURN_ORIGINS = [...SSO_RP_ORIGINS, "https://support.sk-hub.jp"];
 // ?next= で受け取った戻り先。このサイトの中のページだけ許可する
 //   ログイン引き継ぎ（SSO_RP_ORIGINS）の、許可したサイトの絶対 URL（https://sk-hub.jp/…）も通す。許可リストとの完全一致だけ（部分一致・ワイルドカードは使わない）
 export function safeNext(raw) {
@@ -1170,7 +1173,7 @@ export function safeNext(raw) {
   if (raw.startsWith("/")) return raw.startsWith("//") || raw.startsWith("/\\") ? "" : raw;
   try {
     const u = new URL(raw);
-    if (u.protocol === "https:" && SSO_RP_ORIGINS.includes(u.origin) && u.username === "" && u.password === "") return u.href;
+    if (u.protocol === "https:" && RETURN_ORIGINS.includes(u.origin) && u.username === "" && u.password === "") return u.href;
   } catch (e) { /* 絶対 URL ではない */ }
   return "";
 }

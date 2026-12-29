@@ -78,6 +78,8 @@
   buttons.forEach((b) => b.addEventListener("click", () => {
     const lang = b.dataset.lang;
     const region = b.dataset.loc;
+    // 選んだ地域を、sk-hub.jp の共通の地域（localStorage の sk_region）として覚える（サポートの SKRegion が橋渡しで受け取る）
+    try { localStorage.setItem("sk_region", region); } catch (e) { /* 保存できなくても移る */ }
     if (onProd && region !== hereRegion) switchRegion(region, lang);
     else window.SKI18N.setLang(lang, back);
   }));

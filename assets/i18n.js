@@ -211,10 +211,12 @@
       if (m[1]) return "https://account.sk-hub.jp/invites/" + (m[2] || "");
       return home + (m[2] || "");
     }
-    if (!ACCOUNT_SUBDOMAIN || location.hostname !== "sk-hub.jp") return url;
+    // アカウントのページは sk-hub.jp と、サポートのサブドメイン（support.sk-hub.jp）からも、同じ行き先（account.sk-hub.jp か、iPhone・PWA は sk-hub.jp の /login/）に向ける
+    var onSupport = location.hostname === "support.sk-hub.jp";
+    if (!ACCOUNT_SUBDOMAIN || (location.hostname !== "sk-hub.jp" && !onSupport)) return url;
     if (pwaStandalone()) {
       if (m[1]) return "https://account.sk-hub.jp/invites/" + (m[2] || "");
-      return PWA_LOGIN + (m[2] || "");
+      return (onSupport ? "https://sk-hub.jp" : "") + PWA_LOGIN + (m[2] || "");
     }
     return "https://account.sk-hub.jp" + (m[1] ? "/invites/" : "/") + (m[2] || "");
   }
@@ -243,6 +245,7 @@
       // account.sk-hub.jp のログアウトと、PWA の /login/ のログアウトの両方を見る（/login/ のページ自身では何もしない）
       var href = a.href || "";
       var isSignout = href.indexOf("https://account.sk-hub.jp/?signout=1") === 0 ||
+        href.indexOf("https://sk-hub.jp" + PWA_LOGIN + "?signout=1") === 0 ||
         (!document.documentElement.getAttribute("data-account-home") && href.indexOf(location.origin + PWA_LOGIN + "?signout=1") === 0);
       if (!isSignout) return;
       if (a.href.indexOf("&next=") < 0) a.href += "&next=" + encodeURIComponent(location.href);

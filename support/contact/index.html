@@ -131,12 +131,16 @@
   <script>window.SKI18N && SKI18N.translatePage();</script>
   <!-- support.js（橋渡し）を先に -->
   <script src="../articles.js" defer></script>
+  <!-- 地域ごとに出すプロダクトの共通設定（support.js の SKRegion・言語のダイアログが読む。assets/regions.js） -->
+  <script src="/assets/regions.js" defer></script>
   <script src="../support.js" defer></script>
   <!-- お問い合わせはチャットに一本化。このページを開いたらチャットを自動で開く（window.SK_CHAT_OPEN）。右下の統一ドックも同じスクリプト -->
   <script>window.SK_CHAT_OPEN = "chat";</script>
   <script src="../chat-widget.js" defer></script>
   <script src="../side.js" defer></script>
   <script src="/assets/site.js" defer></script>
+  <!-- 地域と言語の切り替え（ヘッダーの「言語」。SK's Brand のダイアログ。選んだ地域・言語は SKBridge で sk-hub.jp にも保存する） -->
+  <script src="/assets/brand/lang-dialog.js" defer></script>
   <script src="/assets/brand/notice-panel.js" defer></script>
   <script src="/assets/maintenance.js" defer></script>
 </body>

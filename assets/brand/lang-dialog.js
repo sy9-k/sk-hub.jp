@@ -21,8 +21,10 @@
   });
   var onProd = /(^|\.)sk-hub\.jp$/.test(location.hostname);
   var REGION_PREFIX = /^\/(kr|cn|tw|eu|global)(?=\/|$)/;
-  // いまの地域: 地域のサイトで Worker が入れる window.SK_REGION を先に見て、なければアドレスの頭（/kr/ など）で分かる
-  var hereRegion = CFG.regionForPage(window.SK_REGION, location.pathname);
+  // いまの地域: サポートのサイト（support.sk-hub.jp）では SKRegion（sk-hub.jp と同期している地域。support/support.js）、
+  //   それ以外は地域のサイトで Worker が入れる window.SK_REGION を先に見て、なければアドレスの頭（/kr/ など）で分かる
+  var hereRegion = (window.SKRegion && typeof window.SKRegion.get === "function" && window.SKRegion.get())
+    || CFG.regionForPage(window.SK_REGION, location.pathname);
   var relPath = CFG.stripRegion(location.pathname);
   var TX = {
     ja: ["地域と言語を選択", "選択された国または言語に応じて、ご利用いただけるサービスやその他の機能が適用されます。", "国/地域", "言語", "適用", "閉じる", "検索"],
@@ -120,11 +122,24 @@
   }
   function apply() {
     var next = location.pathname + location.search + location.hash;
+    // サポートのサイト（support.sk-hub.jp）は別の場所なので、選んだ地域・言語を sk-hub.jp にも保存してから移る・開き直す
+    //   （SKBridge.set。順番が逆だと、開き直したときに橋渡しの古い地域・言語で戻ってしまう）
+    var bridge = window.SKBridge;
+    var viaBridge = !!(bridge && typeof bridge.set === "function");
+    if (onProd || viaBridge) { try { localStorage.setItem("sk_region", st.r); } catch (e) { /* 保存できなくても移る */ } }
+    function go(url, reload) {
+      if (!viaBridge) { if (reload) I.setLang(st.l, url); else location.href = url; return; }
+      try { localStorage.setItem("sk_lang", st.l); } catch (e) { /* 保存できなくても移る */ }
+      Promise.all([Promise.resolve(bridge.set("sk_lang", st.l)), Promise.resolve(bridge.set("sk_region", st.r))]).then(function () {
+        if (reload) I.setLang(st.l, url); else location.href = url;
+      });
+    }
     if (onProd && st.r !== hereRegion) {
       // 移る先の地域で同じページを出していれば同じページのまま、出していなければトップへ
-      location.href = CFG.switchURL(st.r, st.l, relPath + location.search + location.hash);
+      //   （サポートのサイトには地域ごとのページがないので、地域のトップへ。選んだ言語は ?setlang= で渡る）
+      go(CFG.switchURL(st.r, st.l, viaBridge ? "/" : relPath + location.search + location.hash), false);
     } else {
-      I.setLang(st.l, next);
+      go(next, true);
     }
   }
 
