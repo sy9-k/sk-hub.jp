@@ -1,6 +1,122 @@
 {
-  "version": 1,
-  "note": "サポートチャットのボタン分岐（support/chat-widget.js が読む）。categories[].items[] / categories[].groups[].items[] の articles は、サポート記事の実 ID（Firestore の公開記事と support/articles.json の合算。support/chat-widget.js は window.SKArticles.load() で取得する）。product は地域ごとに出さないプロダクトの判定（assets/regions.js・support/support.js の SKRegion.hasProduct）に使う。hash は記事一覧（?type=guide#…）へのフォールバック用。",
+  "version": 2,
+  "note": "サポートチャットのボタン分岐（support/chat-widget.js が読む）。quick はホームの「よくある質問・すぐ解決」チップ（cat は『同じカテゴリの別の項目を見る』の戻り先）。categories[].items[] / categories[].groups[].items[] / quick[] の articles は、サポート記事の実 ID（Firestore の公開記事と support/articles.json の合算。support/chat-widget.js は window.SKArticles.load() で取得する）。steps は記事カードの前に出す即答ステップ（確認ポイント 2〜3 行）。product は地域ごとに出さないプロダクトの判定（assets/regions.js・support/support.js の SKRegion.hasProduct）に使う。hash は記事一覧（?type=guide#…）へのフォールバック用。",
+  "quick": [
+    {
+      "id": "q-login",
+      "label": "ログインできない",
+      "icon": "lock",
+      "product": "systems",
+      "cat": "account",
+      "steps": [
+        "前に使った方法（Google・GitHub・LINE・Kakao・パスキー・SK Hub ID）を確かめる。",
+        "パスワードを忘れたときは「パスワードを再設定」を試す。",
+        "別のブラウザやポップアップのブロックも確認する。"
+      ],
+      "articles": [
+        "account-cannot-login",
+        "account-login-methods"
+      ]
+    },
+    {
+      "id": "q-passkey",
+      "label": "パスキーでログイン",
+      "icon": "passkey",
+      "product": "systems",
+      "cat": "hubid",
+      "steps": [
+        "指紋や顔認証などで、パスワードなしでログインできる。",
+        "パスキーは端末ごとに登録し、10 個まで追加できる。"
+      ],
+      "articles": [
+        "account-passkey"
+      ]
+    },
+    {
+      "id": "q-delete",
+      "label": "アカウントを削除",
+      "icon": "delete",
+      "product": "systems",
+      "cat": "account",
+      "steps": [
+        "アカウントのページから、いつでもダウンロード・削除できる。",
+        "削除すると元に戻せないため、先にデータをダウンロードしておく。"
+      ],
+      "articles": [
+        "account-delete"
+      ]
+    },
+    {
+      "id": "q-blocking",
+      "label": "サイトがブロックされる",
+      "icon": "shield",
+      "product": "y-filter",
+      "cat": "y-filter",
+      "steps": [
+        "許可リスト・個別のブロック・学習モードで調整できる。",
+        "設定画面を開くにはアクセスコードが必要なことがある。"
+      ],
+      "articles": [
+        "yfilter-adjust-blocking"
+      ]
+    },
+    {
+      "id": "q-notif",
+      "label": "通知が届かない",
+      "icon": "notifications",
+      "product": "toolbox",
+      "cat": "apps",
+      "steps": [
+        "iPhone・iPad は、ホーム画面に追加したアプリからだけ通知が届く。",
+        "まずホーム画面に追加してから、通知を許可する。"
+      ],
+      "articles": [
+        "toolbox-notifications"
+      ]
+    },
+    {
+      "id": "q-region",
+      "label": "地域で使えない",
+      "icon": "language",
+      "product": "",
+      "cat": "site",
+      "steps": [
+        "国や地域によって、表示される言語と使えるサービスが変わる。",
+        "案内ページ（/unavailable/）が出たときは、地域・言語を切り替える。"
+      ],
+      "articles": [
+        "site-region-unavailable"
+      ]
+    },
+    {
+      "id": "q-study",
+      "label": "SK Study の始め方",
+      "icon": "menu_book",
+      "product": "study",
+      "cat": "study",
+      "steps": [
+        "SK Study は招待制の先行公開。",
+        "Google アカウントでログインして、学校・クラスのコードでプロファイルを加える。"
+      ],
+      "articles": [
+        "study-getting-started"
+      ]
+    },
+    {
+      "id": "q-plus",
+      "label": "SK+（有料プラン）",
+      "icon": "workspace_premium",
+      "product": "plus",
+      "cat": "plus",
+      "steps": [
+        "プランはアカウントの「プラン」で確かめられる。",
+        "お申し込みの受付は、いまのところ準備中。"
+      ],
+      "articles": [
+        "plan-sk-plus"
+      ]
+    }
+  ],
   "categories": [
     {
       "id": "account",
@@ -12,32 +128,60 @@
         {
           "id": "ac-cannot-login",
           "label": "ログインできない・ログインの方法が知りたい",
+          "steps": [
+            "前に使った方法（Google・GitHub・LINE・Kakao・パスキー・SK Hub ID）を確かめる。",
+            "パスワードを忘れたときは「パスワードを再設定」を試す。",
+            "別のブラウザやポップアップのブロックも確認する。"
+          ],
           "articles": [
             "account-cannot-login",
-            "account-login-methods",
-            "account-passkey",
-            "login-methods-added"
+            "account-login-methods"
           ]
         },
         {
-          "id": "ac-hub-id",
-          "label": "SK Hub ID と SK Hub Account の違いを知りたい",
+          "id": "ac-logout",
+          "label": "ログアウトしたい（この端末・ほかの端末）",
+          "steps": [
+            "いま使っているブラウザから、アカウントのメニューの「ログアウト」を押す。",
+            "ほかの端末をまとめてログアウトするボタンはいまは画面にない。"
+          ],
           "articles": [
-            "account-hub-id-about",
-            "account-about"
+            "account-signout"
           ]
         },
         {
           "id": "ac-security",
           "label": "見覚えのないログイン・アカウントの安全が心配",
+          "steps": [
+            "アカウントの「サインインとセキュリティ」でログイン方法を確認する。",
+            "心当たりのないログイン方法や接続中のサービスは外す。",
+            "2 段階認証を設定しておくと安心。"
+          ],
           "articles": [
-            "account-security",
-            "account-signout"
+            "account-security"
+          ]
+        },
+        {
+          "id": "ac-services",
+          "label": "サービスを接続・解除したい（Search3958 など）",
+          "steps": [
+            "アカウントの「サービス」から、接続したいサービスを選ぶ。",
+            "最初に使うときに「このアカウントで使いますか？」と確認が出る。",
+            "使わないサービスは同じ画面から接続を解除できる。"
+          ],
+          "articles": [
+            "account-services",
+            "search3958-login"
           ]
         },
         {
           "id": "ac-artichoke",
           "label": "Artichoke Account とつなぎたい",
+          "steps": [
+            "SK Hub Account の「サービス」を開く。",
+            "Artichoke Development Group の共通アカウントを用意する（新しいパスワードは不要）。",
+            "0F8 アカウントでのログイン・連携は 2026-12-20 で終了した。"
+          ],
           "articles": [
             "account-artichoke",
             "news-2026-12-20-artichoke-account",
@@ -45,32 +189,12 @@
           ]
         },
         {
-          "id": "ac-services",
-          "label": "サービスを接続・解除したい（Search3958 など）",
-          "articles": [
-            "account-services",
-            "search3958-login"
-          ]
-        },
-        {
-          "id": "ac-profile",
-          "label": "表示名・アイコン・設定の同期を変えたい",
-          "articles": [
-            "account-profile",
-            "account-settings-sync"
-          ]
-        },
-        {
-          "id": "ac-notices",
-          "label": "アカウントのお知らせを見たい",
-          "articles": [
-            "account-notices",
-            "news-2026-12-20-account-support"
-          ]
-        },
-        {
           "id": "ac-console",
           "label": "管理コンソールにログインしたら、アカウントのページが開いた",
+          "steps": [
+            "はじめて使うときは、アカウントの作成と管理コンソールへの接続を確認する。",
+            "接続の状態はアカウントの「サービス」で見られる。"
+          ],
           "articles": [
             "account-console-login"
           ]
@@ -78,16 +202,96 @@
         {
           "id": "ac-delete",
           "label": "アカウントを削除したい・データをダウンロードしたい",
+          "steps": [
+            "アカウントのページから、いつでもダウンロード・削除できる。",
+            "削除すると元に戻せないため、先にデータをダウンロードしておく。"
+          ],
           "articles": [
             "account-delete"
           ]
         },
         {
-          "id": "ac-plus",
-          "label": "SK+（有料プラン）について",
-          "product": "plus",
+          "id": "ac-profile",
+          "label": "表示名・アイコン・設定を変えたい（端末の同期）",
+          "steps": [
+            "表示名とアイコンは、Google アカウントとは別にアカウントのページで決められる。",
+            "表示言語や MALU・QR Drop の設定は、ログインしている端末のあいだで自動でそろう。"
+          ],
           "articles": [
-            "plan-sk-plus"
+            "account-profile",
+            "account-settings-sync"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hubid",
+      "label": "SK Hub ID・パスキー",
+      "icon": "passkey",
+      "product": "systems",
+      "hash": "account",
+      "items": [
+        {
+          "id": "hi-about",
+          "label": "SK Hub ID と SK Hub Account の違いを知りたい",
+          "steps": [
+            "SK Hub ID は、メールアドレスとパスワードだけでログインするための ID。",
+            "SK Hub Account は SK のサービス共通のアカウントで、Google・GitHub・LINE・Kakao・パスキー・SK Hub ID でログインできる。",
+            "SK Hub ID を SK Hub Account とつなぐと、同じログインで SK Hub Account にも入れる。"
+          ],
+          "articles": [
+            "account-hub-id-about",
+            "account-about"
+          ]
+        },
+        {
+          "id": "hi-start",
+          "label": "SK Hub Account を始めたい・何ができるか知りたい",
+          "steps": [
+            "SK Hub Account は SK のサービスを 1 つのアカウントで使えるしくみ。",
+            "はじめに使うときは、アカウントのページからログイン方法を選ぶ。"
+          ],
+          "articles": [
+            "account-about",
+            "sk-hub-account-launch",
+            "news-2026-12-20-account-support"
+          ]
+        },
+        {
+          "id": "hi-passkey",
+          "label": "パスキーでログインしたい（登録・追加・外す）",
+          "steps": [
+            "指紋や顔認証などで、パスワードなしでログインできる。",
+            "パスキーは端末ごとに登録し、10 個まで追加できる。",
+            "いらなくなったパスキーは「サインインとセキュリティ」から外せる。"
+          ],
+          "articles": [
+            "account-passkey"
+          ]
+        },
+        {
+          "id": "hi-methods",
+          "label": "ログイン方法を追加・外したい（LINE・Kakao など）",
+          "steps": [
+            "アカウントの「サインインとセキュリティ」を開く。",
+            "Google・GitHub・LINE・Kakao・パスキー・SK Hub ID を追加・削除できる。",
+            "使わなくなった方法は同じ画面から外す。"
+          ],
+          "articles": [
+            "account-login-methods",
+            "login-methods-added"
+          ]
+        },
+        {
+          "id": "hi-notices",
+          "label": "アカウントのお知らせを見たい",
+          "steps": [
+            "SK からのお知らせや、お問い合わせへの返事がアカウントに届く。",
+            "同じお知らせは、ヘッダーのベルやサポートのお知らせ一覧でも見られる。"
+          ],
+          "articles": [
+            "account-notices",
+            "news-2026-12-20-account-support"
           ]
         }
       ]
@@ -102,6 +306,10 @@
         {
           "id": "yf-blocking",
           "label": "必要なサイトがブロックされる・ブロックしたいサイトが開けてしまう",
+          "steps": [
+            "許可リスト・個別のブロック・学習モードで調整できる。",
+            "設定画面を開くにはアクセスコードが必要なことがある。"
+          ],
           "articles": [
             "yfilter-adjust-blocking"
           ]
@@ -109,13 +317,22 @@
         {
           "id": "yf-consent",
           "label": "更新後に同意の画面が開き、フィルタリングが止まった",
+          "steps": [
+            "SK 利用規約への同意が必要になっている。",
+            "同意するとフィルタリングは自動で再開する。"
+          ],
           "articles": [
-            "yfilter-consent-after-update"
+            "yfilter-consent-after-update",
+            "yfilter-sk-terms-required"
           ]
         },
         {
           "id": "yf-code",
           "label": "設定画面を開くとアクセスコードを聞かれる",
+          "steps": [
+            "子どもが勝手に設定を変えられないように、設定画面はアクセスコードで守られている。",
+            "コードを聞かれたときは、設定した保護者に確認する。"
+          ],
           "articles": [
             "yfilter-access-code"
           ]
@@ -123,6 +340,10 @@
         {
           "id": "yf-incognito",
           "label": "シークレットモードでフィルターがかからない",
+          "steps": [
+            "拡張機能の設定で「シークレットモードでの実行を許可」をオンにする。",
+            "この設定は、ブラウザの拡張機能のページから開ける。"
+          ],
           "articles": [
             "yfilter-incognito"
           ]
@@ -130,6 +351,10 @@
         {
           "id": "yf-release",
           "label": "Y-FILTER. はいつから使える？",
+          "steps": [
+            "Y-FILTER. は現在開発中で、一般向けの配布はまだ行っていない。",
+            "お使いの場合は SK 利用規約とプライバシーポリシーへの同意が必要。"
+          ],
           "articles": [
             "yfilter-release",
             "yfilter-sk-terms-required"
@@ -147,6 +372,10 @@
         {
           "id": "sy-add-device",
           "label": "端末を追加したい（ペアリングコード）",
+          "steps": [
+            "管理コンソールでペアリングコードを発行する（8 文字）。",
+            "子どもの端末でそのコードを入力してつなぐ。"
+          ],
           "articles": [
             "hub-add-device"
           ]
@@ -154,6 +383,10 @@
         {
           "id": "sy-not-applied",
           "label": "配信した設定が端末に反映されない",
+          "steps": [
+            "端末はおおむね 2 分ごとに新しい設定を確認する。",
+            "少し待っても届かないときは、端末の接続を確かめる。"
+          ],
           "articles": [
             "hub-settings-not-applied"
           ]
@@ -161,6 +394,10 @@
         {
           "id": "sy-co-admin",
           "label": "ほかの保護者や先生と一緒に管理したい",
+          "steps": [
+            "管理コンソールで招待コードを発行して渡す。",
+            "招待された人はコードを入力して共同管理者になる。"
+          ],
           "articles": [
             "hub-co-admins"
           ]
@@ -168,6 +405,10 @@
         {
           "id": "sy-disconnect",
           "label": "端末の接続を解除する・情報を削除したい",
+          "steps": [
+            "接続を解除した時点で、その端末の情報は SK Hub Systems から削除される。",
+            "また管理したいときは、管理コンソールからペアリングコードで追加し直す。"
+          ],
           "articles": [
             "hub-disconnect"
           ]
@@ -175,6 +416,10 @@
         {
           "id": "sy-name",
           "label": "ログインの画面に「y-filter-systems」と表示される",
+          "steps": [
+            "SK Hub Systems の仕組みの中の ID。",
+            "以前の名前の名残で、中身は同じもの。"
+          ],
           "articles": [
             "hub-internal-name"
           ]
@@ -182,6 +427,10 @@
         {
           "id": "sy-status",
           "label": "障害やメンテナンスの状況を知りたい",
+          "steps": [
+            "システム稼働状況は sk-hub.online で確認できる。",
+            "sk-hub.jp に障害があるときでも見られる。"
+          ],
           "articles": [
             "status-sk-hub-online",
             "renamed-sk-hub-systems",
@@ -191,8 +440,105 @@
       ]
     },
     {
+      "id": "study",
+      "label": "SK Study",
+      "icon": "menu_book",
+      "product": "study",
+      "hash": "study",
+      "items": [
+        {
+          "id": "st-start",
+          "label": "SK Study を使い始める（招待・ログイン・プロファイル）",
+          "steps": [
+            "SK Study は招待制の先行公開。",
+            "Google アカウントでログインして、学校・クラスのコードでプロファイルを加える。"
+          ],
+          "articles": [
+            "study-getting-started"
+          ]
+        },
+        {
+          "id": "st-learn",
+          "label": "単語を覚える（おまかせ学習・単語カード・小テスト）",
+          "steps": [
+            "覚えぐあいに合わせて出題が変わり、忘れかけたころに復習になる。",
+            "「今日の復習」「単語カード」「小テスト」を使い分ける。"
+          ],
+          "articles": [
+            "study-learn"
+          ]
+        },
+        {
+          "id": "st-wordbook",
+          "label": "マイ単語帳を作る・共有する",
+          "steps": [
+            "テストに出る言葉や好きな言語を、自分だけの単語帳にできる。",
+            "まとめて貼りつけ・指定選択肢・共有リンクにも対応している。"
+          ],
+          "articles": [
+            "study-wordbook"
+          ]
+        },
+        {
+          "id": "st-class",
+          "label": "クラスに参加して課題に取り組む（生徒・先生）",
+          "steps": [
+            "先生から渡されたコードでクラスや学校に参加する。",
+            "配られた単語帳・小テスト・プリントに取り組んで提出する。",
+            "先生は指導者メニューから配信する。"
+          ],
+          "articles": [
+            "study-class"
+          ]
+        },
+        {
+          "id": "st-prints",
+          "label": "プリントを追加して解く・PDF からプリントを作る",
+          "steps": [
+            "プリントは解答欄を見つけて自動で採点する。",
+            "HTML のプリントを取りこむか、PDF から作れる。"
+          ],
+          "articles": [
+            "study-prints"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plus",
+      "label": "SK+・プラン・お支払い",
+      "icon": "workspace_premium",
+      "product": "plus",
+      "hash": "account",
+      "items": [
+        {
+          "id": "pl-about",
+          "label": "SK+（有料プラン）とは・申し込みたい",
+          "steps": [
+            "プランはアカウントの「プラン」で確かめられる。",
+            "お申し込みの受付は、いまのところ準備中。"
+          ],
+          "articles": [
+            "plan-sk-plus"
+          ]
+        },
+        {
+          "id": "pl-limits",
+          "label": "プランごとの保存データと上限を知りたい",
+          "steps": [
+            "何がどこに保存されるか、サービスごとの件数・文字数の上限をまとめている。",
+            "プランの状態はアカウントの「プラン」で確かめられる。"
+          ],
+          "articles": [
+            "account-data-limits",
+            "plan-sk-plus"
+          ]
+        }
+      ]
+    },
+    {
       "id": "apps",
-      "label": "アプリ（Toolbox・MALU・Nagi・Office）",
+      "label": "アプリ（Toolbox・MALU など）",
       "icon": "apps",
       "product": null,
       "groups": [
@@ -204,14 +550,24 @@
           "items": [
             {
               "id": "tb-about",
-              "label": "SK's Toolbox でできること",
+              "label": "SK's Toolbox でできること・新着",
+              "steps": [
+                "Clock・Todo・Timetable・Memo・Calc・Countdown・Roulette の 7 つのアプリが入っている。",
+                "Search3958 の SaeTab 7 も、ホームから新しいタブに設定できる。"
+              ],
               "articles": [
-                "toolbox-about"
+                "toolbox-about",
+                "toolbox-launch",
+                "saetab-partnership"
               ]
             },
             {
               "id": "tb-install",
-              "label": "アプリとして入れたい",
+              "label": "アプリとして入れたい（ホーム画面・Dock）",
+              "steps": [
+                "ホーム画面・Dock に追加すると、アプリのように開ける。",
+                "オフラインでも使える。"
+              ],
               "articles": [
                 "toolbox-install"
               ]
@@ -219,6 +575,10 @@
             {
               "id": "tb-notif",
               "label": "通知（リマインダー・アラーム）が届かない",
+              "steps": [
+                "iPhone・iPad は、ホーム画面に追加したアプリからだけ通知が届く。",
+                "まずホーム画面に追加してから、通知を許可する。"
+              ],
               "articles": [
                 "toolbox-notifications"
               ]
@@ -226,6 +586,10 @@
             {
               "id": "tb-data",
               "label": "データの保存先とバックアップ",
+              "steps": [
+                "データはこの端末のブラウザの中に保存される。",
+                "機種変更の前にバックアップかオンライン同期をする。"
+              ],
               "articles": [
                 "toolbox-data"
               ]
@@ -233,6 +597,11 @@
             {
               "id": "tb-sync",
               "label": "オンライン同期を使うには",
+              "steps": [
+                "オンライン同期は任意で、最初はオフ。設定で「同期を始める」を選ぶ。",
+                "SK Hub Account でログインして Toolbox に接続し、同期用のパスフレーズを決める。",
+                "パスフレーズを忘れると、同期したデータは読めなくなる。"
+              ],
               "articles": [
                 "toolbox-sync"
               ]
@@ -248,6 +617,10 @@
             {
               "id": "ml-home",
               "label": "MALU をホーム画面に追加したい",
+              "steps": [
+                "ホーム画面に追加すると、アプリのようにすぐ開ける。",
+                "パソコンはアドレスバーのインストールボタン、iPhone・iPad は共有ボタンの「ホーム画面に追加」から。"
+              ],
               "articles": [
                 "malu-add-to-home"
               ]
@@ -255,6 +628,10 @@
             {
               "id": "ml-popup",
               "label": "検索しても辞書のページが開かない",
+              "steps": [
+                "ブラウザのポップアップブロックを確認する。",
+                "MALU のサイトでポップアップを許可する。"
+              ],
               "articles": [
                 "malu-popup-blocked"
               ]
@@ -262,6 +639,10 @@
             {
               "id": "ml-history",
               "label": "検索履歴と保存される情報",
+              "steps": [
+                "検索語・履歴・設定はブラウザの中に保存される。",
+                "アカウントで同期することもできる（有効にした人だけ）。"
+              ],
               "articles": [
                 "malu-history-data"
               ]
@@ -269,6 +650,11 @@
             {
               "id": "ml-wordbook",
               "label": "単語帳を使う",
+              "steps": [
+                "右上のしおりのボタンから単語帳を開き、ログインして MALU に接続する。",
+                "検索欄のしおりのボタンを押すと、調べた言葉を辞書と一緒に保存できる。",
+                "保存した言葉は、ログインしているどの端末でも見られる。"
+              ],
               "articles": [
                 "malu-wordbook"
               ]
@@ -276,6 +662,11 @@
             {
               "id": "ml-sync",
               "label": "検索履歴をほかの端末と同期する",
+              "steps": [
+                "MALU の設定から「アカウント」を開き、「検索履歴の同期」をオンにする。",
+                "有効にした人だけ、検索履歴がアカウントに保存されて端末のあいだでそろう。",
+                "オフにすると、アカウントに保存した検索履歴は削除される。"
+              ],
               "articles": [
                 "malu-history-sync"
               ]
@@ -291,6 +682,10 @@
             {
               "id": "ng-about",
               "label": "Nagi の使い方",
+              "steps": [
+                "集中（25 分）と休憩（5 分）をくり返して、集中した時間を記録するタイマー。",
+                "右上の歯車から、集中・休憩の時間や 1 日の目標を変えられる。"
+              ],
               "articles": [
                 "nagi-about"
               ]
@@ -298,6 +693,10 @@
             {
               "id": "ng-sync",
               "label": "記録をほかの端末と同期する",
+              "steps": [
+                "Nagi の歯車を押し、「SK Hub Account」の「ログインして同期する」を押す。",
+                "SK Hub Account で、スマホとパソコンの記録と 1 日の目標をまとめられる。"
+              ],
               "articles": [
                 "nagi-sync"
               ]
@@ -312,7 +711,11 @@
           "items": [
             {
               "id": "of-about",
-              "label": "SK Hub Office とは",
+              "label": "SK Hub Office とは（開発中）",
+              "steps": [
+                "文書の Doc・表計算の Sheet・スライドの Slide をまとめた、ブラウザで使うオフィスアプリ。",
+                "いまは開発中。"
+              ],
               "articles": [
                 "office-about",
                 "office-preview"
@@ -321,6 +724,10 @@
             {
               "id": "of-save",
               "label": "ファイルの保存先",
+              "steps": [
+                "Chrome・Edge は最初に選んだ PC のフォルダ、それ以外のブラウザはブラウザの中に保存される。",
+                "SK のサーバーには置かれない。ブラウザのデータを消すと失われるので、書き出して残す。"
+              ],
               "articles": [
                 "office-save"
               ]
@@ -328,6 +735,10 @@
             {
               "id": "of-export",
               "label": "Word・Excel・PowerPoint で開きたい",
+              "steps": [
+                "書き出しで .docx・.xlsx・.pptx にできる。",
+                "細かい書式は変わることがある。"
+              ],
               "articles": [
                 "office-export"
               ]
@@ -335,23 +746,12 @@
             {
               "id": "of-history",
               "label": "前の版に戻したい",
+              "steps": [
+                "ファイルを開き、スタート画面の「情報」から版の履歴を選んで戻す。",
+                "開いたとき・保存したとき・10 分ごとに、前の版がこのブラウザに残る（20 個まで）。"
+              ],
               "articles": [
                 "office-history"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "study",
-          "label": "SK Study",
-          "product": "study",
-          "hash": "study",
-          "items": [
-            {
-              "id": "st-study-start",
-              "label": "SK Study を使い始める（招待・ログイン・プロファイル）",
-              "articles": [
-                "study-getting-started"
               ]
             }
           ]
@@ -365,6 +765,10 @@
             {
               "id": "lb-qr",
               "label": "QR Drop で QR コードが読み取れない",
+              "steps": [
+                "受信する側で、カメラの使用を許可する。",
+                "送信する側は画面の明るさを上げ、設定で「送信速度（FPS）」や「分割サイズ」を下げると読み取りやすい。"
+              ],
               "articles": [
                 "lab-qr-drop-reading"
               ]
@@ -372,6 +776,10 @@
             {
               "id": "lb-dash",
               "label": "スマートダッシュボードの天気が「デモ」のまま",
+              "steps": [
+                "右上の設定ボタンから、天気の API キーと都市（例: Kyoto,JP）を入力する。",
+                "API キーを入れるまでは「デモ」の表示になる。"
+              ],
               "articles": [
                 "lab-dashboard-weather"
               ]
@@ -379,6 +787,10 @@
             {
               "id": "lb-support",
               "label": "SK's Lab のツールのサポートについて",
+              "steps": [
+                "SK's Lab のツールは実験中のため、予告なく内容が変わったり公開をやめたりすることがある。",
+                "不具合はすぐに直せない場合がある。記事の案内から知らせられる。"
+              ],
               "articles": [
                 "lab-support"
               ]
@@ -389,29 +801,18 @@
     },
     {
       "id": "site",
-      "label": "サイト・規約・データ削除",
+      "label": "サイト・規約・データ",
       "icon": "description",
       "product": null,
       "hash": "site",
       "items": [
         {
-          "id": "si-delete",
-          "label": "保存されている情報を削除したい",
-          "articles": [
-            "site-delete-data",
-            "account-data-limits"
-          ]
-        },
-        {
-          "id": "si-support-id",
-          "label": "サポートIDを確認・リセットしたい",
-          "articles": [
-            "site-support-id"
-          ]
-        },
-        {
           "id": "si-region",
-          "label": "住んでいる地域で使えないサービスがある",
+          "label": "住んでいる地域で使えないサービスがある（地域・言語の切り替え）",
+          "steps": [
+            "国や地域によって、表示される言語と使えるサービスが変わる。",
+            "案内ページ（/unavailable/）が出たときは、地域・言語を切り替える。"
+          ],
           "articles": [
             "site-region-unavailable"
           ]
@@ -419,13 +820,44 @@
         {
           "id": "si-access",
           "label": "「アクセスが制限されています」と表示される",
+          "steps": [
+            "心当たりがないときは、サポートIDを添えてお問い合わせする。",
+            "サポートIDの確認方法は「サポートIDの確認とリセット」の記事にある。"
+          ],
           "articles": [
             "site-access-restricted"
           ]
         },
         {
+          "id": "si-support-id",
+          "label": "サポートIDを確認・リセットしたい",
+          "steps": [
+            "サポートID はブラウザごとにランダムに作る ID。",
+            "名前やメールアドレスとは結び付いていない。"
+          ],
+          "articles": [
+            "site-support-id"
+          ]
+        },
+        {
+          "id": "si-delete",
+          "label": "保存されている情報を削除したい",
+          "steps": [
+            "お問い合わせフォームで「データの確認・削除」を選んで送る。",
+            "何がどこに保存されるかは「保存されるデータと上限」の記事で確認できる。"
+          ],
+          "articles": [
+            "site-delete-data",
+            "account-data-limits"
+          ]
+        },
+        {
           "id": "si-notices",
           "label": "お知らせはどこで見られる？",
+          "steps": [
+            "ヘッダーのベル・アカウントのページ・サポートのお知らせ一覧で見られる。",
+            "サポートのお知らせは、?type=news の一覧でもまとめて見られる。"
+          ],
           "articles": [
             "notices-where-to-see"
           ]
@@ -433,6 +865,10 @@
         {
           "id": "si-share",
           "label": "SK Share の動画・文書をパスワードで見たい",
+          "steps": [
+            "限定公開の動画や文書は、受け取ったパスワードで開く。",
+            "開けないときは、記事の確認点を見る。"
+          ],
           "articles": [
             "view-share-guide"
           ]
@@ -440,6 +876,10 @@
         {
           "id": "si-consent",
           "label": "画面の下に出る「ようこそ！」の表示について",
+          "steps": [
+            "利用規約とプライバシーポリシーのお知らせ。",
+            "同意するまで表示される。"
+          ],
           "articles": [
             "site-consent-card"
           ]
@@ -447,6 +887,10 @@
         {
           "id": "si-analytics",
           "label": "アクセス解析（Google アナリティクス）について",
+          "steps": [
+            "許可した人だけ、見られたページなどを集計する。",
+            "許可はいつでも取り消せる。"
+          ],
           "articles": [
             "site-analytics"
           ]
@@ -454,9 +898,128 @@
         {
           "id": "si-terms",
           "label": "利用規約・プライバシーポリシーについて",
+          "steps": [
+            "このサイト・MALU・SK's Lab・Y-FILTER.・SK Hub Systems に共通の規約がある。",
+            "2026-09-27 に、機能の追加にあわせてプライバシーポリシーと SK Hub Account 規約を改定した。"
+          ],
           "articles": [
             "policies-revised-2026-09-27",
             "sk-terms-established"
+          ]
+        },
+        {
+          "id": "si-news",
+          "label": "サイトのお知らせ（アドレス変更・サポートサイト開始）",
+          "steps": [
+            "SK のアドレスが sk-hub.jp になった。",
+            "サポートとお問い合わせは support.sk-hub.jp にまとまった。"
+          ],
+          "articles": [
+            "domain-moved-sk-hub-jp",
+            "support-site-launch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trouble",
+      "label": "動作しない・エラー",
+      "icon": "warning",
+      "product": null,
+      "hash": "",
+      "items": [
+        {
+          "id": "tr-status",
+          "label": "障害やメンテナンスの状況を知りたい",
+          "product": "systems",
+          "steps": [
+            "システム稼働状況は sk-hub.online で確認できる。",
+            "sk-hub.jp に障害があるときでも見られる。"
+          ],
+          "articles": [
+            "status-sk-hub-online"
+          ]
+        },
+        {
+          "id": "tr-access",
+          "label": "「アクセスが制限されています」と表示される",
+          "steps": [
+            "心当たりがないときは、サポートIDを添えてお問い合わせする。",
+            "サポートIDの確認方法は「サポートIDの確認とリセット」の記事にある。"
+          ],
+          "articles": [
+            "site-access-restricted"
+          ]
+        },
+        {
+          "id": "tr-region",
+          "label": "地域で使えないサービスがある",
+          "steps": [
+            "国や地域によって、表示される言語と使えるサービスが変わる。",
+            "案内ページ（/unavailable/）が出たときは、地域・言語を切り替える。"
+          ],
+          "articles": [
+            "site-region-unavailable"
+          ]
+        },
+        {
+          "id": "tr-notapplied",
+          "label": "配信した設定が端末に反映されない（SK Hub Systems）",
+          "product": "systems",
+          "steps": [
+            "端末はおおむね 2 分ごとに新しい設定を確認する。",
+            "少し待っても届かないときは、端末の接続を確かめる。"
+          ],
+          "articles": [
+            "hub-settings-not-applied"
+          ]
+        },
+        {
+          "id": "tr-popup",
+          "label": "検索しても辞書のページが開かない（MALU）",
+          "product": "malu",
+          "steps": [
+            "ブラウザのポップアップブロックを確認する。",
+            "MALU のサイトでポップアップを許可する。"
+          ],
+          "articles": [
+            "malu-popup-blocked"
+          ]
+        },
+        {
+          "id": "tr-notif",
+          "label": "通知が届かない（Toolbox）",
+          "product": "toolbox",
+          "steps": [
+            "iPhone・iPad は、ホーム画面に追加したアプリからだけ通知が届く。",
+            "まずホーム画面に追加してから、通知を許可する。"
+          ],
+          "articles": [
+            "toolbox-notifications"
+          ]
+        },
+        {
+          "id": "tr-qr",
+          "label": "QR コードが読み取れない（QR Drop）",
+          "product": "yeorm",
+          "steps": [
+            "受信する側で、カメラの使用を許可する。",
+            "送信する側は画面の明るさを上げ、設定で「送信速度（FPS）」や「分割サイズ」を下げると読み取りやすい。"
+          ],
+          "articles": [
+            "lab-qr-drop-reading"
+          ]
+        },
+        {
+          "id": "tr-weather",
+          "label": "天気が「デモ」のまま（スマートダッシュボード）",
+          "product": "yeorm",
+          "steps": [
+            "右上の設定ボタンから、天気の API キーと都市（例: Kyoto,JP）を入力する。",
+            "API キーを入れるまでは「デモ」の表示になる。"
+          ],
+          "articles": [
+            "lab-dashboard-weather"
           ]
         }
       ]
