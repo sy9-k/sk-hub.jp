@@ -307,6 +307,9 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-choice > .msr:first-child { font-size: 21px; color: var(--ink); }
 .skcw-choice-label { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 400; line-height: 1.6; word-break: auto-phrase; text-wrap: balance; }
 .skcw-choice .skcw-chev { color: var(--mute); font-size: 20px; }
+/* キーワード検索の結果から、該当するガイドの項目へ移るボタン */
+.skcw-choice--jump { background: var(--wash-soft); border-color: var(--sky); }
+.skcw-choice--jump:hover { background: var(--wash); border-color: var(--ink); }
 
 .skcw-backchip {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; height: 30px;
@@ -419,6 +422,10 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-jump:active { transform: translateX(-50%) scale(.95); }
 
 .skcw-thread-foot { flex: none; padding: 8px 12px 12px; border-top: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; gap: 8px; }
+
+/* 常時表示の入力欄（ホーム・チャットのボタン分岐の下、タブの上に固定） */
+.skcw-flow-foot { flex: none; padding: 8px 12px 8px; border-top: 1px solid var(--line); background: #fff; }
+.skcw-flow-foot .skcw-compose { gap: 2px; }
 
 /* 入力欄＋送信（丸い送信ボタン） */
 .skcw-compose { display: flex; flex-direction: column; gap: 4px; }

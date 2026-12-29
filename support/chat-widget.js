@@ -4,12 +4,17 @@
 //   ・右下の統一ドック: ↑ ページの先頭へ戻る（スクロール > 240px のときだけ）＋ SK 情報アイコン（frameworks/check.js）＋ チャットランチャー（未読ドット付き）
 //     パネルを開いている間（スマホの全画面シートを含む）は ↑ を隠す。
 //   ・ランチャー → 開くと 3 タブ（ホーム／チャット／設定）のパネル。
-//   ・ホーム: 挨拶・「まずはガイドで解決する」・前回のチャットを続けるカード・5 カテゴリのトピック（「解決しない・直接相談したい」は出さない）
+//   ・ホーム: 挨拶・「まずはガイドで解決する」・前回のチャットを続けるカード・よくある質問チップ・カテゴリのトピック（「解決しない・直接相談したい」は出さない）
+//   ・入力欄（コンポーザー）はホーム・チャットのボタン分岐のどの段階でも下に常時表示（スレッド中はスレッドの下）。
+//      キーワードを送ると、chat-flows.json の keywords と記事のタイトル・要約をクライアント側で照合し（外部 AI 不使用）、
+//      「もしかしてこのことですか？」＋記事カード（1〜5 件）・該当ガイドへのジャンプを返す。この時点では D1 のスレッドは作らない。
+//      ヒットなしのときは主要カテゴリのボタン＋「当てはまらない → サポートに問い合わせる」を出す。
 //   ・チャット: ボタン分岐を Bot との会話（吹き出し＋選択ボタン）として流す → 記事カード →「解決した／まだ解決しない」
 //              分岐を進める前には「ガイドを確認しています…」などのタイピング表示を短く挟む（prefers-reduced-motion では省く）。
 //              「まだ解決しない」のあとも、まず同じカテゴリの別の項目・カテゴリの記事一覧で粘る導線を出す。
 //              それでも解決しないときだけ「サポートに問い合わせる」で入力欄へ進み、送信で D1 のスレッドを作る。
 //              進行中のスレッドがあれば会話画面（左右吹き出し＋入力欄）。左上の「一覧・新しく始める」でボタン分岐の一覧へ戻れる。
+//              D1 スレッドが進行中・/contact/ から自動オープン・chat-flows.json 読込失敗のときは、詰み防止のため入力をそのまま送信できる。
 //   ・設定: ガイドで解決する（チャットタブへ）・サポートID（表示・コピー・確認/リセットの記事）・この端末のチャット履歴の削除・お問い合わせチャット（一番下に小さく）
 //   ・詰み防止: 分岐・記事の読込失敗（エラー時フォールバック）と、/contact/ から開かれたときは、そのままチャット入力へ進める
 //   ・お問い合わせはチャットに一本化（お問い合わせフォームへの誘導リンクは持たない）。/contact/ を開くとチャットを自動で開く（window.SK_CHAT_OPEN で指定も可）
@@ -122,10 +127,11 @@
     return {
       cat: null, grp: null, item: null,
       route: [], product: "",
-      stage: "loading",   // loading | root | groups | items | articles | unresolved | resolved | composer | error
+      stage: "loading",   // loading | root | groups | items | articles | search | unresolved | resolved | composer | error
       log: [],            // [{ who: "bot" | "user", text }]
-      pending: null,      // { kind: "categories" | "groups" | "items" | "articles" | "unresolved" | "resolved" | "composer" }
+      pending: null,      // { kind: "categories" | "groups" | "items" | "articles" | "search" | "unresolved" | "resolved" | "composer" }
       history: [],        // 「ひとつ前の質問に戻る」用の控え
+      search: null,       // キーワード検索の結果 { query, hits: [articleId], items: [{ catId, grpId, itemId, label }], fallback }
     };
   }
   const state = {
@@ -608,13 +614,15 @@
 
   function snapFlow() {
     const f = state.flow;
-    return { cat: f.cat, grp: f.grp, item: f.item, route: f.route.slice(), product: f.product, stage: f.stage, log: f.log.slice(), pending: f.pending };
+    const sr = f.search ? { query: f.search.query, hits: f.search.hits.slice(), items: f.search.items.map((x) => ({ catId: x.catId, grpId: x.grpId, itemId: x.itemId, label: x.label })), fallback: !!f.search.fallback } : null;
+    return { cat: f.cat, grp: f.grp, item: f.item, route: f.route.slice(), product: f.product, stage: f.stage, log: f.log.slice(), pending: f.pending, search: sr };
   }
   function restoreFlow(s) {
     const f = state.flow;
     f.cat = s.cat; f.grp = s.grp; f.item = s.item;
     f.route = s.route.slice(); f.product = s.product; f.stage = s.stage;
     f.log = s.log.slice(); f.pending = s.pending;
+    f.search = s.search || null;
   }
   function flowBack() {
     cancelFlowTimer(false);
@@ -738,13 +746,13 @@
       renderChatTab();
     });
   }
-  function flowFeedback(kind) {
+  function flowFeedback(kind, userLabel) {
     const f = state.flow;
     if (f.pending && f.pending.kind === "typing") return;
     cancelFlowTimer(false);
     f.history.push(snapFlow());
     if (kind === "resolved") {
-      flowPush("user", "解決した");
+      flowPush("user", userLabel || "解決した");
       flowTyping("回答をまとめています…", () => {
         flowPush("bot", "解決してよかったです！ほかに困ったことがあれば、いつでもこのボタンから開いてください。");
         state.flow.stage = "resolved";
@@ -752,11 +760,14 @@
         renderChatTab();
       });
     } else {
-      flowPush("user", "まだ解決しない");
+      flowPush("user", userLabel || "まだ解決しない");
       flowTyping("別の記事を探しています…", () => {
-        flowPush("bot", "ほかに近い記事がないか、もう一度探してみましょう。それでも解決しない場合は、サポートへ問い合わせることもできます。");
-        state.flow.stage = "unresolved";
-        state.flow.pending = { kind: "unresolved" };
+        const n = state.flow;
+        flowPush("bot", n.cat
+          ? "ほかに近い記事がないか、もう一度探してみましょう。それでも解決しない場合は、サポートへ問い合わせることもできます。"
+          : "それでも解決しない場合は、サポートへ問い合わせることもできます。");
+        n.stage = "unresolved";
+        n.pending = { kind: "unresolved" };
         renderChatTab();
       });
     }
@@ -816,6 +827,240 @@
       }
       flowStartComposer();
     }
+  }
+
+  // ---------- キーワード検索（AI 不使用・クライアント側のルールベース） ----------
+  // 全角/半角・大文字/小文字・ひらがな/カタカナの違いを吸収して、記号と空白を除いて比べる
+  function searchNorm(s) {
+    let x = String(s == null ? "" : s);
+    try { x = x.normalize("NFKC"); } catch (e) { /* 何もしない */ }
+    x = x.toLowerCase();
+    x = x.replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+    try { x = x.replace(/[\s\p{P}\p{S}]+/gu, ""); }
+    catch (e) { x = x.replace(/[\s\-_.,!?\/\\:;'"`~@#$%^&*+=<>|()[\]{}「」『』。、・（）【】]/g, ""); }
+    return x;
+  }
+  function searchTokens(raw) {
+    let x = String(raw == null ? "" : raw);
+    try { x = x.normalize("NFKC"); } catch (e) { /* 何もしない */ }
+    x = x.toLowerCase().replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+    let parts;
+    try { parts = x.split(/[\s\p{P}\p{S}]+/u); }
+    catch (e) { parts = x.split(/[\s\-_.,!?\/\\:;'"`~@#$%^&*+=<>|()[\]{}「」『』。、・（）【】]+/); }
+    return parts.map(searchNorm).filter((t) => t.length >= 2);
+  }
+  function searchBigramOverlap(a, b) {
+    if (!a || !b || a.length < 2 || b.length < 2) return 0;
+    let n = 0;
+    const seen = new Set();
+    for (let i = 0; i < a.length - 1; i += 1) {
+      const g = a.slice(i, i + 2);
+      if (seen.has(g)) continue;
+      seen.add(g);
+      if (b.indexOf(g) >= 0) n += 1;
+    }
+    return n;
+  }
+  // 分岐の項目（カテゴリの items と groups[].items）を、地域で隠れないものだけ集める
+  function collectFlowEntries() {
+    const out = [];
+    const cats = (state.flows && state.flows.categories) || [];
+    cats.forEach((cat) => {
+      if (cat.direct) return;
+      (cat.items || []).forEach((it) => {
+        if (productAllowed(itemProduct(it, null, cat), state.region)) out.push({ catId: cat.id, grpId: "", itemId: it.id, cat, grp: null, item: it });
+      });
+      (cat.groups || []).forEach((g) => {
+        (g.items || []).forEach((it) => {
+          if (productAllowed(itemProduct(it, g, cat), state.region)) out.push({ catId: cat.id, grpId: g.id, itemId: it.id, cat, grp: g, item: it });
+        });
+      });
+    });
+    return out;
+  }
+  function findFlowEntry(catId, grpId, itemId) {
+    const cat = findCategory(catId);
+    if (!cat) return null;
+    let grp = null;
+    let item = null;
+    if (grpId) {
+      grp = (cat.groups || []).find((g) => g.id === grpId) || null;
+      item = grp ? ((grp.items || []).find((x) => x.id === itemId) || null) : null;
+    } else {
+      item = (cat.items || []).find((x) => x.id === itemId) || null;
+    }
+    return item ? { cat, grp, item } : null;
+  }
+  // 入力した言葉から、編集済みの分岐の keywords・ラベルと、読み込んだ記事のタイトル・要約を比べて、記事 ID を点数で並べる
+  function searchGuide(raw) {
+    const q = searchNorm(raw);
+    const tokens = searchTokens(raw);
+    const artScore = new Map();
+    const addScore = (id, s) => { if (!id || !(s > 0)) return; artScore.set(id, (artScore.get(id) || 0) + s); };
+    const entryArt = new Map();
+    const entryHits = [];
+    if (q.length >= 1) {
+      collectFlowEntries().forEach((e) => {
+        const it = e.item;
+        const terms = (Array.isArray(it.keywords) ? it.keywords : []).slice();
+        if (it.label) terms.push(it.label);
+        let best = 0;
+        let sum = 0;
+        terms.forEach((termRaw) => {
+          const t = searchNorm(termRaw);
+          if (!t || t.length < 2) return;
+          let sc = 0;
+          if (q === t) sc = 70;
+          else if (q.indexOf(t) >= 0) sc = 22 + Math.min(30, t.length * 3);
+          else if (q.length >= 2 && t.indexOf(q) >= 0) sc = 8 + Math.min(10, q.length);
+          if (sc > 0) { sum += sc; if (sc > best) best = sc; }
+        });
+        const s = best + Math.min(40, sum - best) * 0.25;
+        if (s > 0) {
+          entryHits.push({ catId: e.catId, grpId: e.grpId, itemId: e.itemId, label: it.label, score: s });
+          (it.articles || []).forEach((id) => { if (!entryArt.has(id) || entryArt.get(id) < s) entryArt.set(id, s); });
+        }
+      });
+    }
+    entryArt.forEach((s, id) => addScore(id, s));
+    if (state.articles && q.length >= 2) {
+      state.articles.forEach((a, id) => {
+        let s = 0;
+        const title = searchNorm(a.title || "");
+        const summary = searchNorm(a.summary || "");
+        if (title === q) s += 85;
+        else if (title.indexOf(q) >= 0) s += 42;
+        else if (q.indexOf(title) >= 0 && title.length >= 3) s += 30;
+        if (summary.indexOf(q) >= 0) s += 18;
+        tokens.forEach((tok) => {
+          if (title.indexOf(tok) >= 0) s += 14;
+          if (summary.indexOf(tok) >= 0) s += 5;
+        });
+        const bgT = searchBigramOverlap(q, title);
+        if (bgT >= 2) s += Math.min(24, bgT * 4);
+        const bgS = searchBigramOverlap(q, summary);
+        if (bgS >= 3) s += Math.min(12, bgS * 2);
+        addScore(id, s);
+      });
+    }
+    const sorted = [...artScore.entries()].sort((a, b) => b[1] - a[1]);
+    const hits = sorted.filter((p) => p[1] >= 18).slice(0, 5).map((p) => p[0]);
+    let items = [];
+    if (hits.length && entryHits.length) {
+      entryHits.sort((a, b) => b.score - a.score);
+      const top = entryHits[0].score;
+      const seen = new Set();
+      entryHits.forEach((h) => {
+        const key = searchNorm(h.label || h.itemId);
+        if (items.length >= 2 || h.score < 14 || h.score < top * 0.45 || seen.has(h.itemId) || seen.has("L:" + key)) return;
+        seen.add(h.itemId);
+        seen.add("L:" + key);
+        items.push({ catId: h.catId, grpId: h.grpId, itemId: h.itemId, label: h.label });
+      });
+    }
+    return { hits, items };
+  }
+
+  // 入力欄から送るときの入口。スレッドが進行中・/contact/・分岐の読込失敗・問い合わせモードだけはそのまま送信し、
+  // ふだんはキーワード検索（記事候補の提示だけ。スレッドは作らない）。
+  function flowSubmit(text) {
+    const raw = String(text == null ? "" : text).trim();
+    if (!raw || state.busy) return;
+    if (state.thread && state.threadStatus === "open") {
+      state.tab = "chat";
+      state.chatMode = "thread";
+      if (!state.messagesLoaded) { state.draft = raw; enterThread(); return; } // 読み込み中は入力欄に残す
+      enterThread();
+      sendMessage(raw);
+      return;
+    }
+    const wasHome = state.tab === "home";
+    if (state.tab !== "chat") { state.tab = "chat"; state.chatMode = "flow"; }
+    if (state.chatMode !== "flow") { state.chatMode = "flow"; }
+    if (wasHome || !state.flow || state.flow.stage === "loading") flowStartRoot();
+    if (state.flow.stage === "composer" || CONTACT_ENTRY || state.flowsError) {
+      startThread(raw);
+      return;
+    }
+    flowKeywordSearch(raw);
+  }
+
+  function flowKeywordSearch(raw) {
+    const text = oneLine(raw).slice(0, MAX_MESSAGE);
+    if (!text) return;
+    const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return;
+    cancelFlowTimer(false);
+    f.history.push(snapFlow());
+    flowPush("user", text);
+    state.draft = "";
+    flowTyping("ガイドを確認しています…", () => {
+      const ready = [];
+      if (!state.flows && !state.flowsError) ready.push(ensureFlows());
+      if (!state.articles && !state.articlesFailed) ready.push(ensureArticles());
+      const run = () => {
+        const n = state.flow;
+        n.cat = null; n.grp = null; n.item = null;
+        n.route = [text.length > 40 ? text.slice(0, 40) + "…" : text];
+        n.product = "";
+        const res = searchGuide(text);
+        const articlesOk = !!state.articles;
+        const hits = articlesOk ? res.hits.filter((id) => state.articles.has(id)) : [];
+        const items = articlesOk ? (res.items || []) : [];
+        const anyHit = hits.length > 0 || items.length > 0;
+        n.search = { query: text, hits, items, fallback: !anyHit };
+        n.stage = "search";
+        flowPush("bot", anyHit ? "もしかしてこのことですか？" : "関連しそうなカテゴリを選んでみてください。");
+        n.pending = { kind: "search" };
+        if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab();
+        else render();
+      };
+      if (ready.length) Promise.all(ready).then(run); else run();
+    });
+  }
+
+  // 検索結果の「このガイドを見る」から、その分岐の記事＋即答ステップへ移る
+  function flowJumpToItem(entry) {
+    const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return;
+    const found = entry ? findFlowEntry(entry.catId, entry.grpId, entry.itemId) : null;
+    if (!found) return;
+    cancelFlowTimer(false);
+    f.history.push(snapFlow());
+    flowPush("user", found.item.label);
+    flowTyping("記事を探しています…", () => {
+      const n = state.flow;
+      n.cat = found.cat; n.grp = found.grp; n.item = found.item;
+      n.route = [found.cat.label].concat(found.grp ? [found.grp.label] : [], [found.item.label]).slice(0, 12);
+      n.product = itemProduct(found.item, found.grp, found.cat);
+      n.search = null;
+      n.stage = "articles";
+      flowPush("bot", "こちらの記事が近いかもしれません。");
+      n.pending = { kind: "articles" };
+      if (!state.articles && !state.articlesFailed) {
+        ensureArticles().then(() => { if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab(); });
+      }
+      renderChatTab();
+    });
+  }
+
+  function searchFeedbackBlock() {
+    const wrap = h("div", "skcw-feedback");
+    wrap.append(h("p", "skcw-feedback-q", "これで解決しましたか？"));
+    const row = h("div", "skcw-row");
+    const ok = h("button", "skcw-btn skcw-btn--tonal");
+    ok.type = "button";
+    ok.setAttribute("data-skcw-resolved", "");
+    ok.append(msr("check_circle"), document.createTextNode("解決した"));
+    ok.addEventListener("click", () => flowFeedback("resolved"));
+    const ng = h("button", "skcw-btn skcw-btn--primary");
+    ng.type = "button";
+    ng.setAttribute("data-skcw-unresolved", "");
+    ng.append(document.createTextNode("当てはまらない"));
+    ng.addEventListener("click", () => flowFeedback("unresolved", "当てはまらない"));
+    row.append(ok, ng);
+    wrap.append(row);
+    return wrap;
   }
 
   // ---------- 遷移（タブ・スレッド） ----------
@@ -930,11 +1175,11 @@
     els.body.classList.remove("skcw-body--thread");
     els.threadScroll = null;
     els.threadJump = null;
+    els.threadForm = null;
     els.body.replaceChildren(...nodes);
     els.body.scrollTop = 0;
-    // buildPending が作った入力欄を、差し替え後も参照できるようにする（フォーカス・送信ボタンの状態更新に使う）
-    els.chatForm = els.body.querySelector("[data-skcw-chat-form]");
     updateHeaderStatus();
+    syncComposer();
   }
   function scrollThreadBottom(smooth) {
     requestAnimationFrame(() => {
@@ -1072,36 +1317,71 @@
     return wrap;
   }
 
+  // 常時表示の入力欄。ホーム・チャット（ボタン分岐）では下のフッターに、スレッドではスレッドのフッターに 1 つずつ置く
+  function flowComposerMode() {
+    if (CONTACT_ENTRY || state.flowsError) return "inquiry";
+    if (state.thread && state.threadStatus === "open") return "thread";
+    if (state.tab === "chat" && state.flow && state.flow.stage === "composer") return "inquiry";
+    return "search";
+  }
+  function composerPlaceholder(kind) {
+    if (kind === "thread") return "メッセージを書く";
+    const mode = flowComposerMode();
+    if (mode === "inquiry") return "困っていることを書いてください（起きたこと・端末やブラウザなど）";
+    if (mode === "thread") return "前回のチャットへメッセージを書く";
+    return "キーワードで聞く（例：ログイン、Study、Toolbox）";
+  }
+  function composerAria(kind) {
+    if (kind === "thread") return "送信";
+    const mode = flowComposerMode();
+    if (mode === "inquiry") return "送信して相談を始める";
+    if (mode === "thread") return "メッセージを送信";
+    return "キーワードでガイドを検索";
+  }
+  function syncComposer() {
+    const showFlow = state.tab === "home" || (state.tab === "chat" && state.chatMode === "flow");
+    if (els.flowFoot) els.flowFoot.hidden = !showFlow;
+    [els.flowComposer, els.threadForm].forEach((form) => {
+      if (!form || !form._ta) return;
+      const kind = form._kind === "thread" ? "thread" : "flow";
+      const ta = form._ta;
+      if (ta.value !== state.draft) { ta.value = state.draft; if (form._autosize) form._autosize(); }
+      ta.disabled = state.busy;
+      const ph = composerPlaceholder(kind);
+      if (ta.placeholder !== ph) ta.placeholder = ph;
+      const aria = composerAria(kind);
+      if (form._send.getAttribute("aria-label") !== aria) form._send.setAttribute("aria-label", aria);
+      form._send.disabled = state.busy || !ta.value.trim();
+      if (form._count) form._count.textContent = ta.value.length + " / " + MAX_MESSAGE;
+    });
+  }
   function redrawComposer() {
     // 送信中だけ、入力欄とボタンの状態を変える（画面全体は作り直さない）
-    if (els.chatForm) {
-      const ta = els.chatForm.querySelector("textarea");
-      const btn = els.chatForm.querySelector("button[type=submit]");
-      if (ta) ta.disabled = state.busy;
-      if (btn) btn.disabled = state.busy || !ta || !ta.value.trim();
-    }
+    syncComposer();
   }
   function focusThreadInput() {
-    const ta = els.chatForm && els.chatForm.querySelector("textarea");
+    const form = (state.tab === "chat" && state.chatMode === "thread") ? els.threadForm : els.flowComposer;
+    const ta = form && form._ta;
     if (!ta) return;
     requestAnimationFrame(() => { try { ta.focus({ preventScroll: true }); } catch (e) { /* 何もしない */ } });
   }
 
-  function messageComposer(isNew) {
+  function buildComposerForm(kind) {
     const form = h("form", "skcw-compose");
     form.setAttribute("data-skcw-chat-form", "");
-    els.chatForm = form;
+    form.setAttribute("data-skcw-compose-kind", kind);
+    form._kind = kind;
     const row = h("div", "skcw-inputrow");
     const ta = h("textarea", "skcw-input");
     ta.rows = 1;
     ta.maxLength = MAX_MESSAGE;
     ta.value = state.draft;
-    ta.placeholder = isNew ? "困っていることを書いてください（起きたこと・端末やブラウザなど）" : "メッセージを書く";
-    ta.setAttribute("aria-label", "メッセージ");
+    ta.placeholder = composerPlaceholder(kind);
+    ta.setAttribute("aria-label", kind === "thread" ? "メッセージ" : "メッセージまたはキーワード");
     ta.disabled = state.busy;
     const send = h("button", "skcw-send");
     send.type = "submit";
-    send.setAttribute("aria-label", isNew ? "送信して相談を始める" : "送信");
+    send.setAttribute("aria-label", composerAria(kind));
     send.disabled = state.busy || !state.draft.trim();
     send.append(msr("arrow_forward"));
     const meta = h("div", "skcw-compose-meta");
@@ -1114,7 +1394,7 @@
       if (hgt) ta.style.height = Math.max(32, hgt) + "px";
     };
     const sync = () => { count.textContent = ta.value.length + " / " + MAX_MESSAGE; send.disabled = state.busy || !ta.value.trim(); autosize(); };
-    ta.addEventListener("input", () => { state.draft = ta.value; sync(); });
+    ta.addEventListener("input", () => { state.draft = ta.value; sync(); syncComposer(); });
     ta.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
       if (e.isComposing || e.keyCode === 229) return; // 日本語変換の確定回は送らない
@@ -1128,10 +1408,11 @@
       e.preventDefault();
       const text = ta.value.trim();
       if (!text || state.busy) return;
-      if (isNew) startThread(text); else sendMessage(text);
+      if (kind === "thread") sendMessage(text); else flowSubmit(text);
     });
     row.append(ta, send);
     form.append(row, meta);
+    form._ta = ta; form._send = send; form._count = count; form._autosize = autosize; form._hint = hint;
     setTimeout(autosize, 0);
     return form;
   }
@@ -1236,7 +1517,7 @@
 
     const greet = h("section", "skcw-greet");
     greet.append(h("p", "skcw-hello", "こんにちは！何かお困りですか？"));
-    greet.append(h("p", "skcw-sub", "まずはボタン選択ですぐ解決できます。"));
+    greet.append(h("p", "skcw-sub", "ボタンで選ぶか、下の入力欄にキーワードを入れて聞けます。"));
     wrap.append(greet);
 
     // メインの CTA（まずはガイドで自己解決。押したら必ずボタン分岐の先頭から）
@@ -1404,7 +1685,7 @@
 
     if (kind === "groups") {
       const list = h("div", "skcw-list");
-      visibleGroups(f.cat).forEach((g) => addChoice(list, "apps", g.label, () => flowPickGroup(g)));
+      visibleGroups(f.cat).forEach((g) => addChoice(list, g.icon || "apps", g.label, () => flowPickGroup(g)));
       pend.append(list);
       if (f.history.length) pend.append(backChip());
       return;
@@ -1441,6 +1722,48 @@
       pend.append(cards);
       if (missing) pend.append(h("p", "skcw-small", "ほかの記事は、いまは見つかりませんでした。"));
       pend.append(feedbackBlock());
+      if (f.history.length) pend.append(backChip());
+      return;
+    }
+
+    if (kind === "search") {
+      const sr = f.search || { query: "", hits: [], items: [], fallback: true };
+      if (sr.fallback) {
+        // ヒットなし: 主要カテゴリから選んでもらう（＋そのままお問い合わせ）
+        const list = h("div", "skcw-list");
+        visibleCategories().forEach((cat) => addChoice(list, cat.icon, cat.label, () => flowPickCategory(cat)));
+        pend.append(list);
+        pend.append(h("p", "skcw-small", "近い記事が見つかりませんでした。上のカテゴリから探すか、サポートに問い合わせできます。"));
+        const col = h("div", "skcw-col");
+        const chat = chatActionBtn("当てはまらない → サポートに問い合わせる", true);
+        chat.setAttribute("data-skcw-contact", "");
+        col.append(chat);
+        pend.append(col);
+        if (f.history.length) pend.append(backChip());
+        return;
+      }
+      const items = Array.isArray(sr.items) ? sr.items : [];
+      if (items.length) {
+        const col = h("div", "skcw-col");
+        items.forEach((it, i) => {
+          const b = choiceButton("menu_book", "「" + it.label + "」のガイドを見る", () => flowJumpToItem(it));
+          b.classList.add("skcw-choice--jump");
+          b.style.setProperty("--i", String(i));
+          col.append(b);
+        });
+        pend.append(col);
+      }
+      const cards = h("div", "skcw-cards");
+      let shown = 0;
+      (sr.hits || []).forEach((id) => {
+        const a = state.articles && state.articles.get(id);
+        if (!a) return;
+        cards.append(articleCard(a, shown));
+        shown += 1;
+      });
+      if (shown) pend.append(cards);
+      else pend.append(noteEl("いま記事を読み込めませんでした。下のボタンからサポートに問い合わせるか、戻って別の言葉で探してください。"));
+      pend.append(searchFeedbackBlock());
       if (f.history.length) pend.append(backChip());
       return;
     }
@@ -1485,7 +1808,7 @@
     if (kind === "composer") {
       if (f.route.length) pend.append(h("p", "skcw-picked", "選んだ内容: " + f.route.join(" › ")));
       if (state.busy) pend.append(typingRow("送信しています…"));
-      pend.append(messageComposer(true));
+      pend.append(noteEl("下の入力欄にお問い合わせ内容を書いて、送信してください。"));
       const err = h("p", "skcw-error", state.chatError || "");
       err.hidden = !state.chatError;
       err.setAttribute("role", "alert");
@@ -1690,6 +2013,7 @@
 
   function renderThreadView() {
     const th = state.thread;
+    els.threadForm = null;
     const wrap = h("div", "skcw-thread");
 
     const bar = h("div", "skcw-thread-bar");
@@ -1748,7 +2072,8 @@
         notice.hidden = !state.chatError;
         notice.setAttribute("role", "alert");
         notice.setAttribute("data-skcw-chat-notice", "");
-        foot.append(notice, messageComposer(false));
+        els.threadForm = buildComposerForm("thread");
+        foot.append(notice, els.threadForm);
       }
     }
 
@@ -1760,6 +2085,7 @@
     els.body.scrollTop = 0;
     scrollThreadBottom();
     updateHeaderStatus();
+    syncComposer();
   }
 
   // ---------- 設定タブ ----------
@@ -2053,8 +2379,14 @@
 
     const body = h("div", "skcw-body");
     body.setAttribute("data-skcw-body", "");
+    // 常時表示の入力欄（ホーム・チャットのボタン分岐で表示。スレッド中はスレッド側の入力欄を出す）
+    const flowFoot = h("div", "skcw-flow-foot");
+    flowFoot.setAttribute("data-skcw-flow-foot", "");
+    flowFoot.hidden = true;
+    const flowComposer = buildComposerForm("flow");
+    flowFoot.append(flowComposer);
     const tabs = buildTabs();
-    panel.append(head, body, tabs);
+    panel.append(head, body, flowFoot, tabs);
     root.append(topBtn, launcher, panel);
     document.body.appendChild(root);
 
@@ -2064,6 +2396,8 @@
     els.panel = panel;
     els.body = body;
     els.tabs = tabs;
+    els.flowFoot = flowFoot;
+    els.flowComposer = flowComposer;
   }
 
   // ほかのページ・ボタンから開閉するための窓口（お問い合わせページのボタンなど）

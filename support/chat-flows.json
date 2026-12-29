@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "サポートチャットのボタン分岐（support/chat-widget.js が読む）。quick はホームの「よくある質問・すぐ解決」チップ（cat は『同じカテゴリの別の項目を見る』の戻り先）。categories[].items[] / categories[].groups[].items[] / quick[] の articles は、サポート記事の実 ID（Firestore の公開記事と support/articles.json の合算。support/chat-widget.js は window.SKArticles.load() で取得する）。steps は記事カードの前に出す即答ステップ（確認ポイント 2〜3 行）。product は地域ごとに出さないプロダクトの判定（assets/regions.js・support/support.js の SKRegion.hasProduct）に使う。hash は記事一覧（?type=guide#…）へのフォールバック用。",
+  "note": "サポートチャットのボタン分岐（support/chat-widget.js が読む）。quick はホームの「よくある質問・すぐ解決」チップ（cat は『同じカテゴリの別の項目を見る』の戻り先）。categories[].items[] / categories[].groups[].items[] / quick[] の articles は、サポート記事の実 ID（Cloudflare D1 の GET /api/articles と support/articles.json の合算。support/chat-widget.js は window.SKArticles.load() で取得する）。steps は記事カードの前に出す即答ステップ（確認ポイント 2〜3 行）。product は地域ごとに出さないプロダクトの判定（assets/regions.js・support/support.js の SKRegion.hasProduct）に使う。hash は記事一覧（?type=guide#…）へのフォールバック用。keywords はクライアント側のルールベース検索（AI 不使用）の辞書で、categories[].items[] / categories[].groups[].items[] / quick[] のキーワードとして使う。",
   "quick": [
     {
       "id": "q-login",
@@ -16,6 +16,13 @@
       "articles": [
         "account-cannot-login",
         "account-login-methods"
+      ],
+      "keywords": [
+        "ログインできない",
+        "サインインできない",
+        "入れない",
+        "パスワード忘れ",
+        "ログイン"
       ]
     },
     {
@@ -30,6 +37,12 @@
       ],
       "articles": [
         "account-passkey"
+      ],
+      "keywords": [
+        "パスキー",
+        "passkey",
+        "指紋",
+        "顔認証"
       ]
     },
     {
@@ -44,6 +57,12 @@
       ],
       "articles": [
         "account-delete"
+      ],
+      "keywords": [
+        "アカウント削除",
+        "退会",
+        "削除",
+        "データダウンロード"
       ]
     },
     {
@@ -58,6 +77,12 @@
       ],
       "articles": [
         "yfilter-adjust-blocking"
+      ],
+      "keywords": [
+        "サイトがブロックされる",
+        "ブロック",
+        "開けない",
+        "フィルター"
       ]
     },
     {
@@ -72,6 +97,12 @@
       ],
       "articles": [
         "toolbox-notifications"
+      ],
+      "keywords": [
+        "通知が届かない",
+        "通知が来ない",
+        "アラームが鳴らない",
+        "通知"
       ]
     },
     {
@@ -86,6 +117,12 @@
       ],
       "articles": [
         "site-region-unavailable"
+      ],
+      "keywords": [
+        "地域で使えない",
+        "海外",
+        "国",
+        "使えないサービス"
       ]
     },
     {
@@ -100,6 +137,12 @@
       ],
       "articles": [
         "study-getting-started"
+      ],
+      "keywords": [
+        "SK Study 始め方",
+        "Study 使い始める",
+        "招待",
+        "スタディ"
       ]
     },
     {
@@ -114,6 +157,142 @@
       ],
       "articles": [
         "plan-sk-plus"
+      ],
+      "keywords": [
+        "SK+",
+        "有料プラン",
+        "課金",
+        "料金",
+        "プラン"
+      ]
+    },
+    {
+      "id": "q-study-words",
+      "label": "単語を覚えたい（SK Study）",
+      "icon": "menu_book",
+      "product": "study",
+      "cat": "study",
+      "steps": [
+        "「今日の復習」「単語カード」「小テスト」を使い分ける。",
+        "覚えぐあいに合わせて出題が変わり、忘れかけたころに復習になる。"
+      ],
+      "articles": [
+        "study-learn",
+        "study-wordbook"
+      ],
+      "keywords": [
+        "単語を覚えたい",
+        "単語カード",
+        "単語帳",
+        "小テスト",
+        "暗記"
+      ]
+    },
+    {
+      "id": "q-malu",
+      "label": "MALU（辞書）で調べる・単語帳",
+      "icon": "search",
+      "product": "malu",
+      "cat": "apps",
+      "steps": [
+        "調べたいことばを検索欄に入れて、辞書を選んで引く。",
+        "しおりのボタンから単語帳を開き、調べた言葉を保存できる。"
+      ],
+      "articles": [
+        "malu-wordbook",
+        "malu-settings"
+      ],
+      "keywords": [
+        "MALU",
+        "辞書",
+        "単語帳",
+        "検索"
+      ]
+    },
+    {
+      "id": "q-sync",
+      "label": "データを引き継ぎたい・同期",
+      "icon": "database",
+      "product": "",
+      "cat": "apps",
+      "steps": [
+        "Toolbox のオンライン同期は任意。設定の「オンライン同期」から始める。",
+        "機種変更の前に、バックアップか同期をしておく。"
+      ],
+      "articles": [
+        "toolbox-sync",
+        "toolbox-data",
+        "toolbox-sync-trouble"
+      ],
+      "keywords": [
+        "引き継ぎ",
+        "データ移行",
+        "機種変更",
+        "オンライン同期",
+        "バックアップ"
+      ]
+    },
+    {
+      "id": "q-qr",
+      "label": "QR コードが読み取れない",
+      "icon": "link",
+      "product": "yeorm",
+      "cat": "apps",
+      "steps": [
+        "受信する側で、カメラの使用を許可する。",
+        "送信する側は画面を明るくし、設定で送信速度や分割サイズを下げる。"
+      ],
+      "articles": [
+        "lab-qr-drop-reading"
+      ],
+      "keywords": [
+        "QRコードが読み取れない",
+        "QR",
+        "カメラ",
+        "QR Drop"
+      ]
+    },
+    {
+      "id": "q-update",
+      "label": "アプリが古い版のまま",
+      "icon": "update",
+      "product": "",
+      "cat": "site",
+      "steps": [
+        "新しい版が見つかると「更新」や「再読み込み」で反映できる。",
+        "更新しても、メモ・タスク・学習の記録は消えない。"
+      ],
+      "articles": [
+        "app-update"
+      ],
+      "keywords": [
+        "古い版",
+        "更新されない",
+        "再読み込み",
+        "アップデート",
+        "キャッシュ"
+      ]
+    },
+    {
+      "id": "q-lang",
+      "label": "表示言語・表示を変えたい",
+      "icon": "language",
+      "product": "",
+      "cat": "site",
+      "steps": [
+        "ヘッダーの「言語」から地域と言語を選ぶ。",
+        "ライト・ダークとテーマカラーは、アカウントのメニューの「表示」から。"
+      ],
+      "articles": [
+        "site-language",
+        "site-theme"
+      ],
+      "keywords": [
+        "言語",
+        "表示言語",
+        "ダークモード",
+        "テーマ",
+        "日本語"
       ]
     }
   ],
@@ -124,6 +303,12 @@
       "icon": "account_circle",
       "product": "systems",
       "hash": "account",
+      "keywords": [
+        "アカウント",
+        "ログイン",
+        "サインイン",
+        "SK Hub Account"
+      ],
       "items": [
         {
           "id": "ac-cannot-login",
@@ -136,6 +321,21 @@
           "articles": [
             "account-cannot-login",
             "account-login-methods"
+          ],
+          "keywords": [
+            "ログインできない",
+            "ログイン",
+            "サインイン",
+            "サインインできない",
+            "入れない",
+            "ログイン方法",
+            "パスワード",
+            "パスワード忘れ",
+            "パスワードを忘れた",
+            "再設定",
+            "認証",
+            "ログインエラー",
+            "ログインできないとき"
           ]
         },
         {
@@ -147,6 +347,13 @@
           ],
           "articles": [
             "account-signout"
+          ],
+          "keywords": [
+            "ログアウト",
+            "サインアウト",
+            "別の端末",
+            "ほかの端末",
+            "端末から出る"
           ]
         },
         {
@@ -159,6 +366,18 @@
           ],
           "articles": [
             "account-security"
+          ],
+          "keywords": [
+            "見覚えのないログイン",
+            "不正ログイン",
+            "乗っ取り",
+            "2段階認証",
+            "二段階認証",
+            "セキュリティ",
+            "アカウントの安全",
+            "不審",
+            "知らないログイン",
+            "安全"
           ]
         },
         {
@@ -172,6 +391,18 @@
           "articles": [
             "account-services",
             "search3958-login"
+          ],
+          "keywords": [
+            "サービス",
+            "接続",
+            "接続解除",
+            "連携",
+            "Search3958",
+            "サーチ3958",
+            "SaeTab",
+            "Zhibox",
+            "ZhiSight",
+            "サービスを接続"
           ]
         },
         {
@@ -186,6 +417,15 @@
             "account-artichoke",
             "news-2026-12-20-artichoke-account",
             "news-2026-12-21-of8-account-end"
+          ],
+          "keywords": [
+            "Artichoke",
+            "アーティチョーク",
+            "Artichoke Account",
+            "0F8",
+            "of8",
+            "連携終了",
+            "アカウント終了"
           ]
         },
         {
@@ -197,6 +437,14 @@
           ],
           "articles": [
             "account-console-login"
+          ],
+          "keywords": [
+            "管理コンソール",
+            "管理画面",
+            "admin",
+            "コンソール",
+            "ログインしたらアカウントのページ",
+            "管理コンソールにログイン"
           ]
         },
         {
@@ -208,6 +456,15 @@
           ],
           "articles": [
             "account-delete"
+          ],
+          "keywords": [
+            "アカウント削除",
+            "アカウントを削除",
+            "退会",
+            "削除",
+            "データダウンロード",
+            "ダウンロード",
+            "アカウントを消す"
           ]
         },
         {
@@ -220,6 +477,78 @@
           "articles": [
             "account-profile",
             "account-settings-sync"
+          ],
+          "keywords": [
+            "表示名",
+            "名前を変える",
+            "アイコン",
+            "プロフィール",
+            "設定同期",
+            "設定を同期",
+            "端末同期",
+            "設定が合わない"
+          ]
+        },
+        {
+          "id": "ac-about",
+          "label": "SK Hub Account とは・何ができるか",
+          "steps": [
+            "SK のサービスを 1 つのアカウントで使えるしくみ。",
+            "Google・GitHub・LINE・Kakao・パスキー・SK Hub ID でログインできる。",
+            "はじめに使うときは、アカウントのページからログイン方法を選ぶ。"
+          ],
+          "articles": [
+            "account-about",
+            "sk-hub-account-launch",
+            "news-2026-12-20-account-support"
+          ],
+          "keywords": [
+            "SK Hub Account",
+            "アカウントとは",
+            "アカウント作成",
+            "アカウントを始める",
+            "何ができる"
+          ]
+        },
+        {
+          "id": "ac-notices",
+          "label": "アカウントのお知らせを見たい",
+          "steps": [
+            "SK からのお知らせや、お問い合わせへの返事がアカウントに届く。",
+            "同じお知らせは、ヘッダーのベルやサポートのお知らせ一覧でも見られる。"
+          ],
+          "articles": [
+            "account-notices",
+            "news-2026-12-20-account-support",
+            "notices-where-to-see"
+          ],
+          "keywords": [
+            "お知らせ",
+            "アカウントのお知らせ",
+            "ベル",
+            "ニュース",
+            "告知"
+          ]
+        },
+        {
+          "id": "ac-limits",
+          "label": "保存されるデータと上限を知りたい",
+          "steps": [
+            "何がどこに保存されるか、サービスごとの件数・文字数の上限をまとめている。",
+            "プランの状態はアカウントの「プラン」で確かめられる。"
+          ],
+          "articles": [
+            "account-data-limits",
+            "plan-sk-plus"
+          ],
+          "keywords": [
+            "上限",
+            "データ上限",
+            "保存されるデータ",
+            "保存容量",
+            "件数",
+            "文字数",
+            "データの保存"
           ]
         }
       ]
@@ -230,6 +559,11 @@
       "icon": "passkey",
       "product": "systems",
       "hash": "account",
+      "keywords": [
+        "SK Hub ID",
+        "パスキー",
+        "ログイン方法"
+      ],
       "items": [
         {
           "id": "hi-about",
@@ -242,6 +576,14 @@
           "articles": [
             "account-hub-id-about",
             "account-about"
+          ],
+          "keywords": [
+            "SK Hub ID",
+            "Hub ID",
+            "ハブID",
+            "IDとは",
+            "違い",
+            "SK Hub Account との違い"
           ]
         },
         {
@@ -255,6 +597,13 @@
             "account-about",
             "sk-hub-account-launch",
             "news-2026-12-20-account-support"
+          ],
+          "keywords": [
+            "SK Hub Account を始める",
+            "アカウントを始めたい",
+            "アカウント作成",
+            "はじめて",
+            "始め方"
           ]
         },
         {
@@ -267,6 +616,16 @@
           ],
           "articles": [
             "account-passkey"
+          ],
+          "keywords": [
+            "パスキー",
+            "passkey",
+            "指紋",
+            "顔認証",
+            "Face ID",
+            "Touch ID",
+            "パスキー登録",
+            "パスキーを外す"
           ]
         },
         {
@@ -280,6 +639,16 @@
           "articles": [
             "account-login-methods",
             "login-methods-added"
+          ],
+          "keywords": [
+            "ログイン方法",
+            "ログイン方法を追加",
+            "LINE",
+            "Kakao",
+            "カカオ",
+            "GitHub",
+            "Googleログイン",
+            "ログイン方法を外す"
           ]
         },
         {
@@ -292,6 +661,32 @@
           "articles": [
             "account-notices",
             "news-2026-12-20-account-support"
+          ],
+          "keywords": [
+            "アカウントのお知らせ",
+            "お知らせ",
+            "通知",
+            "ベル"
+          ]
+        },
+        {
+          "id": "hi-id-login",
+          "label": "SK Hub ID でログインできない・パスワードを忘れた",
+          "steps": [
+            "SK Hub ID は、登録したメールアドレスとパスワードでログインする。",
+            "ログインできないときは、前に使った方法とパスワードの再設定を確かめる。",
+            "それでも入れないときは、サポートに問い合わせる。"
+          ],
+          "articles": [
+            "account-cannot-login",
+            "account-hub-id-about"
+          ],
+          "keywords": [
+            "SK Hub ID ログイン",
+            "SK Hub ID でログインできない",
+            "ID パスワード",
+            "ID ログイン",
+            "パスワード再設定"
           ]
         }
       ]
@@ -302,6 +697,12 @@
       "icon": "shield",
       "product": "y-filter",
       "hash": "y-filter",
+      "keywords": [
+        "Y-FILTER",
+        "フィルター",
+        "フィルタリング",
+        "ブロック"
+      ],
       "items": [
         {
           "id": "yf-blocking",
@@ -312,6 +713,21 @@
           ],
           "articles": [
             "yfilter-adjust-blocking"
+          ],
+          "keywords": [
+            "Y-FILTER",
+            "ワイフィルタ",
+            "ワイフィルター",
+            "yfilter",
+            "フィルター",
+            "フィルタリング",
+            "ブロックされる",
+            "サイトが開けない",
+            "開けてしまう",
+            "許可リスト",
+            "学習モード",
+            "個別ブロック",
+            "ブロック"
           ]
         },
         {
@@ -324,6 +740,15 @@
           "articles": [
             "yfilter-consent-after-update",
             "yfilter-sk-terms-required"
+          ],
+          "keywords": [
+            "同意",
+            "同意画面",
+            "更新後に同意",
+            "フィルタリングが止まった",
+            "利用規約 同意",
+            "規約 同意",
+            "Y-FILTER 動かない"
           ]
         },
         {
@@ -335,6 +760,13 @@
           ],
           "articles": [
             "yfilter-access-code"
+          ],
+          "keywords": [
+            "アクセスコード",
+            "設定画面",
+            "アクセスコードを聞かれる",
+            "保護者",
+            "コード"
           ]
         },
         {
@@ -346,6 +778,13 @@
           ],
           "articles": [
             "yfilter-incognito"
+          ],
+          "keywords": [
+            "シークレットモード",
+            "シークレット",
+            "incognito",
+            "拡張機能",
+            "プライベートモード"
           ]
         },
         {
@@ -358,6 +797,14 @@
           "articles": [
             "yfilter-release",
             "yfilter-sk-terms-required"
+          ],
+          "keywords": [
+            "Y-FILTER いつから",
+            "Y-FILTER 配布",
+            "リリース",
+            "配布",
+            "開発中",
+            "いつから使える"
           ]
         }
       ]
@@ -368,6 +815,13 @@
       "icon": "computer",
       "product": "systems",
       "hash": "hub",
+      "keywords": [
+        "SK Hub Systems",
+        "Hub Systems",
+        "システム",
+        "ペアリング",
+        "稼働状況"
+      ],
       "items": [
         {
           "id": "sy-add-device",
@@ -378,6 +832,15 @@
           ],
           "articles": [
             "hub-add-device"
+          ],
+          "keywords": [
+            "端末追加",
+            "端末を追加",
+            "ペアリング",
+            "ペアリングコード",
+            "ペアリング コード",
+            "つなぐ",
+            "子供の端末"
           ]
         },
         {
@@ -389,6 +852,13 @@
           ],
           "articles": [
             "hub-settings-not-applied"
+          ],
+          "keywords": [
+            "設定が反映されない",
+            "反映されない",
+            "配信した設定",
+            "設定が届かない",
+            "端末に反映"
           ]
         },
         {
@@ -400,6 +870,14 @@
           ],
           "articles": [
             "hub-co-admins"
+          ],
+          "keywords": [
+            "共同管理者",
+            "保護者",
+            "先生と一緒",
+            "一緒に管理",
+            "招待コード",
+            "管理者を追加"
           ]
         },
         {
@@ -411,6 +889,14 @@
           ],
           "articles": [
             "hub-disconnect"
+          ],
+          "keywords": [
+            "接続解除",
+            "端末の接続",
+            "接続を解除",
+            "解除",
+            "情報を削除",
+            "端末を外す"
           ]
         },
         {
@@ -422,6 +908,13 @@
           ],
           "articles": [
             "hub-internal-name"
+          ],
+          "keywords": [
+            "y-filter-systems",
+            "yfilter systems",
+            "ログイン画面の名前",
+            "内部名",
+            "名前が違う"
           ]
         },
         {
@@ -435,6 +928,78 @@
             "status-sk-hub-online",
             "renamed-sk-hub-systems",
             "search3958-remote-migration"
+          ],
+          "keywords": [
+            "障害",
+            "メンテナンス",
+            "稼働状況",
+            "ステータス",
+            "止まっている",
+            "システム障害",
+            "名前が変わった",
+            "遠隔設定",
+            "Search3958 移行"
+          ]
+        },
+        {
+          "id": "sy-status-page",
+          "label": "システム稼働状況（status.sk-hub.jp）の見方",
+          "steps": [
+            "status.sk-hub.jp で、サイトやアプリが動いているかを 1 分ごとに確認できる。",
+            "「正常」「遅延」「停止」と応答時間、最近の停止を見られる。"
+          ],
+          "articles": [
+            "status-page",
+            "site-maintenance"
+          ],
+          "keywords": [
+            "status.sk-hub.jp",
+            "ステータスページ",
+            "稼働状況の見方",
+            "システム稼働状況",
+            "status",
+            "稼働状況"
+          ]
+        },
+        {
+          "id": "sy-maintenance",
+          "label": "メンテナンス・障害のお知らせが出ているとき",
+          "steps": [
+            "ページの上の帯か、ページ全体を閉じる画面でお知らせが出る。",
+            "「再開の予定」と稼働状況を確認し、期間が終わると自動で開き直る。"
+          ],
+          "articles": [
+            "site-maintenance",
+            "status-page"
+          ],
+          "keywords": [
+            "メンテナンス",
+            "メンテナンス中",
+            "障害のお知らせ",
+            "お知らせの帯",
+            "閉じる画面",
+            "再開予定"
+          ]
+        },
+        {
+          "id": "sy-search3958",
+          "label": "Search3958 のアプリで SK Hub Account を使う",
+          "steps": [
+            "アプリの「ログイン」から SK Hub Account の画面が開く。",
+            "許可するとアプリに戻り、SK Hub Account でログインできる。"
+          ],
+          "articles": [
+            "search3958-login",
+            "saetab-partnership"
+          ],
+          "keywords": [
+            "Search3958",
+            "サーチ3958",
+            "SaeTab",
+            "セイタブ",
+            "Zhibox",
+            "ZhiSight",
+            "Search3958 ログイン"
           ]
         }
       ]
@@ -445,6 +1010,13 @@
       "icon": "menu_book",
       "product": "study",
       "hash": "study",
+      "keywords": [
+        "SK Study",
+        "Study",
+        "スタディ",
+        "単語",
+        "単語帳"
+      ],
       "items": [
         {
           "id": "st-start",
@@ -455,6 +1027,18 @@
           ],
           "articles": [
             "study-getting-started"
+          ],
+          "keywords": [
+            "SK Study",
+            "Study",
+            "スタディ",
+            "すたでぃ",
+            "使い始める",
+            "招待",
+            "招待コード",
+            "ログイン",
+            "プロファイル",
+            "招待制"
           ]
         },
         {
@@ -466,6 +1050,19 @@
           ],
           "articles": [
             "study-learn"
+          ],
+          "keywords": [
+            "単語を覚える",
+            "単語カード",
+            "おまかせ学習",
+            "小テスト",
+            "復習",
+            "今日の復習",
+            "暗記",
+            "単語学習",
+            "英語",
+            "韓国語",
+            "中国語"
           ]
         },
         {
@@ -477,6 +1074,19 @@
           ],
           "articles": [
             "study-wordbook"
+          ],
+          "keywords": [
+            "マイ単語帳",
+            "単語帳",
+            "単語帳を作る",
+            "単語帳 共有",
+            "共有リンク",
+            "指定選択肢",
+            "まとめて貼りつけ",
+            "英語",
+            "韓国語",
+            "中国語",
+            "英単語"
           ]
         },
         {
@@ -489,6 +1099,18 @@
           ],
           "articles": [
             "study-class"
+          ],
+          "keywords": [
+            "Study クラス",
+            "クラス",
+            "クラスに参加",
+            "クラスコード",
+            "課題",
+            "提出",
+            "生徒",
+            "先生",
+            "指導者",
+            "配信"
           ]
         },
         {
@@ -500,6 +1122,38 @@
           ],
           "articles": [
             "study-prints"
+          ],
+          "keywords": [
+            "Study プリント",
+            "プリント",
+            "PDF",
+            "プリントを作る",
+            "自動採点",
+            "解答欄",
+            "プリントを追加"
+          ]
+        },
+        {
+          "id": "st-settings",
+          "label": "SK Study の設定と学習の記録（表示・読み上げ・書き出し・消去）",
+          "steps": [
+            "設定から、問題の数・形式、表示言語、テーマ、読み上げを変えられる。",
+            "学習の記録は「記録を書き出す」でファイル（JSON）に保存できる。",
+            "個人のプロファイルでは「記録を消す」もできる（元に戻せない）。"
+          ],
+          "articles": [
+            "study-settings"
+          ],
+          "keywords": [
+            "Study 設定",
+            "読み上げ",
+            "音声",
+            "文字の大きさ",
+            "学習の記録",
+            "記録を書き出す",
+            "記録を消す",
+            "表示言語",
+            "テーマ"
           ]
         }
       ]
@@ -510,6 +1164,13 @@
       "icon": "workspace_premium",
       "product": "plus",
       "hash": "account",
+      "keywords": [
+        "SK+",
+        "プラン",
+        "有料",
+        "料金",
+        "課金"
+      ],
       "items": [
         {
           "id": "pl-about",
@@ -520,6 +1181,18 @@
           ],
           "articles": [
             "plan-sk-plus"
+          ],
+          "keywords": [
+            "SK+",
+            "プラス",
+            "有料",
+            "有料プラン",
+            "課金",
+            "料金",
+            "支払い",
+            "申し込み",
+            "For Teachers",
+            "先生プラン"
           ]
         },
         {
@@ -532,6 +1205,14 @@
           "articles": [
             "account-data-limits",
             "plan-sk-plus"
+          ],
+          "keywords": [
+            "上限",
+            "保存データ",
+            "データの上限",
+            "プラン",
+            "容量",
+            "件数"
           ]
         }
       ]
@@ -541,16 +1222,24 @@
       "label": "アプリ（Toolbox・MALU など）",
       "icon": "apps",
       "product": null,
+      "keywords": [
+        "アプリ",
+        "Toolbox",
+        "MALU",
+        "Nagi",
+        "Study",
+        "Office"
+      ],
       "groups": [
         {
           "id": "toolbox",
-          "label": "SK's Toolbox",
+          "label": "SK's Toolbox（時計・Todo・メモなど）",
           "product": "toolbox",
           "hash": "toolbox",
           "items": [
             {
               "id": "tb-about",
-              "label": "SK's Toolbox でできること・新着",
+              "label": "SK's Toolbox でできること・7 つのアプリ",
               "steps": [
                 "Clock・Todo・Timetable・Memo・Calc・Countdown・Roulette の 7 つのアプリが入っている。",
                 "Search3958 の SaeTab 7 も、ホームから新しいタブに設定できる。"
@@ -559,6 +1248,15 @@
                 "toolbox-about",
                 "toolbox-launch",
                 "saetab-partnership"
+              ],
+              "keywords": [
+                "SK's Toolbox",
+                "Toolbox",
+                "ツールボックス",
+                "道具箱",
+                "何ができる",
+                "7つのアプリ",
+                "SaeTab"
               ]
             },
             {
@@ -570,6 +1268,170 @@
               ],
               "articles": [
                 "toolbox-install"
+              ],
+              "keywords": [
+                "Toolbox ホーム画面",
+                "ホーム画面に追加",
+                "インストール",
+                "Dock",
+                "アプリとして入れたい",
+                "オフライン",
+                "PWA",
+                "スマホ",
+                "スマートフォン",
+                "iPhone",
+                "iPad"
+              ]
+            },
+            {
+              "id": "tb-clock",
+              "label": "Clock（時計・アラーム・タイマー）",
+              "steps": [
+                "Clock では、時計・アラーム・タイマー・世界時計を使える。",
+                "アラームやタイマーを鳴らすには、通知を許可しておく。",
+                "テーマは時計の下のボタン、通知などは「Toolbox の設定」から変えられる。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-notifications",
+                "toolbox-settings"
+              ],
+              "keywords": [
+                "Clock",
+                "クロック",
+                "時計",
+                "アラーム",
+                "タイマー",
+                "目覚まし",
+                "世界時計",
+                "アラームが鳴らない"
+              ]
+            },
+            {
+              "id": "tb-todo",
+              "label": "Todo（やること・リマインダー）",
+              "steps": [
+                "Todo で、やることとリマインダーを管理できる。",
+                "リマインダーは通知を許可すると届く（iPhone・iPad はホーム画面に追加したアプリから）。",
+                "期限切れと今日の Todo の数は、ホーム画面のアイコンにも出せる。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-notifications",
+                "toolbox-settings"
+              ],
+              "keywords": [
+                "Todo",
+                "トドゥ",
+                "やること",
+                "タスク",
+                "リマインダー",
+                "ToDo",
+                "チェックリスト",
+                "やることリスト"
+              ]
+            },
+            {
+              "id": "tb-timetable",
+              "label": "Timetable（時間割・クラスの連絡）",
+              "steps": [
+                "Timetable で、時間割とクラスの連絡を見られる。",
+                "クラスの連絡を通知で受け取るには、通知を許可しておく。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-notifications",
+                "toolbox-install"
+              ],
+              "keywords": [
+                "Timetable",
+                "タイムテーブル",
+                "時間割",
+                "クラスの連絡",
+                "授業",
+                "時間割アプリ"
+              ]
+            },
+            {
+              "id": "tb-memo",
+              "label": "Memo（画像も入るメモ帳）",
+              "steps": [
+                "Memo は、画像も入れられるメモ帳。メモのロックもできる。",
+                "メモはこの端末のブラウザに保存される。機種変更の前にバックアップか同期をしておく。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-data",
+                "toolbox-sync"
+              ],
+              "keywords": [
+                "Memo",
+                "メモ帳",
+                "メモ",
+                "画像",
+                "メモ ロック",
+                "ごみ箱"
+              ]
+            },
+            {
+              "id": "tb-calc",
+              "label": "Calc（電卓・関数電卓）",
+              "steps": [
+                "Calc は、ふつうの電卓と関数電卓として使える。",
+                "計算の履歴を残すか、3 けたごとに区切るかは「Toolbox の設定」から変えられる。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-settings"
+              ],
+              "keywords": [
+                "Calc",
+                "カルク",
+                "電卓",
+                "関数電卓",
+                "計算",
+                "計算機"
+              ]
+            },
+            {
+              "id": "tb-countdown",
+              "label": "Countdown（あと何日）",
+              "steps": [
+                "Countdown は、記念日や締め切りまでの「あと何日」を数える。",
+                "日の一覧はこの端末のブラウザに保存される。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-notifications",
+                "toolbox-reset"
+              ],
+              "keywords": [
+                "Countdown",
+                "カウントダウン",
+                "あと何日",
+                "残り日数",
+                "記念日",
+                "カウントダウンタイマー"
+              ]
+            },
+            {
+              "id": "tb-roulette",
+              "label": "Roulette（ルーレット・抽選）",
+              "steps": [
+                "Roulette は、ルーレットや抽選に使える。",
+                "ルーレットと結果の履歴は、設定の「データ」から消せる。"
+              ],
+              "articles": [
+                "toolbox-about",
+                "toolbox-reset"
+              ],
+              "keywords": [
+                "Roulette",
+                "ルーレット",
+                "抽選",
+                "くじ",
+                "決めたい",
+                "ルーレット抽選"
               ]
             },
             {
@@ -581,6 +1443,20 @@
               ],
               "articles": [
                 "toolbox-notifications"
+              ],
+              "keywords": [
+                "ツールボックス 通知",
+                "通知が届かない",
+                "通知が来ない",
+                "リマインダーが来ない",
+                "アラームが鳴らない",
+                "通知 許可",
+                "プッシュ通知",
+                "おやすみモード",
+                "iPhone",
+                "iPad",
+                "スマホ",
+                "スマートフォン"
               ]
             },
             {
@@ -592,6 +1468,18 @@
               ],
               "articles": [
                 "toolbox-data"
+              ],
+              "keywords": [
+                "Toolbox データ",
+                "データの保存先",
+                "バックアップ",
+                "保存先",
+                "機種変更",
+                "データ移行",
+                "引き継ぎ",
+                "この端末",
+                "スマホ",
+                "iPhone"
               ]
             },
             {
@@ -604,16 +1492,279 @@
               ],
               "articles": [
                 "toolbox-sync"
+              ],
+              "keywords": [
+                "オンライン同期",
+                "Toolbox 同期",
+                "ツールボックス 同期",
+                "同期を始める",
+                "パスフレーズ",
+                "複数の端末"
+              ]
+            },
+            {
+              "id": "tb-sync-trouble",
+              "label": "同期でつまずいたとき（パスフレーズ・合わない）",
+              "steps": [
+                "「パスフレーズが違います」は、ほかの端末と同じパスフレーズを入れ直す。",
+                "忘れたときは「パスフレーズを忘れたとき」から削除してやり直せる。",
+                "この端末のデータは消えず、ほかの端末では新しいパスフレーズを入れ直す。"
+              ],
+              "articles": [
+                "toolbox-sync-trouble",
+                "toolbox-sync"
+              ],
+              "keywords": [
+                "同期でつまずく",
+                "パスフレーズが違う",
+                "パスフレーズ忘れ",
+                "パスフレーズ",
+                "同期できない",
+                "同期が合わない",
+                "ロックのパスワード",
+                "データが大きすぎる"
+              ]
+            },
+            {
+              "id": "tb-settings",
+              "label": "設定で変えられること（言語・テーマ・通知・データ）",
+              "steps": [
+                "「Toolbox の設定」から、言語・ホームの最初の画面・見た目・通知・データを変えられる。",
+                "テーマカラーは Sky Gureum の 7 色から選べる。",
+                "設定はこのブラウザに保存される。"
+              ],
+              "articles": [
+                "toolbox-settings"
+              ],
+              "keywords": [
+                "Toolbox 設定",
+                "ツールボックス 設定",
+                "テーマカラー",
+                "動きを減らす",
+                "設定",
+                "アイコンに数字"
+              ]
+            },
+            {
+              "id": "tb-reset",
+              "label": "データを消す・バックアップから戻す",
+              "steps": [
+                "「Toolbox の設定」の「データ」から、アプリごと・すべてのデータを消せる。",
+                "バックアップの「書き出す」で保存し、ほかの端末では「読み込む」で戻せる。",
+                "読み込むと、いまのデータはバックアップの内容に置きかわる（元に戻せない）。"
+              ],
+              "articles": [
+                "toolbox-reset"
+              ],
+              "keywords": [
+                "Toolbox データ削除",
+                "データを消す",
+                "データが消えた",
+                "バックアップから戻す",
+                "復元",
+                "読み込む",
+                "リセット",
+                "すべてのデータを消去"
               ]
             }
+          ],
+          "icon": "build",
+          "keywords": [
+            "SK's Toolbox",
+            "Toolbox",
+            "ツールボックス",
+            "時計",
+            "アラーム",
+            "Todo",
+            "メモ",
+            "電卓"
+          ]
+        },
+        {
+          "id": "study",
+          "label": "SK Study（単語・クラス）",
+          "product": "study",
+          "hash": "study",
+          "items": [
+            {
+              "id": "ap-study-start",
+              "label": "SK Study を使い始める（招待・ログイン・プロファイル）",
+              "steps": [
+                "SK Study は招待制の先行公開。",
+                "Google アカウントでログインし、学校・クラスのコードでプロファイルを加える。"
+              ],
+              "articles": [
+                "study-getting-started"
+              ],
+              "keywords": [
+                "SK Study",
+                "Study",
+                "スタディ",
+                "すたでぃ",
+                "招待",
+                "招待コード",
+                "ログイン",
+                "プロファイル",
+                "始め方"
+              ]
+            },
+            {
+              "id": "ap-study-learn",
+              "label": "単語を覚える（おまかせ学習・単語カード・小テスト）",
+              "steps": [
+                "覚えぐあいに合わせて出題が変わり、忘れかけたころに復習になる。",
+                "「今日の復習」「単語カード」「小テスト」を使い分ける。"
+              ],
+              "articles": [
+                "study-learn"
+              ],
+              "keywords": [
+                "単語を覚える",
+                "単語カード",
+                "おまかせ学習",
+                "小テスト",
+                "復習",
+                "今日の復習",
+                "暗記",
+                "英語",
+                "韓国語",
+                "中国語"
+              ]
+            },
+            {
+              "id": "ap-study-wordbook",
+              "label": "マイ単語帳を作る・共有する",
+              "steps": [
+                "テストに出る言葉や好きな言語を、自分だけの単語帳にできる。",
+                "まとめて貼りつけ・指定選択肢・共有リンクにも対応している。"
+              ],
+              "articles": [
+                "study-wordbook"
+              ],
+              "keywords": [
+                "マイ単語帳",
+                "単語帳",
+                "単語帳 作成",
+                "単語帳 共有",
+                "共有リンク",
+                "指定選択肢",
+                "英語",
+                "韓国語",
+                "中国語",
+                "英単語"
+              ]
+            },
+            {
+              "id": "ap-study-class",
+              "label": "クラスに参加して課題に取り組む（生徒・先生）",
+              "steps": [
+                "先生から渡されたコードでクラスや学校に参加する。",
+                "配られた単語帳・小テスト・プリントに取り組んで提出する。",
+                "先生は指導者メニューから配信する。"
+              ],
+              "articles": [
+                "study-class"
+              ],
+              "keywords": [
+                "Study クラス",
+                "クラス",
+                "クラスコード",
+                "課題",
+                "提出",
+                "指導者",
+                "先生",
+                "配信",
+                "生徒"
+              ]
+            },
+            {
+              "id": "ap-study-prints",
+              "label": "プリントを追加して解く・PDF から作る",
+              "steps": [
+                "プリントは解答欄を見つけて自動で採点する。",
+                "HTML のプリントを取りこむか、PDF から作れる。"
+              ],
+              "articles": [
+                "study-prints"
+              ],
+              "keywords": [
+                "Study プリント",
+                "プリント",
+                "PDF",
+                "自動採点",
+                "解答欄",
+                "プリント作成"
+              ]
+            },
+            {
+              "id": "ap-study-settings",
+              "label": "設定と学習の記録（表示・読み上げ・書き出し・消去）",
+              "steps": [
+                "設定から、問題の数・形式、表示言語、テーマ、読み上げを変えられる。",
+                "学習の記録はファイル（JSON）に書き出せる。個人のプロファイルでは消すこともできる。"
+              ],
+              "articles": [
+                "study-settings"
+              ],
+              "keywords": [
+                "Study 設定",
+                "読み上げ",
+                "音声",
+                "文字の大きさ",
+                "学習の記録",
+                "記録を書き出す",
+                "記録を消す",
+                "表示言語",
+                "テーマ"
+              ]
+            }
+          ],
+          "icon": "menu_book",
+          "keywords": [
+            "SK Study",
+            "Study",
+            "スタディ",
+            "単語",
+            "単語帳",
+            "クラス"
           ]
         },
         {
           "id": "malu",
-          "label": "MALU",
+          "label": "MALU（辞書）",
           "product": "malu",
           "hash": "malu",
           "items": [
+            {
+              "id": "ml-about",
+              "label": "MALU（辞書）でできること・使い方",
+              "steps": [
+                "国語・英語・韓国語・中国語などの辞書を、ひとつの検索ボックスから引ける。",
+                "調べた言葉は単語帳に保存できる。既定の辞書やテーマは設定から変えられる。"
+              ],
+              "articles": [
+                "malu-add-to-home",
+                "malu-settings",
+                "malu-wordbook"
+              ],
+              "keywords": [
+                "MALU",
+                "マール",
+                "まる",
+                "辞書",
+                "Dictionary",
+                "ディクショナリ",
+                "辞書アプリ",
+                "国語辞書",
+                "英語辞書",
+                "韓国語辞書",
+                "中国語辞典",
+                "英語",
+                "韓国語",
+                "中国語",
+                "日本語"
+              ]
+            },
             {
               "id": "ml-home",
               "label": "MALU をホーム画面に追加したい",
@@ -623,6 +1774,16 @@
               ],
               "articles": [
                 "malu-add-to-home"
+              ],
+              "keywords": [
+                "MALU ホーム画面",
+                "ホーム画面に追加",
+                "MALU インストール",
+                "iPhone 追加",
+                "アプリとして",
+                "iPhone",
+                "iPad",
+                "スマホ"
               ]
             },
             {
@@ -634,6 +1795,14 @@
               ],
               "articles": [
                 "malu-popup-blocked"
+              ],
+              "keywords": [
+                "辞書のページが開かない",
+                "ページが開かない",
+                "ポップアップ",
+                "ポップアップブロック",
+                "MALU 開かない",
+                "検索できない"
               ]
             },
             {
@@ -645,6 +1814,14 @@
               ],
               "articles": [
                 "malu-history-data"
+              ],
+              "keywords": [
+                "MALU 履歴",
+                "検索履歴",
+                "履歴",
+                "保存される情報",
+                "履歴を消す",
+                "プライバシー"
               ]
             },
             {
@@ -657,6 +1834,13 @@
               ],
               "articles": [
                 "malu-wordbook"
+              ],
+              "keywords": [
+                "MALU 単語帳",
+                "単語帳",
+                "しおり",
+                "保存した言葉",
+                "単語を保存"
               ]
             },
             {
@@ -669,25 +1853,74 @@
               ],
               "articles": [
                 "malu-history-sync"
+              ],
+              "keywords": [
+                "MALU 同期",
+                "検索履歴の同期",
+                "履歴の同期",
+                "端末同期",
+                "同期"
+              ]
+            },
+            {
+              "id": "ml-settings",
+              "label": "設定（既定の辞書・結果の開き方・取得元・テーマ）",
+              "steps": [
+                "右上の設定ボタンから「MALU 設定」を開く。",
+                "デフォルト辞書・結果の開き方・検索結果の取得元・テーマを変えられる。",
+                "取得元を「MALU の画面」にすると、ウィクショナリーや Wikipedia などから引ける。"
+              ],
+              "articles": [
+                "malu-settings"
+              ],
+              "keywords": [
+                "MALU 設定",
+                "既定の辞書",
+                "デフォルト辞書",
+                "結果の開き方",
+                "検索結果の取得元",
+                "ウィクショナリー",
+                "Wikipedia",
+                "ダークモード",
+                "設定"
               ]
             }
+          ],
+          "icon": "search",
+          "keywords": [
+            "MALU",
+            "マール",
+            "辞書",
+            "Dictionary",
+            "単語帳",
+            "検索履歴"
           ]
         },
         {
           "id": "nagi",
-          "label": "Nagi",
+          "label": "Nagi（集中タイマー）",
           "product": "nagi",
           "hash": "nagi",
           "items": [
             {
               "id": "ng-about",
-              "label": "Nagi の使い方",
+              "label": "Nagi の使い方（集中タイマー）",
               "steps": [
                 "集中（25 分）と休憩（5 分）をくり返して、集中した時間を記録するタイマー。",
                 "右上の歯車から、集中・休憩の時間や 1 日の目標を変えられる。"
               ],
               "articles": [
                 "nagi-about"
+              ],
+              "keywords": [
+                "Nagi",
+                "ナギ",
+                "なぎ",
+                "集中タイマー",
+                "ポモドーロ",
+                "集中",
+                "休憩",
+                "勉強タイマー"
               ]
             },
             {
@@ -699,13 +1932,48 @@
               ],
               "articles": [
                 "nagi-sync"
+              ],
+              "keywords": [
+                "Nagi 同期",
+                "記録の同期",
+                "集中記録",
+                "Nagi 記録",
+                "端末同期"
+              ]
+            },
+            {
+              "id": "ng-settings",
+              "label": "設定（集中・休憩の時間・1 日の目標）",
+              "steps": [
+                "右上の歯車から、集中・休憩の時間、長い休憩までの回数、1 日の目標を変えられる。",
+                "次を自動ではじめるか、音を鳴らすか、通知するかも選べる。"
+              ],
+              "articles": [
+                "nagi-about"
+              ],
+              "keywords": [
+                "Nagi 設定",
+                "集中時間",
+                "休憩時間",
+                "1日の目標",
+                "目標",
+                "通知",
+                "音",
+                "自動ではじめる"
               ]
             }
+          ],
+          "icon": "monitoring",
+          "keywords": [
+            "Nagi",
+            "ナギ",
+            "集中タイマー",
+            "ポモドーロ"
           ]
         },
         {
           "id": "office",
-          "label": "SK Hub Office",
+          "label": "SK Hub Office（Doc・Sheet・Slide）",
           "product": "office",
           "hash": "office",
           "items": [
@@ -719,6 +1987,18 @@
               "articles": [
                 "office-about",
                 "office-preview"
+              ],
+              "keywords": [
+                "SK Hub Office",
+                "Office",
+                "オフィス",
+                "Doc",
+                "Sheet",
+                "Slide",
+                "文書",
+                "表計算",
+                "スライド",
+                "オフィスアプリ"
               ]
             },
             {
@@ -730,6 +2010,14 @@
               ],
               "articles": [
                 "office-save"
+              ],
+              "keywords": [
+                "Office 保存先",
+                "保存先",
+                "フォルダ",
+                "ファイル保存",
+                "バックアップ",
+                "ブラウザに保存"
               ]
             },
             {
@@ -741,6 +2029,16 @@
               ],
               "articles": [
                 "office-export"
+              ],
+              "keywords": [
+                "Office 書き出し",
+                "Word",
+                "Excel",
+                "PowerPoint",
+                "docx",
+                "xlsx",
+                "pptx",
+                "エクスポート"
               ]
             },
             {
@@ -752,40 +2050,441 @@
               ],
               "articles": [
                 "office-history"
+              ],
+              "keywords": [
+                "Office 版",
+                "版の履歴",
+                "前の版",
+                "戻す",
+                "履歴",
+                "バージョン"
               ]
             }
+          ],
+          "icon": "description",
+          "keywords": [
+            "SK Hub Office",
+            "Office",
+            "オフィス",
+            "Doc",
+            "Sheet",
+            "Slide"
           ]
         },
         {
-          "id": "lab",
-          "label": "yeorm（SK's Lab）",
+          "id": "qr",
+          "label": "QR Drop（QR でファイル転送）",
           "product": "yeorm",
           "hash": "lab",
           "items": [
             {
-              "id": "lb-qr",
-              "label": "QR Drop で QR コードが読み取れない",
+              "id": "qr-read",
+              "label": "QR コードが読み取れない",
               "steps": [
                 "受信する側で、カメラの使用を許可する。",
                 "送信する側は画面の明るさを上げ、設定で「送信速度（FPS）」や「分割サイズ」を下げると読み取りやすい。"
               ],
               "articles": [
                 "lab-qr-drop-reading"
+              ],
+              "keywords": [
+                "QR",
+                "QRコード",
+                "QRコードが読み取れない",
+                "読み取れない",
+                "カメラ",
+                "QR Drop",
+                "ファイル転送",
+                "送信速度",
+                "FPS",
+                "スマホ",
+                "iPhone"
               ]
             },
             {
-              "id": "lb-dash",
-              "label": "スマートダッシュボードの天気が「デモ」のまま",
+              "id": "qr-about",
+              "label": "QR Drop の使い方・サポート",
+              "steps": [
+                "QR Drop は、QR コードを使ってファイルを転送するツール。",
+                "カメラの許可や画面の明るさ、送信速度を見直すと読み取りやすい。"
+              ],
+              "articles": [
+                "lab-support",
+                "lab-qr-drop-reading"
+              ],
+              "keywords": [
+                "QR Drop",
+                "QRドロップ",
+                "ファイル転送",
+                "スマホに転送",
+                "パソコンに送る",
+                "QR 使い方"
+              ]
+            }
+          ],
+          "icon": "link",
+          "keywords": [
+            "QR Drop",
+            "QR",
+            "QRコード"
+          ]
+        },
+        {
+          "id": "smartdash",
+          "label": "スマートダッシュボード",
+          "product": "yeorm",
+          "hash": "lab",
+          "items": [
+            {
+              "id": "sd-weather",
+              "label": "天気が「デモ」のまま",
               "steps": [
                 "右上の設定ボタンから、天気の API キーと都市（例: Kyoto,JP）を入力する。",
                 "API キーを入れるまでは「デモ」の表示になる。"
               ],
               "articles": [
                 "lab-dashboard-weather"
+              ],
+              "keywords": [
+                "スマートダッシュボード",
+                "Smart Dash",
+                "ダッシュボード",
+                "天気",
+                "デモ",
+                "APIキー",
+                "都市",
+                "Kyoto"
               ]
             },
             {
-              "id": "lb-support",
+              "id": "sd-about",
+              "label": "スマートダッシュボードとは・サポート",
+              "steps": [
+                "時計・天気・予定などを一画面にまとめるダッシュボード。",
+                "天気は、設定から API キーと都市を入れると表示される。"
+              ],
+              "articles": [
+                "lab-support",
+                "lab-dashboard-weather"
+              ],
+              "keywords": [
+                "スマートダッシュボード",
+                "ダッシュボード 使い方",
+                "時計 天気 予定",
+                "ウィジェット"
+              ]
+            }
+          ],
+          "icon": "monitoring",
+          "keywords": [
+            "スマートダッシュボード",
+            "Smart Dash",
+            "ダッシュボード",
+            "天気"
+          ]
+        },
+        {
+          "id": "yfilter",
+          "label": "Y-FILTER.（フィルタリング）",
+          "product": "y-filter",
+          "hash": "y-filter",
+          "items": [
+            {
+              "id": "ap-yf-blocking",
+              "label": "必要なサイトがブロックされる・開けてしまう",
+              "steps": [
+                "許可リスト・個別のブロック・学習モードで調整できる。",
+                "設定画面を開くにはアクセスコードが必要なことがある。"
+              ],
+              "articles": [
+                "yfilter-adjust-blocking"
+              ],
+              "keywords": [
+                "Y-FILTER",
+                "ワイフィルタ",
+                "フィルター",
+                "ブロック",
+                "許可リスト",
+                "学習モード",
+                "サイトが開けない"
+              ]
+            },
+            {
+              "id": "ap-yf-consent",
+              "label": "更新後に同意の画面が開き、フィルタリングが止まった",
+              "steps": [
+                "SK 利用規約への同意が必要になっている。",
+                "同意するとフィルタリングは自動で再開する。"
+              ],
+              "articles": [
+                "yfilter-consent-after-update",
+                "yfilter-sk-terms-required"
+              ],
+              "keywords": [
+                "同意画面",
+                "更新後の同意",
+                "フィルタリング停止",
+                "利用規約 同意",
+                "フィルタリングが止まった"
+              ]
+            },
+            {
+              "id": "ap-yf-code",
+              "label": "設定画面でアクセスコードを聞かれる",
+              "steps": [
+                "設定画面はアクセスコードで守られている。",
+                "コードを聞かれたときは、設定した保護者に確認する。"
+              ],
+              "articles": [
+                "yfilter-access-code"
+              ],
+              "keywords": [
+                "アクセスコード",
+                "設定画面",
+                "保護者コード"
+              ]
+            },
+            {
+              "id": "ap-yf-incognito",
+              "label": "シークレットモードでフィルターがかからない",
+              "steps": [
+                "拡張機能の設定で「シークレットモードでの実行を許可」をオンにする。",
+                "この設定は、ブラウザの拡張機能のページから開ける。"
+              ],
+              "articles": [
+                "yfilter-incognito"
+              ],
+              "keywords": [
+                "シークレットモード",
+                "拡張機能",
+                "プライベートモード"
+              ]
+            },
+            {
+              "id": "ap-yf-release",
+              "label": "Y-FILTER. はいつから使える？",
+              "steps": [
+                "Y-FILTER. は現在開発中で、一般向けの配布はまだ行っていない。",
+                "お使いの場合は SK 利用規約とプライバシーポリシーへの同意が必要。"
+              ],
+              "articles": [
+                "yfilter-release",
+                "yfilter-sk-terms-required"
+              ],
+              "keywords": [
+                "Y-FILTER 配布",
+                "Y-FILTER いつから",
+                "リリース",
+                "開発中",
+                "使える日"
+              ]
+            }
+          ],
+          "icon": "shield",
+          "keywords": [
+            "Y-FILTER",
+            "フィルター",
+            "フィルタリング"
+          ]
+        },
+        {
+          "id": "search3958",
+          "label": "Search3958（SaeTab 7 など）",
+          "product": "",
+          "hash": "",
+          "items": [
+            {
+              "id": "se-login",
+              "label": "Search3958 のアプリで SK Hub Account を使う",
+              "steps": [
+                "アプリの「ログイン」から SK Hub Account の画面が開く。",
+                "許可するとアプリに戻り、SK Hub Account でログインできる。"
+              ],
+              "articles": [
+                "search3958-login",
+                "news-2026-12-20-account-support"
+              ],
+              "keywords": [
+                "Search3958",
+                "サーチ3958",
+                "SaeTab",
+                "セイタブ",
+                "Zhibox",
+                "ZhiSight",
+                "アプリログイン",
+                "SK Hub Account ログイン"
+              ]
+            },
+            {
+              "id": "se-saetab",
+              "label": "SaeTab 7 を新しいタブ・Toolbox に設定",
+              "steps": [
+                "Toolbox のホームから、SaeTab 7 を新しいタブに設定できる。",
+                "Search3958 のアプリでも SK Hub Account でログインできる。"
+              ],
+              "articles": [
+                "saetab-partnership",
+                "search3958-login"
+              ],
+              "keywords": [
+                "SaeTab",
+                "セイタブ",
+                "新しいタブ",
+                "新タブ",
+                "Toolbox ホーム",
+                "SaeTab 7"
+              ]
+            },
+            {
+              "id": "se-of8",
+              "label": "0F8 アカウントのログイン・連携終了について",
+              "steps": [
+                "0F8 アカウントでのログインと Search3958 系列アプリとの連携は 2026-12-20 で終了した。",
+                "記録メモは引き続き SK's Toolbox のメモ機能で使える。"
+              ],
+              "articles": [
+                "news-2026-12-21-of8-account-end"
+              ],
+              "keywords": [
+                "0F8",
+                "of8",
+                "0F8 アカウント",
+                "連携終了",
+                "ログイン終了",
+                "記録メモ"
+              ]
+            }
+          ],
+          "icon": "search",
+          "keywords": [
+            "Search3958",
+            "SaeTab",
+            "Zhibox",
+            "ZhiSight",
+            "0F8"
+          ]
+        },
+        {
+          "id": "share",
+          "label": "SK Share（限定公開）",
+          "product": "",
+          "hash": "site",
+          "items": [
+            {
+              "id": "sh-view",
+              "label": "SK Share の動画・文書をパスワードで見る",
+              "steps": [
+                "受け取ったリンクを開くか、QR コードを読み取り、パスワードを入れて「ひらく」を押す。",
+                "大文字・小文字、全角・半角、空白とハイフンの有無は区別しない。",
+                "開けないときは、ページを読み込み直すか、リンクを送ってくれた人に聞く。"
+              ],
+              "articles": [
+                "view-share-guide"
+              ],
+              "keywords": [
+                "SK Share",
+                "シェア",
+                "限定公開",
+                "動画",
+                "文書",
+                "共有リンク",
+                "パスワード",
+                "公開期限"
+              ]
+            }
+          ],
+          "icon": "open_in_new",
+          "keywords": [
+            "SK Share",
+            "限定公開",
+            "共有"
+          ]
+        },
+        {
+          "id": "pc",
+          "label": "PC へのサインイン（Windows）",
+          "product": "systems",
+          "hash": "account",
+          "items": [
+            {
+              "id": "pc-approve",
+              "label": "PC へのサインインを承認したい（8 文字のコード）",
+              "steps": [
+                "/pc/ を開き、Windows のサインイン画面に出た 8 文字のコードを入力する。",
+                "SK Hub Account でログインし、自分で操作している PC かを確かめて「承認」する。",
+                "ほかの人に頼まれて入力した場合は「拒否」を押す。"
+              ],
+              "articles": [
+                "account-console-login",
+                "account-about"
+              ],
+              "keywords": [
+                "PC",
+                "パソコン",
+                "Windows",
+                "サインイン",
+                "サインインの承認",
+                "承認",
+                "8文字",
+                "コード入力",
+                "ログオン"
+              ]
+            }
+          ],
+          "icon": "computer",
+          "keywords": [
+            "PC",
+            "Windows",
+            "サインイン",
+            "承認"
+          ]
+        },
+        {
+          "id": "access",
+          "label": "アクセスチェック（RedFlag Checker）",
+          "product": "",
+          "hash": "site",
+          "items": [
+            {
+              "id": "rf-blocked",
+              "label": "「アクセスが制限されています」と表示された",
+              "steps": [
+                "心当たりがないときは、サポートIDを添えてお問い合わせする。",
+                "サポートIDは「設定」や「サポートIDの確認とリセット」の記事で確かめられる。"
+              ],
+              "articles": [
+                "site-access-restricted",
+                "site-support-id"
+              ],
+              "keywords": [
+                "RedFlag Checker",
+                "レッドフラッグ",
+                "レッドフラッグチェッカー",
+                "アクセスが制限されています",
+                "アクセス制限",
+                "制限されています",
+                "ブロックされた",
+                "はじかれた",
+                "利用できない",
+                "アクセスできない"
+              ]
+            }
+          ],
+          "icon": "verified_user",
+          "keywords": [
+            "RedFlag Checker",
+            "アクセス制限",
+            "アクセスが制限されています"
+          ]
+        },
+        {
+          "id": "lab",
+          "label": "SK's Lab・yeorm",
+          "product": "yeorm",
+          "hash": "lab",
+          "items": [
+            {
+              "id": "ap-lab-support",
               "label": "SK's Lab のツールのサポートについて",
               "steps": [
                 "SK's Lab のツールは実験中のため、予告なく内容が変わったり公開をやめたりすることがある。",
@@ -793,8 +2492,23 @@
               ],
               "articles": [
                 "lab-support"
+              ],
+              "keywords": [
+                "SK's Lab",
+                "Lab",
+                "ラボ",
+                "yeorm",
+                "ヨルム",
+                "実験ツール",
+                "実験"
               ]
             }
+          ],
+          "icon": "science",
+          "keywords": [
+            "SK's Lab",
+            "yeorm",
+            "ラボ"
           ]
         }
       ]
@@ -805,6 +2519,14 @@
       "icon": "description",
       "product": null,
       "hash": "site",
+      "keywords": [
+        "サイト",
+        "規約",
+        "データ",
+        "言語",
+        "地域",
+        "お知らせ"
+      ],
       "items": [
         {
           "id": "si-region",
@@ -815,6 +2537,17 @@
           ],
           "articles": [
             "site-region-unavailable"
+          ],
+          "keywords": [
+            "地域",
+            "国",
+            "海外",
+            "使えない",
+            "サービスが使えない",
+            "unavailable",
+            "地域を切り替える",
+            "日本以外",
+            "地域制限"
           ]
         },
         {
@@ -826,6 +2559,14 @@
           ],
           "articles": [
             "site-access-restricted"
+          ],
+          "keywords": [
+            "アクセスが制限されています",
+            "アクセス制限",
+            "制限されている",
+            "ブロック",
+            "RedFlag",
+            "はじかれた"
           ]
         },
         {
@@ -837,6 +2578,13 @@
           ],
           "articles": [
             "site-support-id"
+          ],
+          "keywords": [
+            "サポートID",
+            "サポートID リセット",
+            "ID確認",
+            "サポート番号",
+            "ユーザーID"
           ]
         },
         {
@@ -849,6 +2597,13 @@
           "articles": [
             "site-delete-data",
             "account-data-limits"
+          ],
+          "keywords": [
+            "データ削除",
+            "保存されている情報",
+            "情報を消す",
+            "削除依頼",
+            "データの確認・削除"
           ]
         },
         {
@@ -860,6 +2615,14 @@
           ],
           "articles": [
             "notices-where-to-see"
+          ],
+          "keywords": [
+            "お知らせ",
+            "お知らせ一覧",
+            "ベル",
+            "ニュース",
+            "どこで見る",
+            "告知"
           ]
         },
         {
@@ -871,6 +2634,14 @@
           ],
           "articles": [
             "view-share-guide"
+          ],
+          "keywords": [
+            "SK Share",
+            "限定公開",
+            "パスワード",
+            "動画",
+            "文書",
+            "共有"
           ]
         },
         {
@@ -882,6 +2653,13 @@
           ],
           "articles": [
             "site-consent-card"
+          ],
+          "keywords": [
+            "ようこそ",
+            "同意カード",
+            "画面の下の表示",
+            "初回",
+            "アイコン"
           ]
         },
         {
@@ -893,6 +2671,14 @@
           ],
           "articles": [
             "site-analytics"
+          ],
+          "keywords": [
+            "アクセス解析",
+            "Google アナリティクス",
+            "アナリティクス",
+            "analytics",
+            "解析",
+            "追跡"
           ]
         },
         {
@@ -905,6 +2691,15 @@
           "articles": [
             "policies-revised-2026-09-27",
             "sk-terms-established"
+          ],
+          "keywords": [
+            "利用規約",
+            "規約",
+            "プライバシーポリシー",
+            "プライバシー",
+            "ポリシー",
+            "法律",
+            "改定"
           ]
         },
         {
@@ -917,6 +2712,218 @@
           "articles": [
             "domain-moved-sk-hub-jp",
             "support-site-launch"
+          ],
+          "keywords": [
+            "アドレス変更",
+            "ドメイン",
+            "移転",
+            "サポートサイト",
+            "新しいアドレス",
+            "sk-hub.jp",
+            "support.sk-hub.jp"
+          ]
+        },
+        {
+          "id": "si-theme",
+          "label": "表示（ライト・ダーク・テーマカラー）を変える",
+          "steps": [
+            "ヘッダーのアカウントのメニューの「表示」から、自動・ライト・ダークを選ぶ。",
+            "同じところにあるテーマカラーの丸いボタンから、色を選べる（SK's Blue など 6 色）。"
+          ],
+          "articles": [
+            "site-theme"
+          ],
+          "keywords": [
+            "テーマ",
+            "ダークモード",
+            "ライトモード",
+            "表示",
+            "テーマカラー",
+            "色",
+            "画面が暗い",
+            "画面が明るい",
+            "ダーク"
+          ]
+        },
+        {
+          "id": "si-language",
+          "label": "表示言語を変える（日本語・English・中文・한국어）",
+          "steps": [
+            "ヘッダーの「言語」から地域と言語を選ぶ。",
+            "日本語・English・简体中文・繁體中文・한국어の 5 つから選べる。"
+          ],
+          "articles": [
+            "site-language"
+          ],
+          "keywords": [
+            "言語",
+            "表示言語",
+            "日本語",
+            "English",
+            "英語",
+            "韓国語",
+            "中国語",
+            "英語表示",
+            "韓国語表示",
+            "中国語表示",
+            "简体中文",
+            "繁體中文",
+            "한국어",
+            "言語を変える"
+          ]
+        },
+        {
+          "id": "si-chat",
+          "label": "お問い合わせチャットの使い方（ガイドから相談まで）",
+          "steps": [
+            "画面右下のチャットのボタンから開く。",
+            "先にガイドの記事を確かめ、解決しないときはそのままサポートへ相談できる。",
+            "送った内容には自動の受付メッセージが届き、返事は同じ画面に届く。"
+          ],
+          "articles": [
+            "support-chat",
+            "support-chat-history"
+          ],
+          "keywords": [
+            "チャット",
+            "問い合わせ",
+            "お問い合わせ",
+            "チャットの使い方",
+            "相談",
+            "サポートに聞く",
+            "ガイド"
+          ]
+        },
+        {
+          "id": "si-chat-history",
+          "label": "前回の相談の続き・返事・チャット履歴の削除",
+          "steps": [
+            "ホームの「前回のチャットを続ける」から、進行中の相談を開ける。",
+            "返事の確認は、パネルを開いている間だけ 7 秒ごとに行う。",
+            "「設定」から、この端末のチャット履歴を削除できる。"
+          ],
+          "articles": [
+            "support-chat-history"
+          ],
+          "keywords": [
+            "前回のチャット",
+            "前回の相談",
+            "チャット履歴",
+            "返事",
+            "返信",
+            "チャット削除",
+            "履歴削除",
+            "続きから"
+          ]
+        },
+        {
+          "id": "si-site-sync",
+          "label": "サポートのサイトでログイン・言語・地域が合わない",
+          "steps": [
+            "support.sk-hub.jp は sk-hub.jp と別のサイトだが、ログイン・言語・地域・表示は自動でそろう。",
+            "合わないときは、数秒待ってから読み込み直し、sk-hub.jp の言語・地域を確かめる。"
+          ],
+          "articles": [
+            "support-site-sync",
+            "account-settings-sync"
+          ],
+          "keywords": [
+            "サポートのサイト",
+            "support.sk-hub.jp",
+            "ログインが合わない",
+            "言語が合わない",
+            "地域が合わない",
+            "別サイト",
+            "同期されない"
+          ]
+        },
+        {
+          "id": "si-maintenance",
+          "label": "メンテナンス・障害のお知らせが出ているとき",
+          "steps": [
+            "ページの上の帯か、ページ全体を閉じる画面でお知らせが出る。",
+            "「再開の予定」と稼働状況を確認し、期間が終わると自動で開き直る。"
+          ],
+          "articles": [
+            "site-maintenance",
+            "status-page"
+          ],
+          "keywords": [
+            "メンテナンス",
+            "メンテナンス中",
+            "障害",
+            "お知らせの帯",
+            "閉じる画面",
+            "再開予定"
+          ]
+        },
+        {
+          "id": "si-status",
+          "label": "システム稼働状況（status.sk-hub.jp）の見方",
+          "steps": [
+            "status.sk-hub.jp で、サイトやアプリが動いているかを 1 分ごとに確認できる。",
+            "「正常」「遅延」「停止」と応答時間、最近の停止を見られる。"
+          ],
+          "articles": [
+            "status-page",
+            "site-maintenance"
+          ],
+          "keywords": [
+            "稼働状況",
+            "システム稼働状況",
+            "status",
+            "status.sk-hub.jp",
+            "ステータス",
+            "障害状況",
+            "正常"
+          ]
+        },
+        {
+          "id": "si-app-update",
+          "label": "アプリが古い版のままのとき（更新と再読み込み）",
+          "steps": [
+            "新しい版が見つかると「更新」や「再読み込み」で反映できる。",
+            "自分で確かめるときは、各アプリの設定の「更新を確認」を押す。",
+            "更新や再読み込みで、メモ・タスク・学習の記録は消えない。"
+          ],
+          "articles": [
+            "app-update"
+          ],
+          "keywords": [
+            "更新",
+            "古い版",
+            "再読み込み",
+            "リロード",
+            "キャッシュ",
+            "バージョンアップ",
+            "最新版",
+            "更新されない",
+            "アプリ更新"
+          ]
+        },
+        {
+          "id": "si-storage",
+          "label": "このブラウザに保存される情報と、消したときのこと",
+          "steps": [
+            "言語・表示・サポートID・アプリのデータなどは、このブラウザに保存される。",
+            "ブラウザのサイトデータを消すと、設定やアプリのデータが消える。",
+            "アプリのデータは、それぞれのアプリの設定から消せる。"
+          ],
+          "articles": [
+            "site-browser-storage",
+            "site-delete-data"
+          ],
+          "keywords": [
+            "ブラウザに保存",
+            "サイトデータ",
+            "ブラウザのデータ",
+            "保存される情報",
+            "データを消した",
+            "データが消えた",
+            "データがなくなった",
+            "設定が消えた",
+            "ローカルストレージ",
+            "キャッシュクリア"
           ]
         }
       ]
@@ -927,6 +2934,15 @@
       "icon": "warning",
       "product": null,
       "hash": "",
+      "keywords": [
+        "エラー",
+        "バグ",
+        "不具合",
+        "動かない",
+        "使えない",
+        "開けない",
+        "できない"
+      ],
       "items": [
         {
           "id": "tr-status",
@@ -938,6 +2954,17 @@
           ],
           "articles": [
             "status-sk-hub-online"
+          ],
+          "keywords": [
+            "障害",
+            "メンテナンス",
+            "稼働状況",
+            "止まっている",
+            "動かない",
+            "システム障害",
+            "エラー",
+            "バグ",
+            "不具合"
           ]
         },
         {
@@ -949,6 +2976,14 @@
           ],
           "articles": [
             "site-access-restricted"
+          ],
+          "keywords": [
+            "アクセスが制限されています",
+            "アクセス制限",
+            "制限された",
+            "はじかれた",
+            "ブロックされた",
+            "エラー"
           ]
         },
         {
@@ -960,6 +2995,13 @@
           ],
           "articles": [
             "site-region-unavailable"
+          ],
+          "keywords": [
+            "地域",
+            "使えない",
+            "海外",
+            "国",
+            "サービスが使えない"
           ]
         },
         {
@@ -972,6 +3014,12 @@
           ],
           "articles": [
             "hub-settings-not-applied"
+          ],
+          "keywords": [
+            "反映されない",
+            "設定が届かない",
+            "配信した設定",
+            "端末に反映されない"
           ]
         },
         {
@@ -984,6 +3032,12 @@
           ],
           "articles": [
             "malu-popup-blocked"
+          ],
+          "keywords": [
+            "ページが開かない",
+            "ポップアップ",
+            "MALU 開かない",
+            "辞書が開かない"
           ]
         },
         {
@@ -996,6 +3050,13 @@
           ],
           "articles": [
             "toolbox-notifications"
+          ],
+          "keywords": [
+            "通知が届かない",
+            "通知が来ない",
+            "アラームが鳴らない",
+            "リマインダーが来ない",
+            "通知"
           ]
         },
         {
@@ -1008,6 +3069,13 @@
           ],
           "articles": [
             "lab-qr-drop-reading"
+          ],
+          "keywords": [
+            "QRが読み取れない",
+            "QRコード",
+            "読み取れない",
+            "カメラ",
+            "QR"
           ]
         },
         {
@@ -1020,6 +3088,177 @@
           ],
           "articles": [
             "lab-dashboard-weather"
+          ],
+          "keywords": [
+            "天気がデモ",
+            "デモのまま",
+            "天気",
+            "ダッシュボード",
+            "APIキー"
+          ]
+        },
+        {
+          "id": "tr-update",
+          "label": "アプリが古い版のまま・更新されない",
+          "steps": [
+            "新しい版が見つかると「更新」や「再読み込み」で反映できる。",
+            "更新しても、メモ・タスク・学習の記録は消えない。"
+          ],
+          "articles": [
+            "app-update"
+          ],
+          "keywords": [
+            "更新されない",
+            "古い版",
+            "再読み込み",
+            "アップデート",
+            "最新版にならない",
+            "キャッシュ",
+            "エラー",
+            "バグ",
+            "不具合"
+          ]
+        },
+        {
+          "id": "tr-maintenance",
+          "label": "メンテナンス・障害のお知らせが出ている",
+          "steps": [
+            "ページの上の帯か、ページ全体を閉じる画面でお知らせが出る。",
+            "「再開の予定」と稼働状況を確認する。"
+          ],
+          "articles": [
+            "site-maintenance",
+            "status-page"
+          ],
+          "keywords": [
+            "メンテナンス中",
+            "障害のお知らせ",
+            "メンテナンス画面",
+            "再開予定",
+            "エラー"
+          ]
+        },
+        {
+          "id": "tr-status-page",
+          "label": "システム稼働状況の見方を知りたい",
+          "steps": [
+            "status.sk-hub.jp で、サイトやアプリが動いているかを確かめられる。",
+            "「正常」「遅延」「停止」と応答時間を見られる。"
+          ],
+          "articles": [
+            "status-page",
+            "site-maintenance"
+          ],
+          "keywords": [
+            "稼働状況",
+            "status.sk-hub.jp",
+            "ステータスページ",
+            "システム稼働状況"
+          ]
+        },
+        {
+          "id": "tr-browser",
+          "label": "ブラウザのデータを消したら設定が戻った",
+          "steps": [
+            "言語・表示・サポートID・アプリのデータは、このブラウザに保存される。",
+            "ブラウザのサイトデータを消すと、設定やアプリのデータが消える。"
+          ],
+          "articles": [
+            "site-browser-storage"
+          ],
+          "keywords": [
+            "ブラウザデータ",
+            "サイトデータ",
+            "設定が消えた",
+            "ログインが消えた",
+            "設定が戻った",
+            "データを消した",
+            "データが消えた",
+            "データがなくなった",
+            "消えた"
+          ]
+        },
+        {
+          "id": "tr-sync",
+          "label": "Toolbox のオンライン同期でつまずいた",
+          "product": "toolbox",
+          "steps": [
+            "「パスフレーズが違います」は、ほかの端末と同じパスフレーズを入れ直す。",
+            "忘れたときは「パスフレーズを忘れたとき」から削除してやり直せる。"
+          ],
+          "articles": [
+            "toolbox-sync-trouble",
+            "toolbox-sync"
+          ],
+          "keywords": [
+            "同期できない",
+            "パスフレーズ",
+            "同期でつまずく",
+            "同期が合わない",
+            "同期エラー",
+            "エラー",
+            "バグ"
+          ]
+        },
+        {
+          "id": "tr-lang",
+          "label": "表示言語が合わない・変えたい",
+          "steps": [
+            "ヘッダーの「言語」から地域と言語を選ぶ。",
+            "サポートのサイトで合わないときは、数秒待ってから読み込み直す。"
+          ],
+          "articles": [
+            "site-language",
+            "support-site-sync"
+          ],
+          "keywords": [
+            "言語が合わない",
+            "表示言語",
+            "言語設定",
+            "日本語にならない",
+            "英語にならない"
+          ]
+        },
+        {
+          "id": "tr-login",
+          "label": "ログインできない（アカウント）",
+          "product": "systems",
+          "steps": [
+            "前に使った方法（Google・GitHub・LINE・Kakao・パスキー・SK Hub ID）を確かめる。",
+            "パスワードを忘れたときは「パスワードを再設定」を試す。"
+          ],
+          "articles": [
+            "account-cannot-login",
+            "account-login-methods"
+          ],
+          "keywords": [
+            "ログインできない",
+            "サインインできない",
+            "入れない",
+            "ログインエラー",
+            "ログイン失敗",
+            "エラー",
+            "バグ",
+            "不具合"
+          ]
+        },
+        {
+          "id": "tr-yf-consent",
+          "label": "Y-FILTER. の同意画面でフィルタリングが止まった",
+          "product": "y-filter",
+          "steps": [
+            "SK 利用規約への同意が必要になっている。",
+            "同意するとフィルタリングは自動で再開する。"
+          ],
+          "articles": [
+            "yfilter-consent-after-update",
+            "yfilter-sk-terms-required"
+          ],
+          "keywords": [
+            "フィルタリングが止まった",
+            "同意画面",
+            "Y-FILTER 動かない",
+            "規約 同意"
           ]
         }
       ]
