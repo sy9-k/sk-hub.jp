@@ -32,13 +32,15 @@
   <link rel="stylesheet" href="/assets/icons.css">
   <link rel="stylesheet" href="../support.css">
   <link rel="stylesheet" href="/assets/brand/brand.css">
+  <!-- ヘッダーの「アカウント」のメニュー（SK's Brand の全幅の面。ログイン中は名前・アイコン・メニュー）。メインのページと同じ（assets/brand/acct-menu.js） -->
+  <script src="/assets/brand/acct-menu.js" defer></script>
   <link rel="stylesheet" href="../support-brand.css">
   <link rel="stylesheet" href="../chat-widget.css">
   <link rel="stylesheet" href="/assets/brand/notice-panel.css">
 </head>
 <body class="sp-page sp-brand" data-sp-page="contact">
   <a class="skip" href="#main">本文へ移動</a>
-  <!-- ヘッダーは sk-hub.jp と同じもの（header.css・site.js）。項目だけサポート向け（サポート記事・お知らせ・お問い合わせ・「SK のサイト」のメニューは support.js の SK_HEADER） -->
+  <!-- ヘッダーは sk-hub.jp と同じもの（header.css・site.js・brand/acct-menu.js）。項目だけサポート向け（サポート記事・お知らせ・お問い合わせ・「SK のサイト」のメニューは support.js の SK_HEADER） -->
   <header class="site-header hd-v2">
     <div class="hd-util">
       <a href="https://support.sk-hub.jp/"><span class="msr" aria-hidden="true">search</span>検索</a>
@@ -56,7 +58,7 @@
     <a class="hd-item" href="https://sk-hub.jp/" data-menu="sk" data-no-navigation="true">SK のサイト</a>
     <a class="hd-msearch" href="https://support.sk-hub.jp/" aria-label="検索"><span class="msr" aria-hidden="true">search</span></a>
     <button class="hd-mbell" type="button" data-notice-bell aria-label="お知らせ" aria-haspopup="dialog" aria-controls="sk-notice-panel" aria-expanded="false"><span class="msr" aria-hidden="true">notifications</span><i class="np-dot" hidden></i></button>
-    <a class="hd-item hd-account" href="https://sk-hub.jp/account/" data-menu="account" data-account-link>アカウント</a>
+    <a class="hd-item hd-account" data-product="systems" href="/account/" data-menu="account" data-account-link>アカウント</a>
     <a class="hd-item hd-lang" href="https://sk-hub.jp/lang/" data-lang-link><span class="msr" aria-hidden="true">language</span><span class="hd-lang-label">言語</span></a>
     <button class="hd-menu-btn" type="button" aria-expanded="false" aria-controls="hd-menu" aria-label="メニュー"><span></span><span></span></button>
   </header>
