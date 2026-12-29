@@ -194,7 +194,7 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 /* ---------- ホームタブ ---------- */
-.skcw-home { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 22px; }
+.skcw-home { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 22px; }
 .skcw-greet { padding: 13px 16px 12px; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--line); border-radius: 18px; background: var(--wash-soft); }
 
 .skcw-cta {
@@ -230,18 +230,34 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-resume-go { display: inline-flex; align-items: center; gap: 1px; color: var(--link); font-size: 11.5px; }
 .skcw-resume-go .msr { font-size: 15px; }
 
+/* よくある質問・すぐ解決（クイックチップ） */
+.skcw-quick { display: flex; flex-direction: column; gap: 8px; }
+.skcw-quick-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.skcw-quick-chip {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 100%;
+  padding: 5px 10px 5px 7px; border: 1px solid var(--line); border-radius: 999px; background: #fff;
+  text-align: left; cursor: pointer; color: var(--ink);
+  animation: skcw-rise .24s cubic-bezier(.2, .85, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 28ms);
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
+}
+.skcw-quick-chip:hover { background: var(--wash-soft); border-color: var(--sky); }
+.skcw-quick-chip:active { transform: scale(.96); }
+.skcw-quick-chip .msr { font-size: 16px; color: var(--ink); }
+.skcw-quick-label { font-size: 12px; line-height: 1.5; word-break: auto-phrase; }
+
 .skcw-topics { display: flex; flex-direction: column; gap: 8px; }
 .skcw-sec-title { margin: 2px 4px 0; font-size: 12.5px; font-weight: 500; color: var(--mute); letter-spacing: .02em; }
-.skcw-topic-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.skcw-topic-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .skcw-topic {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 92px; padding: 12px;
-  border: 1px solid var(--line); border-radius: 18px; background: #fff; text-align: left; cursor: pointer;
-  transition: background .15s ease, border-color .15s ease;
+  display: flex; flex-direction: row; align-items: center; gap: 9px; min-height: 0; padding: 9px 10px;
+  border: 1px solid var(--line); border-radius: 15px; background: #fff; text-align: left; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
 }
 .skcw-topic:hover { background: var(--wash-soft); border-color: var(--sky); }
-.skcw-topic-ic { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--wash); color: var(--ink); flex: none; }
-.skcw-topic-ic .msr { font-size: 21px; }
-.skcw-topic-label { font-size: 12.5px; font-weight: 400; line-height: 1.55; word-break: auto-phrase; }
+.skcw-topic:active { transform: scale(.97); }
+.skcw-topic-ic { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--wash); color: var(--ink); flex: none; }
+.skcw-topic-ic .msr { font-size: 19px; }
+.skcw-topic-label { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 400; line-height: 1.5; word-break: auto-phrase; }
 
 .skcw-home-foot { padding-top: 2px; text-align: center; }
 
@@ -299,6 +315,22 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 }
 .skcw-backchip:hover { background: var(--wash-soft); color: var(--ink); }
 .skcw-backchip .msr { font-size: 16px; }
+
+/* 即答ステップ（記事カードの前の確認ポイント） */
+.skcw-steps {
+  display: flex; flex-direction: column; gap: 7px; padding: 12px 14px;
+  border: 1px solid var(--sky); border-radius: 16px; background: var(--wash-soft);
+  animation: skcw-rise .24s cubic-bezier(.2, .85, .3, 1) backwards;
+}
+.skcw-steps-head { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--ink); letter-spacing: .01em; }
+.skcw-steps-head .msr { font-size: 17px; }
+.skcw-steps-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.skcw-steps-item { display: flex; align-items: flex-start; gap: 8px; }
+.skcw-steps-num {
+  flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 2px;
+  border-radius: 50%; background: var(--ink); color: #fff; font-size: 10.5px; font-weight: 500; line-height: 1;
+}
+.skcw-steps-tx { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.65; color: var(--ink); word-break: auto-phrase; }
 
 /* 記事カード */
 .skcw-cards { display: flex; flex-direction: column; gap: 8px; }
@@ -471,7 +503,7 @@ button.skcw-linkrow { width: 100%; text-align: left; cursor: pointer; font: inhe
   .skcw *, .skcw *::before, .skcw *::after { animation: none !important; transition: none !important; }
   .skcw-launcher, .skcw-top, .skcw-cta, .skcw-tab-ic, html body .RedCheckOSS-info-widget { transition: none; }
   .skcw-launcher:hover, .skcw-launcher:active, .skcw-top.is-shown:hover, .skcw-top.is-shown:active,
-  .skcw-choice:hover, .skcw-choice:active, .skcw-article:active, .skcw-send:hover, .skcw-send:active, .skcw-jump:active, .skcw-btn:active { transform: none !important; }
+  .skcw-choice:hover, .skcw-choice:active, .skcw-article:active, .skcw-topic:active, .skcw-quick-chip:active, .skcw-send:hover, .skcw-send:active, .skcw-jump:active, .skcw-btn:active { transform: none !important; }
   .skcw-dot { opacity: .6 !important; }
   .skcw-panel, .skcw-panel.is-closing { animation: none !important; }
 }

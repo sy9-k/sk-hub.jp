@@ -193,6 +193,16 @@
   function visibleItems(items, group, category) {
     return (items || []).filter((it) => productAllowed(itemProduct(it, group, category), state.region));
   }
+  // ホームの「よくある質問・すぐ解決」チップ（quick[]）。記事が 1 つも無いもの・直接相談のものは出さない
+  function visibleQuick() {
+    const q = (state.flows && state.flows.quick) || [];
+    return q.filter((it) => !it.direct && Array.isArray(it.articles) && it.articles.length > 0 && productAllowed(it.product, state.region));
+  }
+  function findCategory(id) {
+    const cats = (state.flows && state.flows.categories) || [];
+    for (let i = 0; i < cats.length; i += 1) { if (cats[i].id === id) return cats[i]; }
+    return null;
+  }
 
   function initRegion() {
     try {
@@ -664,6 +674,31 @@
       renderChatTab();
     });
   }
+  // ホームのクイックチップから、カテゴリをたどらずに記事＋即答ステップまで直接進む。
+  //  cat は『同じカテゴリの別の項目を見る』（粘り）の戻り先。
+  function flowPickQuick(q) {
+    const f = state.flow;
+    if (f.pending && f.pending.kind === "typing") return;
+    cancelFlowTimer(false);
+    f.history.push(snapFlow());
+    flowPush("user", q.label);
+    flowTyping("記事を探しています…", () => {
+      const n = state.flow;
+      const cat = q.cat ? findCategory(q.cat) : null;
+      n.cat = cat; n.grp = null; n.item = q;
+      n.route = [q.label];
+      n.product = q.product || (cat && cat.product) || "";
+      n.stage = "articles";
+      flowPush("bot", "こちらの記事が近いかもしれません。");
+      n.pending = { kind: "articles" };
+      if (!state.articles && !state.articlesFailed) {
+        ensureArticles().then(() => {
+          if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab();
+        });
+      }
+      renderChatTab();
+    });
+  }
   function flowPickGroup(g) {
     const f = state.flow;
     if (f.pending && f.pending.kind === "typing") return;
@@ -960,6 +995,26 @@
     b.addEventListener("click", onClick);
     return b;
   }
+  // 即答ステップ（確認ポイント 2〜3 行）。絵文字は使わず、番号とアイコンだけで出す
+  function itemSteps(it) {
+    return (it && Array.isArray(it.steps) ? it.steps : []).filter((s) => typeof s === "string" && s.trim());
+  }
+  function stepsCard(steps) {
+    const box = h("div", "skcw-steps");
+    box.setAttribute("data-skcw-steps", "");
+    const head = h("div", "skcw-steps-head");
+    head.append(msr("check_circle"), h("span", "skcw-steps-title", "まずはここを確認"));
+    box.append(head);
+    const ol = h("ol", "skcw-steps-list");
+    steps.forEach((s, i) => {
+      const li = h("li", "skcw-steps-item");
+      li.setAttribute("data-skcw-step", "");
+      li.append(h("span", "skcw-steps-num", String(i + 1)), h("span", "skcw-steps-tx", s));
+      ol.append(li);
+    });
+    box.append(ol);
+    return box;
+  }
   function articleCard(a, index) {
     const card = h("a", "skcw-article");
     card.href = new URL("?a=" + encodeURIComponent(a.id), BASE).toString();
@@ -1201,7 +1256,33 @@
     // 進行中のスレッドがあれば「前回のチャットを続ける」
     if (state.thread && state.threadStatus === "open") wrap.append(resumeCard());
 
-    // トピック（5 カテゴリ。直接相談は出さない）
+    // よくある質問・すぐ解決（クイックチップ。カテゴリをたどらずに記事＋即答ステップへ）
+    const qk = visibleQuick();
+    if (qk.length) {
+      const qsec = h("section", "skcw-quick");
+      qsec.append(h("h3", "skcw-sec-title", "よくある質問・すぐ解決"));
+      const qlist = h("div", "skcw-quick-list");
+      qk.forEach((q, i) => {
+        const b = h("button", "skcw-quick-chip");
+        b.type = "button";
+        b.setAttribute("data-skcw-quick", q.id || "");
+        b.style.setProperty("--i", String(i));
+        b.append(msr(q.icon || "help"), h("span", "skcw-quick-label", q.label));
+        b.addEventListener("click", () => {
+          state.tab = "chat";
+          state.chatMode = "flow";
+          flowStartRoot();
+          flowPickQuick(q);
+          updateBadges();
+          updatePolling();
+        });
+        qlist.append(b);
+      });
+      qsec.append(qlist);
+      wrap.append(qsec);
+    }
+
+    // トピック（カテゴリ。直接相談は出さない）
     const topics = h("section", "skcw-topics");
     topics.append(h("h3", "skcw-sec-title", "トピックから探す"));
     if (state.flows) {
@@ -1352,7 +1433,9 @@
         const a = state.articles.get(id);
         if (a) found.push(a); else missing += 1;
       });
-      if (!found.length) { buildFallback(pend, f); return; }
+      const steps = itemSteps(it);
+      if (steps.length) pend.append(stepsCard(steps));
+      if (!found.length) { buildFallback(pend, f, true); return; }
       const cards = h("div", "skcw-cards");
       found.forEach((a, i) => cards.append(articleCard(a, i)));
       pend.append(cards);
@@ -1427,8 +1510,10 @@
     }
   }
 
-  function buildFallback(pend, f) {
+  function buildFallback(pend, f, stepsShown) {
     pend.append(noteEl("いま記事を読み込めませんでした。下のボタンから、ほかの方法でも探せます。"));
+    const steps = stepsShown ? [] : itemSteps(f.item || {});
+    if (steps.length) pend.append(stepsCard(steps));
     const col = h("div", "skcw-col");
     const hash = (f.grp && f.grp.hash) || (f.cat && f.cat.hash) || "";
     col.append(linkBtn("skcw-btn skcw-btn--tonal", "?type=guide" + (hash ? "#" + hash : ""), "カテゴリの記事一覧を見る"));
