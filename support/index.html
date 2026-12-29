@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="support.css">
   <link rel="stylesheet" href="/assets/brand/brand.css">
   <link rel="stylesheet" href="support-brand.css">
+  <link rel="stylesheet" href="chat-widget.css">
   <link rel="stylesheet" href="/assets/brand/notice-panel.css">
   <script src="side.js" defer></script>
   <script src="help.js" defer></script>
@@ -98,7 +99,7 @@
 
         <h2 class="sec">解決しないときは</h2>
         <div class="ca-grid three">
-          <a class="ca" href="contact/"><span class="ic big"><span class="msr" aria-hidden="true">chat_bubble</span></span><span class="tx"><b>お問い合わせ</b><small>不具合の報告・質問・要望を送れます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></a>
+          <a class="ca" href="contact/" data-skcw-open="chat"><span class="ic big"><span class="msr" aria-hidden="true">chat_bubble</span></span><span class="tx"><b>お問い合わせ</b><small>チャットで質問・不具合の報告・ご要望を送れます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></a>
           <a class="ca" href="https://status.sk-hub.jp/"><span class="ic big"><span class="msr" aria-hidden="true">monitoring</span></span><span class="tx"><b>システム稼働状況</b><small>障害やメンテナンスが起きていないかを確認できます。</small></span><span class="msr chev" aria-hidden="true">chevron_right</span></a>
           <div class="ca id" id="support-id"><span class="tx"><b>あなたのサポートID</b><small>お問い合わせのときに伝えていただくと、調査がスムーズになります。</small>
             <span class="id-box"><code data-support-id>読み込み中…</code><button class="idcopy" type="button" data-copy-id hidden>コピー</button></span></span></div>
@@ -132,6 +133,8 @@
   <script src="/assets/regions.js" defer></script>
   <!-- support.js（橋渡し・ヘッダーのメニュー）を site.js より先に -->
   <script src="support.js" defer></script>
+  <!-- 右下のサポートチャット（ボタン分岐・記事案内・チャット相談。support.js の SKRegion・SKBridge と articles.js の SKArticles を使う） -->
+  <script src="chat-widget.js" defer></script>
   <script src="/assets/site.js" defer></script>
   <!-- サイト内のお知らせパネル（ヘッダーの「お知らせ」とスマホのベル。SK's Brand） -->
   <script src="/assets/brand/notice-panel.js" defer></script>

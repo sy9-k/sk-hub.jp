@@ -13,7 +13,7 @@
 const ORIGIN = "https://sk-hub.jp";
 const SHARED = [
   /^\/assets\//, /^\/frameworks\//, /^\/icons\//, /^\/policies\/docs\//, /^\/updates\/updates\.json$/, /^\/google[0-9a-f]+\.html$/,
-  /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/support\/articles\.js$/, /^\/waiting\/[^/]+\.(css|js|png)$/,
+  /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/support\/articles\.js$/, /^\/support\/chat-widget\.(css|js)$/, /^\/support\/chat-flows\.json$/, /^\/waiting\/[^/]+\.(css|js|png)$/,
   /^\/(dictionary\/ico|nagi\/ico|toolbox\/icon|study\/ico|study\/icon)/
 ];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）

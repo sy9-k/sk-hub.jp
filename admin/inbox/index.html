@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="/shared/admin.css">
 <script src="/toolbox/shared/m3.js" defer></script>
 <script type="module" src="/inbox/inbox.js"></script>
+<!-- 「チャット（D1）」タブ（support.sk-hub.jp のサポートチャット。D1）。既存のフォーム（inbox.js）とは分けている -->
+<script type="module" src="/inbox/chat-inbox.js"></script>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 </head>
 <body>
@@ -27,13 +29,22 @@
       </div>
     </div>
     <div class="ad-stack">
-      <div class="ad-tabs" role="tablist" aria-label="表示するお問い合わせ">
-        <button type="button" class="tbs-chip m3-state" data-inbox-filter="new" aria-pressed="true"><span class="msr" aria-hidden="true">mark_email_unread</span>未対応 <span data-inbox-count="new"></span></button>
-        <button type="button" class="tbs-chip m3-state" data-inbox-filter="done" aria-pressed="false"><span class="msr" aria-hidden="true">drafts</span>対応済み <span data-inbox-count="done"></span></button>
-        <button type="button" class="tbs-chip m3-state" data-inbox-filter="" aria-pressed="false"><span class="msr" aria-hidden="true">all_inbox</span>すべて</button>
+      <div class="ad-tabs" role="tablist" aria-label="お問い合わせの種類">
+        <button type="button" class="tbs-chip m3-state" data-inbox-tab="form" aria-pressed="true"><span class="msr" aria-hidden="true">mail</span>フォーム（既存）</button>
+        <button type="button" class="tbs-chip m3-state" data-inbox-tab="chat" aria-pressed="false"><span class="msr" aria-hidden="true">chat</span>チャット（D1） <span data-chat-tab-count></span></button>
       </div>
-      <p class="ad-note" data-inbox-hint hidden></p>
-      <div class="ad-stack" data-inbox-list aria-live="polite"></div>
+      <div class="ad-stack" data-inbox-panel="form">
+        <div class="ad-tabs" role="tablist" aria-label="表示するお問い合わせ">
+          <button type="button" class="tbs-chip m3-state" data-inbox-filter="new" aria-pressed="true"><span class="msr" aria-hidden="true">mark_email_unread</span>未対応 <span data-inbox-count="new"></span></button>
+          <button type="button" class="tbs-chip m3-state" data-inbox-filter="done" aria-pressed="false"><span class="msr" aria-hidden="true">drafts</span>対応済み <span data-inbox-count="done"></span></button>
+          <button type="button" class="tbs-chip m3-state" data-inbox-filter="" aria-pressed="false"><span class="msr" aria-hidden="true">all_inbox</span>すべて</button>
+        </div>
+        <p class="ad-note" data-inbox-hint hidden></p>
+        <div class="ad-stack" data-inbox-list aria-live="polite"></div>
+      </div>
+      <div class="ad-stack" data-inbox-panel="chat" hidden>
+        <!-- チャット（D1）の中身は /inbox/chat-inbox.js が組み立てる -->
+      </div>
     </div>
   </main>
 </body>

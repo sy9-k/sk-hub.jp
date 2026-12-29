@@ -7,6 +7,11 @@
 //   support.sk-hub.jp/assets/…    → sk-hub.jp/assets/…（共通の部品は同じパスのまま。SHARED）
 //   support.sk-hub.jp/support/…   → /… に移す（記事の中の古いリンク /support/?a=… など）
 //   sk-hub.jp/support/ にないもの → sk-hub.jp の同じページへ移す（記事の中の /account/ や /products/ へのリンク）
+//
+// /api/… は中継せず、この Worker が答える（サポートチャット。src/api.js・D1 の DB を使う。手順は README.md）
+//   POST /api/chat/threads …（公開） ・ /api/admin/chats… …（admin.sk-hub.jp からだけ）
+import { handleApi } from "./api.js";
+
 const ORIGIN = "https://sk-hub.jp";
 const SHARED = [/^\/assets\//, /^\/frameworks\//, /^\/policies\/docs\//, /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/updates\/updates\.json$/, /^\/google[0-9a-f]+\.html$/];
 const CACHE_SECONDS = 60; // GitHub Pages から取ったものを Cloudflare に置いておく時間（直してから出るまで最大これだけかかる）
@@ -74,7 +79,18 @@ async function handle(request) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    // サポートチャットの API（/api/…）。中継（ページ）より先に振り分ける
+    try {
+      const path = new URL(request.url).pathname;
+      if (path === "/api" || path.startsWith("/api/")) return withSecurityHeaders(await handleApi(request, env || {}));
+    } catch (e) {
+      console.error("support api", e);
+      return withSecurityHeaders(new Response(JSON.stringify({ error: "server" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+      }));
+    }
     return withSecurityHeaders(await handle(request));
   }
 };

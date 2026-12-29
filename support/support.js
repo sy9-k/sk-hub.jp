@@ -64,7 +64,7 @@
           {
             title: t("お問い合わせ"), href: `${SUPPORT}contact/`,
             items: [
-              [t("お問い合わせフォーム"), `${SUPPORT}contact/`],
+              [t("お問い合わせチャット"), `${SUPPORT}contact/`],
               [t("データの削除（アカウント）"), `${MAIN}/account/#privacy`]
             ]
           }
@@ -103,7 +103,7 @@
           {
             title: t("お問い合わせ"), href: `${SUPPORT}contact/`,
             items: [
-              [t("お問い合わせフォーム"), `${SUPPORT}contact/`],
+              [t("お問い合わせチャット"), `${SUPPORT}contact/`],
               [t("データの削除（アカウント）"), `${MAIN}/account/#privacy`]
             ]
           },
@@ -237,7 +237,7 @@
             title: t("お問い合わせ"),
             href: `${SUPPORT}contact/`,
             items: [
-              { label: t("お問い合わせフォーム"), href: `${SUPPORT}contact/` },
+              { label: t("お問い合わせチャット"), href: `${SUPPORT}contact/` },
               { label: t("データの削除（アカウント）"), href: `${MAIN}/account/#privacy` }
             ]
           },
