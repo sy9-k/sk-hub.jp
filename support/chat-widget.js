@@ -5,23 +5,30 @@
 //   外部のウィジェットは /support/chat-widget.js（support.sk-hub.jp では /chat-widget.js）。BASE・API_BASE は読み込んだスクリプトの場所から計算する。
 //   デザイン: 案A v2（超ミニマル・大韓航空チャット寄せ × Sky Gureum）。
 //   ・専用ページ: 上部は ☰ と × だけ（初期画面は中央空、会話・考え中は中央に SK Hub Support）。
-//     初期画面は大きな紺見出し「SK Hub Support が／お困りのことを／お手伝いします。」＋白丸ピルのおすすめ質問3件＋「↻ 他の質問を表示」＋入力カード。
+//     初期画面は大きな紺見出し「SK Hub Support が／お困りのことを／お手伝いします。」＋白丸ピルのおすすめ質問3件＋「↻ 他の質問を表示」／「選択肢から探す ›」＋入力カード。
 //     ☰ で左ドロワー（新しい相談／前回の相談／ガイドを一覧で探す／設定）。
 //   ・ウィジェット（他ページ右下）: ランチャー → 400×630 のパネル（ヘッダーは ☰／open_in_new（専用ページへ）／×）。
 //     右下の統一ドック: ↑ ページの先頭へ戻る（スクロール > 240px のときだけ）＋ SK 情報アイコン（frameworks/check.js）＋ チャットランチャー（未読ドット付き）。
 //     パネルを開いている間（スマホの全画面シートを含む）は ↑ を隠す。
 //   ・入力欄（コンポーザー）はどの画面でも下に常時表示（スレッド中はスレッドの下）。
 //      キーワードを送ると、chat-flows.json の keywords と記事のタイトル・要約をクライアント側で照合し（外部 AI 不使用）、
-//      「もしかしてこのことですか？」＋候補カード（最大5件）を返す。この時点では D1 のスレッドは作らない。
+//      最上位ガイドの即答ステップ（または最上位記事のタイトル・要約）を本文で返し、その下に「関連するガイド・記事」カード（最大5件）を出す。
+//      複数トピックが拮抗するときは本文に「もしかしてこのあたりでしょうか？」を添える。この時点では D1 のスレッドは作らない。
 //      考え中のあいだは「ガイドを確認しています...」＋送信ボタンが ■ ストップに変わる。
-//      ヒットなしのときは主要カテゴリのボタン＋「当てはまらない → サポートに問い合わせる」を出す。
+//      ヒットなしのときは「近いガイドが見つかりませんでした…」＋9カテゴリのボタン＋控えめな「サポートに問い合わせる ›」を出す。
 //   ・会話: ユーザー発言は右上の淡い青灰ピル（#e1eff9）。応答は枠なし＋SK キューブ＋「ガイドの提案」＋本文＋候補カード＋
 //      コピー／👍／👎／ブックマーク＋控えめな「サポートに問い合わせる ›」（👍＝解決した／👎＝まだ解決しない）。
+//   ・問い合わせ開始時の自動案内: スレッド作成直後に 1 回だけ（D1 未保存・画面だけ）、受付のあいさつ＋お問い合わせについてのご案内＋
+//      対応可能時間について（chat-flows.json の inquiryNotice にまとめて 1 か所で編集できる。チャットが読めないときは受付文だけ）。
 //   ・ガイドのボタン分岐: カテゴリ → アプリ → 項目 → 即答ステップ＋記事カード。分岐を進める前には「ガイドを確認しています…」などの考え中を短く挟む
 //      （prefers-reduced-motion では省く）。「まだ解決しない」のあとも、まず同じカテゴリの別の項目・カテゴリの記事一覧で粘る導線を出す。
 //      それでも解決しないときだけ「サポートに問い合わせる」で問い合わせモード（入力欄）へ進み、送信で D1 のスレッドを作る。
 //      進行中のスレッドがあれば会話画面（左右の吹き出し＋入力欄）。「一覧・新しく始める」でボタン分岐の一覧へ戻れる。
-//      D1 スレッドが進行中・/contact/ から自動オープン・chat-flows.json 読込失敗のときは、詰み防止のため入力をそのまま送信できる。
+//      入力がスレッド追記になるのは、進行中のスレッドを見ているとき（thread 表示）・/contact/ から自動オープン・
+//      明示的に問い合わせを始めた（composer）ときだけ。進行中のスレッドがあっても、☰ の「新しい相談」から来た
+//      bot モード（初期画面・自由入力キーワード提案・選択肢から探す）ではスレッドへ送らず、ガイド検索（D1 未送信）になる。
+//      進行中のスレッドは消さず、☰ の「前回の相談」からいつでも再開・追記できる。
+//      chat-flows.json 読込失敗のときも即送信はせず、問い合わせ内容の入力欄（composer）に一度止めて確認してから送信する。
 //   ・設定（ドロワー／メニューから）: サポートID（表示・コピー・確認/リセットの記事）・この端末のチャット履歴の削除・このチャットについて
 //   ・お問い合わせはチャットに一本化（お問い合わせフォームへの誘導リンクは持たない）。/contact/ を開くとチャットを自動で開く（window.SK_CHAT_OPEN で指定も可）
 //   ・ほかのページから開くため window.SKChatWidget.open()/close() と [data-skcw-open] のクリックを用意する
@@ -651,7 +658,7 @@
 
   function snapFlow() {
     const f = state.flow;
-    const sr = f.search ? { query: f.search.query, hits: f.search.hits.slice(), items: f.search.items.map((x) => ({ catId: x.catId, grpId: x.grpId, itemId: x.itemId, label: x.label })), fallback: !!f.search.fallback } : null;
+    const sr = f.search ? { query: f.search.query, hits: f.search.hits.slice(), items: f.search.items.map((x) => ({ catId: x.catId, grpId: x.grpId, itemId: x.itemId, label: x.label, score: x.score || 0 })), tie: !!f.search.tie, fallback: !!f.search.fallback, message: f.search.message || "" } : null;
     return { cat: f.cat, grp: f.grp, item: f.item, route: f.route.slice(), product: f.product, stage: f.stage, log: f.log.slice(), pending: f.pending, search: sr };
   }
   function restoreFlow(s) {
@@ -983,7 +990,7 @@
     const sorted = [...artScore.entries()].sort((a, b) => b[1] - a[1]);
     const hits = sorted.filter((p) => p[1] >= 18).slice(0, 5).map((p) => p[0]);
     let items = [];
-    if (hits.length && entryHits.length) {
+    if (entryHits.length) {
       entryHits.sort((a, b) => b.score - a.score);
       const top = entryHits[0].score;
       const seen = new Set();
@@ -992,10 +999,18 @@
         if (items.length >= 2 || h.score < 14 || h.score < top * 0.45 || seen.has(h.itemId) || seen.has("L:" + key)) return;
         seen.add(h.itemId);
         seen.add("L:" + key);
-        items.push({ catId: h.catId, grpId: h.grpId, itemId: h.itemId, label: h.label });
+        items.push({ catId: h.catId, grpId: h.grpId, itemId: h.itemId, label: h.label, score: Math.round(h.score * 10) / 10 });
       });
     }
-    return { hits, items };
+    // 複数トピックが拮抗しているか（ガイド項目は 1 位と 2 位、記事だけのときは上位 2 本の点数が近い）
+    let tie = false;
+    if (items.length >= 2) {
+      tie = items[1].score >= items[0].score * 0.72;
+    } else if (!items.length && hits.length >= 2) {
+      const hs = hits.map((id) => artScore.get(id) || 0);
+      tie = hs.length >= 2 && hs[1] >= hs[0] * 0.8;
+    }
+    return { hits, items, tie };
   }
 
   // 入力欄から送るときの入口。スレッドが進行中・/contact/・分岐の読込失敗・問い合わせモードだけはそのまま送信し、
@@ -1003,9 +1018,9 @@
   function flowSubmit(text) {
     const raw = String(text == null ? "" : text).trim();
     if (!raw || state.busy) return;
-    if (state.thread && state.threadStatus === "open") {
-      state.tab = "chat";
-      state.chatMode = "thread";
+    // スレッドへ追記するのは「いまスレッドを見ているとき」だけ。
+    // 進行中のスレッドがあっても、ホーム（新しい相談）やボタン分岐の bot モードからはガイド検索（D1 未送信）へ進む。
+    if (state.tab === "chat" && state.chatMode === "thread" && state.thread && state.threadStatus === "open") {
       if (!state.messagesLoaded) { state.draft = raw; enterThread(); return; } // 読み込み中は入力欄に残す
       enterThread();
       sendMessage(raw);
@@ -1014,11 +1029,21 @@
     const wasHome = state.tab === "home";
     if (state.tab !== "chat") { state.tab = "chat"; state.chatMode = "flow"; }
     if (state.chatMode !== "flow") { state.chatMode = "flow"; }
-    // 詰み防止: 問い合わせモード・/contact/ から開いたとき・分岐の読込に失敗したときは、そのまま送信（D1 スレッドへ）
+    // ここから先で D1 のスレッドを作る（startThread）のは、明示的に問い合わせを始めた composer のときだけ。
+    // ふつうの自由入力は必ずキーワード検索（クライアント側のみ・D1 未保存）へ進む。
     if (!wasHome && state.flow && state.flow.stage === "composer") { startThread(raw); return; }
-    if (CONTACT_ENTRY || state.flowsError) {
+    // /contact/（廃止案内ページ）から開いたときだけは、本人が来たのでそのまま送信できる
+    if (CONTACT_ENTRY) {
       if (wasHome || !state.flow || state.flow.stage === "loading") flowStartRoot();
       startThread(raw);
+      return;
+    }
+    // 分岐の読込に失敗したときも、入力を即送信せず問い合わせ内容の入力欄（composer）に一度止める
+    if (state.flowsError) {
+      if (wasHome || !state.flow || state.flow.stage === "loading") flowStartRoot();
+      if (state.flow && state.flow.stage === "composer") { startThread(raw); return; }
+      state.draft = raw;
+      flowStartComposer();
       return;
     }
     if (wasHome || !state.flow || state.flow.stage === "loading" || state.flow.stage === "root" || state.flow.stage === "resolved") {
@@ -1082,11 +1107,36 @@
         const res = searchGuide(text);
         const articlesOk = !!state.articles;
         const hits = articlesOk ? res.hits.filter((id) => state.articles.has(id)) : [];
-        const items = articlesOk ? (res.items || []) : [];
+        const items = res.items || [];
         const anyHit = hits.length > 0 || items.length > 0;
-        n.search = { query: text, hits, items, fallback: !anyHit };
+        const tie = anyHit && !!res.tie;
+        const leadEntry = items.length ? findFlowEntry(items[0].catId, items[0].grpId, items[0].itemId) : null;
+        const leadArticle = (!leadEntry && hits.length && state.articles) ? (state.articles.get(hits[0]) || null) : null;
+        let msg;
+        if (!anyHit) {
+          // ヒットなし: 即問い合わせにはせず、カテゴリのボタンと控えめな問い合わせ導線を出す
+          msg = "近いガイドが見つかりませんでした。下のカテゴリから探すか、言い方を少し変えてみてください。";
+        } else if (leadEntry) {
+          // 最上位ガイドの即答ステップを本文として返す
+          const it = leadEntry.item || {};
+          const steps = itemSteps(it);
+          const extra = (typeof it.answer === "string" && it.answer.trim()) ? it.answer.trim()
+            : (typeof it.summary === "string" && it.summary.trim()) ? it.summary.trim() : "";
+          msg = (tie ? "もしかしてこのあたりでしょうか？" : "")
+            + "『" + (it.label || items[0].label || "") + "』についてですね。"
+            + (steps.length || extra ? "まずは次の点を確認してみてください。" : "下のガイドから詳しい内容を確認できます。")
+            + (extra ? (steps.length ? "\n" : "") + extra : "");
+        } else {
+          // 記事だけがヒットしたとき: 最上位記事のタイトルと要約で短く案内する
+          const title = leadArticle ? (leadArticle.title || leadArticle.id) : "";
+          const summary = leadArticle ? oneLine(leadArticle.summary || "") : "";
+          msg = (tie ? "もしかしてこのあたりでしょうか？" : "")
+            + "「" + text + "」に近い記事が見つかりました。"
+            + (title ? "『" + title + "』の記事です。" : "") + summary;
+        }
+        n.search = { query: text, hits, items, tie, fallback: !anyHit, message: msg };
         n.stage = "search";
-        flowPush("bot", anyHit ? "「" + text + "」に関連するガイドが見つかりました。もしかしてこのことですか？" : "関連しそうなカテゴリを選んでみてください。", anyHit ? "ガイドの提案" : "");
+        flowPush("bot", msg, anyHit ? "ガイドの提案" : "");
         n.pending = { kind: "search" };
         if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab();
         else render();
@@ -1125,6 +1175,16 @@
     try { const v = JSON.parse(store.get(key) || "null"); return v == null ? fallback : v; } catch (e) { return fallback; }
   }
   function saveStoreJSON(key, v) { store.set(key, JSON.stringify(v)); }
+  // 控えめな問い合わせ導線（文字リンク＋右シェブロン）。ここを押したときだけ問い合わせモード（composer）へ進む
+  function askSupportLink(contact) {
+    const ask = h("button", "skcw-ask-support");
+    ask.type = "button";
+    ask.setAttribute("data-skcw-ask", "");
+    if (contact) ask.setAttribute("data-skcw-contact", "");
+    ask.append(document.createTextNode("サポートに問い合わせる"), msr("chevron_right"));
+    ask.addEventListener("click", flowUnresolvedAction);
+    return ask;
+  }
   // opts: { copy: コピーする文字, key: 保存のキー, title: ブックマークの名前 }
   function msgActionsRow(opts) {
     const row = h("div", "skcw-msg-actions-row");
@@ -1188,12 +1248,7 @@
     });
     acts.append(copy, up, down, bm);
     row.append(acts);
-    const ask = h("button", "skcw-ask-support");
-    ask.type = "button";
-    ask.setAttribute("data-skcw-ask", "");
-    ask.append(document.createTextNode("サポートに問い合わせる"), msr("chevron_right"));
-    ask.addEventListener("click", flowUnresolvedAction);
-    row.append(ask);
+    row.append(askSupportLink(false));
     return row;
   }
 
@@ -1289,7 +1344,9 @@
     cancelFlowTimer(false);
     closeDrawer();
     closeWidgetMenu();
+    // bot モードへ切り替える（進行中のスレッドは state.thread に残したまま。☰ の「前回の相談」で再開できる）
     state.tab = "home";
+    state.chatMode = "flow";
     state.flow = freshFlow();
     state.draft = "";
     state.chatError = "";
@@ -1444,7 +1501,7 @@
   // 常時表示の入力欄。ホーム・チャット（ボタン分岐）では下のフッターに、スレッドではスレッドのフッターに 1 つずつ置く
   function flowComposerMode() {
     if (CONTACT_ENTRY || state.flowsError) return "inquiry";
-    if (state.thread && state.threadStatus === "open") return "thread";
+    if (state.tab === "chat" && state.chatMode === "thread" && state.thread && state.threadStatus === "open") return "thread";
     if (state.tab === "chat" && state.flow && state.flow.stage === "composer") return "inquiry";
     return "search";
   }
@@ -1697,18 +1754,28 @@
           set.append(b);
         });
         qwrap.append(set);
-        if (sets.length > 1) {
-          const more = h("button", "skcw-more-q");
-          more.type = "button";
-          more.setAttribute("data-skcw-more", "");
-          more.append(msr("refresh"), document.createTextNode("他の質問を表示"));
-          more.addEventListener("click", () => {
-            state.homeSet = (idx + 1) % sets.length;
-            renderHome();
-          });
-          qwrap.append(more);
-        }
       }
+      // 「↻ 他の質問を表示」と同じ行（せまい幅では折り返し）に、控えめな文字リンク「選択肢から探す ›」を 1 つ置く。
+      // 押すと ☰ ドロワーの「ガイドを一覧で探す」と同じボタン分岐（9 カテゴリ）へ進む。
+      const links = h("div", "skcw-home-links");
+      if (sets.length > 1) {
+        const more = h("button", "skcw-more-q");
+        more.type = "button";
+        more.setAttribute("data-skcw-more", "");
+        more.append(msr("refresh"), document.createTextNode("他の質問を表示"));
+        more.addEventListener("click", () => {
+          state.homeSet = (state.homeSet + 1) % sets.length;
+          renderHome();
+        });
+        links.append(more);
+      }
+      const browse = h("button", "skcw-home-browse");
+      browse.type = "button";
+      browse.setAttribute("data-skcw-browse", "");
+      browse.append(document.createTextNode("選択肢から探す"), msr("chevron_right"));
+      browse.addEventListener("click", goGuideList);
+      links.append(browse);
+      qwrap.append(links);
     }
     inner.append(qwrap);
     wrap.append(inner);
@@ -1861,24 +1928,26 @@
     if (kind === "search") {
       const sr = f.search || { query: "", hits: [], items: [], fallback: true };
       if (sr.fallback) {
-        // ヒットなし: 主要カテゴリから選んでもらう（＋そのままお問い合わせ）
+        // ヒットなし: 即問い合わせにはせず、9カテゴリのボタンと控えめな問い合わせ導線を出す
         const list = h("div", "skcw-list");
         visibleCategories().forEach((cat) => addChoice(list, cat.icon, cat.label, () => flowPickCategory(cat)));
         pend.append(list);
-        pend.append(h("p", "skcw-small", "近い記事が見つかりませんでした。上のカテゴリから探すか、サポートに問い合わせできます。"));
-        const col = h("div", "skcw-col");
-        const chat = chatActionBtn("当てはまらない → サポートに問い合わせる", true);
-        chat.setAttribute("data-skcw-contact", "");
-        col.append(chat);
-        pend.append(col);
+        const askRow = h("div", "skcw-ask-row");
+        askRow.append(askSupportLink(true));
+        pend.append(askRow);
         if (f.history.length) pend.append(backChip());
         return;
       }
-      // 「もしかしてこのことですか？」候補カード（最大5件）: ガイド（押すと即答ステップ＋記事）→ 記事ページ
+      // 最上位ガイドの即答ステップを、本文のすぐ下にカードとして出す
+      const lead = Array.isArray(sr.items) && sr.items.length ? findFlowEntry(sr.items[0].catId, sr.items[0].grpId, sr.items[0].itemId) : null;
+      const leadSteps = lead ? itemSteps(lead.item) : [];
+      if (leadSteps.length) pend.append(stepsCard(leadSteps));
+      // 関連するガイド・記事の候補カード（最大5件）: ガイド（押すと即答ステップ＋記事）→ 記事ページ
       const list = h("div", "skcw-suggest-list");
       list.setAttribute("data-skcw-suggest", "");
       let n = 0;
-      const sCopy = ["「" + (sr.query || "") + "」に関連するガイド"];
+      const sCopy = [sr.message || ("「" + (sr.query || "") + "」に関連するガイド")];
+      leadSteps.forEach((s, i) => sCopy.push((i + 1) + ". " + s));
       (Array.isArray(sr.items) ? sr.items : []).forEach((it) => {
         if (n >= 5) return;
         const cat = findCategory(it.catId);
@@ -1917,8 +1986,12 @@
         sCopy.push("・" + (a.title || a.id) + (a.category ? "（" + a.category + "）" : ""));
         n += 1;
       });
-      if (n) pend.append(list);
-      else pend.append(noteEl("いま記事を読み込めませんでした。下のボタンからサポートに問い合わせるか、戻って別の言葉で探してください。"));
+      if (n) {
+        pend.append(h("p", "skcw-small skcw-suggest-cap", "関連するガイド・記事"));
+        pend.append(list);
+      } else {
+        pend.append(noteEl("いま記事を読み込めませんでした。下のボタンからサポートに問い合わせるか、戻って別の言葉で探してください。"));
+      }
       pend.append(msgActionsRow({ copy: sCopy.join("\n"), key: "q:" + (sr.query || ""), title: sr.query || "" }));
       if (f.history.length) pend.append(backChip());
       return;
@@ -2055,7 +2128,19 @@
 
   // ---------- チャットタブ: 会話（スレッド） ----------
   // 新規のお問い合わせ（スレッド作成）の直後に 1 回だけ出す受付メッセージ。D1 には保存しない画面だけの確認応答。
+  // 文言・対応可能時間は chat-flows.json の inquiryNotice にまとめてあり、そこを 1 か所編集すれば変わる。
   const THREAD_ACK_TEXT = "お問い合わせありがとうございます。内容を確認のうえ、順次ご返信いたします。";
+  function inquiryNotice() {
+    const n = state.flows && state.flows.inquiryNotice;
+    const out = { lead: THREAD_ACK_TEXT, guideTitle: "", guide: [], hoursTitle: "", hours: "" };
+    if (!n || typeof n !== "object") return out;
+    if (typeof n.lead === "string" && n.lead.trim()) out.lead = n.lead.trim();
+    if (typeof n.guideTitle === "string") out.guideTitle = n.guideTitle.trim();
+    if (Array.isArray(n.guide)) out.guide = n.guide.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+    if (typeof n.hoursTitle === "string") out.hoursTitle = n.hoursTitle.trim();
+    if (typeof n.hours === "string") out.hours = n.hours.trim();
+    return out;
+  }
 
   function dayDivider(ms) {
     const d = h("div", "skcw-day");
@@ -2072,12 +2157,28 @@
     return row;
   }
   function ackRow(at) {
+    const n = inquiryNotice();
     const item = h("div", "skcw-msg skcw-msg--admin skcw-msg--ack skcw-msg--new");
     item.style.setProperty("--d", "60ms");
     item.setAttribute("data-skcw-ack", "");
     item.append(logoAvatar());
     const col = h("div", "skcw-msg-col");
-    col.append(h("p", "skcw-msg-body", THREAD_ACK_TEXT));
+    const body = h("div", "skcw-msg-body skcw-ack-body");
+    body.append(h("p", "skcw-ack-lead", n.lead));
+    // お問い合わせについてのご案内＋対応可能時間（inquiryNotice に記載があるときだけ）
+    if (n.guide.length || n.hours) {
+      if (n.guide.length) {
+        body.append(h("p", "skcw-ack-title", n.guideTitle || "ご案内"));
+        const ul = h("ul", "skcw-ack-list");
+        n.guide.forEach((g) => ul.append(h("li", null, g)));
+        body.append(ul);
+      }
+      if (n.hours) {
+        body.append(h("p", "skcw-ack-title", n.hoursTitle || "対応可能時間"));
+        body.append(h("p", "skcw-ack-hours", n.hours));
+      }
+    }
+    col.append(body);
     const meta = h("div", "skcw-msg-meta");
     meta.append(h("span", "skcw-msg-who", "自動応答"), h("span", "skcw-msg-time", fmtClock(at)));
     col.append(meta);
