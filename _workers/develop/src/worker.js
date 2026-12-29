@@ -8,7 +8,7 @@
 //   develop.sk-hub.jp/develop/…   → /… に移す（sk-hub.jp/develop/… の形のリンク）
 const ORIGIN = "https://sk-hub.jp";
 // サイトと共通のヘッダー・フッター（build で入る）が読む部品は、同じパスのまま sk-hub.jp から取る
-const SHARED = [/^\/assets\//, /^\/frameworks\//, /^\/policies\/docs\//, /^\/support\/articles\.js$/, /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/updates\/updates\.json$/];
+const SHARED = [/^\/assets\//, /^\/frameworks\//, /^\/policies\/docs\//, /^\/support\/articles\.js$/, /^\/support\/chat-widget\.(css|js)$/, /^\/support\/chat-flows\.json$/, /^\/y-filter\/(firebase-config\.js|shared\/)/, /^\/updates\/updates\.json$/];
 const CACHE_SECONDS = 60; // 直してから出るまで最大これだけかかる
 const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",

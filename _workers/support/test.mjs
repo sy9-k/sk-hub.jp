@@ -184,6 +184,45 @@ const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
   env = old;
 }
 
+// ---------- 公開 API の CORS（sk-hub.jp のページのウィジェットから呼ぶ） ----------
+{
+  const pre = await call("OPTIONS", "/api/chat/threads", { origin: "https://sk-hub.jp", headers: { "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-thread-token" } });
+  statusIs("public preflight from sk-hub.jp → 204", pre, 204);
+  ok("public preflight ACAO sk-hub.jp", pre.headers.get("Access-Control-Allow-Origin") === "https://sk-hub.jp", pre.headers.get("Access-Control-Allow-Origin"));
+  ok("public preflight allows headers", /X-Thread-Token/i.test(pre.headers.get("Access-Control-Allow-Headers") || "") && /Authorization/i.test(pre.headers.get("Access-Control-Allow-Headers") || "") && /Content-Type/i.test(pre.headers.get("Access-Control-Allow-Headers") || ""), pre.headers.get("Access-Control-Allow-Headers"));
+  ok("public preflight allows GET, POST", /POST/.test(pre.headers.get("Access-Control-Allow-Methods") || "") && /GET/.test(pre.headers.get("Access-Control-Allow-Methods") || ""), pre.headers.get("Access-Control-Allow-Methods"));
+  ok("public preflight Vary Origin", pre.headers.get("Vary") === "Origin", pre.headers.get("Vary"));
+
+  const preSupport = await call("OPTIONS", "/api/chat/threads/00000000-0000-4000-8000-000000000000/messages", { origin: "https://support.sk-hub.jp" });
+  statusIs("public preflight from support.sk-hub.jp → 204", preSupport, 204);
+  ok("support origin ACAO", preSupport.headers.get("Access-Control-Allow-Origin") === "https://support.sk-hub.jp", preSupport.headers.get("Access-Control-Allow-Origin"));
+
+  const preBad = await call("OPTIONS", "/api/chat/threads", { origin: "https://evil.example" });
+  statusIs("public preflight wrong origin → 403", preBad, 403);
+  ok("wrong origin has no public ACAO", !preBad.headers.get("Access-Control-Allow-Origin"), preBad.headers.get("Access-Control-Allow-Origin"));
+
+  // 実際の POST / GET にも ACAO が付く
+  const created = await call("POST", "/api/chat/threads", { origin: "https://sk-hub.jp", body: { message: "sk-hub.jp のページからの相談です" } });
+  statusIs("create thread from sk-hub.jp → 201", created, 201);
+  ok("POST response has ACAO sk-hub.jp", created.headers.get("Access-Control-Allow-Origin") === "https://sk-hub.jp", created.headers.get("Access-Control-Allow-Origin"));
+  if (created.data && created.data.thread) {
+    const got = await call("GET", `/api/chat/threads/${created.data.thread.id}/messages`, { origin: "https://sk-hub.jp", headers: { "X-Thread-Token": created.data.threadToken } });
+    statusIs("GET messages from sk-hub.jp → 200", got, 200);
+    ok("GET response has ACAO sk-hub.jp", got.headers.get("Access-Control-Allow-Origin") === "https://sk-hub.jp", got.headers.get("Access-Control-Allow-Origin"));
+    // あとの管理者 API の件数（3 件）に影響しないよう消す
+    statusIs("cleanup created thread → 200", await call("DELETE", `/api/admin/chats/${created.data.thread.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 200);
+  }
+  // 許可しない Origin には CORS ヘッダーを付けない（リクエスト自体は受け付ける）
+  const otherOrigin = await call("POST", "/api/chat/threads", { origin: "https://evil.example", body: { message: "evil" } });
+  ok("disallowed origin response has no ACAO", !otherOrigin.headers.get("Access-Control-Allow-Origin"), otherOrigin.headers.get("Access-Control-Allow-Origin"));
+  if (otherOrigin.data && otherOrigin.data.thread) await call("DELETE", `/api/admin/chats/${otherOrigin.data.thread.id}`, { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN });
+  // env.PUBLIC_ORIGINS で差しかえられる
+  const old = env; env = makeEnv({ PUBLIC_ORIGINS: "https://example.test" });
+  statusIs("PUBLIC_ORIGINS override → 204", await call("OPTIONS", "/api/chat/threads", { origin: "https://example.test" }), 204);
+  statusIs("PUBLIC_ORIGINS override blocks sk-hub.jp → 403", await call("OPTIONS", "/api/chat/threads", { origin: "https://sk-hub.jp" }), 403);
+  env = old;
+}
+
 // ---------- 入力の検証 ----------
 {
   statusIs("empty message → 400", await call("POST", "/api/chat/threads", { body: { message: "   " } }), 400);

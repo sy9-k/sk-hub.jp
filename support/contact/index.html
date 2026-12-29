@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- SK Hub Support のお問い合わせ（https://support.sk-hub.jp/contact/）。元は sk-hub.jp の /support/contact/（support/index.html と同じしくみ） -->
+  <!-- SK Hub Support のお問い合わせ（https://support.sk-hub.jp/contact/）。元は sk-hub.jp の /support/contact/（support/index.html と同じしくみ）
+       お問い合わせはチャットに一本化。単体の入力フォームは置かず、案内ページを出してチャットを自動で開く（chat-widget.js） -->
   <script>(function(){var h=location.hostname;if(h==="sk-hub.jp"||h==="www.sk-hub.jp")location.replace("https://support.sk-hub.jp"+location.pathname.replace(/^\/support(?=\/|$)/,"")+location.search+location.hash);})();</script>
   <script src="/assets/i18n.js"></script>
   <script>(function(){try{var t=JSON.parse(localStorage.getItem("sk_theme")||"{}"),d=document.documentElement;if(t.mode==="light"||t.mode==="dark")d.setAttribute("data-theme",t.mode);if(/^[a-z]{2,12}$/.test(t.accent||"")&&t.accent!=="blue")d.setAttribute("data-accent",t.accent);}catch(e){}})();</script>
   <title>お問い合わせ | SK Hub Support</title>
-  <meta name="description" content="SK への不具合の報告・ご質問・ご要望はこちらから。">
+  <meta name="description" content="SK への不具合の報告・ご質問・ご要望は、お問い合わせチャットから。">
   <meta name="theme-color" content="#ffffff" data-theme-color>
   <link rel="canonical" href="https://support.sk-hub.jp/contact/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SK Hub Support">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:title" content="お問い合わせ | SK Hub Support">
-  <meta property="og:description" content="SK への不具合の報告・ご質問・ご要望はこちらから。">
+  <meta property="og:description" content="SK への不具合の報告・ご質問・ご要望は、お問い合わせチャットから。">
   <meta property="og:url" content="https://support.sk-hub.jp/contact/">
   <meta property="og:image" content="https://sk-hub.jp/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -68,80 +69,29 @@
       <div class="sp-main">
         <p class="crumb"><a href="../">SK Hub Support</a></p>
         <h1>お問い合わせ</h1>
-        <p class="lead">不具合の報告、ご質問、ご要望を受け付けています。送る前に、<a href="../">サポート記事</a>で解決しないかもご覧ください。</p>
-        <div class="contact-layout">
-        <form class="card contact-form" data-contact novalidate>
-          <fieldset class="contact-field">
-            <legend>お問い合わせの種類</legend>
-            <div class="contact-chips">
-              <label><input type="radio" name="kind" value="bug" checked><span>不具合の報告</span></label>
-              <label><input type="radio" name="kind" value="question"><span>質問</span></label>
-              <label><input type="radio" name="kind" value="request"><span>要望・アイデア</span></label>
-              <label><input type="radio" name="kind" value="data"><span>データの確認・削除</span></label>
-              <label><input type="radio" name="kind" value="other"><span>その他</span></label>
+        <p class="lead">お問い合わせは<strong>チャットに一本化</strong>しました。不具合の報告・ご質問・ご要望は、お問い合わせチャットからそのまま送れます。</p>
+
+        <section class="card contact-guide" aria-labelledby="contact-guide-title">
+          <div class="contact-guide-head">
+            <span class="tile-ico ti-blue" aria-hidden="true"><span class="msr">chat_bubble</span></span>
+            <div>
+              <h2 id="contact-guide-title" class="acct-h">お問い合わせチャット</h2>
+              <p>画面右下のチャットボタン（または下のボタン）から、案内に沿って質問したり、そのままメッセージを送ったりできます。返事は同じチャットの画面に届きます。</p>
             </div>
-          </fieldset>
-
-          <label class="contact-field" for="contact-product">
-            <span class="contact-label">どのプロダクトについてか</span>
-            <select id="contact-product" name="product">
-              <option value="y-filter">Y-FILTER.</option>
-              <option value="malu">MALU</option>
-              <option value="nagi">Nagi</option>
-              <option value="toolbox">SK's Toolbox</option>
-              <option value="study">SK Study</option>
-              <option value="office">SK Hub Office</option>
-              <option value="hub">SK Hub Systems・管理コンソール</option>
-              <option value="account">SK Hub Account</option>
-              <option value="yeorm">yeorm</option>
-              <option value="site">このサイト</option>
-              <option value="other">その他</option>
-            </select>
-          </label>
-
-          <label class="contact-field" for="contact-message">
-            <span class="contact-label">内容 <small data-contact-count>0 / 2000</small></span>
-            <textarea id="contact-message" name="message" rows="7" maxlength="2000" required placeholder="起きたこと、使っている端末とブラウザ（例: Chromebook の Chrome）、再現する手順などを書いてください。"></textarea>
-          </label>
-
-          <label class="contact-field" for="contact-email">
-            <span class="contact-label">返信先のメールアドレス <small>（返信が必要なときだけ）</small></span>
-            <input type="email" id="contact-email" name="email" maxlength="254" autocomplete="email" placeholder="example@example.com">
-          </label>
-
-          <!-- いたずら対策（人には見えない欄。入力されていたら送らない） -->
-          <label class="contact-trap" aria-hidden="true">ウェブサイト<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-
-          <label class="contact-attach">
-            <input type="checkbox" name="attach" checked>
-            <span>サポートIDとブラウザの情報を添える <small>調査がスムーズになります（<code data-support-id>読み込み中…</code>）</small></span>
-          </label>
-
-          <!-- SK Hub Systems アカウントでログイン中だけ出す（contact.js。ログインは sk-hub.jp から受け取る） -->
-          <label class="contact-attach" data-contact-account hidden>
-            <input type="checkbox" name="account" checked>
-            <span>返事を SK Hub Account のお知らせで受け取る <small>アカウントのページの「お知らせ」に届きます。メールアドレスを書かなくても返事を受け取れます</small></span>
-          </label>
-
-          <p class="contact-note">送信した内容は SK Hub Systems に保存し、<a href="https://sk-hub.jp/policies/privacy/">SK プライバシーポリシー</a>に従って、お問い合わせへの対応のためにだけ使います。</p>
-          <div class="btn-row">
-            <button class="btn btn-primary" type="submit" data-contact-submit>送信する</button>
           </div>
-          <p class="acct-msg" data-contact-msg role="alert"></p>
-        </form>
-
-        <div class="card contact-done" data-contact-done hidden tabindex="-1">
-          <span class="tile-ico ti-green"><span class="msr" aria-hidden="true">check</span></span>
-          <h2>送信しました</h2>
-          <p>お問い合わせありがとうございます。内容を確認して、必要に応じてご連絡します。</p>
-          <p class="contact-receipt">受付番号 <code data-contact-receipt></code></p>
+          <ul class="contact-guide-list">
+            <li><span class="msr" aria-hidden="true">help</span>ボタンを選ぶと、近いサポート記事も探せます。記事で解決すればその場で終わりです。</li>
+            <li><span class="msr" aria-hidden="true">chat_bubble</span>解決しないときは、そのままチャットで相談できます。</li>
+            <li><span class="msr" aria-hidden="true">lock</span>送った内容は SK Hub Systems に保存し、<a href="https://sk-hub.jp/policies/privacy/">SK プライバシーポリシー</a>に従って対応のためだけに使います（解決済みにしてから 1 年で自動で消えます）。</li>
+          </ul>
           <div class="btn-row">
-            <a class="btn btn-tonal" href="../">サポートを見る</a>
-            <button class="btn btn-tonal" type="button" data-contact-again>別のお問い合わせを送る</button>
+            <button class="btn btn-primary" type="button" data-skcw-open="chat"><span class="msr" aria-hidden="true">chat_bubble</span>お問い合わせチャットを開く</button>
+            <a class="btn btn-tonal" href="../?type=guide">先にサポート記事を見る</a>
           </div>
-        </div>
+          <p class="contact-note">下のボタンで開かないときは、画面右下のチャットボタンからも同じチャットを開けます。</p>
+        </section>
 
-        <aside class="contact-side">
+        <aside class="contact-side contact-side--guide">
           <div class="card">
             <h2 class="acct-h">先に確かめると早いこと</h2>
             <ul class="contact-links">
@@ -179,15 +129,15 @@
   <div class="bx-black"><div class="bx-wrap"><a href="https://artichoke-d-g.github.io/" target="_blank" rel="noopener"><img src="/assets/artichoke/member-of-artichoke-dark.svg" alt="A member of Artichoke Development Group" width="288" height="38"></a></div></div></div>
 
   <script>window.SKI18N && SKI18N.translatePage();</script>
-  <!-- support.js（橋渡し）を先に。contact.js はログインをそこから受け取る -->
+  <!-- support.js（橋渡し）を先に -->
   <script src="../articles.js" defer></script>
   <script src="../support.js" defer></script>
-  <!-- 右下のサポートチャット（support/index.html と同じもの） -->
+  <!-- お問い合わせはチャットに一本化。このページを開いたらチャットを自動で開く（window.SK_CHAT_OPEN）。右下の統一ドックも同じスクリプト -->
+  <script>window.SK_CHAT_OPEN = "chat";</script>
   <script src="../chat-widget.js" defer></script>
   <script src="../side.js" defer></script>
   <script src="/assets/site.js" defer></script>
   <script src="/assets/brand/notice-panel.js" defer></script>
-  <script src="contact.js" defer></script>
   <script src="/assets/maintenance.js" defer></script>
 </body>
 </html>

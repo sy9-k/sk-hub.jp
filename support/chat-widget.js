@@ -1,11 +1,16 @@
 // SK Hub Support のサポートチャットウィジェット（support/chat-widget.js）
-//   support/index.html と support/contact/index.html が読み込む（support.js のあと）。
-//   ・右下の丸いランチャー（未読ドット付き）→ 開くと 3 タブ（ホーム／チャット／設定）のパネル。
+//   support/index.html・support/contact/index.html と、sk-hub.jp の公開ページ全部（_build/template.html の左下で読み込む）が読み込む。
+//   外部のウィジェットは /support/chat-widget.js（support.sk-hub.jp では /chat-widget.js）。BASE・API_BASE は読み込んだスクリプトの場所から計算する。
+//   ・右下の統一ドック: ↑ ページの先頭へ戻る（スクロール > 240px のときだけ）＋ SK 情報アイコン（frameworks/check.js）＋ チャットランチャー（未読ドット付き）
+//     パネルを開いている間（スマホの全画面シートを含む）は ↑ を隠す。
+//   ・ランチャー → 開くと 3 タブ（ホーム／チャット／設定）のパネル。
 //   ・ホーム: 挨拶・「新しい相談をはじめる」・前回のチャットを続けるカード・6 カテゴリのトピック
 //   ・チャット: ボタン分岐を Bot との会話（吹き出し＋選択ボタン）として流す → 記事カード →「解決した／まだ困ってる」
 //              「このままチャットで相談」で D1 のスレッドを作る。進行中のスレッドがあれば会話画面（左右吹き出し＋入力欄）。
 //              左上の「一覧・新しく始める」でボタン分岐の一覧へ戻れる。
-//   ・設定: サポートID（表示・コピー・確認/リセットの記事）・お問い合わせフォーム・この端末のチャット履歴の削除
+//   ・設定: サポートID（表示・コピー・確認/リセットの記事）・お問い合わせチャット（チャットタブへ）・この端末のチャット履歴の削除
+//   ・お問い合わせはチャットに一本化（お問い合わせフォームへの誘導リンクは持たない）。/contact/ を開くとチャットを自動で開く（window.SK_CHAT_OPEN で指定も可）
+//   ・ほかのページから開くため window.SKChatWidget.open()/close() と [data-skcw-open] のクリックを用意する
 //   ・記事カードは window.SKArticles.load()（Firestore の公開記事 + support/articles.json の合算）から取る。
 //     無い・読めないときは articles.json にフォールバックし、それもだめならカテゴリ一覧・お問い合わせ・チャットへ案内する
 //   ・スレッドのランダムな threadToken は localStorage に持ち、DB にはハッシュだけ。
@@ -28,6 +33,15 @@
   const MAX_MESSAGE = 2000;
   const THREAD_KEY = "skhub_chat_thread";
   const LOGO_SRC = "/assets/logo.svg";
+  // お問い合わせページ（/contact/）を開いたら、そのままチャットを開く（window.SK_CHAT_OPEN = "chat" | "home" でも指定できる）
+  const AUTO_OPEN = (function () {
+    try {
+      const v = window.SK_CHAT_OPEN;
+      if (v === "chat" || v === "home") return v;
+      if (/\/contact\/?$/.test(location.pathname)) return "chat";
+    } catch (e) { /* 何もしない */ }
+    return "";
+  })();
 
   const t = (s) => (window.SKI18N && typeof window.SKI18N.t === "function") ? window.SKI18N.t(s) : s;
 
@@ -43,6 +57,18 @@
     s.setAttribute("aria-hidden", "true");
     s.textContent = name;
     return s;
+  }
+  // SVG のアイコン（SK のアイコンサブセットに arrow_upward が入っていないので、軽量のインライン SVG を使う）
+  function svgIcon(d) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "22"); svg.setAttribute("height", "22");
+    svg.setAttribute("fill", "currentColor"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
   }
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -365,8 +391,8 @@
       if (!res.ok || !res.data || !res.data.thread) {
         state.chatError = res.status === 400 ? "内容を確認してください（2000 文字まで）。"
           : res.status === 429 ? "少し時間をおいてから送ってください。"
-          : res.status === 503 ? "チャットはまだ準備中です。お問い合わせフォームをご利用ください。"
-          : "チャットを開始できませんでした。お問い合わせフォームもご利用ください。";
+          : res.status === 503 ? "チャットはまだ準備中です。時間をおいてもう一度お試しください。"
+          : "チャットを開始できませんでした。時間をおいてもう一度お試しください。";
         return;
       }
       const first = res.data.message ? [res.data.message] : [];
@@ -780,6 +806,14 @@
     card.append(more);
     return card;
   }
+  // チャットに一本化したあとの「このままチャットで相談」ボタン（進行中のスレッドがあれば戻る、なければ入力欄へ）
+  function chatActionBtn(label, primary) {
+    const b = h("button", "skcw-btn " + (primary ? "skcw-btn--primary" : "skcw-btn--tonal"));
+    b.type = "button";
+    b.append(msr("chat_bubble"), document.createTextNode(label));
+    b.addEventListener("click", flowUnresolvedAction);
+    return b;
+  }
   function feedbackBlock() {
     const wrap = h("div", "skcw-feedback");
     wrap.append(h("p", "skcw-feedback-q", "これで解決しましたか？"));
@@ -982,10 +1016,7 @@
     wrap.append(topics);
 
     const foot = h("div", "skcw-home-foot");
-    const a = h("a", "skcw-link");
-    a.href = linkTo("contact/");
-    a.append(document.createTextNode("お問い合わせフォームはこちら"), msr("open_in_new"));
-    foot.append(a);
+    foot.append(h("p", "skcw-small", "お問い合わせはチャットに一本化しました。ここからそのまま相談できます。"));
     wrap.append(foot);
 
     setBody(wrap);
@@ -1037,7 +1068,7 @@
             state.flowsError = false; flowsPromise = null; renderChatTab();
             ensureFlows().then((d) => { if (d && state.open && state.tab === "chat") renderChatTab(); });
           });
-          col.append(retry, linkBtn("skcw-btn skcw-btn--primary", "contact/", "お問い合わせフォームへ"));
+          col.append(retry, chatActionBtn("このままチャットで相談", true));
           pend.append(col);
         } else {
           pend.append(h("p", "skcw-loading", "読み込み中…"));
@@ -1107,9 +1138,8 @@
         chat.addEventListener("click", flowUnresolvedAction);
         col.append(chat);
       }
-      col.append(linkBtn("skcw-btn skcw-btn--tonal", "contact/", "お問い合わせフォームへ"));
       pend.append(col);
-      pend.append(h("p", "skcw-small", "チャットは SK が返事をします。急ぎのときや、画像を送りたいときはお問い合わせフォームが便利です。"));
+      pend.append(h("p", "skcw-small", "チャットは SK が返事をします。返事はこの画面に届きます。"));
       if (f.history.length) pend.append(backChip());
       return;
     }
@@ -1146,7 +1176,6 @@
     const col = h("div", "skcw-col");
     const hash = (f.grp && f.grp.hash) || (f.cat && f.cat.hash) || "";
     col.append(linkBtn("skcw-btn skcw-btn--tonal", "?type=guide" + (hash ? "#" + hash : ""), "カテゴリの記事一覧を見る"));
-    col.append(linkBtn("skcw-btn skcw-btn--tonal", "contact/", "お問い合わせフォームへ"));
     if (state.thread && state.threadStatus === "open" && !isViewingThread()) {
       const resume = h("button", "skcw-btn skcw-btn--primary");
       resume.type = "button";
@@ -1332,16 +1361,18 @@
     idCard.append(h("p", "skcw-small", "お問い合わせや、解決しないときの相談に使います。"));
     wrap.append(idCard);
 
-    // お問い合わせフォーム
-    const contactLink = h("a", "skcw-linkrow");
-    contactLink.href = linkTo("contact/");
+    // お問い合わせチャット（チャットに一本化。押すとチャットタブへ）
+    const contactLink = h("button", "skcw-linkrow");
+    contactLink.type = "button";
+    contactLink.setAttribute("data-skcw-goto-chat", "");
     const cIc = h("span", "skcw-linkrow-ic");
-    cIc.append(msr("mail"));
+    cIc.append(msr("chat_bubble"));
     const cTx = h("span", "skcw-linkrow-tx");
-    cTx.append(h("b", null, "お問い合わせフォーム"), h("small", null, "不具合の報告・質問・要望を送れます"));
+    cTx.append(h("b", null, "お問い合わせチャット"), h("small", null, "チャットで質問・不具合の報告・ご要望を送れます"));
     const cChev = msr("chevron_right");
     cChev.classList.add("skcw-chev");
     contactLink.append(cIc, cTx, cChev);
+    contactLink.addEventListener("click", () => { setTab("chat"); });
     wrap.append(contactLink);
 
     // この端末のチャット履歴の削除
@@ -1399,12 +1430,57 @@
     setBody(wrap);
   }
 
+  // ---------- ドック（↑ トップへ戻る＋情報アイコン＋チャット） ----------
+  function scrollToTop() {
+    try {
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, left: 0, behavior: reduce ? "auto" : "smooth" });
+    } catch (e) { try { window.scrollTo(0, 0); } catch (e2) { /* 何もしない */ } }
+  }
+  // ↑ はスクロール > 240px のときだけ出す。パネルを開いている間は出さない（スマホの全画面でも送信ボタンを邪魔しない）
+  function updateTopBtn() {
+    if (!els.topBtn) return;
+    const y = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    const show = y > 240 && !state.open;
+    els.topBtn.classList.toggle("is-shown", show);
+    els.topBtn.setAttribute("aria-hidden", show ? "false" : "true");
+    els.topBtn.tabIndex = show ? 0 : -1;
+  }
+  function watchScroll() {
+    let ticking = false;
+    window.addEventListener("scroll", () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => { ticking = false; updateTopBtn(); });
+    }, { passive: true });
+    window.addEventListener("resize", updateTopBtn, { passive: true });
+    updateTopBtn();
+  }
+  // 情報アイコン（frameworks/check.js が挿入する .RedCheckOSS-info-widget）が無いページでは、↑ をチャットの左どなりに寄せる
+  function syncDock() {
+    if (!els.root) return;
+    els.root.classList.toggle("skcw--no-info", !document.querySelector(".RedCheckOSS-info-widget"));
+  }
+  function watchDock() {
+    syncDock();
+    [300, 900, 1800, 3200, 6000].forEach((ms) => setTimeout(syncDock, ms));
+    window.addEventListener("load", syncDock);
+    try {
+      if (typeof MutationObserver === "function") {
+        const mo = new MutationObserver(() => { syncDock(); if (document.querySelector(".RedCheckOSS-info-widget")) mo.disconnect(); });
+        mo.observe(document.body, { childList: true, subtree: true });
+        setTimeout(() => mo.disconnect(), 12000);
+      }
+    } catch (e) { /* 何もしない */ }
+  }
+
   // ---------- 開く・閉じる ----------
   function setOpen(open) {
     state.open = open;
     els.root.classList.toggle("is-open", open);
     els.panel.hidden = !open;
     updateLauncher();
+    updateTopBtn();
     if (open) {
       if (state.tab === "chat" && state.chatMode === "thread" && state.thread) {
         enterThread();
@@ -1456,6 +1532,14 @@
   function build() {
     const root = h("div", "skcw");
     root.setAttribute("data-skcw", "");
+    // ↑ ページの先頭へ戻る（3 ボタンの統一ドックの左端。スクロール > 240px でスッと出る）
+    const topBtn = h("button", "skcw-top");
+    topBtn.type = "button";
+    topBtn.setAttribute("aria-label", "ページの先頭へ戻る");
+    topBtn.setAttribute("aria-hidden", "true");
+    topBtn.tabIndex = -1;
+    topBtn.append(svgIcon("M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"));
+    topBtn.addEventListener("click", scrollToTop);
     const launcher = h("button", "skcw-launcher");
     launcher.type = "button";
     launcher.setAttribute("aria-label", "サポートチャットを開く");
@@ -1495,15 +1579,32 @@
     body.setAttribute("data-skcw-body", "");
     const tabs = buildTabs();
     panel.append(head, body, tabs);
-    root.append(launcher, panel);
+    root.append(topBtn, launcher, panel);
     document.body.appendChild(root);
 
     els.root = root;
+    els.topBtn = topBtn;
     els.launcher = launcher;
     els.panel = panel;
     els.body = body;
     els.tabs = tabs;
   }
+
+  // ほかのページ・ボタンから開閉するための窓口（お問い合わせページのボタンなど）
+  function openWidget(tab) {
+    if (tab === "home" || tab === "chat" || tab === "settings") {
+      state.tab = tab;
+      if (tab === "chat") {
+        if (state.thread) { state.chatMode = "thread"; }
+        else { state.chatMode = "flow"; if (!state.flow || state.flow.stage === "loading") flowStartRoot(); }
+      }
+    }
+    if (state.open) { render(); updateTopBtn(); } else { setOpen(true); }
+  }
+  window.SKChatWidget = {
+    open: (tab) => openWidget(tab || "chat"),
+    close: () => { if (state.open) setOpen(false); },
+  };
 
   function init() {
     if (!document.body) return;
@@ -1517,6 +1618,24 @@
     build();
     updateBadges();
     initRegion();
+    watchScroll();
+    watchDock();
+    // [data-skcw-open] のボタン・リンク（お問い合わせページ・サポートトップのカード）からチャットを開く
+    document.addEventListener("click", (e) => {
+      const target = e.target && e.target.closest ? e.target.closest("[data-skcw-open]") : null;
+      if (!target) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      const tab = target.getAttribute("data-skcw-open");
+      openWidget(tab === "home" || tab === "settings" ? tab : "chat");
+    });
+    // お問い合わせページなど: 開いたらそのままチャットを開く
+    if (AUTO_OPEN) {
+      if (AUTO_OPEN === "home") state.tab = "home";
+      else if (state.thread) { state.tab = "chat"; state.chatMode = "thread"; }
+      else { state.tab = "chat"; state.chatMode = "flow"; flowStartRoot(); }
+      setOpen(true);
+    }
     // 分岐（chat-flows.json）は先に読み込んでおく（開いたときにすぐ出す）
     ensureFlows().then((d) => {
       if (!d || !state.open) return;

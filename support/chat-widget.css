@@ -1,12 +1,13 @@
 /* SK Hub Support のサポートチャットウィジェット（support/chat-widget.css）
    SK's Brand 準拠: ライトだけ・白地・SK Navy (#051766)・Wash (#e1eff9)・Sky (#c3e1f5)・細い文字・角丸・影は最小限
    チャネルトーク風の動線（右下の丸いランチャー → 3 タブ: ホーム／チャット／設定）にした版。
-   外部依存なし。クラスはすべて .skcw- で始める（ほかのページの見た目とぶつけない）。
-   このスタイルは support/index.html と support/contact/index.html だけが読み込む。 */
+   右下の統一ドックは 3 ボタン: ↑ トップへ戻る（.skcw-top）＋ SK 情報アイコン（RedCheckOSS）＋ チャット（.skcw-launcher）。
+   このスタイルは、サポートのページと sk-hub.jp の公開ページ全部（_build/template.html の </head> の直前で読み込む）が読み込む。
+   外部依存なし。クラスはすべて .skcw- で始める（ほかのページの見た目とぶつけない）。 */
 .skcw {
   --ink: #051766; --ink-2: #0a2288; --wash: #e1eff9; --wash-soft: #f1f6fc; --sky: #c3e1f5;
   --line: #d5deee; --mute: #52618f; --link: #1d6fb8; --danger: #b42318;
-  --chat-size: 56px; --info-size: 52px; --dock-gap: 10px;
+  --chat-size: 56px; --info-size: 52px; --top-size: 48px; --dock-gap: 10px;
   --dock-r: max(16px, env(safe-area-inset-right, 0px));
   --dock-b: calc(16px + env(safe-area-inset-bottom, 0px));
   font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif;
@@ -18,10 +19,29 @@
 .skcw p { margin: 0; }
 .skcw .msr { font-size: 20px; line-height: 1; flex: none; }
 
-/* ---------- 右下のドック（チャットランチャー＋情報アイコン） ----------
+/* ---------- 右下のドック（↑ トップへ戻る＋情報アイコン＋チャットランチャー） ----------
+   ↑: 白い丸ボタン 48×48（スクロール > 240px のときだけ .is-shown でスッと出る）
+   情報アイコン（RedCheckOSS-info-widget・frameworks/check.js が挿入）: その右に 52×52 の白い丸ボタン
    チャット: 56×56 の紺の丸ボタン（チャットアイコン・未読ドット対応）
-   情報アイコン（RedCheckOSS-info-widget・frameworks/check.js が挿入）: その左どなりに 52×52 の白い丸ボタンで高さをそろえて横並びにする。
-   どちらも「右下からの距離」で位置を決める（チャットが右端、情報アイコンがその左）。 */
+   どれも「右下からの距離」で位置を決め、下端をそろえて横に並べる（チャットが右端、その左に情報アイコン、その左に ↑）。
+   情報アイコンが無いページ（check.js を読まないページ）は .skcw--no-info で ↑ をチャットの左どなりに寄せる。 */
+.skcw-top {
+  position: fixed; right: calc(var(--dock-r) + var(--chat-size) + var(--dock-gap) + var(--info-size) + var(--dock-gap));
+  bottom: var(--dock-b); z-index: 2845;
+  display: inline-grid; place-items: center; width: var(--top-size); height: var(--top-size); padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink);
+  cursor: pointer; box-shadow: 0 8px 20px -14px rgba(5, 23, 102, .45);
+  opacity: 0; visibility: hidden; transform: translateY(8px);
+  transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s, border-color .15s ease;
+}
+.skcw-top.is-shown { opacity: 1; visibility: visible; transform: none; transition: opacity .18s ease, transform .18s ease, visibility 0s, border-color .15s ease; }
+.skcw-top:hover { border-color: var(--ink); transform: translateY(-1px); }
+.skcw-top:active { transform: translateY(0); }
+.skcw-top svg { display: block; width: 22px; height: 22px; }
+.skcw--no-info .skcw-top { right: calc(var(--dock-r) + var(--chat-size) + var(--dock-gap)); }
+/* パネルを開いている間は ↑ も隠す（スマホの全画面で送信ボタン等を邪魔しない） */
+.skcw.is-open .skcw-top { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px); }
+
 .skcw-launcher {
   position: fixed; right: var(--dock-r); bottom: var(--dock-b); z-index: 2850;
   display: inline-grid; place-items: center; width: var(--chat-size); height: var(--chat-size);
@@ -60,8 +80,10 @@ html body .RedCheckOSS-info-widget__toggle img { width: 32px; height: 32px; bord
 html body .RedCheckOSS-info-widget__links { right: -4px; }
 
 @media (max-width: 640px) {
+  .skcw { --chat-size: 52px; --info-size: 48px; --top-size: 44px; --dock-gap: 8px; --dock-r: max(14px, env(safe-area-inset-right, 0px)); --dock-b: calc(14px + env(safe-area-inset-bottom, 0px)); }
   .skcw-launcher { right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; }
   .skcw-launcher .msr { font-size: 25px; }
+  .skcw-top svg { width: 20px; height: 20px; }
   html body .RedCheckOSS-info-widget {
     right: calc(max(14px, env(safe-area-inset-right, 0px)) + 52px + 8px);
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
@@ -344,6 +366,7 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-linkrow:hover { background: var(--wash-soft); border-color: var(--sky); }
 .skcw-linkrow-ic { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--wash); flex: none; }
 .skcw-linkrow-ic .msr { font-size: 20px; }
+button.skcw-linkrow { width: 100%; text-align: left; cursor: pointer; font: inherit; }
 .skcw-linkrow-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .skcw-linkrow-tx b { font-size: 13.5px; font-weight: 400; line-height: 1.5; }
 .skcw-linkrow-tx small { font-size: 11px; color: var(--mute); line-height: 1.5; }
@@ -351,7 +374,7 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 .skcw-confirm-q { font-size: 12.5px; line-height: 1.7; color: var(--ink); }
 
 /* フォーカス */
-.skcw-launcher:focus-visible, .skcw button:focus-visible, .skcw a:focus-visible, .skcw textarea:focus-visible {
+.skcw-launcher:focus-visible, .skcw-top:focus-visible, .skcw button:focus-visible, .skcw a:focus-visible, .skcw textarea:focus-visible {
   outline: 2px solid var(--link); outline-offset: 2px;
 }
 .skcw-input:focus-visible { outline: none; }
@@ -371,5 +394,5 @@ html body .RedCheckOSS-info-widget__links { right: -4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skcw-launcher, .skcw-cta, .skcw-tab-ic, html body .RedCheckOSS-info-widget { transition: none; }
+  .skcw-launcher, .skcw-top, .skcw-cta, .skcw-tab-ic, html body .RedCheckOSS-info-widget { transition: none; }
 }

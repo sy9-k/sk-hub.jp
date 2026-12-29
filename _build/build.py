@@ -496,6 +496,9 @@ def assemble(body, dst, title, desc, no_redirect, indexable, src=None):
         h = h.replace('<html lang="ja">', '<html lang="ja" data-i18n-langs="en">', 1)
         h = re.sub(r'(<a class="hd-logo"[\s\S]*?</a>\n)[\s\S]*?(<button class="hd-menu-btn")', lambda m: m.group(1).replace('href="/"', 'href="/develop/"', 1).replace('aria-label="ホーム"', 'aria-label="SK Hub Develop ホーム"', 1) + DEV_NAV + m.group(2), h, count=1)
     main_open = f'  <main id="main" class="{BRAND_MAIN_CLASS.get(src, "bp")}">\n' if brand else '  <main id="main">\n'
+    # 右下の統一ドック（↑ トップへ戻る＋SK 情報アイコン＋お問い合わせチャット）の見た目。公開ページ全部で読み込む。
+    #   brand.css などのあと（</head> の直前）に入れて、情報アイコンの位置・大きさをドックに合わせる
+    h = h.replace("</head>\n", '  <link rel="stylesheet" href="/support/chat-widget.css">\n</head>\n', 1)
     return h + main_open + body + "  </main>\n" + t
 
 

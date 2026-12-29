@@ -1,10 +1,12 @@
 // SK Hub Support チャットの API（_workers/support/src/api.js）
 //   Worker の fetch が /api/… のときだけここを通す（それ以外は今までどおり sk-hub.jp の /support/ を中継する）。
 //
-// 公開 API（support.sk-hub.jp と同じオリジンのウィジェットから。CORS ヘッダーは付けない）
+// 公開 API（support.sk-hub.jp と同じオリジンのウィジェット、および sk-hub.jp・account.sk-hub.jp・develop.sk-hub.jp のページのウィジェットから。
+//   CORS は許可した Origin にだけヘッダーを付ける（env.PUBLIC_ORIGINS でカンマ区切りに差しかえられる）。それ以外の Origin には CORS ヘッダーを付けない）
 //   POST /api/chat/threads                 → 201 { thread, threadToken, message }（threadToken はこの 1 回だけ。DB にはハッシュだけ）
 //   GET  /api/chat/threads/:id/messages    → 200 { thread, messages }（X-Thread-Token か、ログイン中の本人の Authorization: Bearer）
 //   POST /api/chat/threads/:id/messages    → 201 { thread, message }
+//   OPTIONS /api/chat/…                    → 204（プリフライト。許可した Origin 以外は 403）
 //
 // 管理者 API（admin.sk-hub.jp からの CORS だけ許可。Authorization: Bearer <Firebase ID トークン> + config/developers が読めること）
 //   GET    /api/admin/chats                 → 200 { threads, counts: { open, done } }（?status=open|done|all）
@@ -25,6 +27,8 @@ const MAX_BODY_CHARS = 16 * 1024;
 const MAX_LIST = 200;
 const THREAD_TTL_MS = 365 * 24 * 60 * 60 * 1000; // 完了（done）から 1 年で消す
 const DEFAULT_ADMIN_ORIGINS = ["https://admin.sk-hub.jp"];
+// 公開 API を呼んでよいページの Origin（ウィジェットを読み込む公開ページのホスト）
+const DEFAULT_PUBLIC_ORIGINS = ["https://sk-hub.jp", "https://www.sk-hub.jp", "https://support.sk-hub.jp", "https://account.sk-hub.jp", "https://develop.sk-hub.jp"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRODUCT_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const THREAD_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
@@ -211,21 +215,46 @@ async function purgeExpired(db, now = Date.now()) {
 
 // ---------- 公開 API ----------
 
+function publicOrigins(env) {
+  const raw = typeof env.PUBLIC_ORIGINS === "string" && env.PUBLIC_ORIGINS.trim() ? env.PUBLIC_ORIGINS : DEFAULT_PUBLIC_ORIGINS.join(",");
+  return raw.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+// 公開 API の CORS（sk-hub.jp のページから support.sk-hub.jp の API を呼ぶため）。許可した Origin にだけヘッダーを付ける
+function publicCors(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  if (!origin || !publicOrigins(env).includes(origin)) return null;
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Thread-Token",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin",
+  };
+}
+
 async function handlePublic(request, env, url) {
-  if (!env.DB) return json(503, { error: "not-configured" });
+  const cors = publicCors(request, env);
+  // プリフライト（X-Thread-Token・Content-Type・Authorization を付けるので、クロスオリジンでは先に OPTIONS が来る）
+  if (request.method === "OPTIONS") {
+    if (!cors) return json(403, { error: "origin" });
+    return new Response(null, { status: 204, headers: cors });
+  }
+  const reply = (res) => (cors ? withCors(res, cors) : res);
+  if (!env.DB) return reply(json(503, { error: "not-configured" }));
 
   if (url.pathname === "/api/chat/threads") {
-    if (request.method === "POST") return createThread(request, env);
-    return methodNotAllowed("POST");
+    if (request.method === "POST") return reply(await createThread(request, env));
+    return reply(methodNotAllowed("POST"));
   }
   const m = /^\/api\/chat\/threads\/([^/]+)\/messages$/.exec(url.pathname);
-  if (!m) return json(404, { error: "not-found" });
+  if (!m) return reply(json(404, { error: "not-found" }));
   let id;
-  try { id = decodeURIComponent(m[1]); } catch { return json(404, { error: "not-found" }); }
-  if (!UUID_RE.test(id)) return json(404, { error: "not-found" });
-  if (request.method === "GET") return getThreadMessages(request, env, id);
-  if (request.method === "POST") return postUserMessage(request, env, id);
-  return methodNotAllowed("GET, POST");
+  try { id = decodeURIComponent(m[1]); } catch { return reply(json(404, { error: "not-found" })); }
+  if (!UUID_RE.test(id)) return reply(json(404, { error: "not-found" }));
+  if (request.method === "GET") return reply(await getThreadMessages(request, env, id));
+  if (request.method === "POST") return reply(await postUserMessage(request, env, id));
+  return reply(methodNotAllowed("GET, POST"));
 }
 
 async function createThread(request, env) {

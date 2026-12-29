@@ -1,4 +1,7 @@
 // お問い合わせフォーム（https://support.sk-hub.jp/contact/。元は sk-hub.jp の /support/contact/）
+// ※ 2026-12-29: お問い合わせはチャットに一本化しました。support/contact/index.html はフォームを廃止して案内ページ（チャットを自動で開く）にしたので、
+//   このファイルはもう読み込んでいません（キャッシュに残った古いページが 404 にならないようにファイルだけ残しています）。
+//   admin/inbox/ の Firestore contacts の閲覧・管理は今までどおり残しています。
 // SK Hub Systems（Cloud Firestore の contacts）に REST API で 1 件追加する。Firebase の SDK は使わない。
 // 送られた内容は、開発者だけが /inbox/ で読める（y-filter リポジトリの systems/firestore.rules）。
 (function () {
