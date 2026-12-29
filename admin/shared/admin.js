@@ -291,18 +291,7 @@ function buildShell(page) {
   out.hidden = true;
   bar.append(menu, brand, el("span", "vw-bar__space"), who, site, out);
 
-  // SK's Brand「Sky Band」: 全幅の空色の帯に見出し（ページの .ad-head を移す）→ 白いシート（左のナビ＋中身）を -46px 重ねる
   const body = el("div", "ad-body is-gate");
-  const band = el("div", "ad-heroband");
-  const bandIn = el("div", "ad-heroband__in");
-  band.append(bandIn);
-  const head = main.querySelector(".ad-head");
-  if (head) {
-    const headText = head.querySelector(".ad-head__text");
-    if (headText && !head.querySelector(".ad-head__eyebrow")) headText.prepend(el("p", "ad-head__eyebrow", "管理画面"));
-    bandIn.append(head);
-  }
-  const sheet = el("div", "ad-sheet");
   const nav = el("nav", "ad-nav");
   nav.setAttribute("aria-label", "管理画面のメニュー");
   NAV.forEach((n) => {
@@ -396,9 +385,9 @@ function buildShell(page) {
   main.classList.add("ad-main");
   main.dataset.adView = "ready";
   main.hidden = true;
+  body.append(nav, scrim, loading, signedOut, denied);
   main.replaceWith(app);
-  sheet.append(nav, main);
-  body.append(band, sheet, scrim, loading, signedOut, denied);
+  body.append(main);
   app.append(bar, body, tabbar);
   return { app, body };
 }
