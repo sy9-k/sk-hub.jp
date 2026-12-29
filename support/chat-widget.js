@@ -18,6 +18,9 @@
 //      ヒットなしのときは「近いガイドが見つかりませんでした…」＋9カテゴリのボタン＋控えめな「サポートに問い合わせる ›」を出す。
 //   ・会話: ユーザー発言は右上の淡い青灰ピル（#e1eff9）。応答は枠なし＋SK キューブ＋「ガイドの提案」＋本文＋候補カード＋
 //      コピー／👍／👎／ブックマーク＋控えめな「サポートに問い合わせる ›」（👍＝解決した／👎＝まだ解決しない）。
+//   ・bot 応答のストリーミング表示: 新しく届いた bot の本文は 1〜2 文字ずつ流して出す（タイプライター風・全体 0.4〜1.4 秒）。
+//      流れ終わったら、下に続く即答ステップ・関連ガイド/記事カード・操作アイコン列をふわっと出す。流れているあいだは送信ボタンが ■ ストップになり、
+//      押すと残りをすぐ全文表示して完了する。prefers-reduced-motion・再描画・会話履歴/前回の相談の戻りでは流さない（新規応答のときだけ）。
 //   ・問い合わせ開始時の自動案内: スレッド作成直後に 1 回だけ（D1 未保存・画面だけ）、受付のあいさつ＋お問い合わせについてのご案内＋
 //      対応可能時間について（chat-flows.json の inquiryNotice にまとめて 1 か所で編集できる。チャットが読めないときは受付文だけ）。
 //   ・ガイドのボタン分岐: カテゴリ → アプリ → 項目 → 即答ステップ＋記事カード。分岐を進める前には「ガイドを確認しています…」などの考え中を短く挟む
@@ -209,6 +212,10 @@
   // タイピング（確認中）の待ちと、パネルを閉じるアニメーションのタイマー
   let flowTimer = null, flowSeq = 0, flowStep = null;
   let closeTimer = null;
+  // bot 応答の本文を 1 文字ずつ流して見せる（ストリーミング風）タイマー。streamCur = { entry, timer, stepMs, cps }
+  let streamCur = null;
+  const STREAM_STEP_MS = 20;                        // 1 ステップの間隔（18〜24ms の目安）
+  const STREAM_MIN_MS = 420, STREAM_MAX_MS = 1350;  // 全体の長さの目安（0.4〜1.4 秒）
   function prefersReduced() {
     try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
   }
@@ -647,7 +654,7 @@
       flowPush("bot", state.chatNotice);
       state.chatNotice = "";
     }
-    flowPush("bot", "こんにちは！SK Hub Support です。どのようなことでお困りですか？");
+    flowPushBot("こんにちは！SK Hub Support です。どのようなことでお困りですか？");
     state.flow.pending = { kind: "categories" };
     if (!state.flows && !state.flowsError) {
       ensureFlows().then((d) => {
@@ -677,6 +684,117 @@
     renderChatTab();
   }
   function flowPush(b, text, label) { state.flow.log.push({ who: b, text, at: Date.now(), label: label || "" }); }
+  // 新しく届いた bot の本文は、表示するときに流して見せる（_stream）。過去のログ・履歴の戻りには付かないので再アニメーションしない
+  function flowPushBot(text, label) {
+    flowPush("bot", text, label);
+    const log = state.flow.log;
+    const e = log[log.length - 1];
+    e._stream = true;
+    e._shown = 0;
+    return e;
+  }
+
+  // ---------- bot 応答のストリーミング表示（タイプライター風） ----------
+  // 最後の bot 本文がまだ流れ終わっていないときだけ、その 1 件を返す
+  function currentStreamEntry() {
+    const f = state.flow;
+    if (!f || !Array.isArray(f.log) || !f.log.length) return null;
+    const last = f.log[f.log.length - 1];
+    return (last && last.who === "bot" && last._stream && !last._streamDone) ? last : null;
+  }
+  function streamChars(b) {
+    if (!b._cp) b._cp = Array.from(String(b.text == null ? "" : b.text));
+    return b._cp;
+  }
+  // 全体を 0.4〜1.4 秒に収める: 短ければ 1 文字ずつ（約 20ms）、長ければ 1 ステップの文字数を増やす
+  function streamPlan(len) {
+    const target = Math.min(STREAM_MAX_MS, Math.max(STREAM_MIN_MS, len * 22));
+    const steps = Math.max(1, Math.round(target / STREAM_STEP_MS));
+    return { stepMs: STREAM_STEP_MS, cps: Math.max(1, Math.ceil(len / steps)) };
+  }
+  function paintStreamText(e) {
+    const el = e && e._el;
+    if (!el || !el.isConnected) return;
+    const t = streamChars(e).slice(0, e._shown || 0).join("");
+    if (el.textContent !== t) el.textContent = t;
+  }
+  // 下端にいるときだけ軽く追従する（上を見ているときは触らない）
+  function followStreamScroll() {
+    const sc = els.body;
+    if (!sc) return;
+    if (sc.scrollHeight - sc.scrollTop - sc.clientHeight < 48) sc.scrollTop = sc.scrollHeight;
+  }
+  // タイマーを止め、その本文を最終状態（全文）にする。再描画・差し替えは呼び出し側に任せる
+  function settleStream() {
+    if (!streamCur) return null;
+    const s = streamCur;
+    if (s.timer) clearTimeout(s.timer);
+    streamCur = null;
+    const e = s.entry;
+    e._streamDone = true;
+    e._shown = streamChars(e).length;
+    const el = e._el;
+    if (el && el.isConnected) {
+      el.textContent = String(e.text == null ? "" : e.text);
+      el.classList.remove("skcw-bubble--streaming");
+      el.removeAttribute("data-skcw-streaming");
+    }
+    return e;
+  }
+  // 下に続く即答ステップ・関連ガイド/記事カード・操作アイコン列をふわっと出す
+  function revealPending() {
+    if (!els.body) return;
+    const pend = els.body.querySelector("[data-skcw-pending]");
+    if (pend && pend.classList.contains("skcw-pending--waiting")) {
+      pend.classList.remove("skcw-pending--waiting");
+      pend.classList.add("skcw-pending--reveal");
+    }
+  }
+  function streamDoneAndReveal() {
+    settleStream();
+    revealPending();
+    syncComposer();
+    updateHeaderStatus();
+  }
+  function streamTick() {
+    const s = streamCur;
+    if (!s) return;
+    const e = s.entry;
+    if (e._streamDone) { streamCur = null; return; }
+    const len = streamChars(e).length;
+    e._shown = Math.min(len, (e._shown || 0) + s.cps);
+    paintStreamText(e);
+    if (e._shown >= len) { streamDoneAndReveal(); return; }
+    followStreamScroll();
+    s.timer = setTimeout(streamTick, s.stepMs);
+  }
+  // 流し始める（すでに同じ件を流しているなら何もしない）。prefers-reduced-motion なら流さずに全文を出す
+  function ensureStream(e) {
+    if (!e || e._streamDone) return;
+    if (streamCur && streamCur.entry === e) return;
+    if (streamCur) settleStream();
+    const chars = streamChars(e);
+    if (typeof e._shown !== "number") e._shown = 0;
+    if (prefersReduced() || e._shown >= chars.length) {
+      e._streamDone = true;
+      e._shown = chars.length;
+      if (e._el && e._el.isConnected) {
+        e._el.textContent = String(e.text == null ? "" : e.text);
+        e._el.classList.remove("skcw-bubble--streaming");
+        e._el.removeAttribute("data-skcw-streaming");
+      }
+      streamDoneAndReveal(); // 下のカードを出し、■ ストップを送信ボタンに戻す
+      return;
+    }
+    const plan = streamPlan(chars.length);
+    streamCur = { entry: e, timer: null, stepMs: plan.stepMs, cps: plan.cps };
+    streamCur.timer = setTimeout(streamTick, plan.stepMs);
+  }
+  // 別の操作・画面移動で打ち切るとき: タイマーを止め、文面は全文にして混ざらないようにする
+  function abortStream() {
+    if (!streamCur) return;
+    settleStream();
+  }
 
   // タイピング表示（「ガイドを確認しています…」）を短く挟んでから次を出す。
   // 連続操作・タブ切替・リセット・パネルを閉じたときは cancelFlowTimer で必ず止める（runPending=true なら待たずに確定）。
@@ -700,6 +818,7 @@
     flowSeq += 1;
     const step = flowStep;
     flowStep = null;
+    abortStream();
     if (runPending && step) { try { step(); } catch (e) { /* 何もしない */ } }
   }
 
@@ -716,11 +835,11 @@
       g.product = cat.product || "";
       if (Array.isArray(cat.groups) && cat.groups.length) {
         g.stage = "groups";
-        flowPush("bot", "どのアプリについてですか？");
+        flowPushBot("どのアプリについてですか？");
         g.pending = { kind: "groups" };
       } else {
         g.stage = "items";
-        flowPush("bot", "いちばん近いものを選んでください。");
+        flowPushBot("いちばん近いものを選んでください。");
         g.pending = { kind: "items" };
       }
       renderChatTab();
@@ -741,7 +860,7 @@
       n.route = [q.label];
       n.product = q.product || (cat && cat.product) || "";
       n.stage = "articles";
-      flowPush("bot", "こちらの記事が近いかもしれません。", "ガイドの提案");
+      flowPushBot("こちらの記事が近いかもしれません。", "ガイドの提案");
       n.pending = { kind: "articles" };
       if (!state.articles && !state.articlesFailed) {
         ensureArticles().then(() => {
@@ -763,7 +882,7 @@
       n.route = [n.cat.label, g.label];
       n.product = g.product || n.cat.product || "";
       n.stage = "items";
-      flowPush("bot", "いちばん近いものを選んでください。");
+      flowPushBot("いちばん近いものを選んでください。");
       n.pending = { kind: "items" };
       renderChatTab();
     });
@@ -780,7 +899,7 @@
       n.route = [...n.route, it.label].slice(0, 12);
       n.product = itemProduct(it, n.grp, n.cat);
       n.stage = "articles";
-      flowPush("bot", "こちらの記事が近いかもしれません。", "ガイドの提案");
+      flowPushBot("こちらの記事が近いかもしれません。", "ガイドの提案");
       n.pending = { kind: "articles" };
       if (!state.articles && !state.articlesFailed) {
         ensureArticles().then(() => {
@@ -798,7 +917,7 @@
     if (kind === "resolved") {
       flowPush("user", userLabel || "解決した");
       flowTyping("回答をまとめています…", () => {
-        flowPush("bot", "解決してよかったです！ほかに困ったことがあれば、いつでもこのボタンから開いてください。");
+        flowPushBot("解決してよかったです！ほかに困ったことがあれば、いつでもこのボタンから開いてください。");
         state.flow.stage = "resolved";
         state.flow.pending = { kind: "resolved" };
         renderChatTab();
@@ -807,7 +926,7 @@
       flowPush("user", userLabel || "まだ解決しない");
       flowTyping("別の記事を探しています…", () => {
         const n = state.flow;
-        flowPush("bot", n.cat
+        flowPushBot(n.cat
           ? "ほかに近い記事がないか、もう一度探してみましょう。それでも解決しない場合は、サポートへ問い合わせることもできます。"
           : "それでも解決しない場合は、サポートへ問い合わせることもできます。");
         n.stage = "unresolved";
@@ -831,11 +950,11 @@
       n.product = n.cat.product || "";
       if (Array.isArray(n.cat.groups) && n.cat.groups.length) {
         n.stage = "groups";
-        flowPush("bot", "どのアプリについてですか？");
+        flowPushBot("どのアプリについてですか？");
         n.pending = { kind: "groups" };
       } else {
         n.stage = "items";
-        flowPush("bot", "いちばん近いものを選んでください。");
+        flowPushBot("いちばん近いものを選んでください。");
         n.pending = { kind: "items" };
       }
       renderChatTab();
@@ -848,7 +967,7 @@
     flowTyping("お問い合わせを準備しています…", () => {
       const n = state.flow;
       n.stage = "composer";
-      flowPush("bot", "お問い合わせ内容を書いて送ってください。サポート担当者が確認して、この画面に返信します。");
+      flowPushBot("お問い合わせ内容を書いて送ってください。サポート担当者が確認して、この画面に返信します。");
       n.pending = { kind: "composer" };
       if (!state.draft) {
         const last = n.route.length ? n.route[n.route.length - 1] : "";
@@ -1065,9 +1184,11 @@
     flowKeywordSearch(raw, true);
   }
 
-  // 考え中（タイピング表示）の ■ ストップ。直前の状態に戻す（初期画面から始めたものならホームへ戻る）
+  // 考え中（タイピング表示）／本文のストリーミング中の ■ ストップ。
+  // タイピング中は直前の状態に戻す（初期画面から始めたものならホームへ戻る）。ストリーミング中は残りをすぐ全文表示して完了する
   function stopFlowTyping() {
     const f = state.flow;
+    if (streamCur && currentStreamEntry()) { streamDoneAndReveal(); return; }
     if (!f || !f.pending || f.pending.kind !== "typing") return;
     cancelFlowTimer(false);
     f.pending = null;
@@ -1136,7 +1257,7 @@
         }
         n.search = { query: text, hits, items, tie, fallback: !anyHit, message: msg };
         n.stage = "search";
-        flowPush("bot", msg, anyHit ? "ガイドの提案" : "");
+        flowPushBot(msg, anyHit ? "ガイドの提案" : "");
         n.pending = { kind: "search" };
         if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab();
         else render();
@@ -1161,7 +1282,7 @@
       n.product = itemProduct(found.item, found.grp, found.cat);
       n.search = null;
       n.stage = "articles";
-      flowPush("bot", "こちらの記事が近いかもしれません。", "ガイドの提案");
+      flowPushBot("こちらの記事が近いかもしれません。", "ガイドの提案");
       n.pending = { kind: "articles" };
       if (!state.articles && !state.articlesFailed) {
         ensureArticles().then(() => { if (state.open && state.tab === "chat" && state.chatMode === "flow") renderChatTab(); });
@@ -1517,10 +1638,14 @@
   function isTypingNow() {
     return !!(state.tab === "chat" && state.chatMode === "flow" && state.flow && state.flow.pending && state.flow.pending.kind === "typing");
   }
+  // 本文を流しているあいだも ■ ストップ（押すと残りをすぐ全文表示して完了）
+  function isStreamingNow() {
+    return !!(state.tab === "chat" && state.chatMode === "flow" && currentStreamEntry());
+  }
   function syncComposer() {
     const showFlow = state.tab === "home" || (state.tab === "chat" && state.chatMode === "flow");
     if (els.flowFoot) els.flowFoot.hidden = !showFlow;
-    const typing = isTypingNow();
+    const typing = isTypingNow() || isStreamingNow();
     [els.flowComposer, els.threadForm].forEach((form) => {
       if (!form || !form._ta) return;
       const kind = form._kind === "thread" ? "thread" : "flow";
@@ -1792,7 +1917,7 @@
   }
 
   function flowBubbleRow(b, opts) {
-    // opts: { cont（同じ人の連続吹き出しの 2 つ目以降）, sameNext（次も同じ人）, isNew, index }
+    // opts: { cont（同じ人の連続吹き出しの 2 つ目以降）, sameNext（次も同じ人）, isNew, index, streaming }
     const isUser = b.who === "user";
     const cls = ["skcw-msgrow", "skcw-msgrow--" + (isUser ? "user" : "bot")];
     if (opts.cont) cls.push(isUser ? "skcw-msgrow--usercont" : "skcw-msgrow--cont");
@@ -1808,7 +1933,23 @@
     } else if (!isUser && !opts.cont) {
       row.append(logoAvatar());
     }
-    col.append(h("div", "skcw-bubble skcw-bubble--" + (isUser ? "user" : "bot"), b.text));
+    const bubble = h("div", "skcw-bubble skcw-bubble--" + (isUser ? "user" : "bot"));
+    if (opts.streaming) {
+      // 本文を流している途中: そこまで流れた分だけを出す（再描画しても続きから）
+      b._el = bubble;
+      bubble.classList.add("skcw-bubble--streaming");
+      bubble.setAttribute("data-skcw-streaming", "");
+      bubble.textContent = streamChars(b).slice(0, b._shown || 0).join("");
+    } else if (!isUser && b._stream && !b._streamDone) {
+      // 流し終わっていない古い応答は（通常は起きない）全文で確定して出す
+      b._streamDone = true;
+      b._shown = streamChars(b).length;
+      bubble.textContent = b.text;
+    } else {
+      bubble.textContent = b.text;
+    }
+    if (!isUser) b._el = bubble;
+    col.append(bubble);
     if (!opts.sameNext && b.at) col.append(h("span", "skcw-flow-meta", fmtClock(b.at)));
     row.append(col);
     return row;
@@ -2093,6 +2234,7 @@
     const f = state.flow;
     const wrap = h("div", "skcw-flow");
     const log = h("div", "skcw-flow-log");
+    const streamEntry = currentStreamEntry();
     let prevWho = "";
     let lastBotEl = null;
     let newIdx = 0;
@@ -2100,7 +2242,7 @@
       const cont = b.who !== "bot" && prevWho === b.who;
       const sameNext = i < f.log.length - 1 && f.log[i + 1].who === b.who;
       const isNew = !b._seen;
-      const row = flowBubbleRow(b, { cont, sameNext, isNew, index: newIdx });
+      const row = flowBubbleRow(b, { cont, sameNext, isNew, index: newIdx, streaming: b === streamEntry });
       if (isNew) { b._seen = true; newIdx += 1; }
       if (b.who !== "user") lastBotEl = row;
       log.append(row);
@@ -2110,8 +2252,11 @@
     pend.setAttribute("data-skcw-pending", "");
     buildPending(pend, f);
     if (f.pending && f.pending.kind === "typing" && pend.firstElementChild) lastBotEl = pend.firstElementChild;
+    // 本文を流しているあいだは、下に続く即答ステップ・カード・操作アイコン列を隠しておく（流れ終わったらふわっと出す）
+    if (streamEntry && !prefersReduced()) pend.classList.add("skcw-pending--waiting");
     wrap.append(log, pend);
     setBody(wrap);
+    if (streamEntry) ensureStream(streamEntry);
     // 画面に収まらないときだけ、直近の Bot の吹き出し（考え中ならその行）を上にそろえる（質問と選択肢が見えるように）
     if (lastBotEl) {
       requestAnimationFrame(() => {
@@ -2237,12 +2382,17 @@
         admin, cont, sameNext, isNew, index: newIdx - 1,
         status: (!admin && isLast) ? "送信済み" : "",
       }));
-      // 新規スレッドの受付メッセージ（初回のお問い合わせのすぐ後に 1 回だけ）
+      // 新規スレッドの受付メッセージ（初回のお問い合わせのすぐ後に 1 回だけ・通常表示）
+      // 出現アニメーションは新規スレッド作成時の 1 回だけ。リロード・再開時はスレッドに残した ackSeen を見て動かさない
       if (!ackPlaced && !admin) {
-        const ackKey = "__ack__:" + (state.thread && state.thread.id || "");
-        const ackNew = !state.seenMsgIds.has(ackKey);
-        if (ackNew) state.seenMsgIds.add(ackKey);
-        const ack = ackRow(state.thread.ackAt || m.created_at);
+        const th = state.thread;
+        const ackKey = "__ack__:" + (th && th.id || "");
+        const ackNew = !!(th && !th.ackSeen) && !state.seenMsgIds.has(ackKey);
+        if (ackNew) {
+          state.seenMsgIds.add(ackKey);
+          try { th.ackSeen = true; if (state.threadStatus !== "done") saveThread(th); } catch (e) { /* 何もしない */ }
+        }
+        const ack = ackRow((th && th.ackAt) || m.created_at);
         if (!ackNew) ack.classList.remove("skcw-msg--new");
         list.append(ack);
         ackPlaced = true;
