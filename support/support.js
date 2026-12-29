@@ -1,6 +1,7 @@
 // SK Hub Support（support.sk-hub.jp）の共通部分: ヘッダーのメニュー・sk-hub.jp からの引き継ぎ・RedFlag Checker
 // ページの元は sk-hub.jp の /support/（Cloudflare Worker が support.sk-hub.jp で返す。_workers/support/）。
-// ヘッダー・言語の切り替え（/lang/）・表示・アカウントのメニュー・サポートID は sk-hub.jp と同じ /assets/site.js が動かす。
+// ヘッダー・言語の切り替え（/lang/）・表示・サポートID は sk-hub.jp と同じ /assets/site.js が動かす。
+// ヘッダーのアカウントのメニュー（SK's Brand の全幅の面）も、sk-hub.jp と同じ /assets/brand/acct-menu.js（各 HTML の <head> で読み込む）。
 // このファイルは site.js より先に読み込む（window.SK_HEADER でヘッダーのメニューをサポート向けにするため）。
 //
 // support.sk-hub.jp は sk-hub.jp と別の場所なので、言語・表示・利用規約の同意・サポートID・ログインは
