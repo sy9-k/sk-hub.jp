@@ -1,4 +1,4 @@
-// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A（公開系・認可の土台）＋ 4-B（accounts・notices・hub_identities）＋ 4-C（SK Study）の Worker 本体
+// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A（公開系・認可の土台）＋ 4-B（accounts・notices・hub_identities）＋ 4-C（SK Study）＋ 4-D（残りの API）の Worker 本体
 // 設計は work/sk-hub-phase4/PHASE4A_DESIGN.md・work/sk-hub-phase4b/DESIGN.md・work/sk-hub-phase4c/DESIGN.md（リポジトリ内）／README.md。スキーマは schema.sql、掃除は housekeeping.sql。
 //
 // ・公開（ログイン不要）
@@ -35,6 +35,12 @@
 //   /study/join・/study/staff-codes…（利用）・/study/join-codes/:code・/study/teacher-apps・/study/teachers・
 //   /study/content-editors・/study/admins・/study/sk-content・/study/sk-drafts・/study/schools（people・code・classes・staff）・
 //   /study/classes（members・profiles・teachers・enrollments・announcements・assignments・submissions・grades）
+//   ── Phase 4-D（残り。ルート表は src/routes4d.js） ──
+//   /me/toolbox（暗号文の同期）・/me/malu/words・/me/malu/history・/me/nagi・/me/timetables・/me/timetable-inbox・
+//   /me/timetable-joins・/me/subscriptions・/timetables/:tid/join
+//   /teams（管理グループ）・/team-invites・/pairing-codes・/devices・/requests
+//   /admin/logs・contacts・waitlist・access-logs・blocklist・invites・entitlements・subscriptions・category-history・
+//   view-pages（SK Share）・timetables・timetable-invites・config/*（KV の更新）
 //
 // ・ほかの Worker から（サービスバインディング経由。X-Internal-Key = env.INTERNAL_KEY）
 //   GET    /internal/authz/developer?uid=&login_provider=       … { uid, isDeveloper }
@@ -45,6 +51,12 @@
 //   GET    /internal/identities?email=&limit=                   … { identities }（hub-id の findMatchingAccountUid 用）
 //   PUT    /internal/identities/:identityUid                    … 作成 201 / 置き換え 200 { identity, created }
 //   DELETE /internal/identities/:identityUid                    … 200 { ok: true }（無ければ 404）
+//   ── Phase 4-D（billing Worker 用） ──
+//   PUT    /internal/entitlements/:uid                          … { plans?, flags? } を置く（201/200）
+//   PUT    /internal/subscriptions/:subscriptionId              … 作成 201 / 置き換え 200
+//   DELETE /internal/subscriptions/:subscriptionId              … 200 { ok, deleted }
+//   GET    /internal/billing-events/:eventId                    … { eventId, event | null }
+//   PUT    /internal/billing-events/:eventId                    … 冪等（201 created:true / 200 created:false）
 //
 // ・Cron（scheduled）: 1 時間ごとに housekeeping.sql の 9 本を順に流し、消えた行数だけをログに残す（1 回 400 行まで）
 // ・秘密値（INTERNAL_KEY）・トークン・メールアドレス・本文の値はログにもレスポンスにも出さない
@@ -66,6 +78,11 @@ import {
   handleInternalIdentityGet, handleInternalIdentityList, handleInternalIdentityPut, handleInternalIdentityDelete
 } from "./identities.js";
 import { matchStudyRoute } from "./study-routes.js";
+import { matchPhase4dRoute } from "./routes4d.js";
+import {
+  handleInternalEntitlementPut, handleInternalSubscriptionPut, handleInternalSubscriptionDelete,
+  handleInternalBillingEventGet, handleInternalBillingEventPut
+} from "./admin.js";
 
 const INVITE_PRODUCTS = ["study", "office", "yfilter"];
 const CONTACT_KINDS = ["bug", "question", "request", "data", "other"];
@@ -471,9 +488,25 @@ async function handle(request, env) {
   }
   m = /^\/internal\/entitlements\/([^/]+)$/.exec(path);
   if (m) {
-    if (method !== "GET") return methodNotAllowed("GET", origin);
     let uid; try { uid = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-uid" }, { origin }); }
-    return handleInternalEntitlement(request, env, origin, uid);
+    if (method === "GET") return handleInternalEntitlement(request, env, origin, uid);
+    if (method === "PUT") return handleInternalEntitlementPut({ request, env, origin, uid });
+    return methodNotAllowed("GET, PUT", origin);
+  }
+  // Phase 4-D: 決済（billing Worker 用）
+  m = /^\/internal\/subscriptions\/([^/]+)$/.exec(path);
+  if (m) {
+    let subscriptionId; try { subscriptionId = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-subscription-id" }, { origin }); }
+    if (method === "PUT") return handleInternalSubscriptionPut({ request, env, origin, subscriptionId });
+    if (method === "DELETE") return handleInternalSubscriptionDelete({ request, env, origin, subscriptionId });
+    return methodNotAllowed("PUT, DELETE", origin);
+  }
+  m = /^\/internal\/billing-events\/([^/]+)$/.exec(path);
+  if (m) {
+    let eventId; try { eventId = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-event-id" }, { origin }); }
+    if (method === "GET") return handleInternalBillingEventGet({ request, env, origin, eventId });
+    if (method === "PUT") return handleInternalBillingEventPut({ request, env, origin, eventId });
+    return methodNotAllowed("GET, PUT", origin);
   }
   // Phase 4-B: accounts 本体（存在・中身）
   m = /^\/internal\/accounts\/([^/]+)$/.exec(path);
@@ -554,6 +587,9 @@ function matchAuthRoute(path) {
   // ---- Phase 4-C: SK Study（ルート表は study-routes.js） ----
   const studyRoute = matchStudyRoute(path);
   if (studyRoute) return studyRoute;
+  // ---- Phase 4-D: 残りの API（ルート表は routes4d.js） ----
+  const p4dRoute = matchPhase4dRoute(path);
+  if (p4dRoute) return p4dRoute;
   return null;
 }
 

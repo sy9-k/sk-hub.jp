@@ -5,6 +5,8 @@ Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合のデータ層�
 - Phase 3-B（§1〜§8）: スキーマ・掃除クエリ・テスト（D1 作成・本投入は 3-C で完了、§10）
 - **Phase 4-A（§11・`src/`・`wrangler.jsonc`）: Worker 本体（公開系・認可の土台・掃除 Cron）。設計は [`work/sk-hub-phase4/PHASE4A_DESIGN.md`](../../work/sk-hub-phase4/PHASE4A_DESIGN.md)**
 - **Phase 4-B（§12）: accounts 本体・notices・hub_identities の API。設計は [`work/sk-hub-phase4b/DESIGN.md`](../../work/sk-hub-phase4b/DESIGN.md)**
+- **Phase 4-C（§13）: SK Study 一式（`study_*` 26 表）の API。設計は [`work/sk-hub-phase4c/DESIGN.md`](../../work/sk-hub-phase4c/DESIGN.md)**
+- **Phase 4-D（§14）: 残りの API（Toolbox 暗号文同期・MALU・Nagi・時間割の配信・管理グループ/端末/リクエスト・管理画面・決済の受け皿）。設計は [`work/sk-hub-phase4d/DESIGN.md`](../../work/sk-hub-phase4d/DESIGN.md)**
   ※ この PR では deploy・`main` マージ・本番 D1/KV への書き込み・フロントの差し替えはしない（OPEN の PR まで）
 入力は Phase 3-A の実測 [`work/sk-hub-phase3/INVENTORY.md`](../../work/sk-hub-phase3/INVENTORY.md) と `work/sk-hub-integration-audit/02-collections.md`（作業フォルダの監査メモ）、要点は [`work/sk-hub-phase3/SCHEMA_DESIGN.md`](../../work/sk-hub-phase3/SCHEMA_DESIGN.md)。
 
@@ -368,3 +370,14 @@ node --experimental-sqlite --no-warnings _workers/hub-data/worker.test.mjs   # P
 ```
 
 → `study.test.mjs` **ALL PASSED (568 checks)**、`worker.test.mjs` ALL PASSED (576 checks)。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`worker.test.mjs` の 4-B 「owner sees new notices unread」は、2 通が同じミリ秒に作られると並び順が `notice_id` 順になって落ちることがあったため、テストの 2 通の間に 3ms の待ちを 1 行入れた（テストだけの変更）。`wrangler deploy --dry-run` 成功（256.83 KiB / gzip 36.87 KiB、bindings は 4-A から変更なし）。
+
+## 14. Phase 4-D：残りの API（Toolbox・MALU・Nagi・時間割配信・管理グループ/端末・管理画面・決済の受け皿）（2026-12-30）
+
+設計・61 表カバレッジ・認可マトリクス・Firestore ルールとの差分・判断点は [`work/sk-hub-phase4d/DESIGN.md`](../../work/sk-hub-phase4d/DESIGN.md)。
+**この PR では deploy・`main` マージ・本番 D1/KV への書き込み・既存 Worker・フロントの差し替えはしない**（OPEN の PR まで）。**スキーマ / `wrangler.jsonc` 変更なし**。
+
+- 追加ファイル: `src/phase4d-core.js`（base64⇄BLOB・上限・ルール関数の移植）・`src/toolbox.js`（`toolbox_docs`・`toolbox_keys`。暗号文は復号しない）・`src/apps.js`（`malu_words`・`malu_history`・`nagi_data`）・`src/timetable.js`（`timetables`・`timetable_private`・`timetable_inbox`・`timetable_invites`・`timetable_joins`）・`src/teams.js`（`teams`・`team_members`・`team_invites`・`team_backups`・`pairing_codes`・`devices`・`requests`）・`src/admin.js`（`admin_logs`・`contacts`・`hub_waitlist`・`hub_access_logs`・`hub_blocklist`・`hub_invites`・`hub_entitlements`・`hub_subscriptions`・`hub_billing_events`・`category_history`・`view_pages`・`view_docs`・`view_page_private`）・`src/config-kv.js`（KV の公開設定 3 本の更新）・`src/routes4d.js`（認証が要る 60 パス・100 メソッドのルート表）。`src/worker.js` は `matchAuthRoute()` の末尾で `matchPhase4dRoute(path)` を呼び、`/internal/…` に 5 経路（entitlement PUT・subscription PUT/DELETE・billing-events GET/PUT）を足した。
+- **61 表のカバレッジ**: 4-A 9 表・4-B 3 表・4-C 26 表・**4-D 新規 22 表**（うち `team_backups`・`devices`・`requests` は端末側を Phase 6 送りのため管理側のみ）・4-D で管理側を追加した 4-A の 8 表・**除外 1 表**（`windows_logons`＝匿名 Auth 依存で Phase 6）。60 表に API がある。
+- レート制限のキー: `toolbox-write:<uid>`・`app-write:<uid>`・`timetable-write:<uid>`・`timetable-join:<uid>`・`team-write:<uid>`・`team-join:<uid>`・`admin-write:<uid>`（既存の `RATE_LIMIT` を流用）。
+- `view_page_private` は `memo` だけ（`password` 列は無い。応答にも出ず、`password` を送ると 400）。Toolbox の暗号文は BLOB のまま base64 で往復（テストで無劣化を確認）。
+- テスト: `node --experimental-sqlite --no-warnings _workers/hub-data/phase4d.test.mjs` → **ALL PASSED (539 checks)**。既存の `worker.test.mjs`（576）・`study.test.mjs`（568）・`test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（407.24 KiB / gzip 57.90 KiB、bindings は 4-A から変更なし）。
