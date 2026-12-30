@@ -508,6 +508,24 @@ function securityHeaders(name, res) {
   ok("config/billing cache private", bill.headers.get("cache-control") === "private, max-age=60", bill.headers.get("cache-control"));
   statusIs("config/billing missing 404", await call("GET", "/config/billing", { token: ES_USER, e: makeEnv({ CONFIG: new MemoryKV() }) }), 404);
   statusIs("config/billing no KV 503", await call("GET", "/config/billing", { token: ES_USER, e: makeEnv({ CONFIG: null }) }), 503);
+
+  // レビュー High #2 の一部: hub_identities が disabled のアカウントは、ES256 のアクセストークンでも 403 disabled
+  //   （identity_uid・account_uid のどちらが uid でも）
+  {
+    const run = (sql, ...p) => db.raw.prepare(sql).run(...p);
+    run("INSERT INTO hub_identities (identity_uid, account_uid, kind, email, email_verified, status, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 'disabled', ?, ?)",
+      "hid-disabled-1", "user-uid-2", "hub_id", "user2@example.com", now, now);
+    const dd = await call("GET", "/authz/developer", { token: ES_USER2 });
+    statusIs("disabled hub_identities (account_uid) 403", dd, 403);
+    ok("disabled hub_identities error", dd.data.error === "disabled", dd.data);
+    run("DELETE FROM hub_identities WHERE identity_uid = ?", "hid-disabled-1");
+    statusIs("after deleting disabled identity 200", await call("GET", "/authz/developer", { token: ES_USER2 }), 200);
+    run("INSERT INTO hub_identities (identity_uid, account_uid, kind, email, email_verified, status, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 'disabled', ?, ?)",
+      "user-uid-2", "someone-else", "hub_id", "user2@example.com", now, now);
+    statusIs("disabled hub_identities (identity_uid) 403", await call("GET", "/authz/developer", { token: ES_USER2 }), 403);
+    run("DELETE FROM hub_identities WHERE identity_uid = ?", "user-uid-2");
+    statusIs("after deleting disabled identity 2 200", await call("GET", "/authz/developer", { token: ES_USER2 }), 200);
+  }
 }
 
 // ---------- 10. 招待（invitedTo 相当） ----------

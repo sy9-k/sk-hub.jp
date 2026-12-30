@@ -10,16 +10,17 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `src/jwt.js` | ES256（ECDSA P-256）の JWT 署名・検証、JWKS（公開鍵）の組み立て、`AUTH_SIGNING_JWK` の読み込み |
 | `src/claims.js` | クレームの判定・組み立て（純粋な関数）。`login_provider`・`email_verified`・`sso`・`hub_id`・`google`・`skLogin` の互換クレーム |
 | `src/verify.js` | **新旧両対応（dual verify）の共通ヘルパの雛形**。新 Auth のトークン（ES256）と Firebase の ID トークン（RS256）を同じ形（principal）で返す |
-| `src/sessions.js` | D1（`auth_sessions`）の読み書き。リフレッシュトークンは SHA-256 だけ保存、更新のたびに付け替え |
+| `src/sessions.js` | D1（`auth_sessions`）の読み書き。リフレッシュトークンは SHA-256 だけ保存、更新のたびに付け替え（CAS の 1 本の UPDATE。付け替え済みの旧ハッシュは `auth_refresh_history` に残して再利用を検知） |
 | `src/password.js` | SK Hub ID のパスワードハッシュ（PBKDF2-HMAC-SHA-256・100,000 回・16 バイト salt・32 バイト導出、定数時間比較）。案A lazy migration 用 |
 | `src/credentials.js` | D1 `auth_credentials` の読み書き（uid = identity_uid、email 小文字で照合、`source` = `firebase_lazy`） |
 | `src/identity.js` | SK Hub ID（identity_uid）→ SK Hub Account（sk_uid）の解決（`_workers/hub-id` の `/exchange` と同じ規則。純粋関数） |
-| `src/firestore.js` | 移行中だけ使う Firestore の読み取り（`hub_identities/{uid}`・`accounts/{uid}` の実在確認。サービスアカウントで読むだけ・書かない） |
+| `src/firestore.js` | 移行中だけ使う Firestore の読み取り（`hub_identities/{uid}`・`accounts/{uid}` の実在確認。サービスアカウントで読むだけ・書かない）と、サービスアカウントのアクセストークン（scope ごとにキャッシュ） |
+| `src/account-status.js` | Firebase Auth の無効化（disabled）の確認（Identity Toolkit の `accounts:lookup`。exchange は ID トークン＋`FIREBASE_API_KEY`、refresh と OAuth callback は localId＋サービスアカウントの identitytoolkit scope） |
 | `src/firebase-auth.js` | SK Hub ID の Firebase 照合（`accounts:signInWithPassword` → 返った ID トークンを `verifyFirebaseToken` で確認） |
 | `src/oauth.js` | Google / GitHub / Microsoft の OAuth 2.0（Authorization Code + PKCE S256 + state + nonce）。署名 Cookie（`__Host-sk_auth_oauth`・10 分）、認可 URL、トークン交換、id_token / プロフィール検証 |
 | `src/identities.js` | D1 `auth_identities`（`(provider, subject)` → `account_uid` = sk_uid の対応表）の読み取り・メール更新 |
 | `src/worker.js` | Worker 本体（health・JWKS・セッション発行/更新/ログアウト/me・SK Hub ID のパスワードログイン・OAuth の start/callback、CORS、回数制限） |
-| `schema.sql` | D1 `sk-hub-auth` のスキーマ（`auth_sessions`・`auth_credentials`・`auth_identities`） |
+| `schema.sql` | D1 `sk-hub-auth` のスキーマ（`auth_sessions`・`auth_refresh_history`・`auth_credentials`・`auth_identities`） |
 | `wrangler.jsonc` | Worker の設定（`auth.sk-hub.jp`・D1 の仮 ID・vars・レート制限 namespace 2008） |
 | `test.mjs` | 単体テスト（外部通信なし。`node _workers/auth/test.mjs`） |
 
@@ -29,15 +30,15 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 |---|---|
 | `GET /`・`GET /health` | `{ "ok": true, "service": "sk-hub-auth" }` |
 | `GET /.well-known/jwks.json` | アクセストークンを確かめる公開鍵（ES256）。`Cache-Control: public, max-age=300`。秘密鍵 `d` は出さない |
-| `POST /session/exchange` | **移行ブリッジ**: Firebase の ID トークン（`Authorization: Bearer` か本文 `{ "idToken": "…" }`）を確かめて新しいセッションを発行。`200 { token_type, access_token, expires_in, uid, login_provider }` ＋ `Set-Cookie: __Host-sk_auth_rt=<リフレッシュトークン>; Path=/; HttpOnly; Secure; SameSite=Lax`。リフレッシュトークンは本文に出さない |
-| `POST /session/refresh` | リフレッシュトークン（Cookie、または本文 `{ "refresh_token": "…" }`）でアクセストークンを更新し、リフレッシュトークンを付け替える。前のトークンは使えなくなる |
+| `POST /session/exchange` | **移行ブリッジ**: Firebase の ID トークン（`Authorization: Bearer` か本文 `{ "idToken": "…" }`）を確かめて新しいセッションを発行。Firebase Auth で無効化（`disabled`）されたアカウントは `403 disabled`（Identity Toolkit の `accounts:lookup`。`FIREBASE_API_KEY` 未設定は `503 not-configured`、上流の障害は `502 upstream` で閉じる）。`200 { token_type, access_token, expires_in, uid, login_provider }` ＋ `Set-Cookie: __Host-sk_auth_rt=<リフレッシュトークン>; Path=/; HttpOnly; Secure; SameSite=Lax`。リフレッシュトークンは本文に出さない |
+| `POST /session/refresh` | リフレッシュトークン（Cookie、または本文 `{ "refresh_token": "…" }`）でアクセストークンを更新し、リフレッシュトークンを付け替える。付け替えは `WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?` の CAS で、変わった行数が 1 のときだけ成功。前のトークンは使えなくなる。付け替え済みの旧トークンがまた持ち込まれたら（再利用）、または同時更新に負けたら `401 refresh-token-reused` でそのセッションを失効させる。Firebase Auth で無効化（`disabled`）・削除されたアカウントは `403 disabled` でセッションも失効（サービスアカウントの identitytoolkit scope で `accounts:lookup`。SA 未設定は `503 not-configured`、上流の障害は `502 upstream`） |
 | `POST /session/logout` | Cookie（または Bearer のアクセストークン）のセッションを失効させ、Cookie を消す |
 | `GET /session/me` | Bearer のアクセストークンで `{ uid, email, email_verified, login_provider, auth_time, expires_at, source }` を返す（`/api/me` 相当の最小） |
 | `POST /auth/password/login` | SK Hub ID（メール＋パスワード）。本文 `{ "email", "password" }`。① D1 `auth_credentials` にあればそこで PBKDF2 照合、② 無ければ Firebase `accounts:signInWithPassword` で照合して成功時に PBKDF2 で D1 に保存（案A lazy migration）、③ `hub_identities` / `accounts/{uid}` の規則で既存の sk_uid を引き継いで新しいセッションを発行。`200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated }` ＋ `Set-Cookie: __Host-sk_auth_rt`（リフレッシュトークンは本文に出さない） |
 | `GET /auth/:provider/start` | `provider` は `google`・`github`・`microsoft`。state（32B）・nonce・PKCE verifier（S256）を作り、HMAC 署名した Cookie `__Host-sk_auth_oauth`（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`）に入れてプロバイダの認可画面へ `302`。任意の `return_to` は許可オリジン（CORS と同じ完全一致）の https URL だけ（駄目なら `400 invalid-return-to`・Cookie も出さない）。無ければ `https://account.sk-hub.jp/` に戻す。設定不足は `503 not-configured` |
 | `GET /auth/:provider/callback` | state を Cookie と定数時間比較（成否にかかわらず Cookie を即削除 `Max-Age=0`）→ `code` をトークンに交換 → プロフィール検証（Google: `email_verified`／GitHub: `/user` の数値 id と `/user/emails` の primary & verified／Microsoft: `id_token` の `oid`・`xms_edov`）→ `auth_identities(provider, subject)` で `account_uid`（sk_uid）を引き、無ければ `403 not-linked`（`reason: unlinked`。自動で作らない）→ `auth_sessions` にセッションを作り、リフレッシュトークン（`__Host-sk_auth_rt`）を Cookie で付けて `return_to` へ `302`（URL にトークンを載せない）。アクセストークンはクライアントが `POST /session/refresh` で受け取る |
 
-エラー: `400 invalid-request / refresh-token-required / invalid-return-to / invalid-state / invalid-nonce / oauth-denied`、`401 no-token / invalid-token / invalid-credentials / invalid-refresh-token / session-revoked / session-expired / invalid-id-token / invalid-profile`、`403 origin / anonymous-not-supported / provider-not-supported / disabled / email-not-verified / not-linked`（`not-linked` は `reason`: `unlinked` | `create-account` | `relink`）、`405 method`、`429 rate-limited`、`502 upstream`（Firebase・OAuth プロバイダ側の障害）、`503 not-configured`、`500 server`。
+エラー: `400 invalid-request / refresh-token-required / invalid-return-to / invalid-state / invalid-nonce / oauth-denied`、`401 no-token / invalid-token / invalid-credentials / invalid-refresh-token / refresh-token-reused / session-revoked / session-expired / invalid-id-token / invalid-profile`、`403 origin / anonymous-not-supported / provider-not-supported / disabled / email-not-verified / not-linked`（`not-linked` は `reason`: `unlinked` | `create-account` | `relink`）、`405 method`、`429 rate-limited`、`502 upstream`（Firebase・OAuth プロバイダ側の障害）、`503 not-configured`、`500 server`。
 トークン・鍵・メールアドレスの値はログにもレスポンスにも出しません（エラーの種類だけ）。
 
 ### CORS・CSRF
@@ -102,7 +103,8 @@ Authorization Code + PKCE(S256) + state + nonce。クライアント ID は `wra
    npx wrangler d1 create sk-hub-auth
    npx wrangler d1 execute sk-hub-auth --file=schema.sql --remote
    ```
-   `/auth/password/login` を使うには、`_workers/sso`・`hub-id` と同じサービスアカウントの秘密鍵をシークレット `SA_PRIVATE_KEY` に入れる（`wrangler secret put SA_PRIVATE_KEY`）。`FIREBASE_API_KEY`・`SA_EMAIL`・`FIREBASE_PROJECT` は `wrangler.jsonc` の `vars` にある。
+   `/auth/password/login`・`/session/refresh`・`/auth/:provider/callback` の無効化（disabled）確認を使うには、`_workers/sso`・`hub-id` と同じサービスアカウントの秘密鍵をシークレット `SA_PRIVATE_KEY` に入れる（`wrangler secret put SA_PRIVATE_KEY`）。`FIREBASE_API_KEY`・`SA_EMAIL`・`FIREBASE_PROJECT` は `wrangler.jsonc` の `vars` にある。
+   既存の D1 に `auth_refresh_history` を足すのも `schema.sql` の再适用でよい（すべて `IF NOT EXISTS`。未适用のあいだも refresh は動くが、付け替え済みの旧トークンの再利用検知は並行更新の競合時だけになる）。
 3. deploy（`cd _workers/auth && npx wrangler deploy`）。`auth.sk-hub.jp` の DNS とカスタムドメインは deploy で作られる。
 4. 確認: `curl -s https://auth.sk-hub.jp/` → `{"ok":true,"service":"sk-hub-auth"}`、`curl -s https://auth.sk-hub.jp/.well-known/jwks.json` → `{"keys":[{"kty":"EC","crv":"P-256",…,"alg":"ES256","use":"sig"}]}`。
 
@@ -138,6 +140,7 @@ node _workers/auth/test.mjs
 クレームの組み立て・`isGoogleLogin`（招待制は Google 限定）・JWT の発行と検証（改ざん・別鍵・期限切れ・iss/aud 違い・refresh 用・alg none）・
 パスワードの PBKDF2（Node の `pbkdf2Sync` と同じ値・壊れた行や切り詰めを拒否）・SK Hub ID → sk_uid の解決・
 dual verify・health・JWKS・CORS・`/session/exchange`・`/session/refresh`（付け替え）・`/session/logout`（失効）・`/session/me`・
+（付け替え済みの旧トークンの再利用・同時更新での CAS 負け → `401 refresh-token-reused` でセッション失効、exchange・refresh・OAuth callback での Firebase `disabled` → `403 disabled`、設定不足 `503`・上流障害 `502`）、
 `/auth/password/login`（初回は Firebase 照合 → D1 保存 → セッション、2 回目は D1 だけで照合、対応表の sk_uid 引き継ぎ、未連携・relink・create-account・disabled・メール未確認・誤り・障害・設定不足）、
 **OAuth（Google / GitHub / Microsoft）の start（認可 URL・state/nonce/PKCE S256・署名 Cookie・不正 return_to の拒否・未設定 503）と callback（正常系・PKCE verifier と challenge の一致・auth_identities の account_uid 引き継ぎ・state 不一致・改ざん・期限切れ・別プロバイダ・nonce 違い・email_verified / xms_edov なし・aud/iss/署名/期限切れの id_token 拒否・未連携 403 not-linked・トークン交換障害 502 upstream・秘密値/コード/トークンがログとレスポンスに出ない）**、
 回数制限・設定不足（鍵・D1 なし）を確かめます（外には出ません）。

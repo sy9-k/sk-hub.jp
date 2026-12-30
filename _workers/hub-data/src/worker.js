@@ -222,7 +222,7 @@ async function handleContact(request, env, origin) {
   let uid = null;
   if ((request.headers.get("Authorization") || "").trim()) {
     const auth = await authenticate(request, env);
-    if (auth.error) return json(401, { error: auth.error }, { origin });
+    if (auth.error) return json(auth.status, { error: auth.error }, { origin });
     uid = auth.principal.uid;
   }
 

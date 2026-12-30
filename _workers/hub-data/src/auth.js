@@ -26,6 +26,10 @@ export function isAdminProvider(loginProvider) {
 }
 
 // リクエストの Bearer トークンを確かめる。{ principal } か { status, error }
+//   ・Firebase の disabled は新 Auth のトークンにも Firebase の ID トークンにも印が無いので、ここでは見ない。
+//     新 Auth のセッション発行（auth.sk-hub.jp の /session/exchange・/session/refresh）で Firebase Auth の disabled を確かめて
+//     通さないようにしてあり、アクセストークンの期限は最長 15 分なので、無効化から最大 15 分で届かなくなる
+//   ・D1 の hub_identities（SK Hub ID → SK Hub Account の対応表）が disabled のアカウントは、ここで断る（1 クエリ）
 export async function authenticate(request, env) {
   const token = bearer(request);
   if (!token) return { status: 401, error: "no-token" };
@@ -36,6 +40,16 @@ export async function authenticate(request, env) {
     principal = null;
   }
   if (!principal) return { status: 401, error: "invalid-token" };
+  if (env && env.DB && typeof principal.uid === "string" && principal.uid) {
+    try {
+      const row = await env.DB.prepare(
+        "SELECT 1 AS x FROM hub_identities WHERE status = 'disabled' AND (identity_uid = ? OR account_uid = ?) LIMIT 1"
+      ).bind(principal.uid, principal.uid).first();
+      if (row) return { status: 403, error: "disabled" };
+    } catch {
+      // hub_identities をまだ読めない DB（テストの最小シムなど）でも認証自体は止めない
+    }
+  }
   return { principal };
 }
 

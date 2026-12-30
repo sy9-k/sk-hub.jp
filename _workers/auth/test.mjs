@@ -330,11 +330,13 @@ console.log("auth claims: all tests passed");
   const saPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
   const saPrivateKeyPem = saPair.privateKey.export({ type: "pkcs8", format: "pem" });
 
-  // D1（auth_sessions・auth_credentials・auth_identities）の代わりのメモリ
+  // D1（auth_sessions・auth_refresh_history・auth_credentials・auth_identities）の代わりのメモリ
   function makeFakeD1() {
     const rows = new Map();
+    const history = new Map(); // refresh_hash → { refresh_hash, sid, rotated_at }
     const creds = new Map();
     const identities = new Map(); // "provider:subject" → { provider, subject, account_uid, email, created_at, updated_at }
+    const self = { rotateDelayMs: 0, forceRotateMiss: 0 }; // テスト用のフック（同時更新・CAS 失敗の再現）
     const norm = (s) => String(s).replace(/\s+/g, " ").trim();
     function prepare(sql) {
       const q = norm(sql);
@@ -348,7 +350,17 @@ console.log("auth claims: all tests passed");
               sid, uid, refresh_hash: refreshHash, provider, email, email_verified: emailVerified,
               auth_time: authTime, created_at: createdAt, last_refreshed_at: lastRefreshedAt, expires_at: expiresAt, revoked_at: null
             });
-            return { success: true };
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (q.startsWith("INSERT OR IGNORE INTO auth_refresh_history (refresh_hash, sid, rotated_at) VALUES")) {
+            const [refreshHash, sid, rotatedAt] = args;
+            if (!history.has(refreshHash)) history.set(refreshHash, { refresh_hash: refreshHash, sid, rotated_at: rotatedAt });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (q.startsWith("DELETE FROM auth_refresh_history WHERE rotated_at < ?")) {
+            let n = 0;
+            for (const [h, r] of history) if (Number(r.rotated_at) < Number(args[0])) { history.delete(h); n++; }
+            return { success: true, meta: { changes: n } };
           }
           if (q.startsWith("INSERT INTO auth_credentials (uid, email, scheme, iterations, salt, password_hash, source, created_at, updated_at) VALUES")) {
             const [uid, email, scheme, iterations, salt, passwordHash, source, createdAt, updatedAt] = args;
@@ -357,34 +369,45 @@ console.log("auth claims: all tests passed");
               uid, email, scheme, iterations, salt, password_hash: passwordHash, source,
               created_at: prev ? prev.created_at : createdAt, updated_at: updatedAt
             });
-            return { success: true };
+            return { success: true, meta: { changes: 1 } };
           }
-          if (q.startsWith("UPDATE auth_sessions SET refresh_hash = ?, last_refreshed_at = ?, expires_at = ? WHERE sid = ? AND revoked_at IS NULL")) {
-            const [refreshHash, lastRefreshedAt, expiresAt, sid] = args;
+          if (q.startsWith("UPDATE auth_sessions SET refresh_hash = ?, last_refreshed_at = ?, expires_at = ? WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?")) {
+            const [refreshHash, lastRefreshedAt, expiresAt, sid, oldHash, nowSec] = args;
+            // 同時更新の再現: 両方のリクエストが UPDATE に来るまで待たせる
+            if (self.rotateDelayMs > 0) await new Promise((r) => setTimeout(r, self.rotateDelayMs));
+            if (self.forceRotateMiss > 0) { self.forceRotateMiss--; return { success: true, meta: { changes: 0 } }; }
             const r = rows.get(sid);
-            if (r && r.revoked_at == null) { r.refresh_hash = refreshHash; r.last_refreshed_at = lastRefreshedAt; r.expires_at = expiresAt; }
-            return { success: true };
+            if (r && r.revoked_at == null && r.refresh_hash === oldHash && Number(r.expires_at) > Number(nowSec)) {
+              r.refresh_hash = refreshHash; r.last_refreshed_at = lastRefreshedAt; r.expires_at = expiresAt;
+              return { success: true, meta: { changes: 1 } };
+            }
+            return { success: true, meta: { changes: 0 } };
           }
           if (q.startsWith("UPDATE auth_sessions SET revoked_at = ? WHERE sid = ? AND revoked_at IS NULL")) {
             const [now, sid] = args;
             const r = rows.get(sid);
-            if (r && r.revoked_at == null) r.revoked_at = now;
-            return { success: true };
+            if (r && r.revoked_at == null) { r.revoked_at = now; return { success: true, meta: { changes: 1 } }; }
+            return { success: true, meta: { changes: 0 } };
           }
           if (q.startsWith("UPDATE auth_sessions SET revoked_at = ? WHERE refresh_hash = ? AND revoked_at IS NULL")) {
             const [now, hash] = args;
-            for (const r of rows.values()) if (r.refresh_hash === hash && r.revoked_at == null) r.revoked_at = now;
-            return { success: true };
+            let n = 0;
+            for (const r of rows.values()) if (r.refresh_hash === hash && r.revoked_at == null) { r.revoked_at = now; n++; }
+            return { success: true, meta: { changes: n } };
           }
           if (q.startsWith("UPDATE auth_identities SET email = ?, updated_at = ? WHERE provider = ? AND subject = ?")) {
             const [email, updatedAt, provider, subject] = args;
             const r = identities.get(`${provider}:${subject}`);
             if (r) { r.email = email; r.updated_at = updatedAt; }
-            return { success: true };
+            return { success: true, meta: { changes: r ? 1 : 0 } };
           }
           throw new Error("fake-d1: unsupported run: " + q.slice(0, 60));
         },
         async first() {
+          if (q.includes("FROM auth_refresh_history WHERE refresh_hash = ?")) {
+            const r = history.get(args[0]);
+            return r ? { ...r } : null;
+          }
           if (q.includes("FROM auth_sessions WHERE refresh_hash = ?")) {
             for (const r of rows.values()) if (r.refresh_hash === args[0]) return { ...r };
             return null;
@@ -410,7 +433,7 @@ console.log("auth claims: all tests passed");
       };
       return stmt;
     }
-    return { prepare, rows, creds, identities };
+    return Object.assign(self, { prepare, rows, history, creds, identities });
   }
 
   const db = makeFakeD1();
@@ -439,6 +462,10 @@ console.log("auth claims: all tests passed");
   let fbSignInMode = "invalid"; // "ok" | "invalid" | "http-500" | "disabled"
   let fbSignInUser = null; // { uid, email, emailVerified }
   let fbSignInCalls = 0;
+  // Firebase アカウントの無効化（disabled）確認（Identity Toolkit の accounts:lookup）の状態
+  const fbDisabledUids = new Set(); // 無効化されたアカウントの uid
+  let fbLookupMode = "ok"; // "ok" | "http-500" | "empty" | "bad-key"
+  let fbLookupCalls = 0;
   let oauthCalls = 0;
   let fsDocs = new Map(); // パス -> Firestore の fields（無ければ 404）
   const fsFields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [
@@ -527,6 +554,31 @@ console.log("auth claims: all tests passed");
       return new Response(JSON.stringify({ error: { message: "INVALID_LOGIN_CREDENTIALS" } }), { status: 400 });
     }
 
+    // Firebase アカウントの無効化確認（ID トークンで引く: /session/exchange）
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")) {
+      fbLookupCalls++;
+      const key = new URL(url).searchParams.get("key");
+      if (fbLookupMode === "bad-key" || key !== wEnv.FIREBASE_API_KEY) {
+        return new Response(JSON.stringify({ error: { message: "API key not valid. Please pass a valid API key." } }), { status: 400 });
+      }
+      if (fbLookupMode === "http-500") return new Response("{}", { status: 500 });
+      if (fbLookupMode === "empty") return new Response(JSON.stringify({ users: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      let sub = "";
+      try { sub = b64urlJson(String(JSON.parse(init.body).idToken).split(".")[1]).sub; } catch (e) { sub = ""; }
+      if (!sub) return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
+      return new Response(JSON.stringify({ users: [{ localId: sub, disabled: fbDisabledUids.has(sub) }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    // Firebase アカウントの無効化確認（localId で引く: /session/refresh。サービスアカウントのアクセストークンが必要）
+    if (url === `https://identitytoolkit.googleapis.com/v1/projects/${wEnv.FIREBASE_PROJECT}/accounts:lookup`) {
+      fbLookupCalls++;
+      if (!init.headers || init.headers.Authorization !== "Bearer sa-access-token-for-test") return new Response("{}", { status: 401 });
+      if (fbLookupMode === "http-500") return new Response("{}", { status: 500 });
+      if (fbLookupMode === "empty") return new Response(JSON.stringify({ users: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      let ids = [];
+      try { ids = JSON.parse(init.body).localId || []; } catch (e) { ids = []; }
+      return new Response(JSON.stringify({ users: ids.map((id) => ({ localId: id, disabled: fbDisabledUids.has(id) })) }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+
     // サービスアカウントのアクセストークン（OAuth 2.0 の JWT ベアラ）／Google OAuth のトークン交換
     if (url === "https://oauth2.googleapis.com/token") {
       const params = new URLSearchParams(String(init.body || ""));
@@ -544,7 +596,8 @@ console.log("auth claims: all tests passed");
       const assertion = params.get("assertion") || "";
       let payload = null;
       try { payload = b64urlJson(assertion.split(".")[1] || ""); } catch (e) { payload = null; }
-      if (!payload || payload.iss !== wEnv.SA_EMAIL || !String(payload.scope || "").includes("datastore")) {
+      const scope = String(payload && payload.scope || "");
+      if (!payload || payload.iss !== wEnv.SA_EMAIL || (!scope.includes("datastore") && !scope.includes("identitytoolkit"))) {
         return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
       }
       return new Response(JSON.stringify({ access_token: "sa-access-token-for-test", expires_in: 3600 }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -830,14 +883,139 @@ console.log("auth claims: all tests passed");
   assert.equal(decoded2.login_provider, "google");
   assert.equal(decoded2.email_verified, true);
   assert.equal((await verifyAuthToken(wEnv, access2, { jwks: await localPublicJwks(wEnv) })).uid, "uid-1");
-  // 前のリフレッシュトークンは使えなくなる（付け替え）
+  // 前のリフレッシュトークンは使えなくなる（付け替え）。付け替え済みの旧トークンが持ち込まれたら
+  // 再利用とみなして 401 refresh-token-reused を返し、そのセッションを失効させる
+  assert.ok(db.history.has(await sha256Hex(refresh1)), "付け替え前の旧ハッシュが履歴に残る");
   r = await call("/session/refresh", { origin: O1, body: { refresh_token: refresh1 } });
   assert.equal(r.status, 401);
-  // body.refresh_token でも更新できる
-  r = await call("/session/refresh", { body: { refresh_token: refresh2 } });
+  assert.equal((await r.json()).error, "refresh-token-reused");
+  assert.match(setCookieOf(r), /Max-Age=0/);
+  assert.ok(Array.from(db.rows.values()).find((row) => row.sid === decoded1.sid).revoked_at > 0, "再利用でセッションが失効する");
+  // 失効後は、付け替え後の新しいトークンも使えない
+  r = await call("/session/refresh", { origin: O1, body: { refresh_token: refresh2 } });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error, "session-revoked");
+
+  // 新しいセッションで body.refresh_token でも更新できる
+  r = await call("/session/exchange", { origin: O1, token: fbGood });
+  assert.equal(r.status, 200);
+  const refresh2b = cookieValueOf(r);
+  r = await call("/session/refresh", { body: { refresh_token: refresh2b } });
   assert.equal(r.status, 200);
   const refresh3 = cookieValueOf(r);
   assert.equal(isRefreshTokenFormat(refresh3), true);
+  assert.notEqual(refresh3, refresh2b);
+
+  // 同時更新（同じリフレッシュトークンで 2 本並行）: CAS で片方だけ成功し、負けた側は再利用として失効させる
+  {
+    r = await call("/session/exchange", { origin: O1, token: fbGood });
+    assert.equal(r.status, 200);
+    const raceRt = cookieValueOf(r);
+    const raceSid = b64urlJson((await r.json()).access_token.split(".")[1]).sid;
+    db.rotateDelayMs = 5; // 両方が SELECT を終えて UPDATE に来るまで待たせる
+    const [ra, rb] = await Promise.all([
+      call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${raceRt}` }),
+      call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${raceRt}` })
+    ]);
+    db.rotateDelayMs = 0;
+    assert.deepEqual([ra.status, rb.status].sort(), [200, 401], "同時更新は片方だけ成功する");
+    const loser = ra.status === 401 ? ra : rb;
+    assert.equal((await loser.json()).error, "refresh-token-reused");
+    const winner = ra.status === 200 ? ra : rb;
+    const raceNext = cookieValueOf(winner);
+    assert.equal(isRefreshTokenFormat(raceNext), true);
+    assert.ok(Array.from(db.rows.values()).find((row) => row.sid === raceSid).revoked_at > 0, "負けた側でセッションを失効");
+    // 勝った側の新しいトークンも、セッション失効で使えなくなる
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: raceNext } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "session-revoked");
+  }
+
+  // CAS が行を変えられなかった（changes 0）ときも 401 refresh-token-reused でセッションを失効させる
+  {
+    r = await call("/session/exchange", { origin: O1, token: fbGood });
+    const missRt = cookieValueOf(r);
+    const missSid = b64urlJson((await r.json()).access_token.split(".")[1]).sid;
+    db.forceRotateMiss = 1;
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: missRt } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "refresh-token-reused");
+    assert.ok(Array.from(db.rows.values()).find((row) => row.sid === missSid).revoked_at > 0);
+  }
+
+  // 付け替え済みの旧トークンでログアウトされたときも、そのセッションを失効させる（履歴の sid を引く）
+  {
+    r = await call("/session/exchange", { origin: O1, token: fbGood });
+    const oldRt = cookieValueOf(r);
+    const oldSid = b64urlJson((await r.json()).access_token.split(".")[1]).sid;
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: oldRt } });
+    assert.equal(r.status, 200);
+    const newRt = cookieValueOf(r);
+    r = await call("/session/logout", { origin: O1, cookie: `__Host-sk_auth_rt=${oldRt}` });
+    assert.equal(r.status, 200);
+    assert.ok(Array.from(db.rows.values()).find((row) => row.sid === oldSid).revoked_at > 0);
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: newRt } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "session-revoked");
+  }
+
+  // ---------- session の発行・更新で Firebase の無効化（disabled）を拒否する ----------
+  {
+    fbDisabledUids.add("uid-disabled");
+    fbLookupCalls = 0;
+    // exchange: 無効化されたアカウントの Firebase ID トークン → 403 disabled（セッションは作らない）
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-disabled") });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "disabled");
+    assert.equal(fbLookupCalls, 1);
+    assert.equal(Array.from(db.rows.values()).some((row) => row.uid === "uid-disabled"), false);
+    // refresh: ログイン後に無効化されたアカウント → 403 disabled、セッションは失効
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-later-disabled") });
+    assert.equal(r.status, 200);
+    const lateRt = cookieValueOf(r);
+    const lateSid = b64urlJson((await r.json()).access_token.split(".")[1]).sid;
+    fbDisabledUids.add("uid-later-disabled");
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: lateRt } });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "disabled");
+    assert.match(setCookieOf(r), /Max-Age=0/);
+    assert.ok(Array.from(db.rows.values()).find((row) => row.sid === lateSid).revoked_at > 0);
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: lateRt } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "session-revoked");
+    // Firebase からアカウントが消えている（users が空）→ これも更新させない
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-gone") });
+    assert.equal(r.status, 200);
+    const goneRt = cookieValueOf(r);
+    fbLookupMode = "empty";
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: goneRt } });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "disabled");
+    // 上流の障害は閉じる方向（502 upstream）で、トークンは付け替えない
+    fbLookupMode = "ok";
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-upstream") });
+    assert.equal(r.status, 200);
+    const upRt = cookieValueOf(r);
+    fbLookupMode = "http-500";
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: upRt } });
+    assert.equal(r.status, 502);
+    assert.equal((await r.json()).error, "upstream");
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-upstream2") });
+    assert.equal(r.status, 502);
+    fbLookupMode = "ok";
+    // 設定不足: exchange は FIREBASE_API_KEY が無いと 503 not-configured
+    const noApiKeyEnv = { ...wEnv, FIREBASE_API_KEY: "" };
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-nokey"), env: noApiKeyEnv });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error, "not-configured");
+    // refresh は SA（disabled の確認）が無いと 503 not-configured
+    const noSaEnv = { ...wEnv, SA_PRIVATE_KEY: "" };
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: upRt }, env: noSaEnv });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error, "not-configured");
+    fbDisabledUids.delete("uid-disabled");
+    fbDisabledUids.delete("uid-later-disabled");
+  }
 
   // ---------- POST /session/logout ----------
   r = await call("/session/logout", { origin: O1 });

@@ -9,6 +9,8 @@ import { b64url } from "./jwt.js";
 
 const enc = new TextEncoder();
 const SA_SCOPES = "https://www.googleapis.com/auth/datastore";
+export const SA_SCOPE_DATASTORE = SA_SCOPES;
+export const SA_SCOPE_IDENTITY_TOOLKIT = "https://www.googleapis.com/auth/identitytoolkit";
 
 function fsBase(env) {
   return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/databases/(default)/documents`;
@@ -46,26 +48,28 @@ async function signingKey(env) {
   return saKeyCache.key;
 }
 
-async function signAssertion(env, now) {
+async function signAssertion(env, now, scope) {
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const body = b64url(JSON.stringify({
     iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: "https://oauth2.googleapis.com/token",
-    scope: SA_SCOPES, iat: now, exp: now + 3600
+    scope, iat: now, exp: now + 3600
   }));
   const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await signingKey(env), enc.encode(`${head}.${body}`));
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-let tokenCache = { key: "", token: "", exp: 0 };
-async function accessToken(env) {
+// scope ごとにアクセストークンをキャッシュする（datastore = Firestore 読み取り／identitytoolkit = 無効化の確認）
+const tokenCache = new Map(); // scope -> { key, token, exp }
+export async function saAccessToken(env, scope = SA_SCOPES) {
   const now = Math.floor(Date.now() / 1000);
   // キャッシュのキーは秘密鍵の SHA-256（鍵を入れ替えたら別のキーになる。秘密鍵そのものは持たない）
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(env.SA_PRIVATE_KEY)));
   let hex = "";
   for (const b of digest) hex += b.toString(16).padStart(2, "0");
-  const key = `${env.SA_EMAIL}|${hex}`;
-  if (tokenCache.key === key && tokenCache.token && tokenCache.exp - 300 > now) return tokenCache.token;
-  const assertion = await signAssertion(env, now);
+  const key = `${env.SA_EMAIL}|${scope}|${hex}`;
+  const cached = tokenCache.get(scope);
+  if (cached && cached.key === key && cached.token && cached.exp - 300 > now) return cached.token;
+  const assertion = await signAssertion(env, now, scope);
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -74,8 +78,12 @@ async function accessToken(env) {
   if (!res.ok) throw new Error("oauth-" + res.status);
   const data = await res.json().catch(() => ({}));
   if (typeof data.access_token !== "string" || !data.access_token) throw new Error("oauth-no-token");
-  tokenCache = { key, token: data.access_token, exp: now + (Number(data.expires_in) || 3600) };
-  return tokenCache.token;
+  tokenCache.set(scope, { key, token: data.access_token, exp: now + (Number(data.expires_in) || 3600) });
+  return data.access_token;
+}
+
+async function accessToken(env) {
+  return saAccessToken(env, SA_SCOPES);
 }
 
 function fromFsValue(v) {

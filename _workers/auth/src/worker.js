@@ -5,8 +5,12 @@
 //   GET  /health                  … 同上（別名）
 //   GET  /.well-known/jwks.json   … アクセストークンの署名を確かめる公開鍵（ES256。kid → 公開 JWK）。公開・5 分キャッシュ
 //   POST /session/exchange        … 移行ブリッジ: Firebase の ID トークン（Bearer か body.idToken）を確かめて、新しいセッションを発行
+//                                   Firebase Auth で disabled のアカウントは 403 disabled（accounts:lookup。FIREBASE_API_KEY 未設定は 503）
 //                                   200 { token_type, access_token, expires_in, uid, login_provider } ＋ Set-Cookie: __Host-sk_auth_rt（リフレッシュトークン。HttpOnly）
 //   POST /session/refresh         … リフレッシュトークン（Cookie か body.refresh_token）でアクセストークンを更新し、リフレッシュトークンを付け替える
+//                                   付け替えは CAS（WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?）で 1 行だけ。
+//                                   付け替え済みの旧トークンの再利用・CAS 負けは 401 refresh-token-reused でセッションを失効、
+//                                   Firebase Auth で disabled（または削除）のアカウントは 403 disabled でセッションも失効（SA で accounts:lookup）
 //   POST /session/logout          … セッションを失効させ、Cookie を消す
 //   GET  /session/me              … アクセストークン（Bearer）で、ログインしている人（uid・email・email_verified・login_provider 等）を返す
 //   POST /auth/password/login     … SK Hub ID（メール＋パスワード。案A lazy migration）: D1 auth_credentials があればそこで照合、
@@ -22,7 +26,8 @@
 // ・環境: DB（D1: sk-hub-auth）・RATE_LIMIT（namespace 2008）・AUTH_SIGNING_JWK（secret）・FIREBASE_PROJECT・
 //         AUTH_ISSUER / AUTH_AUDIENCE / AUTH_ACCESS_TTL / AUTH_REFRESH_TTL・AUTH_JWKS_URL / FIREBASE_JWKS_URL（検証用・任意）・
 //         FIREBASE_API_KEY（SK Hub ID の照合。未設定なら D1 に無い人は 503 not-configured）・
-//         SA_EMAIL / SA_PRIVATE_KEY（secret。hub_identities・accounts の読み取り。未設定なら /auth/password/login は 503 not-configured）・
+//         SA_EMAIL / SA_PRIVATE_KEY（secret。hub_identities・accounts の読み取りと disabled の確認（identitytoolkit scope）。
+//         未設定なら /auth/password/login・/session/refresh・OAuth callback は 503 not-configured）・
 //         GOOGLE_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_ID / MICROSOFT_OAUTH_CLIENT_ID / MICROSOFT_OAUTH_TENANT（vars・公開）・
 //         GOOGLE_OAUTH_CLIENT_SECRET / GITHUB_OAUTH_CLIENT_SECRET / MICROSOFT_OAUTH_CLIENT_SECRET（secret）
 
@@ -36,8 +41,10 @@ import { verifyFirebaseToken, verifyAuthToken, bearer } from "./verify.js";
 import {
   newSessionId, newRefreshToken, isRefreshTokenFormat, sha256Hex,
   createSession, findSessionByRefreshHash, rotateSession,
+  recordRotatedRefreshHash, findRotatedSessionByRefreshHash,
   revokeSessionByRefreshHash, revokeSessionBySid
 } from "./sessions.js";
+import { lookupFirebaseAccountByIdToken, lookupFirebaseAccountByUid } from "./account-status.js";
 import { hashPassword, verifyPassword, PASSWORD_MAX_LENGTH } from "./password.js";
 import {
   findCredentialByEmail, saveCredential, CREDENTIAL_SOURCE_FIREBASE_LAZY
@@ -169,6 +176,17 @@ async function handleExchange(request, env, origin) {
   }
   if (!env.DB || !hasSigningKey(env)) return json(503, { error: "not-configured" }, origin);
 
+  // Firebase Auth で無効化（disabled）されたアカウントにはセッションを出さない（Identity Toolkit の accounts:lookup）
+  //  ・FIREBASE_API_KEY が無い → 503 not-configured（閉じる方向）／ 上流の障害 → 502 upstream
+  const status = await lookupFirebaseAccountByIdToken(env, token);
+  if (!status.ok) {
+    if (status.error === "not-configured") return json(503, { error: "not-configured" }, origin);
+    if (status.error === "invalid-token") return json(401, { error: "invalid-token" }, origin);
+    return json(502, { error: "upstream" }, origin);
+  }
+  if (!status.found) return json(401, { error: "invalid-token" }, origin);
+  if (status.disabled) return json(403, { error: "disabled" }, origin);
+
   const now = Math.floor(Date.now() / 1000);
   const sid = newSessionId();
   const refreshToken = newRefreshToken();
@@ -203,17 +221,54 @@ async function handleRefresh(request, env, origin) {
   if (!isRefreshTokenFormat(token)) return json(401, { error: "invalid-refresh-token" }, origin);
 
   const hash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+
+  // すでに付け替え済みの旧トークンが持ち込まれたら再利用（盗まれたトークンの使い回しなど）とみなし、
+  // そのセッションを失効させる（新しいトークンも一緒に使えなくなる）。履歴の表が無い環境では空で扱う
+  let reusedSid = "";
+  try {
+    reusedSid = await findRotatedSessionByRefreshHash(env, hash);
+  } catch (e) {
+    reusedSid = "";
+  }
+  if (reusedSid) {
+    await revokeSessionBySid(env, reusedSid, now);
+    return json(401, { error: "refresh-token-reused" }, origin, { "Set-Cookie": refreshCookie("", 0) });
+  }
+
   const row = await findSessionByRefreshHash(env, hash);
   if (!row) return json(401, { error: "invalid-refresh-token" }, origin);
-  const now = Math.floor(Date.now() / 1000);
   if (row.revoked_at) return json(401, { error: "session-revoked" }, origin);
   if (!(Number(row.expires_at) > now)) return json(401, { error: "session-expired" }, origin);
+
+  // Firebase Auth で無効化（disabled）されたアカウント・もう無いアカウントは更新させない（セッションも失効させる）
+  const status = await lookupFirebaseAccountByUid(env, row.uid);
+  if (!status.ok) {
+    if (status.error === "not-configured") return json(503, { error: "not-configured" }, origin);
+    if (status.error === "invalid-token") return json(401, { error: "invalid-refresh-token" }, origin);
+    return json(502, { error: "upstream" }, origin);
+  }
+  if (!status.found || status.disabled) {
+    await revokeSessionBySid(env, row.sid, now);
+    return json(403, { error: "disabled" }, origin, { "Set-Cookie": refreshCookie("", 0) });
+  }
 
   const nextToken = newRefreshToken();
   const nextHash = await sha256Hex(nextToken);
   const rTtl = refreshTtl(env);
   const expiresAt = now + rTtl;
-  await rotateSession(env, row.sid, nextHash, now, expiresAt);
+  // CAS: 旧ハッシュが今も同じ行にあり、失効しておらず期限内のときだけ 1 行だけ付け替える
+  const changed = await rotateSession(env, row.sid, hash, nextHash, now, expiresAt);
+  if (changed !== 1) {
+    // 同時の更新に負けた（同じ旧トークンを別のリクエストが先に使った）→ 再利用としてセッションを失効
+    await revokeSessionBySid(env, row.sid, now);
+    return json(401, { error: "refresh-token-reused" }, origin, { "Set-Cookie": refreshCookie("", 0) });
+  }
+  try {
+    await recordRotatedRefreshHash(env, hash, row.sid, now);
+  } catch (e) {
+    // 履歴を残せなくても refresh は成立させる（次の再利用検知だけが効かなくなる）
+  }
 
   const aTtl = accessTtl(env);
   const access = await signJwt(env, buildAccessClaims({
@@ -235,7 +290,15 @@ async function handleLogout(request, env, origin) {
   let ok = false;
 
   if (token && isRefreshTokenFormat(token)) {
-    await revokeSessionByRefreshHash(env, await sha256Hex(token), now);
+    const hash = await sha256Hex(token);
+    await revokeSessionByRefreshHash(env, hash, now);
+    // 付け替え済みの旧トークンでログアウトされたときも、そのセッションを失効させる
+    try {
+      const sid = await findRotatedSessionByRefreshHash(env, hash);
+      if (sid) await revokeSessionBySid(env, sid, now);
+    } catch (e) {
+      // 履歴の表が無い環境では何もしない
+    }
     ok = true;
   } else {
     const accessToken = bearer(request);
@@ -440,6 +503,15 @@ async function handleOAuthCallback(request, env, origin, provider) {
       // メールの更新に失敗してもログインは続ける
     }
   }
+
+  // Firebase Auth で無効化（disabled）されたアカウントにはセッションを出さない（サービスアカウントで localId を引く）
+  const status = await lookupFirebaseAccountByUid(env, uid);
+  if (!status.ok) {
+    if (status.error === "not-configured") return reply(503, { error: "not-configured" });
+    if (status.error === "invalid-token") return reply(403, { error: "not-linked", reason: "unlinked" });
+    return reply(502, { error: "upstream" });
+  }
+  if (!status.found || status.disabled) return reply(403, { error: "disabled" });
 
   const sid = newSessionId();
   const refreshToken = newRefreshToken();

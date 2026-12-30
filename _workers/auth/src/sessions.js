@@ -2,6 +2,11 @@
 //
 // ・リフレッシュトークンは生の値を保存しない。SHA-256（16 進 64 桁）だけを refresh_hash に持つ
 // ・更新（refresh）のたびにリフレッシュトークンを新しくし、同じ行の refresh_hash を上書きする（前のトークンは使えなくなる）
+// ・付け替えは 1 本の UPDATE で原子的に行う（WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?）。
+//   変わった行数が 1 でなければ、負けた（同じ旧トークンを別のリクエストが先に使った）か失効・期限切れ。
+//   呼び出し側は変わった行数を見て、別の人が旧トークンを使った可能性（再利用）としてセッションを失効させる
+// ・付け替え済みの旧ハッシュは auth_refresh_history に残し、あとから旧トークンが持ち込まれたら再利用として同じく失効させる
+//   （テーブルがまだ無い環境でも refresh 自体は動くよう、履歴の読み書きは呼び出し側で失敗を握りつぶす）
 // ・ログアウトは revoked_at を入れる（行は消さない。あとで「失効済み」として 401 を返すため）
 // ・値はすべて引数（bind）で渡し、SQL に埋め込まない
 
@@ -39,6 +44,9 @@ export async function sha256Hex(value) {
   return hex;
 }
 
+// 付け替え済みの旧ハッシュ（再利用の検知用）の保存期間。旧トークンの期限（refresh の TTL）より長く残す
+export const REFRESH_HISTORY_TTL = 40 * 24 * 3600;
+
 export async function createSession(env, {
   sid, uid, refreshHash, provider, email = "", emailVerified = false, authTime, createdAt, expiresAt
 }) {
@@ -64,10 +72,28 @@ export async function findSessionBySid(env, sid) {
   return row || null;
 }
 
-export async function rotateSession(env, sid, newRefreshHash, now, expiresAt) {
+// リフレッシュトークンの付け替え（CAS）。変わった行数（1 なら成功、0 なら負けか失効・期限切れ）を返す
+export async function rotateSession(env, sid, oldRefreshHash, newRefreshHash, now, expiresAt) {
+  const at = Math.floor(now);
+  const res = await env.DB.prepare(
+    "UPDATE auth_sessions SET refresh_hash = ?, last_refreshed_at = ?, expires_at = ? WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?"
+  ).bind(newRefreshHash, at, Math.floor(expiresAt), sid, oldRefreshHash, at).run();
+  return Number((res && res.meta && res.meta.changes) || 0);
+}
+
+// 付け替えで使った旧ハッシュを残す（再利用の検知用）。古い行はこのついでに消す
+export async function recordRotatedRefreshHash(env, oldRefreshHash, sid, now) {
+  const at = Math.floor(now);
   await env.DB.prepare(
-    "UPDATE auth_sessions SET refresh_hash = ?, last_refreshed_at = ?, expires_at = ? WHERE sid = ? AND revoked_at IS NULL"
-  ).bind(newRefreshHash, Math.floor(now), Math.floor(expiresAt), sid).run();
+    "INSERT OR IGNORE INTO auth_refresh_history (refresh_hash, sid, rotated_at) VALUES (?, ?, ?)"
+  ).bind(oldRefreshHash, sid, at).run();
+  await env.DB.prepare("DELETE FROM auth_refresh_history WHERE rotated_at < ?").bind(at - REFRESH_HISTORY_TTL).run();
+}
+
+// 付け替え済みの旧ハッシュなら、そのセッションの sid を返す（無ければ ""）
+export async function findRotatedSessionByRefreshHash(env, refreshHash) {
+  const row = await env.DB.prepare("SELECT sid FROM auth_refresh_history WHERE refresh_hash = ?").bind(refreshHash).first();
+  return row && typeof row.sid === "string" ? row.sid : "";
 }
 
 export async function revokeSessionBySid(env, sid, now) {
