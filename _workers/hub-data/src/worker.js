@@ -1,5 +1,5 @@
-// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A の Worker 本体
-// 設計は work/sk-hub-phase4/PHASE4A_DESIGN.md（リポジトリ内）／README.md。スキーマは schema.sql、掃除は housekeeping.sql。
+// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A（公開系・認可の土台）＋ 4-B（accounts・notices・hub_identities）の Worker 本体
+// 設計は work/sk-hub-phase4/PHASE4A_DESIGN.md・work/sk-hub-phase4b/DESIGN.md（リポジトリ内）／README.md。スキーマは schema.sql、掃除は housekeeping.sql。
 //
 // ・公開（ログイン不要）
 //   GET  /health                              … { ok: true, service: "sk-hub-data" }
@@ -19,23 +19,47 @@
 //   GET  /authz/invite?product=study          … { invited, reason? }（invitedTo 相当。Google ログイン＋メール確認済みだけ）
 //   GET  /me/entitlements                     … { entitlement }（自分のプランの権利）
 //   GET  /entitlements/:uid                   … { uid, entitlement }（本人か開発者だけ）
+//   ── Phase 4-B（accounts 本体・notices） ──
+//   GET    /me/account                        … { account }（無ければ null）
+//   POST   /me/account                        … アカウント作成（規約同意の記録。{ termsVersion, region? }）→ 201
+//   PATCH  /me/account                        … 部分更新（{ termsVersion } 単独 | { profile?, settings?, region?, connect?, disconnect?, seen? }）
+//   DELETE /me/account                        … アカウント削除（accounts と notices を 1 batch で消す）
+//   GET    /me/notices?limit=30               … { notices, unread, noticesSeenAt }（自分のお知らせ）
+//   POST   /me/notices/seen                   … お知らせを開いた印（noticesSeenAt = サーバ時刻）
+//   DELETE /me/notices/:noticeId              … 自分のお知らせを 1 件消す
+//   GET    /accounts?limit=&before=&beforeUid= … { accounts, nextBefore, nextBeforeUid }（開発者だけ）
+//   GET    /accounts/:uid                     … { account }（本人か開発者だけ）
+//   POST   /accounts/:uid/notices             … お知らせを作る（開発者だけ。宛先の accounts が実在すること）
 //
 // ・ほかの Worker から（サービスバインディング経由。X-Internal-Key = env.INTERNAL_KEY）
-//   GET  /internal/authz/developer?uid=&login_provider=       … { uid, isDeveloper }
-//   GET  /internal/authz/invite?email=&product=&login_provider=&email_verified= … { invited, reason? }
-//   GET  /internal/entitlements/:uid                          … { uid, entitlement }
+//   GET    /internal/authz/developer?uid=&login_provider=       … { uid, isDeveloper }
+//   GET    /internal/authz/invite?email=&product=&login_provider=&email_verified= … { invited, reason? }
+//   GET    /internal/entitlements/:uid                          … { uid, entitlement }
+//   GET    /internal/accounts/:uid                              … { uid, account }（無ければ account: null）
+//   GET    /internal/identities/:identityUid                    … { identityUid, identity }（無ければ identity: null）
+//   GET    /internal/identities?email=&limit=                   … { identities }（hub-id の findMatchingAccountUid 用）
+//   PUT    /internal/identities/:identityUid                    … 作成 201 / 置き換え 200 { identity, created }
+//   DELETE /internal/identities/:identityUid                    … 200 { ok: true }（無ければ 404）
 //
 // ・Cron（scheduled）: 1 時間ごとに housekeeping.sql の 9 本を順に流し、消えた行数だけをログに残す（1 回 400 行まで）
 // ・秘密値（INTERNAL_KEY）・トークン・メールアドレス・本文の値はログにもレスポンスにも出さない
 
 import {
   json, withSecurityHeaders, readJson, cleanText, normalizeEmail, isValidEmail, isValidContactEmail,
-  isUuid, PAGE_ID_RE, DOC_ID_RE, allowedOrigins, corsHeaders
+  isUuid, PAGE_ID_RE, DOC_ID_RE, allowedOrigins, corsHeaders, rateLimitByIp
 } from "./http.js";
 import {
   authenticate, checkInternal, readDeveloperUids, isDeveloper, isDeveloperIn
 } from "./auth.js";
 import { runHousekeeping } from "./housekeeping.js";
+import {
+  handleGetMyAccount, handleCreateMyAccount, handleUpdateMyAccount, handleDeleteMyAccount,
+  handleListMyNotices, handleMarkNoticesSeen, handleDeleteMyNotice,
+  handleGetAccount, handleListAccounts, handleCreateNotice, handleInternalAccount
+} from "./accounts.js";
+import {
+  handleInternalIdentityGet, handleInternalIdentityList, handleInternalIdentityPut, handleInternalIdentityDelete
+} from "./identities.js";
 
 const INVITE_PRODUCTS = ["study", "office", "yfilter"];
 const CONTACT_KINDS = ["bug", "question", "request", "data", "other"];
@@ -53,16 +77,9 @@ function methodNotAllowed(allow, origin) {
   return json(405, { error: "method" }, { origin, headers: { Allow: allow } });
 }
 
-async function rateLimit(request, env, prefix, origin) {
-  if (!env.RATE_LIMIT) return null;
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  try {
-    const { success } = await env.RATE_LIMIT.limit({ key: `${prefix}:${ip}` });
-    if (!success) return json(429, { error: "rate-limited" }, { origin });
-  } catch {
-    // 制限の仕組みがこけただけで送信を止めない
-  }
-  return null;
+// 公開 POST の回数制限（IP ごと）。Phase 4-A と同じ呼び方
+function rateLimit(request, env, prefix, origin) {
+  return rateLimitByIp(request, env, prefix, origin);
 }
 
 // ---------- 公開: 設定（KV） ----------
@@ -452,28 +469,83 @@ async function handle(request, env) {
     let uid; try { uid = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-uid" }, { origin }); }
     return handleInternalEntitlement(request, env, origin, uid);
   }
+  // Phase 4-B: accounts 本体（存在・中身）
+  m = /^\/internal\/accounts\/([^/]+)$/.exec(path);
+  if (m) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    let uid; try { uid = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-uid" }, { origin }); }
+    return handleInternalAccount({ request, env, origin, uid });
+  }
+  // Phase 4-B: hub_identities（SK Hub ID ↔ SK Hub Account の対応表）
+  if (path === "/internal/identities") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return handleInternalIdentityList({ request, env, origin, url });
+  }
+  m = /^\/internal\/identities\/([^/]+)$/.exec(path);
+  if (m) {
+    let identityUid; try { identityUid = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-uid" }, { origin }); }
+    if (method === "GET") return handleInternalIdentityGet({ request, env, origin, identityUid });
+    if (method === "PUT") return handleInternalIdentityPut({ request, env, origin, identityUid });
+    if (method === "DELETE") return handleInternalIdentityDelete({ request, env, origin, identityUid });
+    return methodNotAllowed("GET, PUT, DELETE", origin);
+  }
 
   // ---- ログインが必要（dual verify） ----
-  const AUTH_PATHS = new Set([
-    "/config/billing", "/config/developers", "/authz/developer", "/authz/invite", "/me/entitlements"
-  ]);
-  const isAuthPath = AUTH_PATHS.has(path) || /^\/entitlements\/[^/]+$/.test(path);
-  if (isAuthPath) {
-    if (method !== "GET") return methodNotAllowed("GET", origin);
+  const route = matchAuthRoute(path);
+  if (route) {
+    if (!route.methods.includes(method)) return methodNotAllowed(route.methods.join(", "), origin);
     const auth = await authenticate(request, env);
     if (auth.error) return json(auth.status, { error: auth.error }, { origin });
-    const principal = auth.principal;
-    if (path === "/config/billing") return handleBillingConfig(env, origin);
-    if (path === "/config/developers") return handleDevelopersConfig(env, origin, principal);
-    if (path === "/authz/developer") return handleDeveloperCheck(env, origin, principal);
-    if (path === "/authz/invite") return handleInviteCheck(env, origin, principal, url);
-    if (path === "/me/entitlements") return handleMyEntitlements(env, origin, principal);
-    m = /^\/entitlements\/([^/]+)$/.exec(path);
-    let uid; try { uid = decodeURIComponent(m[1]); } catch { uid = ""; }
-    return handleEntitlementByUid(env, origin, principal, uid);
+    return route.handle({ request, env, origin, url, method, principal: auth.principal });
   }
 
   return json(404, { error: "not-found" }, { origin });
+}
+
+// ログインが必要な経路の対応表（パス → 許可メソッドとハンドラ）。該当なしは null
+function matchAuthRoute(path) {
+  let m;
+  if (path === "/config/billing") return { methods: ["GET"], handle: (c) => handleBillingConfig(c.env, c.origin) };
+  if (path === "/config/developers") return { methods: ["GET"], handle: (c) => handleDevelopersConfig(c.env, c.origin, c.principal) };
+  if (path === "/authz/developer") return { methods: ["GET"], handle: (c) => handleDeveloperCheck(c.env, c.origin, c.principal) };
+  if (path === "/authz/invite") return { methods: ["GET"], handle: (c) => handleInviteCheck(c.env, c.origin, c.principal, c.url) };
+  if (path === "/me/entitlements") return { methods: ["GET"], handle: (c) => handleMyEntitlements(c.env, c.origin, c.principal) };
+  m = /^\/entitlements\/([^/]+)$/.exec(path);
+  if (m) {
+    let uid; try { uid = decodeURIComponent(m[1]); } catch { uid = ""; }
+    return { methods: ["GET"], handle: (c) => handleEntitlementByUid(c.env, c.origin, c.principal, uid) };
+  }
+  // ---- Phase 4-B: accounts 本体・notices ----
+  if (path === "/me/account") {
+    return {
+      methods: ["GET", "POST", "PATCH", "DELETE"],
+      handle: (c) => {
+        if (c.method === "GET") return handleGetMyAccount(c);
+        if (c.method === "POST") return handleCreateMyAccount(c);
+        if (c.method === "PATCH") return handleUpdateMyAccount(c);
+        return handleDeleteMyAccount(c);
+      }
+    };
+  }
+  if (path === "/me/notices") return { methods: ["GET"], handle: (c) => handleListMyNotices(c) };
+  if (path === "/me/notices/seen") return { methods: ["POST"], handle: (c) => handleMarkNoticesSeen(c) };
+  m = /^\/me\/notices\/([^/]+)$/.exec(path);
+  if (m) {
+    let noticeId; try { noticeId = decodeURIComponent(m[1]); } catch { noticeId = ""; }
+    return { methods: ["DELETE"], handle: (c) => handleDeleteMyNotice({ ...c, noticeId }) };
+  }
+  if (path === "/accounts") return { methods: ["GET"], handle: (c) => handleListAccounts(c) };
+  m = /^\/accounts\/([^/]+)$/.exec(path);
+  if (m) {
+    let uid; try { uid = decodeURIComponent(m[1]); } catch { uid = ""; }
+    return { methods: ["GET"], handle: (c) => handleGetAccount({ ...c, uid }) };
+  }
+  m = /^\/accounts\/([^/]+)\/notices$/.exec(path);
+  if (m) {
+    let uid; try { uid = decodeURIComponent(m[1]); } catch { uid = ""; }
+    return { methods: ["POST"], handle: (c) => handleCreateNotice({ ...c, uid }) };
+  }
+  return null;
 }
 
 export default {

@@ -1,8 +1,9 @@
 // node _workers/hub-data/worker.test.mjs
-// Phase 4-A の hub-data Worker 本体の単体テスト。
+// hub-data Worker 本体の単体テスト（Phase 4-A: 公開系・認可の土台・掃除 Cron ／ Phase 4-B: accounts・notices・hub_identities）。
 // ・Node 22（node:sqlite）の :memory: D1 シム・メモリの KV シム・テスト用の使い捨て鍵だけで動く（外部通信なし・実在の秘密値なし）
 // ・dual verify の JWKS は globalThis.fetch を差し替えて返す（新しい Auth の ES256 と Firebase の RS256 の両方）
 // ・Cron（scheduled）は housekeeping の 9 本・400 行上限・エラーでも他を止めないこと・housekeeping.sql との一致を確かめる
+// ・Phase 4-B（14〜18）: /me/account・/me/notices・/accounts・/internal/identities・/internal/accounts・CORS
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
@@ -725,6 +726,500 @@ function securityHeaders(name, res) {
   }
   const nr = JSON.parse(nlogs[0].slice("housekeeping ".length));
   ok("scheduled without DB reports", nr.ok === false && nr.errors.includes("db-not-configured"), nr);
+}
+
+// ---------- 14. Phase 4-B: accounts 本体（GET/POST/PATCH/DELETE /me/account） ----------
+const adb = new SqliteD1();
+{
+  const run = (sql, ...p) => adb.raw.prepare(sql).run(...p.map(norm));
+  run("INSERT INTO config_developers (id, uids_json) VALUES (1, ?)", JSON.stringify(["dev-uid-1", "dev-es-uid"]));
+  // acct-uid-1: 規約最新・プロフィール・設定・malu 接続済み・seen あり・お知らせ 2 件（未読）
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at, region, profile_json, settings_json, services_json, notices_seen_at, seen_json) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    "acct-uid-1", "2026-10-14", now - 100000, now - 200000, "jp",
+    JSON.stringify({ name: "テスト", avatar: "letter", color: "teal" }),
+    JSON.stringify({ lang: "ja", malu: JSON.stringify({ a: 1 }) }),
+    JSON.stringify({ malu: { connectedAt: now - 50000 } }),
+    null,
+    JSON.stringify({ tz: "Asia/Tokyo", ids: ["11111111-1111-4111-8111-111111111111"], at: now - 1000 }));
+  // acct-uid-2: 規約が古い・項目が少ないアカウント（PATCH の検証用）
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at, region) VALUES (?,?,?,?,?)",
+    "acct-uid-2", "2025-01-01", now - 90000, now - 150000, null);
+  // acct-del-uid: 削除テスト用（お知らせ付き）
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at) VALUES (?,?,?,?)", "acct-del-uid", "2026-10-14", now - 50000, now - 100000);
+  run("INSERT INTO notices (uid, notice_id, kind, title, body, contact_id, created_at) VALUES (?,?,?,?,?,?,?)",
+    "acct-del-uid", "del-notice-1", "info", "削除されるお知らせ", "本文です", null, now - 40000);
+  // dev-es-uid もアカウントを持つ（開発者一覧・GET /accounts/:uid）
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at) VALUES (?,?,?,?)", "dev-es-uid", "2026-10-14", now - 30000, now - 80000);
+  // acct-uid-1 のお知らせ 2 件（n-newer のほうが新しい）
+  run("INSERT INTO notices (uid, notice_id, kind, title, body, contact_id, created_at) VALUES (?,?,?,?,?,?,?)",
+    "acct-uid-1", "n-older", "info", "古いお知らせ", "古い本文", null, now - 30000);
+  run("INSERT INTO notices (uid, notice_id, kind, title, body, contact_id, created_at) VALUES (?,?,?,?,?,?,?)",
+    "acct-uid-1", "n-newer", "reply", "新しいお知らせ", "新しい本文", "contact-1", now - 10000);
+}
+const AENV = makeEnv({ DB: adb });
+const ES_ACCT1 = await esTok("acct-uid-1", { email: "acct1@example.com" });
+const ES_ACCT1_HUBID = await esTok("acct-uid-1", { email: "acct1@example.com", login_provider: "hub_id" });
+const ES_ACCT2 = await esTok("acct-uid-2", { email: "acct2@example.com" });
+const ES_ACCT_NEW = await esTok("acct-new-uid", { email: "acctnew@example.com" });
+const ES_ACCT_NEW2 = await esTok("acct-new2-uid", { email: "acctnew2@example.com" });
+const ES_ACCT_NONE = await esTok("acct-none-uid", { email: "acctnone@example.com" });
+const ES_ACCT_DEL = await esTok("acct-del-uid", { email: "acctdel@example.com" });
+const FB_ACCT1 = signFirebase(fbPayload("acct-uid-1", { email: "acct1@example.com" }, "google.com"));
+const ANON_ACCT = signFirebase(fbPayload("acct-uid-1", { firebase: { sign_in_provider: "anonymous", identities: {} } }, "anonymous"));
+
+{
+  // 認証なし・匿名は 401
+  for (const [method, path, body] of [["GET", "/me/account"], ["POST", "/me/account", { termsVersion: "2026-10-14" }], ["PATCH", "/me/account", { region: "jp" }], ["DELETE", "/me/account"],
+    ["GET", "/me/notices"], ["POST", "/me/notices/seen"], ["DELETE", "/me/notices/x"], ["GET", "/accounts"], ["GET", "/accounts/acct-uid-1"], ["POST", "/accounts/acct-uid-1/notices", {}]]) {
+    const r = await call(method, path, { body, e: AENV });
+    statusIs(`${method} ${path} no token 401`, r, 401);
+    ok(`${method} ${path} no token error`, r.data.error === "no-token", r.data);
+  }
+  statusIs("GET /me/account anonymous 401", await call("GET", "/me/account", { token: ANON_ACCT, e: AENV }), 401);
+  statusIs("GET /me/account again ordinary 401 (refresh)", await call("GET", "/me/account", { token: ES_REFRESH, e: AENV }), 401);
+
+  // GET /me/account（ES256・Firebase RS256・hub_id の本人）
+  const g1 = await call("GET", "/me/account", { token: ES_ACCT1, e: AENV });
+  statusIs("GET /me/account 200", g1, 200);
+  const a1 = g1.data.account;
+  ok("account uid/terms/region", a1 && a1.uid === "acct-uid-1" && a1.termsVersion === "2026-10-14" && a1.termsAgreedAt === now - 100000 && a1.createdAt === now - 200000 && a1.region === "jp", a1);
+  ok("account profile parsed", a1.profile && a1.profile.name === "テスト" && a1.profile.color === "teal", a1.profile);
+  ok("account settings parsed", a1.settings && a1.settings.lang === "ja" && typeof a1.settings.malu === "string", a1.settings);
+  ok("account services parsed", a1.services && a1.services.malu.connectedAt === now - 50000, a1.services);
+  ok("account noticesSeenAt null", a1.noticesSeenAt === null, a1);
+  ok("account seen parsed", a1.seen && a1.seen.tz === "Asia/Tokyo" && a1.seen.at === now - 1000, a1.seen);
+  ok("account no raw *_json columns", !("profile_json" in a1) && !("seen_json" in a1), Object.keys(a1));
+  const gFb = await call("GET", "/me/account", { token: FB_ACCT1, e: AENV });
+  ok("GET /me/account Firebase RS256 same uid", gFb.status === 200 && gFb.data.account.uid === "acct-uid-1", gFb.data);
+  const gHub = await call("GET", "/me/account", { token: ES_ACCT1_HUBID, e: AENV });
+  ok("GET /me/account hub_id owner 200", gHub.status === 200 && gHub.data.account.uid === "acct-uid-1", gHub.data);
+  const gNone = await call("GET", "/me/account", { token: ES_ACCT_NONE, e: AENV });
+  ok("GET /me/account missing → account null", gNone.status === 200 && gNone.data.account === null, gNone.data);
+  statusIs("GET /me/account no DB 503", await call("GET", "/me/account", { token: ES_ACCT1, e: makeEnv({ DB: null }) }), 503);
+  securityHeaders("GET /me/account", g1);
+}
+
+// 作成（POST /me/account）
+{
+  const before = Date.now();
+  const c1 = await call("POST", "/me/account", { token: ES_ACCT_NEW, body: { termsVersion: "2026-10-14", region: "kr" }, e: AENV, origin: "https://account.sk-hub.jp" });
+  statusIs("POST /me/account 201", c1, 201);
+  const a = c1.data.account;
+  ok("create account fields", a && a.uid === "acct-new-uid" && a.termsVersion === "2026-10-14" && a.region === "kr" && a.profile === null && a.settings === null && a.services === null && a.seen === null && a.noticesSeenAt === null, a);
+  ok("create account server timestamps", a.createdAt >= before && a.createdAt <= Date.now() && a.termsAgreedAt === a.createdAt, a);
+  ok("create account ACAO", c1.headers.get("access-control-allow-origin") === "https://account.sk-hub.jp", c1.headers.get("access-control-allow-origin"));
+  const row = adb.raw.prepare("SELECT * FROM accounts WHERE uid = 'acct-new-uid'").get();
+  ok("create account row", row && row.region === "kr" && row.created_at === a.createdAt, row);
+  statusIs("POST /me/account repeat 409", await call("POST", "/me/account", { token: ES_ACCT_NEW, body: { termsVersion: "2026-10-14" }, e: AENV }), 409);
+  ok("POST /me/account repeat code", (await call("POST", "/me/account", { token: ES_ACCT_NEW, body: { termsVersion: "2026-10-14" }, e: AENV })).data.error === "already-exists");
+
+  // region なし・termsVersion は 20 バイトまで
+  const c2 = await call("POST", "/me/account", { token: ES_ACCT_NEW2, body: { termsVersion: "a".repeat(20) }, e: AENV });
+  statusIs("POST /me/account without region 201", c2, 201);
+  ok("POST /me/account without region → null", c2.data.account.region === null && c2.data.account.termsVersion === "a".repeat(20), c2.data.account);
+
+  for (const [label, body, code] of [
+    ["missing termsVersion", {}, "invalid-terms-version"],
+    ["termsVersion 21 bytes", { termsVersion: "あ".repeat(7) }, "invalid-terms-version"],
+    ["termsVersion not string", { termsVersion: 1 }, "invalid-terms-version"],
+    ["invalid region", { termsVersion: "2026-10-14", region: "xx" }, "invalid-region"],
+    ["region null", { termsVersion: "2026-10-14", region: null }, "invalid-region"],
+    ["client createdAt", { termsVersion: "2026-10-14", createdAt: 123 }, "invalid-field"],
+    ["client termsAgreedAt", { termsVersion: "2026-10-14", termsAgreedAt: 123 }, "invalid-field"]
+  ]) {
+    const r = await call("POST", "/me/account", { token: ES_ACCT_NONE, body, e: AENV });
+    statusIs(`POST /me/account ${label} 400`, r, 400);
+    ok(`POST /me/account ${label} code`, r.data.error === code, r.data);
+  }
+  ok("POST /me/account invalid does not create", adb.raw.prepare("SELECT COUNT(*) AS n FROM accounts WHERE uid = 'acct-none-uid'").get().n === 0);
+  statusIs("POST /me/account bad JSON 400", await call("POST", "/me/account", { token: ES_ACCT_NONE, body: "{oops", e: AENV }), 400);
+  statusIs("POST /me/account rate limited 429", await call("POST", "/me/account", { token: ES_ACCT_NONE, body: { termsVersion: "2026-10-14" }, e: makeEnv({ DB: adb, RATE_LIMIT: makeLimiter(false) }) }), 429);
+  statusIs("POST /me/account no DB 503", await call("POST", "/me/account", { token: ES_ACCT_NONE, body: { termsVersion: "2026-10-14" }, e: makeEnv({ DB: null }) }), 503);
+  // 書き込みのレート制限キーは uid ごと
+  const lim = makeLimiter(true);
+  await call("POST", "/me/account", { token: ES_ACCT_NEW, body: { termsVersion: "2026-10-14" }, e: makeEnv({ DB: adb, RATE_LIMIT: lim }) });
+  ok("account write rate key by uid", lim.calls.includes("account-write:acct-new-uid"), lim.calls);
+}
+
+// 更新（PATCH /me/account）
+{
+  const p1 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { profile: { name: "さく", avatar: "letter", color: "pink" } }, e: AENV });
+  statusIs("PATCH profile 200", p1, 200);
+  ok("PATCH profile applied", p1.data.account.profile.name === "さく" && p1.data.account.profile.avatar === "letter" && p1.data.account.profile.color === "pink", p1.data.account.profile);
+  ok("PATCH profile keeps terms", p1.data.account.termsVersion === "2025-01-01" && p1.data.account.region === null, p1.data.account);
+
+  const p2 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { settings: { lang: "ko" } }, e: AENV });
+  ok("PATCH settings lang", p2.status === 200 && p2.data.account.settings.lang === "ko", p2.data);
+  const p3 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { settings: { malu: "{\"x\":1}" } }, e: AENV });
+  ok("PATCH settings merge keeps lang", p3.status === 200 && p3.data.account.settings.lang === "ko" && p3.data.account.settings.malu === "{\"x\":1}", p3.data.account.settings);
+
+  const p4 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { region: "kr" }, e: AENV });
+  ok("PATCH region", p4.status === 200 && p4.data.account.region === "kr", p4.data);
+
+  const before = Date.now();
+  const p5 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { connect: ["nagi", "toolbox"] }, e: AENV });
+  statusIs("PATCH connect 200", p5, 200);
+  const sv = p5.data.account.services;
+  ok("PATCH connect sets connectedAt server time", sv && sv.nagi && sv.toolbox && sv.nagi.connectedAt >= before && sv.nagi.connectedAt <= Date.now() && Object.keys(sv.nagi).length === 1, sv);
+  const p6 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { disconnect: ["nagi"] }, e: AENV });
+  ok("PATCH disconnect removes key keeps others", p6.status === 200 && p6.data.account.services.nagi === undefined && !!p6.data.account.services.toolbox, p6.data.account.services);
+  const p7 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { disconnect: ["study"] }, e: AENV });
+  ok("PATCH disconnect absent key ok", p7.status === 200 && !!p7.data.account.services.toolbox, p7.data);
+
+  const beforeSeen = Date.now();
+  const p8 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { seen: { tz: "Asia/Seoul", ids: ["uuid-a", "uuid-b"] } }, e: AENV });
+  statusIs("PATCH seen 200", p8, 200);
+  const seen = p8.data.account.seen;
+  ok("PATCH seen server at", seen && seen.tz === "Asia/Seoul" && seen.ids.length === 2 && seen.ids[0] === "uuid-a" && seen.at >= beforeSeen && seen.at <= Date.now(), seen);
+
+  const beforeTerms = Date.now();
+  const p9 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { termsVersion: "2026-10-14" }, e: AENV });
+  statusIs("PATCH termsVersion 200", p9, 200);
+  ok("PATCH termsVersion updates agreedAt", p9.data.account.termsVersion === "2026-10-14" && p9.data.account.termsAgreedAt >= beforeTerms && p9.data.account.termsAgreedAt <= Date.now(), p9.data.account);
+
+  // 複数項目を 1 回で
+  const p10 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { profile: { name: "まとめ", avatar: "google", color: "blue" }, settings: { lang: "en" }, region: "jp" }, e: AENV });
+  ok("PATCH combined fields", p10.status === 200 && p10.data.account.profile.name === "まとめ" && p10.data.account.settings.lang === "en" && p10.data.account.settings.malu === "{\"x\":1}" && p10.data.account.region === "jp", p10.data);
+
+  for (const [label, body, code] of [
+    ["empty", {}, "no-fields"],
+    ["unknown field", { foo: 1 }, "invalid-field"],
+    ["noticesSeenAt via PATCH", { noticesSeenAt: 1 }, "invalid-field"],
+    ["terms with profile", { termsVersion: "2026-10-14", profile: { name: "x" } }, "terms-exclusive"],
+    ["terms too long", { termsVersion: "a".repeat(21) }, "invalid-terms-version"],
+    ["terms number", { termsVersion: 3 }, "invalid-terms-version"],
+    ["profile not object", { profile: "x" }, "invalid-profile"],
+    ["profile name 42 bytes", { profile: { name: "あ".repeat(14) } }, "invalid-profile"],
+    ["profile avatar invalid", { profile: { avatar: "photo" } }, "invalid-profile"],
+    ["profile extra key", { profile: { name: "ok", extra: 1 } }, "invalid-profile"],
+    ["profile name not string", { profile: { name: 5 } }, "invalid-profile"],
+    ["settings not object", { settings: [] }, "invalid-settings"],
+    ["settings empty", { settings: {} }, "invalid-settings"],
+    ["settings lang invalid", { settings: { lang: "fr" } }, "invalid-settings"],
+    ["settings malu too long", { settings: { malu: "a".repeat(4001) } }, "invalid-settings"],
+    ["settings qrdrop not string", { settings: { qrdrop: 1 } }, "invalid-settings"],
+    ["settings unknown key", { settings: { theme: "dark" } }, "invalid-settings"],
+    ["region invalid", { region: "xx" }, "invalid-region"],
+    ["region null", { region: null }, "invalid-region"],
+    ["connect not array", { connect: "malu" }, "invalid-service-list"],
+    ["connect invalid key", { connect: ["artichoke"] }, "invalid-service"],
+    ["connect duplicate", { connect: ["malu", "malu"] }, "invalid-service-list"],
+    ["connect and disconnect same", { connect: ["malu"], disconnect: ["malu"] }, "conflict-service"],
+    ["seen tz too long", { seen: { tz: "x".repeat(65), ids: [] } }, "invalid-seen"],
+    ["seen tz missing", { seen: { ids: [] } }, "invalid-seen"],
+    ["seen ids too many", { seen: { tz: "Asia/Tokyo", ids: ["1", "2", "3", "4", "5", "6"] } }, "invalid-seen"],
+    ["seen ids not array", { seen: { tz: "Asia/Tokyo", ids: "x" } }, "invalid-seen"],
+    ["seen ids empty string item", { seen: { tz: "Asia/Tokyo", ids: [""] } }, "invalid-seen"],
+    ["seen with client at", { seen: { tz: "Asia/Tokyo", ids: [], at: 1 } }, "invalid-seen"]
+  ]) {
+    const r = await call("PATCH", "/me/account", { token: ES_ACCT2, body, e: AENV });
+    statusIs(`PATCH /me/account ${label} 400`, r, 400);
+    if (code) ok(`PATCH /me/account ${label} code`, r.data.error === code, r.data);
+  }
+  statusIs("PATCH /me/account no account 404", await call("PATCH", "/me/account", { token: ES_ACCT_NONE, body: { region: "jp" }, e: AENV }), 404);
+  ok("PATCH /me/account no-account code", (await call("PATCH", "/me/account", { token: ES_ACCT_NONE, body: { region: "jp" }, e: AENV })).data.error === "no-account");
+  statusIs("PATCH /me/account bad JSON 400", await call("PATCH", "/me/account", { token: ES_ACCT2, body: "{oops", e: AENV }), 400);
+  statusIs("PATCH /me/account rate limited 429", await call("PATCH", "/me/account", { token: ES_ACCT2, body: { region: "jp" }, e: makeEnv({ DB: adb, RATE_LIMIT: makeLimiter(false) }) }), 429);
+  statusIs("PATCH /me/account no DB 503", await call("PATCH", "/me/account", { token: ES_ACCT2, body: { region: "jp" }, e: makeEnv({ DB: null }) }), 503);
+  // 同時更新に負けて 3 回とも書き込めなかったら 409 conflict
+  class NoChangeD1 extends SqliteD1 {
+    prepare(sql) {
+      const st = super.prepare(sql);
+      if (/^\s*UPDATE accounts SET/.test(sql)) {
+        const origBind = st.bind.bind(st);
+        st.bind = (...params) => {
+          origBind(...params);
+          st.run = async () => ({ success: true, meta: { changes: 0 }, results: [] });
+          return st;
+        };
+      }
+      return st;
+    }
+  }
+  const ndb = new NoChangeD1();
+  ndb.raw.prepare("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at) VALUES ('acct-uid-1','2026-10-14',?,?)").run(now, now);
+  const conflict = await call("PATCH", "/me/account", { token: ES_ACCT1, body: { profile: { name: "x" } }, e: makeEnv({ DB: ndb }) });
+  statusIs("PATCH /me/account CAS conflict 409", conflict, 409);
+  ok("PATCH /me/account conflict code", conflict.data.error === "conflict", conflict.data);
+}
+
+// 削除（DELETE /me/account）
+{
+  statusIs("DELETE /me/account rate limited 429", await call("DELETE", "/me/account", { token: ES_ACCT_DEL, e: makeEnv({ DB: adb, RATE_LIMIT: makeLimiter(false) }) }), 429);
+  ok("DELETE /me/account rate limited keeps row", adb.raw.prepare("SELECT COUNT(*) AS n FROM accounts WHERE uid = 'acct-del-uid'").get().n === 1);
+  const d1 = await call("DELETE", "/me/account", { token: ES_ACCT_DEL, e: AENV });
+  statusIs("DELETE /me/account 200", d1, 200);
+  ok("DELETE /me/account ok body", d1.data.ok === true, d1.data);
+  ok("DELETE /me/account row gone", adb.raw.prepare("SELECT COUNT(*) AS n FROM accounts WHERE uid = 'acct-del-uid'").get().n === 0);
+  ok("DELETE /me/account notices gone", adb.raw.prepare("SELECT COUNT(*) AS n FROM notices WHERE uid = 'acct-del-uid'").get().n === 0);
+  const d2 = await call("DELETE", "/me/account", { token: ES_ACCT_DEL, e: AENV });
+  statusIs("DELETE /me/account repeat 404", d2, 404);
+  ok("DELETE /me/account repeat code", d2.data.error === "no-account", d2.data);
+  statusIs("DELETE /me/account no DB 503", await call("DELETE", "/me/account", { token: ES_ACCT1, e: makeEnv({ DB: null }) }), 503);
+}
+
+// ---------- 15. Phase 4-B: notices（/me/notices・開発者のお知らせ作成） ----------
+{
+  const l1 = await call("GET", "/me/notices", { token: ES_ACCT1, e: AENV });
+  statusIs("GET /me/notices 200", l1, 200);
+  ok("notices ordered desc", l1.data.notices.length === 2 && l1.data.notices[0].id === "n-newer" && l1.data.notices[1].id === "n-older", l1.data.notices.map((n) => n.id));
+  ok("notice view fields", l1.data.notices[0].kind === "reply" && l1.data.notices[0].title === "新しいお知らせ" && l1.data.notices[0].body === "新しい本文" && l1.data.notices[0].contactId === "contact-1" && l1.data.notices[0].createdAt === now - 10000 && l1.data.notices[1].contactId === null, l1.data.notices[0]);
+  ok("notices unread all when not seen", l1.data.unread === 2 && l1.data.noticesSeenAt === null, l1.data);
+  const l2 = await call("GET", "/me/notices?limit=1", { token: ES_ACCT1, e: AENV });
+  ok("notices limit 1", l2.status === 200 && l2.data.notices.length === 1 && l2.data.notices[0].id === "n-newer" && l2.data.unread === 2, l2.data);
+  const l3 = await call("GET", "/me/notices", { token: ES_ACCT_NONE, e: AENV });
+  ok("notices for account without row → empty", l3.status === 200 && l3.data.notices.length === 0 && l3.data.unread === 0 && l3.data.noticesSeenAt === null, l3.data);
+  for (const q of ["?limit=0", "?limit=101", "?limit=abc", "?limit=-1"]) {
+    statusIs(`GET /me/notices${q} 400`, await call("GET", `/me/notices${q}`, { token: ES_ACCT1, e: AENV }), 400);
+  }
+  statusIs("GET /me/notices no DB 503", await call("GET", "/me/notices", { token: ES_ACCT1, e: makeEnv({ DB: null }) }), 503);
+  // 他の人のお知らせは見えない
+  const lOther = await call("GET", "/me/notices", { token: ES_ACCT2, e: AENV });
+  ok("notices isolated per uid", lOther.status === 200 && lOther.data.notices.length === 0 && lOther.data.unread === 0, lOther.data);
+
+  // 既読（POST /me/notices/seen）
+  statusIs("POST /me/notices/seen no account 404", await call("POST", "/me/notices/seen", { token: ES_ACCT_NONE, e: AENV }), 404);
+  statusIs("POST /me/notices/seen rate limited 429", await call("POST", "/me/notices/seen", { token: ES_ACCT1, e: makeEnv({ DB: adb, RATE_LIMIT: makeLimiter(false) }) }), 429);
+  const before = Date.now();
+  const s1 = await call("POST", "/me/notices/seen", { token: ES_ACCT1, e: AENV });
+  statusIs("POST /me/notices/seen 200", s1, 200);
+  ok("seen sets noticesSeenAt server time", s1.data.ok === true && s1.data.noticesSeenAt >= before && s1.data.noticesSeenAt <= Date.now(), s1.data);
+  const l4 = await call("GET", "/me/notices", { token: ES_ACCT1, e: AENV });
+  ok("notices unread 0 after seen", l4.data.unread === 0 && l4.data.noticesSeenAt === s1.data.noticesSeenAt, l4.data);
+  // 既読より新しいお知らせが来たら未読 1
+  adb.raw.prepare("INSERT INTO notices (uid, notice_id, kind, title, body, contact_id, created_at) VALUES (?,?,?,?,?,?,?)").run("acct-uid-1", "n-after-seen", "info", "あとから届いた", "本文", null, s1.data.noticesSeenAt + 1000);
+  const l5 = await call("GET", "/me/notices", { token: ES_ACCT1, e: AENV });
+  ok("notices unread 1 after newer notice", l5.data.unread === 1 && l5.data.notices[0].id === "n-after-seen", l5.data);
+  adb.raw.prepare("DELETE FROM notices WHERE uid = 'acct-uid-1' AND notice_id = 'n-after-seen'").run();
+
+  // 削除（DELETE /me/notices/:noticeId）
+  statusIs("DELETE /me/notices other user 404", await call("DELETE", "/me/notices/n-older", { token: ES_ACCT2, e: AENV }), 404);
+  ok("DELETE /me/notices other user keeps row", adb.raw.prepare("SELECT COUNT(*) AS n FROM notices WHERE uid = 'acct-uid-1' AND notice_id = 'n-older'").get().n === 1);
+  statusIs("DELETE /me/notices missing 404", await call("DELETE", "/me/notices/no-such-notice", { token: ES_ACCT1, e: AENV }), 404);
+  statusIs("DELETE /me/notices too long id 400", await call("DELETE", "/me/notices/" + "x".repeat(129), { token: ES_ACCT1, e: AENV }), 400);
+  statusIs("DELETE /me/notices empty id path 404", await call("DELETE", "/me/notices/", { token: ES_ACCT1, e: AENV }), 404);
+  const del = await call("DELETE", "/me/notices/n-older", { token: ES_ACCT1, e: AENV });
+  statusIs("DELETE /me/notices own 200", del, 200);
+  ok("DELETE /me/notices own gone", adb.raw.prepare("SELECT COUNT(*) AS n FROM notices WHERE uid = 'acct-uid-1' AND notice_id = 'n-older'").get().n === 0);
+  statusIs("DELETE /me/notices seen reserved 405", await call("DELETE", "/me/notices/seen", { token: ES_ACCT1, e: AENV }), 405);
+  statusIs("GET /me/notices/:id 405", await call("GET", "/me/notices/n-newer", { token: ES_ACCT1, e: AENV }), 405);
+  statusIs("POST /me/notices 405", await call("POST", "/me/notices", { token: ES_ACCT1, body: {}, e: AENV }), 405);
+
+  // 開発者がお知らせを送る（POST /accounts/:uid/notices）
+  statusIs("create notice non-dev 403", await call("POST", "/accounts/acct-uid-1/notices", { token: ES_ACCT1, body: { kind: "info", title: "t", body: "b" }, e: AENV }), 403);
+  ok("create notice non-dev code", (await call("POST", "/accounts/acct-uid-1/notices", { token: ES_ACCT1, body: { kind: "info", title: "t", body: "b" }, e: AENV })).data.error === "not-developer");
+  const nb = Date.now();
+  const n1 = await call("POST", "/accounts/acct-uid-1/notices", { token: ES_DEV, body: { kind: "info", title: "テストお知らせ", body: "本文テスト", contactId: "c-123" }, e: AENV });
+  statusIs("create notice 201", n1, 201);
+  ok("create notice fields", n1.data.notice && n1.data.notice.kind === "info" && n1.data.notice.title === "テストお知らせ" && n1.data.notice.body === "本文テスト" && n1.data.notice.contactId === "c-123" && n1.data.notice.createdAt >= nb && n1.data.notice.createdAt <= Date.now() && typeof n1.data.notice.id === "string", n1.data);
+  const nrow = adb.raw.prepare("SELECT * FROM notices WHERE uid = 'acct-uid-1' AND notice_id = ?").get(n1.data.notice.id);
+  ok("create notice row", nrow && nrow.kind === "info" && nrow.contact_id === "c-123" && nrow.created_at === n1.data.notice.createdAt, nrow);
+  const n2 = await call("POST", "/accounts/acct-uid-1/notices", { token: ES_DEV, body: { kind: "reply", title: "返信", body: "お問い合わせへの返信です" }, e: AENV });
+  ok("create notice without contactId 201", n2.status === 201 && n2.data.notice.contactId === null, n2.data);
+  const ownerSees = await call("GET", "/me/notices", { token: ES_ACCT1, e: AENV });
+  ok("owner sees new notices unread", ownerSees.data.notices[0].id === n2.data.notice.id && ownerSees.data.unread === 2, ownerSees.data.notices.map((n) => n.id));
+
+  statusIs("create notice missing account 404", await call("POST", "/accounts/no-such-uid/notices", { token: ES_DEV, body: { kind: "info", title: "t", body: "b" }, e: AENV }), 404);
+  ok("create notice missing account code", (await call("POST", "/accounts/no-such-uid/notices", { token: ES_DEV, body: { kind: "info", title: "t", body: "b" }, e: AENV })).data.error === "no-account");
+  statusIs("create notice invalid uid 400", await call("POST", "/accounts/" + "a".repeat(129) + "/notices", { token: ES_DEV, body: { kind: "info", title: "t", body: "b" }, e: AENV }), 400);
+  for (const [label, body, code] of [
+    ["bad kind", { kind: "spam", title: "t", body: "b" }, "invalid-kind"],
+    ["missing kind", { title: "t", body: "b" }, "invalid-kind"],
+    ["empty title", { kind: "info", title: "", body: "b" }, "invalid-title"],
+    ["title 121 bytes", { kind: "info", title: "a".repeat(121), body: "b" }, "invalid-title"],
+    ["title multibyte 123 bytes", { kind: "info", title: "あ".repeat(41), body: "b" }, "invalid-title"],
+    ["title not string", { kind: "info", title: 5, body: "b" }, "invalid-title"],
+    ["empty body", { kind: "info", title: "t", body: "" }, "invalid-body"],
+    ["body 5001 bytes", { kind: "info", title: "t", body: "a".repeat(5001) }, "invalid-body"],
+    ["body multibyte 5100 bytes", { kind: "info", title: "t", body: "あ".repeat(1700) }, "invalid-body"],
+    ["contactId too long", { kind: "info", title: "t", body: "b", contactId: "c".repeat(65) }, "invalid-contact-id"],
+    ["contactId not string", { kind: "info", title: "t", body: "b", contactId: 5 }, "invalid-contact-id"],
+    ["unknown field", { kind: "info", title: "t", body: "b", createdAt: 1 }, "invalid-field"]
+  ]) {
+    const r = await call("POST", "/accounts/acct-uid-1/notices", { token: ES_DEV, body, e: AENV });
+    statusIs(`create notice ${label} 400`, r, 400);
+    ok(`create notice ${label} code`, r.data.error === code, r.data);
+  }
+  statusIs("create notice bad JSON 400", await call("POST", "/accounts/acct-uid-1/notices", { token: ES_DEV, body: "{oops", e: AENV }), 400);
+  statusIs("create notice no DB 503", await call("POST", "/accounts/acct-uid-1/notices", { token: ES_DEV, body: { kind: "info", title: "t", body: "b" }, e: makeEnv({ DB: null }) }), 503);
+  statusIs("GET /accounts/:uid/notices 405", await call("GET", "/accounts/acct-uid-1/notices", { token: ES_DEV, e: AENV }), 405);
+}
+
+// ---------- 16. Phase 4-B: /accounts（本人か開発者・開発者一覧） ----------
+{
+  const g1 = await call("GET", "/accounts/acct-uid-1", { token: ES_ACCT1, e: AENV });
+  statusIs("GET /accounts/:uid self 200", g1, 200);
+  ok("GET /accounts/:uid self body", g1.data.account.uid === "acct-uid-1" && g1.data.account.region === "jp" && g1.data.account.profile.name === "テスト", g1.data.account);
+  const g2 = await call("GET", "/accounts/acct-uid-1", { token: ES_DEV, e: AENV });
+  statusIs("GET /accounts/:uid developer 200", g2, 200);
+  const g3 = await call("GET", "/accounts/acct-uid-1", { token: ES_ACCT2, e: AENV });
+  statusIs("GET /accounts/:uid other user 403", g3, 403);
+  ok("GET /accounts/:uid other code", g3.data.error === "forbidden", g3.data);
+  statusIs("GET /accounts/:uid missing 404", await call("GET", "/accounts/no-such-uid", { token: ES_DEV, e: AENV }), 404);
+  statusIs("GET /accounts/:uid missing self 404", await call("GET", "/accounts/acct-none-uid", { token: ES_ACCT_NONE, e: AENV }), 404);
+  statusIs("GET /accounts/:uid invalid uid 400", await call("GET", "/accounts/" + "a".repeat(129), { token: ES_DEV, e: AENV }), 400);
+  statusIs("GET /accounts/:uid reserved uid 400", await call("GET", "/accounts/__bad__", { token: ES_DEV, e: AENV }), 400);
+  statusIs("POST /accounts/:uid 405", await call("POST", "/accounts/acct-uid-1", { token: ES_DEV, body: {}, e: AENV }), 405);
+  statusIs("GET /accounts/:uid no DB 503", await call("GET", "/accounts/acct-uid-1", { token: ES_ACCT1, e: makeEnv({ DB: null }) }), 503);
+
+  // 一覧（開発者だけ）
+  statusIs("GET /accounts non-dev 403", await call("GET", "/accounts", { token: ES_ACCT1, e: AENV }), 403);
+  ok("GET /accounts non-dev code", (await call("GET", "/accounts", { token: ES_ACCT1, e: AENV })).data.error === "not-developer");
+  const all = await call("GET", "/accounts?limit=200", { token: ES_DEV, e: AENV });
+  statusIs("GET /accounts developer 200", all, 200);
+  const allUids = all.data.accounts.map((a) => a.uid);
+  ok("GET /accounts includes seeded accounts", allUids.includes("acct-uid-1") && allUids.includes("acct-uid-2") && allUids.includes("acct-new-uid") && allUids.includes("dev-es-uid") && allUids.includes("acct-new2-uid"), allUids);
+  ok("GET /accounts excludes deleted", !allUids.includes("acct-del-uid"), allUids);
+  ok("GET /accounts ordered created_at desc", all.data.accounts.every((a, i, arr) => i === 0 || arr[i - 1].createdAt > a.createdAt || (arr[i - 1].createdAt === a.createdAt && arr[i - 1].uid < a.uid)), all.data.accounts.map((a) => [a.uid, a.createdAt]));
+  ok("GET /accounts full page has no cursor", all.data.nextBefore === null && all.data.nextBeforeUid === null, all.data);
+
+  const page1 = await call("GET", "/accounts?limit=2", { token: ES_DEV, e: AENV });
+  ok("GET /accounts limit 2", page1.status === 200 && page1.data.accounts.length === 2 && typeof page1.data.nextBefore === "number" && typeof page1.data.nextBeforeUid === "string", page1.data);
+  ok("GET /accounts page1 matches head", page1.data.accounts[0].uid === allUids[0] && page1.data.accounts[1].uid === allUids[1], page1.data.accounts.map((a) => a.uid));
+  const page2 = await call("GET", `/accounts?limit=2&before=${page1.data.nextBefore}&beforeUid=${encodeURIComponent(page1.data.nextBeforeUid)}`, { token: ES_DEV, e: AENV });
+  ok("GET /accounts page2 continues", page2.status === 200 && page2.data.accounts.length === 2 && page2.data.accounts[0].uid === allUids[2] && page2.data.accounts[1].uid === allUids[3], page2.data.accounts.map((a) => a.uid));
+  const page3 = await call("GET", `/accounts?limit=2&before=${page2.data.nextBefore}&beforeUid=${encodeURIComponent(page2.data.nextBeforeUid)}`, { token: ES_DEV, e: AENV });
+  ok("GET /accounts page3 ends", page3.status === 200 && page3.data.accounts.length === allUids.length - 4 && page3.data.nextBefore === null, page3.data);
+  const pageBeforeOnly = await call("GET", `/accounts?before=${page1.data.nextBefore}`, { token: ES_DEV, e: AENV });
+  ok("GET /accounts before only", pageBeforeOnly.status === 200 && pageBeforeOnly.data.accounts.every((a) => a.createdAt < page1.data.nextBefore) && !pageBeforeOnly.data.accounts.some((a) => a.uid === allUids[0]), pageBeforeOnly.data.accounts.map((a) => a.uid));
+  for (const q of ["?limit=0", "?limit=201", "?limit=abc", "?before=abc", "?beforeUid=acct-uid-1", "?before=123&beforeUid=bad%2Fuid"]) {
+    statusIs(`GET /accounts${q} 400`, await call("GET", `/accounts${q}`, { token: ES_DEV, e: AENV }), 400);
+  }
+  statusIs("GET /accounts no DB 503", await call("GET", "/accounts", { token: ES_DEV, e: makeEnv({ DB: null }) }), 503);
+  statusIs("PUT /accounts 405", await call("PUT", "/accounts", { token: ES_DEV, body: {}, e: AENV }), 405);
+}
+
+// ---------- 17. Phase 4-B: hub_identities（internal のみ） ----------
+{
+  const KEY = "test-internal-key";
+  const H = { "X-Internal-Key": KEY };
+  const IENV = AENV;
+  // キーなし・違い・未設定・DB なし
+  statusIs("internal identity no key 403", await call("GET", "/internal/identities/id-uid-1", { e: IENV }), 403);
+  statusIs("internal identity wrong key 403", await call("GET", "/internal/identities/id-uid-1", { headers: { "X-Internal-Key": "wrong" }, e: IENV }), 403);
+  statusIs("internal identity key unset 503", await call("GET", "/internal/identities/id-uid-1", { headers: H, e: makeEnv({ DB: adb, INTERNAL_KEY: "" }) }), 503);
+  statusIs("internal identity list no key 403", await call("GET", "/internal/identities?email=a%40example.com", { e: IENV }), 403);
+  statusIs("internal identity put no key 403", await call("PUT", "/internal/identities/id-uid-1", { body: { email: "a@example.com" }, e: IENV }), 403);
+  statusIs("internal identity delete no key 403", await call("DELETE", "/internal/identities/id-uid-1", { e: IENV }), 403);
+  statusIs("internal account no key 403", await call("GET", "/internal/accounts/acct-uid-1", { e: IENV }), 403);
+  statusIs("internal identity no DB 503", await call("GET", "/internal/identities/id-uid-1", { headers: H, e: makeEnv({ DB: null }) }), 503);
+  statusIs("internal account no DB 503", await call("GET", "/internal/accounts/acct-uid-1", { headers: H, e: makeEnv({ DB: null }) }), 503);
+
+  // 作成（PUT）
+  const pb = Date.now();
+  const put1 = await call("PUT", "/internal/identities/id-uid-1", { headers: H, body: { kind: "hub_id", email: "HubID@Example.com", emailVerified: true, accountUid: "acct-uid-1", status: "active", createdAt: now - 5000, lastSignInAt: now - 4000 }, e: IENV });
+  statusIs("PUT identity create 201", put1, 201);
+  ok("PUT identity created flag", put1.data.created === true, put1.data);
+  const id1 = put1.data.identity;
+  ok("PUT identity fields", id1.identityUid === "id-uid-1" && id1.accountUid === "acct-uid-1" && id1.kind === "hub_id" && id1.email === "hubid@example.com" && id1.emailVerified === true && id1.status === "active" && id1.createdAt === now - 5000 && id1.lastSignInAt === now - 4000, id1);
+  ok("PUT identity updatedAt server time", id1.updatedAt >= pb && id1.updatedAt <= Date.now(), id1.updatedAt);
+  const irow = adb.raw.prepare("SELECT * FROM hub_identities WHERE identity_uid = 'id-uid-1'").get();
+  ok("PUT identity row stored", irow && irow.email === "hubid@example.com" && irow.email_verified === 1 && irow.account_uid === "acct-uid-1", irow);
+
+  const get1 = await call("GET", "/internal/identities/id-uid-1", { headers: H, e: IENV });
+  statusIs("GET identity 200", get1, 200);
+  ok("GET identity body", get1.data.identityUid === "id-uid-1" && get1.data.identity.accountUid === "acct-uid-1" && get1.data.identity.emailVerified === true, get1.data);
+  const getMissing = await call("GET", "/internal/identities/id-missing", { headers: H, e: IENV });
+  ok("GET identity missing → null", getMissing.status === 200 && getMissing.data.identity === null && getMissing.data.identityUid === "id-missing", getMissing.data);
+  statusIs("GET identity invalid uid 400", await call("GET", "/internal/identities/" + "a".repeat(129), { headers: H, e: IENV }), 400);
+  statusIs("GET identity reserved uid 400", await call("GET", "/internal/identities/__bad__", { headers: H, e: IENV }), 400);
+
+  // 更新（PUT 既存）: createdAt 省略なら今の値を残す・updatedAt はサーバ時刻・lastSignInAt 省略なら null
+  await new Promise((r) => setTimeout(r, 5));
+  const put2 = await call("PUT", "/internal/identities/id-uid-1", { headers: H, body: { kind: "hub_id", email: "hubid@example.com", emailVerified: true, accountUid: "acct-uid-2", lastSignInAt: now - 100 }, e: IENV });
+  statusIs("PUT identity update 200", put2, 200);
+  ok("PUT identity update created false", put2.data.created === false, put2.data);
+  const id2 = put2.data.identity;
+  ok("PUT identity update fields", id2.accountUid === "acct-uid-2" && id2.createdAt === now - 5000 && id2.lastSignInAt === now - 100 && id2.updatedAt >= id1.updatedAt, id2);
+
+  // 既定値（kind=hub_id・emailVerified=false・status=active・createdAt=now・lastSignInAt=null）
+  const cb = Date.now();
+  const put3 = await call("PUT", "/internal/identities/id-uid-2", { headers: H, body: { email: "hubid@example.com", accountUid: null }, e: IENV });
+  statusIs("PUT identity defaults 201", put3, 201);
+  const id3 = put3.data.identity;
+  ok("PUT identity defaults applied", id3.kind === "hub_id" && id3.emailVerified === false && id3.status === "active" && id3.accountUid === null && id3.lastSignInAt === null && id3.createdAt >= cb && id3.createdAt <= Date.now(), id3);
+  const put4 = await call("PUT", "/internal/identities/id-uid-3", { headers: H, body: { email: "other@example.com" }, e: IENV });
+  statusIs("PUT identity email only 201", put4, 201);
+
+  // email で引く（hub-id の findMatchingAccountUid 用）
+  const list1 = await call("GET", "/internal/identities?email=HUBID%40Example.com", { headers: H, e: IENV });
+  statusIs("GET identities by email 200", list1, 200);
+  ok("GET identities by email results", list1.data.identities.length === 2 && list1.data.identities.map((x) => x.identityUid).join(",") === "id-uid-1,id-uid-2", list1.data.identities.map((x) => x.identityUid));
+  ok("GET identities by email has accountUid", list1.data.identities[0].accountUid === "acct-uid-2" && list1.data.identities[1].accountUid === null, list1.data.identities);
+  const list2 = await call("GET", "/internal/identities?email=other%40example.com", { headers: H, e: IENV });
+  ok("GET identities by email one", list2.status === 200 && list2.data.identities.length === 1 && list2.data.identities[0].identityUid === "id-uid-3", list2.data);
+  const list3 = await call("GET", "/internal/identities?email=hubid%40example.com&limit=1", { headers: H, e: IENV });
+  ok("GET identities limit 1", list3.status === 200 && list3.data.identities.length === 1, list3.data);
+  for (const q of ["", "?email=", "?email=a%40b", "?email=hubid%40example.com&limit=0", "?email=hubid%40example.com&limit=51", "?email=hubid%40example.com&limit=abc"]) {
+    statusIs(`GET /internal/identities${q} 400`, await call("GET", `/internal/identities${q}`, { headers: H, e: IENV }), 400);
+  }
+
+  // PUT の検証
+  const base = { email: "valid@example.com" };
+  for (const [label, over, code] of [
+    ["bad email", { email: "a@b" }, "invalid-email"],
+    ["missing email", { email: undefined }, "invalid-email"],
+    ["email too long", { email: "a".repeat(250) + "@example.com" }, "invalid-email"],
+    ["bad kind", { ...base, kind: "of8" }, "invalid-kind"],
+    ["kind not string", { ...base, kind: 1 }, "invalid-kind"],
+    ["emailVerified not bool", { ...base, emailVerified: "yes" }, "invalid-email-verified"],
+    ["accountUid with slash", { ...base, accountUid: "a/b" }, "invalid-account-uid"],
+    ["accountUid dotdot", { ...base, accountUid: ".." }, "invalid-account-uid"],
+    ["accountUid not string", { ...base, accountUid: 5 }, "invalid-account-uid"],
+    ["bad status", { ...base, status: "banned" }, "invalid-status"],
+    ["createdAt negative", { ...base, createdAt: -1 }, "invalid-created-at"],
+    ["createdAt float", { ...base, createdAt: 1.5 }, "invalid-created-at"],
+    ["createdAt string", { ...base, createdAt: "2026-01-01" }, "invalid-created-at"],
+    ["lastSignInAt string", { ...base, lastSignInAt: "x" }, "invalid-last-sign-in-at"],
+    ["updatedAt from client", { ...base, updatedAt: 123 }, "invalid-field"],
+    ["identityUid from client", { ...base, identityUid: "x" }, "invalid-field"]
+  ]) {
+    const r = await call("PUT", "/internal/identities/id-bad", { headers: H, body: over, e: IENV });
+    statusIs(`PUT identity ${label} 400`, r, 400);
+    ok(`PUT identity ${label} code`, r.data.error === code, r.data);
+  }
+  ok("PUT identity invalid does not create", adb.raw.prepare("SELECT COUNT(*) AS n FROM hub_identities WHERE identity_uid = 'id-bad'").get().n === 0);
+  statusIs("PUT identity invalid uid 400", await call("PUT", "/internal/identities/" + "a".repeat(129), { headers: H, body: { email: "ok@example.com" }, e: IENV }), 400);
+  statusIs("PUT identity bad JSON 400", await call("PUT", "/internal/identities/id-uid-3", { headers: H, body: "{oops", e: IENV }), 400);
+
+  // 削除
+  statusIs("DELETE identity invalid uid 400", await call("DELETE", "/internal/identities/" + "a".repeat(129), { headers: H, e: IENV }), 400);
+  const del1 = await call("DELETE", "/internal/identities/id-uid-3", { headers: H, e: IENV });
+  statusIs("DELETE identity 200", del1, 200);
+  ok("DELETE identity ok body", del1.data.ok === true, del1.data);
+  ok("DELETE identity row gone", adb.raw.prepare("SELECT COUNT(*) AS n FROM hub_identities WHERE identity_uid = 'id-uid-3'").get().n === 0);
+  statusIs("DELETE identity missing 404", await call("DELETE", "/internal/identities/id-uid-3", { headers: H, e: IENV }), 404);
+  statusIs("PATCH identity 405", await call("PATCH", "/internal/identities/id-uid-1", { headers: H, body: {}, e: IENV }), 405);
+  statusIs("POST /internal/identities 405", await call("POST", "/internal/identities", { headers: H, body: {}, e: IENV }), 405);
+
+  // accounts 本体を内部から読む（hub-id の docExists・sso の services の置き換え用）
+  const ia = await call("GET", "/internal/accounts/acct-uid-1", { headers: H, e: IENV });
+  statusIs("GET /internal/accounts/:uid 200", ia, 200);
+  ok("internal account body", ia.data.uid === "acct-uid-1" && ia.data.account.uid === "acct-uid-1" && ia.data.account.services && ia.data.account.services.malu && ia.data.account.services.malu.connectedAt === now - 50000, ia.data);
+  const iaNone = await call("GET", "/internal/accounts/no-such-uid", { headers: H, e: IENV });
+  ok("internal account missing → null", iaNone.status === 200 && iaNone.data.account === null && iaNone.data.uid === "no-such-uid", iaNone.data);
+  statusIs("internal account invalid uid 400", await call("GET", "/internal/accounts/" + "a".repeat(129), { headers: H, e: IENV }), 400);
+  statusIs("POST /internal/accounts/:uid 405", await call("POST", "/internal/accounts/acct-uid-1", { headers: H, body: {}, e: IENV }), 405);
+}
+
+// ---------- 18. Phase 4-B: CORS・セキュリティヘッダー・メソッド ----------
+{
+  const pre = await call("OPTIONS", "/me/account", { origin: "https://account.sk-hub.jp", headers: { "Access-Control-Request-Method": "PATCH" }, e: AENV });
+  statusIs("preflight /me/account 204", pre, 204);
+  const methods = pre.headers.get("access-control-allow-methods") || "";
+  ok("preflight allows PATCH/PUT/DELETE", /PATCH/.test(methods) && /PUT/.test(methods) && /DELETE/.test(methods) && /GET/.test(methods) && /POST/.test(methods), methods);
+  ok("preflight /me/account ACAO", pre.headers.get("access-control-allow-origin") === "https://account.sk-hub.jp");
+  securityHeaders("preflight /me/account", pre);
+  const r401 = await call("GET", "/me/account", { e: AENV });
+  securityHeaders("GET /me/account 401", r401);
+  const r403 = await call("GET", "/internal/identities/id-uid-1", { e: AENV });
+  statusIs("internal identity no key 403 (again)", r403, 403);
+  securityHeaders("internal identity 403", r403);
+  // 許可された Origin のブラウザからの書き込みには ACAO が付く
+  const wr = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { region: "jp" }, e: AENV, origin: "https://sk-hub.jp" });
+  ok("PATCH ACAO sk-hub.jp", wr.status === 200 && wr.headers.get("access-control-allow-origin") === "https://sk-hub.jp", wr.status);
+  // 許可外 Origin は 403（新経路でも同じ）
+  statusIs("PATCH /me/account disallowed origin 403", await call("PATCH", "/me/account", { token: ES_ACCT2, body: { region: "jp" }, e: AENV, origin: "https://evil.example" }), 403);
 }
 
 globalThis.fetch = originalFetch;
