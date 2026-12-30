@@ -139,10 +139,9 @@ export const SERVICES = {
   toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms", rp: true },
   // SK Study のデータ: 参加しているクラスの一覧 accounts/{UID}/studyClasses/{cid}。クラス・課題・提出は studyClasses/{cid}/…（study/cloud.js）
   study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
-  // Search3958 のアプリ。別のサイト（search3958.github.io）のアプリが、この SK Hub Systems アカウントでログインする（assets/hub/sk-login.js）。アプリごとに接続する（rp: true）
-  saetab: { name: "SaeTab 7", url: "https://search3958.github.io/newtab/", icon: "/assets/search3958/saetab.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  zhisight: { name: "ZhiSight 統計", url: "https://search3958.github.io/namu/zhibox/sight/", icon: "https://search3958.github.io/namu/zhibox/sight/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
-  zhiboxsummary: { name: "Zhibox 要約", url: "https://search3958.github.io/namu/zhibox/summary/", icon: "https://search3958.github.io/namu/zhibox/summary/favicon.svg", terms: "https://search3958.github.io/policies/", rp: true },
+  // 2026-12-30: Search3958 の3アプリ（SaeTab 7・ZhiSight 統計・Zhibox 要約）は、向こうのログインが 0F8 に戻って SK Hub での接続が使われなくなったので、
+  //   アカウント画面のカードと合わせて SERVICES から外した（Firestore の既存の接続の記録は残っている。画面と数に出ないだけ）。
+  //   Search3958 へのログインの受け渡し（RP_GRANT_ORIGINS と _workers/sso の RP_SERVICES）はそのまま残している。
   // Artichoke Development Group（SK と Sentaro の共同開発組織）の共通アカウント。SK 系列アダプタ（artichoke.sk-hub.jp）の
   //   /v1/shadow/from-firebase に Firebase ID トークンを送り、SK Hub Account から作った Artichoke 用の ID の裏アカウントを用意する。
   //   local: true … Firestore の accounts/{UID}.services には書かない（ルールの services は決められたサービスだけ）。
@@ -152,7 +151,8 @@ export const SERVICES = {
 
 // アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
 export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
-// 上のうち、外部のサイトが使うもの（?rp=…&connect=<key> のポップアップで接続を確かめる。_workers/sso の RP_SERVICES と同じ）
+// 上のうち、外部のサイトが使うもの（?rp=…&connect=<key> のポップアップで接続を確かめる）。
+//   _workers/sso の RP_SERVICES は4つ（saetab・toolbox・zhisight・zhiboxsummary）のまま残しているが、SERVICES にない3つは connect を付けずにログインだけ通す
 export const RP_SERVICE_KEYS = Object.keys(SERVICES).filter((key) => SERVICES[key].rp);
 
 export function isConnected(account, key, uid = "") {

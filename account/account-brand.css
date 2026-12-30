@@ -324,6 +324,8 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
 .brand-shell .sv-card .t { width: 56px; height: 56px; border-radius: 22.4%; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 10px; display: block; background: #fff; }
 .brand-shell .sv-card .t img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .brand-shell .sv-card .t img.yf { object-fit: contain; object-view-box: inset(-22%); }
+/* Artichoke Account のマークは 20×20 の正方形いっぱいの絵なので、ほかのアイコンと同じ余白になるよう少し内側に入れる */
+.brand-shell .sv-card .t img.art { padding: 10px; box-sizing: border-box; object-fit: contain; }
 .brand-shell .sv-card b { font-weight: 500; font-size: 16px; }
 .brand-shell .sv-card small { color: var(--mute); font-size: 13px; line-height: 1.7; min-height: 22px; }
 .brand-shell .sv-card .sv-at { min-height: 0; font-size: 12px; }
