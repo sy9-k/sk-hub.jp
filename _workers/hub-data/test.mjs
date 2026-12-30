@@ -264,6 +264,8 @@ const names = (rows, key) => rows.map((r) => r[key]);
     .run("c2", "u1", "Legacy", "", null, null, 0, "XYZ123", 1, 1000, 1000);
   db.prepare("INSERT INTO windows_logons (code, pc_uid, pc_name, purpose, status, created_at) VALUES (?,?,?,?,?,?)")
     .run("ABCD5678", "pc2", "PC-02", "register", "pending", 1000); // 古い形（鍵なし）
+  db.prepare("INSERT INTO study_school_staff (school_id, uid, name, code, joined_at) VALUES (?,?,?,?,?)")
+    .run("s1", "u3", "Teacher2", "", 1000); // 3-C のドライランで実測: code が空文字の先生を許容（2026-12-30）
 
   // 主キーの重複は弾く
   assert.throws(() => db.prepare("INSERT INTO accounts (uid, terms_agreed_at, created_at) VALUES (?,?,?)").run("u1", 1, 1), /UNIQUE|PRIMARY KEY/);
@@ -306,6 +308,7 @@ const names = (rows, key) => rows.map((r) => r[key]);
     ["study_people の role が不正", "INSERT INTO study_people (school_id, person_id, name, role, created_at, updated_at) VALUES (?,?,?,?,?,?)", ["s", "p", "n", "admin", 1, 1]],
     ["study_people の status が不正", "INSERT INTO study_people (school_id, person_id, name, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", ["s", "p", "n", "student", "paused", 1, 1]],
     ["study_people_codes の code が 5 文字", "INSERT INTO study_people_codes (school_id, person_id, code, updated_at) VALUES (?,?,?,?)", ["s", "p", "ABC12", 1]],
+    ["study_school_staff の code が 5 文字", "INSERT INTO study_school_staff (school_id, uid, name, code, joined_at) VALUES (?,?,?,?,?)", ["s1", "u4", "Teacher", "ABC12", 1000]],
     ["study_people_classes の role が不正", "INSERT INTO study_people_classes (school_id, person_id, class_id, class_name, role, added_at) VALUES (?,?,?,?,?,?)", ["s", "p", "c", "C", "admin", 1]],
     ["study_classes の join_code が小文字", "INSERT INTO study_classes (class_id, owner_uid, name, join_code, created_at, updated_at) VALUES (?,?,?,?,?,?)", ["c", "u", "n", "abc123", 1, 1]],
     ["study_classes の org_model が 2", "INSERT INTO study_classes (class_id, owner_uid, name, org_model, created_at, updated_at) VALUES (?,?,?,?,?,?)", ["c", "u", "n", 2, 1, 1]],
