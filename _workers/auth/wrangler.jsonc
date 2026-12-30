@@ -1,6 +1,6 @@
 // SK Hub Auth（auth.sk-hub.jp）— Phase 2 の新しい認証基盤の Worker。手順は README.md、設計は work/sk-hub-auth-phase2/DESIGN.md
 // ・まだ deploy しない（本番切替は SK の確認後）。deploy の前に README の手順で
-//   署名鍵（secret AUTH_SIGNING_JWK）と D1（sk-hub-auth。database_id を wrangler d1 create の表示値に置き換える）を用意する。
+//   署名鍵（secret AUTH_SIGNING_JWK）・秘密鍵（secret SA_PRIVATE_KEY）と D1（sk-hub-auth。database_id を wrangler d1 create の表示値に置き換える）を用意する。
 // ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・hub-id=2004・artichoke-adapter=2005・pickle-bridge=2006・support=2007・auth=2008）
 {
   "name": "sk-hub-auth",
@@ -25,10 +25,17 @@
     "AUTH_AUDIENCE": "sk-hub",
     // 移行ブリッジ（/session/exchange）で Firebase の ID トークンを確かめるプロジェクト
     "FIREBASE_PROJECT": "y-filter-systems",
+    // SK Hub ID のパスワード照合（案A lazy migration の Firebase 側。_workers/sso と同じウェブ用の API キー。公開してよい値）
+    "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
+    // サービスアカウント（_workers/sso・hub-id と同じ。hub_identities / accounts の読み取りに使う。鍵はシークレット SA_PRIVATE_KEY）
+    "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com",
     // アクセストークン 15 分・リフレッシュ 30 日（更新のたびに延びる）
     "AUTH_ACCESS_TTL": "900",
     "AUTH_REFRESH_TTL": "2592000"
   },
+  // シークレット（npx wrangler secret put …）:
+  //   AUTH_SIGNING_JWK  -- ES256 の署名鍵（秘密 JWK の JSON）
+  //   SA_PRIVATE_KEY    -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso・hub-id と同じ）
   // IP ごとの回数制限（1 分に 30 回。ほかの認証系 Worker と同じ）
   "ratelimits": [
     { "name": "RATE_LIMIT", "namespace_id": "2008", "simple": { "limit": 30, "period": 60 } }

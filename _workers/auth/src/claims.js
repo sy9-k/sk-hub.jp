@@ -187,6 +187,18 @@ export function normalizeAuthPrincipal(payload) {
   };
 }
 
+// 招待制プロダクト（SK Study・Office・Y-FILTER.）の判定 — 当面は Google 限定（2026-12-30 SK 確定）
+//   ・Google ログイン（login_provider === "google"）かつメール確認済みのときだけ true
+//   ・SK Hub ID（hub_id）・GitHub・LINE・Kakao・パスキー・SSO・匿名・unknown はすべて false
+//   ・新トークン（source:"auth"）でも Firebase トークン（source:"firebase"）でも同じ形の principal で使える
+//     （Firebase の互換クレーム google は「Google でログインしてメール確認済み」のときだけ true と同じ意味）
+export function isGoogleLogin(principal) {
+  if (!principal || typeof principal !== "object") return false;
+  return principal.loginProvider === LOGIN_PROVIDERS.GOOGLE
+    && principal.emailVerified === true
+    && isValidUid(principal.uid);
+}
+
 // /session/me などで返す、外に出してよい形（内部の sid やクレームの全部は出さない）
 export function publicPrincipal(principal) {
   if (!principal) return null;

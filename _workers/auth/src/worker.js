@@ -9,17 +9,23 @@
 //   POST /session/refresh         … リフレッシュトークン（Cookie か body.refresh_token）でアクセストークンを更新し、リフレッシュトークンを付け替える
 //   POST /session/logout          … セッションを失効させ、Cookie を消す
 //   GET  /session/me              … アクセストークン（Bearer）で、ログインしている人（uid・email・email_verified・login_provider 等）を返す
+//   POST /auth/password/login     … SK Hub ID（メール＋パスワード。案A lazy migration）: D1 auth_credentials があればそこで照合、
+//                                   無ければ Firebase accounts:signInWithPassword で照合 → PBKDF2-SHA-256 で D1 に保存 →
+//                                   hub_identities / accounts/{uid} の規則で sk_uid を引き継ぎ新しいセッションを発行
 //
 // ・まだ本番デプロイ・本番切替はしない（SK の確認後）。既存の Firebase Auth・Firestore・既存 Worker はそのまま。
-// ・秘密値（AUTH_SIGNING_JWK）は Cloudflare のシークレット。値はログ・レスポンスに出さない。
+// ・秘密値（AUTH_SIGNING_JWK・SA_PRIVATE_KEY）は Cloudflare のシークレット。値はログ・レスポンスに出さない。
 // ・リフレッシュトークンの生の値は D1 に保存しない（SHA-256 だけ）。refresh のたびに付け替える（前のは使えなくなる）。
 // ・環境: DB（D1: sk-hub-auth）・RATE_LIMIT（namespace 2008）・AUTH_SIGNING_JWK（secret）・FIREBASE_PROJECT・
-//         AUTH_ISSUER / AUTH_AUDIENCE / AUTH_ACCESS_TTL / AUTH_REFRESH_TTL・AUTH_JWKS_URL / FIREBASE_JWKS_URL（検証用・任意）
+//         AUTH_ISSUER / AUTH_AUDIENCE / AUTH_ACCESS_TTL / AUTH_REFRESH_TTL・AUTH_JWKS_URL / FIREBASE_JWKS_URL（検証用・任意）・
+//         FIREBASE_API_KEY（SK Hub ID の照合。未設定なら D1 に無い人は 503 not-configured）・
+//         SA_EMAIL / SA_PRIVATE_KEY（secret。hub_identities・accounts の読み取り。未設定なら /auth/password/login は 503 not-configured）
 
 import { signJwt, localPublicJwks, publicJwksList, hasSigningKey, JWKS_MAX_AGE } from "./jwt.js";
 import {
   authIssuer, authAudience, accessTtl, refreshTtl,
-  buildAccessClaims, publicPrincipal, LOGIN_PROVIDERS
+  buildAccessClaims, publicPrincipal, LOGIN_PROVIDERS,
+  normalizeEmail, isValidEmail, isValidUid
 } from "./claims.js";
 import { verifyFirebaseToken, verifyAuthToken, bearer } from "./verify.js";
 import {
@@ -27,6 +33,13 @@ import {
   createSession, findSessionByRefreshHash, rotateSession,
   revokeSessionByRefreshHash, revokeSessionBySid
 } from "./sessions.js";
+import { hashPassword, verifyPassword, PASSWORD_MAX_LENGTH } from "./password.js";
+import {
+  findCredentialByEmail, saveCredential, CREDENTIAL_SOURCE_FIREBASE_LAZY
+} from "./credentials.js";
+import { resolveSkUid } from "./identity.js";
+import { readHubIdentity, firestoreAccountExists, hasFirestoreAccess } from "./firestore.js";
+import { firebaseSignInWithPassword } from "./firebase-auth.js";
 
 // Origin は完全一致の許可リストだけ（sk-hub.jp と、そのブランドサイト・アカウント・サポート）
 const ALLOWED_ORIGINS = [
@@ -232,6 +245,99 @@ async function handleMe(request, env, origin) {
   return json(200, publicPrincipal(principal), origin);
 }
 
+// ---------- POST /auth/password/login（SK Hub ID: メール＋パスワード。案A lazy migration） ----------
+//   ① D1 auth_credentials に同じメールの行があれば、そこで照合（PBKDF2-HMAC-SHA-256・定数時間比較）
+//   ② 無ければ FIREBASE_API_KEY で Firebase accounts:signInWithPassword に照合し、成功したら PBKDF2 で D1 に保存
+//   ③ hub_identities / accounts/{uid} の規則（_workers/hub-id の /exchange と同じ）で sk_uid を引き継ぎ、新しいセッションを発行
+//   200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated } ＋ Set-Cookie（refresh）
+//   400 invalid-request / 401 invalid-credentials / 403 disabled・email-not-verified・not-linked / 429 rate-limited /
+//   502 upstream / 503 not-configured（DB・署名鍵・SA_PRIVATE_KEY・FIREBASE_API_KEY が未設定）
+// パスワード・メール・鍵・トークンの値はログにもレスポンスにも出さない。
+async function handlePasswordLogin(request, env, origin) {
+  if (!env.DB || !hasSigningKey(env) || !hasFirestoreAccess(env)) return json(503, { error: "not-configured" }, origin);
+  const body = await readJson(request);
+  const email = body && typeof body.email === "string" ? normalizeEmail(body.email) : "";
+  const password = body && typeof body.password === "string" ? body.password : "";
+  if (!isValidEmail(email) || !password || password.length > PASSWORD_MAX_LENGTH) {
+    return json(400, { error: "invalid-request" }, origin);
+  }
+
+  // メール単位の回数制限（IP 単位の制限は routing の RATE_LIMIT で済み。キーにはメールの生の値を使わない）
+  if (env.RATE_LIMIT) {
+    const { success } = await env.RATE_LIMIT.limit({ key: "pw:" + (await sha256Hex(email)) });
+    if (!success) return json(429, { error: "rate-limited" }, origin);
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  let identityUid = "";
+  let migrated = false;
+
+  const credential = await findCredentialByEmail(env, email);
+  if (credential) {
+    // ① D1 に保存済み（lazy migration 後）: D1 だけで照合する。間違っていても Firebase には問い合わせない
+    if (!(await verifyPassword(password, credential))) return json(401, { error: "invalid-credentials" }, origin);
+    identityUid = typeof credential.uid === "string" ? credential.uid : "";
+  } else {
+    // ② まだ D1 に無い人: Firebase で照合し、成功したら PBKDF2 で D1 に保存（案A）
+    const fb = await firebaseSignInWithPassword(env, email, password);
+    if (!fb.ok) {
+      if (fb.error === "not-configured") return json(503, { error: "not-configured" }, origin);
+      if (fb.error === "disabled") return json(403, { error: "disabled" }, origin);
+      if (fb.error === "unverified") return json(403, { error: "email-not-verified" }, origin);
+      if (fb.error === "invalid") return json(401, { error: "invalid-credentials" }, origin);
+      return json(502, { error: "upstream" }, origin);
+    }
+    identityUid = fb.localId;
+    const record = await hashPassword(password);
+    await saveCredential(env, {
+      uid: identityUid, email, scheme: record.scheme, iterations: record.iterations,
+      salt: record.salt, passwordHash: record.passwordHash,
+      source: CREDENTIAL_SOURCE_FIREBASE_LAZY, now
+    });
+    migrated = true;
+  }
+  if (!isValidUid(identityUid)) return json(401, { error: "invalid-credentials" }, origin);
+
+  // ③ hub_identities / accounts の規則で sk_uid を解決（_workers/hub-id の /exchange と同じ）
+  const identity = await readHubIdentity(env, identityUid);
+  let accountExists = false;
+  let ownAccountExists = false;
+  if (identity && identity.accountUid) {
+    accountExists = await firestoreAccountExists(env, identity.accountUid);
+  } else {
+    ownAccountExists = await firestoreAccountExists(env, identityUid);
+  }
+  const resolved = resolveSkUid({ identityUid, identity, accountExists, ownAccountExists });
+  if (resolved.action === "deny") {
+    return json(403, { error: resolved.reason === "disabled" ? "disabled" : "not-linked" }, origin);
+  }
+  if (resolved.action !== "sign-in" || !isValidUid(resolved.accountUid)) {
+    return json(403, { error: "not-linked", reason: resolved.reason || "unlinked" }, origin);
+  }
+
+  const sid = newSessionId();
+  const refreshToken = newRefreshToken();
+  const refreshHash = await sha256Hex(refreshToken);
+  const aTtl = accessTtl(env);
+  const rTtl = refreshTtl(env);
+  const expiresAt = now + rTtl;
+
+  await createSession(env, {
+    sid, uid: resolved.accountUid, refreshHash, provider: LOGIN_PROVIDERS.HUB_ID,
+    email, emailVerified: true, authTime: now, createdAt: now, expiresAt
+  });
+  const access = await signJwt(env, buildAccessClaims({
+    uid: resolved.accountUid, email, emailVerified: true,
+    loginProvider: LOGIN_PROVIDERS.HUB_ID, authTime: now, sid, now, ttl: aTtl,
+    issuer: authIssuer(env), audience: authAudience(env)
+  }));
+  // リフレッシュトークンは本文には出さない（HttpOnly Cookie だけ）
+  return json(200, {
+    token_type: "Bearer", access_token: access, expires_in: aTtl,
+    uid: resolved.accountUid, login_provider: LOGIN_PROVIDERS.HUB_ID, migrated
+  }, origin, { "Set-Cookie": refreshCookie(refreshToken, rTtl) });
+}
+
 // ---------- routing ----------
 async function handle(request, env) {
   const url = new URL(request.url);
@@ -255,7 +361,8 @@ async function handle(request, env) {
     "/session/exchange": { POST: handleExchange },
     "/session/refresh": { POST: handleRefresh },
     "/session/logout": { POST: handleLogout },
-    "/session/me": { GET: handleMe }
+    "/session/me": { GET: handleMe },
+    "/auth/password/login": { POST: handlePasswordLogin }
   };
   const route = routes[path];
   if (!route) return json(404, { error: "not-found" }, origin);

@@ -26,3 +26,23 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_sessions_refresh_hash ON auth_sessions(refresh_hash);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_uid ON auth_sessions(uid);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires ON auth_sessions(expires_at);
+
+-- SK Hub ID（メール＋パスワード）のパスワードハッシュ。案A（lazy migration。2026-12-30 SK 確定）
+--   ・当面は Firebase の accounts:signInWithPassword で照合し、成功したら PBKDF2-HMAC-SHA-256（100,000 回・16 バイト salt・32 バイト導出）でここに保存する
+--   ・次回からはこの表だけで照合する（Firebase に問い合わせない）
+--   ・uid は SK Hub ID の identity_uid（Firebase Auth のメール＋パスワードの UID。hub_identities/{identity_uid} のキー）。
+--     SK Hub Account の sk_uid（accounts/{uid}）とは別で、ログインで使う sk_uid は hub_identities / accounts の規則で引く
+--   ・平文のパスワードは保存しない。salt と password_hash は base64url（_workers/artichoke-adapter の shadow_credentials と同じ形式）
+CREATE TABLE IF NOT EXISTS auth_credentials (
+  uid TEXT PRIMARY KEY NOT NULL,          -- identity_uid（SK Hub ID の Firebase Auth UID）
+  email TEXT NOT NULL DEFAULT '',         -- 照合用の小文字アドレス（変更時は updated_at も変える）
+  scheme TEXT NOT NULL DEFAULT 'pbkdf2-sha256',  -- ハッシュ方式（いまは pbkdf2-sha256 だけ）
+  iterations INTEGER NOT NULL,            -- 100000（Cloudflare Workers の PBKDF2 反復上限）
+  salt TEXT NOT NULL,                     -- 16 バイトの乱数（base64url）
+  password_hash TEXT NOT NULL,            -- 32 バイトの導出値（base64url）
+  source TEXT NOT NULL DEFAULT 'firebase_lazy',  -- 由来（firebase_lazy: Firebase 照合成功時に保存）
+  created_at INTEGER NOT NULL,            -- 最初に保存した時刻（秒）
+  updated_at INTEGER NOT NULL             -- 最後に更新した時刻（秒）
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_credentials_email ON auth_credentials(email);

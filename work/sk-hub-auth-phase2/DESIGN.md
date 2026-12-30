@@ -1,6 +1,7 @@
 # SK Hub Auth Worker（auth.sk-hub.jp）設計 — Firebase → Cloudflare 移行 Phase 2 / Step 1
 
 - 作成: 2026-12-30（`main` = `bfe8fca` 基準・feature ブランチ `feat/auth-worker-phase2`）
+- 更新: 2026-12-30（SK の決定 1〜4・6 を「確定」に反映。SK Hub ID **案A（lazy migration）**の実装＋単体テスト、招待制プロダクトの **Google 限定**判定 `isGoogleLogin` を追加。5・7 は確認待ち）
 - 位置づけ: Phase 2「Firebase Auth の代わりになる新しい認証基盤」の **設計＋土台の実装＋テスト**。本番デプロイ・本番切替・Firestore ルール変更・既存 Worker の書き換えは **一切していない**（PR は OPEN のまま）。
 - 関連資料: `work/sk-hub-integration-audit/06-migration-order.md`（Step 0〜2）、`01-firestore-usage.md`、`02-collections.md`、`05-risk-checklist.md`、`_sk-hub-id-design.md`、`_account-sso-design.md`。
 
@@ -11,10 +12,10 @@
 | 今回やったこと | 今回やらないこと（次段階・Step 2 以降） |
 |---|---|
 | 新 Auth Worker（`_workers/auth/`＝`auth.sk-hub.jp`）の設計（この文書） | 本番 deploy・本番切替・DNS／ルート設定の適用 |
-| Worker の骨格: `GET /`・`/health`・`GET /.well-known/jwks.json` | Google / GitHub OAuth の実フロー、SK Hub ID のパスワード照合・メール送信 |
-| ES256 署名 JWT の発行・検証・リフレッシュ・ログアウト・`/session/me` | 7 Worker（sso / hub-id / billing / support / admin invite-mail / artichoke-adapter / pickle-bridge）の書き換え |
+| Worker の骨格: `GET /`・`/health`・`GET /.well-known/jwks.json`＋ **SK Hub ID 案A（lazy migration）のパスワードログイン `POST /auth/password/login`** | Google / GitHub OAuth の実フロー、SK Hub ID のサインアップ・メール確認・パスワード再設定・メール変更・メール送信 |
+| ES256 署名 JWT の発行・検証・リフレッシュ・ログアウト・`/session/me`、**招待制プロダクトの Google 限定判定（`isGoogleLogin`）** | 7 Worker（sso / hub-id / billing / support / admin invite-mail / artichoke-adapter / pickle-bridge）の書き換え |
 | **dual verify 用の共通ヘルパの雛形**（`src/verify.js`） | Firestore → D1 のデータ移行（ETL）・クライアント（`account.js` ほか）の差し替え |
-| セッション保管の D1 スキーマ（`auth_sessions`）と単体テスト（Node で実行） | 既存 Firebase Auth・Firestore・既存 Worker の変更（**ゼロ**） |
+| セッション保管と SK Hub ID 資格情報の D1 スキーマ（`auth_sessions`・`auth_credentials`）と単体テスト（Node で実行） | 既存 Firebase Auth・Firestore・既存 Worker の変更（**ゼロ**） |
 
 前提: Firestore も Firebase Authentication も本番で今までどおり動いたまま。新 Auth Worker は Firebase の **代替として育つ土台**であり、移行が終わるまで両方が併存する。
 
@@ -83,15 +84,16 @@ auth.sk-hub.jp（_workers/auth）── 署名鍵 ES256（Cloudflare Secret）�
 | `POST /session/refresh` | refresh token（Cookie か本文 `{ "refresh_token" }`）を SHA-256 で引き当て、失効なし・期限内なら **新しい refresh token に付け替え**（前のは `401 invalid-refresh-token`）、新しいアクセストークンを返す（`Set-Cookie` で差し替え）。`401 session-revoked` / `401 session-expired` / `400 refresh-token-required` |
 | `POST /session/logout` | Cookie の refresh token（または Bearer のアクセストークンの `sid`）のセッションに `revoked_at` を入れ、Cookie を消す（`Max-Age=0`）。`200 { ok:true }`。冪等 |
 | `GET /session/me` | Bearer のアクセストークンで `{ uid, email, email_verified, login_provider, auth_time, expires_at, source:"auth" }` を返す（`/api/me` 相当の最小。プロフィールは Step 6 で accounts API と合わせる） |
+| `POST /auth/password/login` | **SK Hub ID（メール＋パスワード）案A lazy migration（2026-12-30 追加）**。本文 `{ "email", "password" }`。① D1 `auth_credentials` に同じメールの行があればそこで PBKDF2 照合（間違いでも Firebase に問い合わせない）→ ② 無ければ `FIREBASE_API_KEY` で Firebase `accounts:signInWithPassword` に照合し、返った ID トークンを `verifyFirebaseToken` で確かめて（`password`・`email_verified`・`localId` 一致）成功時に PBKDF2-HMAC-SHA-256（100,000 回・16B salt・32B 導出）で `auth_credentials` に保存（`source: "firebase_lazy"`）→ ③ `hub_identities/{identity_uid}.accountUid` → `accounts/{accountUid}`、無ければ `accounts/{identity_uid}`（`_workers/hub-id` の `/exchange` と同じ規則）で sk_uid を引き継ぎ、`login_provider: "hub_id"` の新セッションを発行。`200 { token_type, access_token, expires_in, uid, login_provider:"hub_id", migrated }` ＋ `Set-Cookie: __Host-sk_auth_rt`。未連携は `403 not-linked`（`reason`: `unlinked`｜`create-account`｜`relink`）、`disabled` は `403 disabled`、メール未確認は `403 email-not-verified`、誤りは `401 invalid-credentials`、Firebase 障害は `502 upstream`、`FIREBASE_API_KEY` 未設定で D1 にも無い人は `503 not-configured` |
 
-共通: JSON は `Cache-Control: no-store`。セキュリティヘッダー（HSTS・nosniff・Referrer-Policy）を全応答に付与。POST に IP ごとのレート制限（Workers ratelimits `RATE_LIMIT`、namespace **2008**、30回/分）。エラーは `{ "error": "<種別>" }` だけで、トークン・鍵・メールの値はログにもレスポンスにも出さない。
+共通: JSON は `Cache-Control: no-store`。セキュリティヘッダー（HSTS・nosniff・Referrer-Policy）を全応答に付与。POST に IP ごとのレート制限（Workers ratelimits `RATE_LIMIT`、namespace **2008**、30回/分）。`/auth/password/login` はさらにメール単位で `RATE_LIMIT` を `pw:<SHA-256(email)>` のキーでも呼ぶ（メールの生の値はキーにしない）。エラーは `{ "error": "<種別>" }` だけで、トークン・鍵・メール・パスワードの値はログにもレスポンスにも出さない。
 
 ### 4.2 将来のエンドポイント（設計のみ・未実装）
 | メソッド・パス | 中身 |
 |---|---|
 | `GET /auth/google/start` → `GET /auth/google/callback` | Google OAuth（Authorization Code + PKCE S256 + state + nonce）。id_token 検証 → `auth_identities` で sk_uid 解決 → セッション発行 |
 | `GET /auth/github/start` → `GET /auth/github/callback` | GitHub OAuth（state。scope `read:user user:email`） |
-| `POST /auth/hub-id/sign-up`・`/sign-in`・`/verify-email`・`/resend-verification` | SK Hub ID（メール＋パスワード）。メール確認必須 |
+| `POST /auth/hub-id/sign-up`・`/verify-email`・`/resend-verification`（サインインは `POST /auth/password/login` として実装済み） | SK Hub ID（メール＋パスワード）。メール確認必須 |
 | `POST /auth/hub-id/password/forgot`・`/reset`・`/change`、`POST /auth/hub-id/email/change` | 再設定・変更（一回限りトークン・短命） |
 | `POST /session/external` | `sk-api` からのサーバー間グラント（LINE / Kakao / LIFF / パスキー） |
 | `POST /session/device` | 匿名の端末トークン（Windows ログオン・lyrics）。ユーザーセッションとは別スコープ |
@@ -118,7 +120,7 @@ auth.sk-hub.jp（_workers/auth）── 署名鍵 ES256（Cloudflare Secret）�
 - アクセストークンは **JS のメモリ**に持ち、各 API へ `Authorization: Bearer` で送る。リフレッシュトークンは `auth.sk-hub.jp` の `__Host-` Cookie（`Path=/; HttpOnly; Secure; SameSite=Lax`）で、`POST /session/refresh`・`/session/logout` にだけ送られる。非ブラウザ（curl・将来のネイティブ）は本文 `refresh_token` を使える。
 
 ### 5.2 アクセストークン（ES256・15 分）
-- アルゴリズム: **ES256**（ECDSA P-256 + SHA-256）。WebCrypto 標準で Workers・Node の両方で動き、ライブラリ不要。`EdDSA` も Workers で使えるが JWKS 互換の広さを優先（未決事項で確認）。
+- アルゴリズム: **ES256**（ECDSA P-256 + SHA-256）で確定（2026-12-30）。WebCrypto 標準で Workers・Node の両方で動き、ライブラリ不要。`EdDSA` も Workers で使えるが JWKS 互換の広さを優先した。
 - クレーム: §6 の表。ヘッダーは `{ alg:"ES256", typ:"JWT", kid }`。
 - 有効期限: `AUTH_ACCESS_TTL`（既定 **900 秒 = 15 分**）。`exp` は必須、`iat` は +60 秒の猶予まで。`token_use: "access"` を必須にし、refresh 用トークンはアクセストークンとして拒否。
 - 検証: `verifyAuthToken(env, token, { jwks? })`。`iss === https://auth.sk-hub.jp`、`aud === sk-hub`（文字列 or 配列）、`sub` は UID として妥当、`exp`/`iat`、署名。未知の `kid` は JWKS を 1 回だけ取り直す（鍵ローテーション直後）。
@@ -150,7 +152,18 @@ auth_sessions (
 )
 ```
 - 持たないもの: IP・User-Agent・ログイン履歴・生トークン。
-- 将来のテーブル案（設計のみ・Step 3/6b 以降）: `auth_identities(provider, subject, account_uid, email, created_at)`（OAuth・パスキーの外部 ID → sk_uid）、`auth_credentials(identity_uid, scheme, iterations, salt, password_hash, updated_at)`、`auth_passkeys(...)`、`auth_email_tokens(token_hash, identity_uid, kind, expires_at, used_at)`、`hub_identities`（Step 3/6b の ETL）。
+- 将来のテーブル案（設計のみ・Step 3/6b 以降）: `auth_identities(provider, subject, account_uid, email, created_at)`（OAuth・パスキーの外部 ID → sk_uid）、`auth_passkeys(...)`、`auth_email_tokens(token_hash, identity_uid, kind, expires_at, used_at)`、`hub_identities`（Step 3/6b の ETL）。
+- **追加済み（2026-12-30・案A lazy migration）**: `auth_credentials
+  uid TEXT PRIMARY KEY          -- SK Hub ID の identity_uid（Firebase Auth のメール＋パスワードの UID。hub_identities/{identity_uid} のキー）
+  email TEXT NOT NULL           -- 照合用の小文字（idx_auth_credentials_email）
+  scheme TEXT NOT NULL          -- 'pbkdf2-sha256'
+  iterations INTEGER NOT NULL   -- 100000（Cloudflare Workers の PBKDF2 反復上限）
+  salt TEXT NOT NULL            -- base64url(16B)
+  password_hash TEXT NOT NULL   -- base64url(32B)
+  source TEXT NOT NULL          -- 'firebase_lazy'（Firebase 照合成功時に保存）
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL`
+  - 平文パスワードは保存しない。照合は定数時間比較（`src/password.js`）。`salt` 16B・導出 32B 以外の行や反復回数が範囲外（10,000〜600,000）の行は通さない。
+  - 形式は `_workers/artichoke-adapter` の `shadow_credentials` と同じ（PBKDF2-HMAC-SHA-256・100,000 回・16B salt・32B 導出）。
 - `wrangler.jsonc` の `database_id` は仮の値（support と同じ流儀）。置き換えるまで deploy は失敗する（＝誤 deploy 防止）。
 
 ---
@@ -187,7 +200,7 @@ auth_sessions (
    - 同じメールの別アカウントがあるときは自動合流しない（既存 `link-needed` 方針）。
 3. **Google / GitHub など Firebase の OAuth ユーザー**: Firebase の uid は Google の `sub` から計算できないので、対応表が要る。
    - D1 `auth_identities(provider, subject, account_uid, email, created_at)`（`PRIMARY KEY (provider, subject)`、`account_uid` に索引）。
-   - 初期化: Step 0 で **Firebase Auth のエクスポート（`firebase auth:export --format=json`）も取る**。`users[].localId`（＝sk_uid）、`providerUserInfo[].providerId` と `rawId`（Google の `sub`・GitHub の数値 id・LINE/Kakao の ID）、`email`、`emailVerified` から `auth_identities` を作る。
+   - 初期化: Step 0 で **Firebase Auth のエクスポート（`firebase auth:export --format=json`）も取る**（**含めるか・保存先・保管期間は SK の確認待ち＝§12 Q7**）。`users[].localId`（＝sk_uid）、`providerUserInfo[].providerId` と `rawId`（Google の `sub`・GitHub の数値 id・LINE/Kakao の ID）、`email`、`emailVerified` から `auth_identities` を作る。
    - 自動補完: 移行中はクライアントが Firebase でログインして `/session/exchange` を通るので、そのとき Firebase ID トークンの `firebase.identities` の `rawId` を `auth_identities` に記録していく（実装は次段階。ただし TTL 付きの記録でよい）。
    - プライバシー: `email` は小文字のみ（照合用）。Firebase Auth エクスポートは個人情報を含むので扱い注意（ダウンロード先と保管期間を決める＝未決).
 4. **新規ユーザー**（SK Hub ID 単体など）: Auth Worker が `sk_uid` を採番（`identity_uid == sk_uid` の規則なら Firebase の UID も不要）。
@@ -198,29 +211,33 @@ auth_sessions (
 ## 8. ログイン手段の扱い
 
 ### 8.1 Google OAuth（Workers の OAuth フロー）
+**状態: 実装は次段階。OAuth クライアントの新規作成は SK の確認待ち（§12 Q5）。**
 - `GET /auth/google/start` → 302 で `https://accounts.google.com/o/oauth2/v2/auth`（`client_id`・`redirect_uri=https://auth.sk-hub.jp/auth/google/callback`・`response_type=code`・`scope=openid email profile`・`state`・`nonce`・`code_challenge`（S256）・`prompt=select_account`）。
 - `GET /auth/google/callback`: `state` 検証 → `https://oauth2.googleapis.com/token` でコード交換（`client_secret` は Secret `GOOGLE_OAUTH_CLIENT_SECRET`）→ `id_token` を Google の JWKS で検証（`iss=accounts.google.com`/`https://accounts.google.com`、`aud=client_id`、`exp`、`nonce`、`email_verified`）→ ① `auth_identities('google', sub)` ② 無ければ確認済みメール一致の案内（自動リンクしない）→ セッション発行。
 - 用意が必要: Google Cloud の OAuth クライアント（Web）を新規作成し、承認済みリダイレクト URI に `https://auth.sk-hub.jp/auth/google/callback` を登録（Firebase の OAuth クライアントの secret は取り出せない）。
 
 ### 8.2 GitHub OAuth
+**状態: 実装は次段階。GitHub OAuth App の新規作成は SK の確認待ち（§12 Q5）。**
 - `GET /auth/github/start` → `https://github.com/login/oauth/authorize`（`client_id`・`redirect_uri`・`scope=read:user user:email`・`state`）。GitHub OAuth App は PKCE 非対応なので `state` 必須。
 - callback: コード交換（Secret `GITHUB_OAUTH_CLIENT_SECRET`）→ `GET https://api.github.com/user`（数値 `id` = subject）＋ `GET https://api.github.com/user/emails` で `primary && verified` のメール。アクセストークンはセッションに保存しない（ログイン時だけ使う）。
 - 用意が必要: GitHub OAuth App を新規作成（Firebase の GitHub プロバイダの secret は取り出せない）。
 
 ### 8.3 SK Hub ID（メール＋パスワード）
+**移行方式は 2026-12-30 に案A（lazy migration）で確定。`POST /auth/password/login` として実装済み（§4.1・§5.5）。**
 - 現状: Firebase Auth の Email/Password。条件は `identity-core.js`（8〜128 文字・メールと同一不可）、メール確認必須、Email Enumeration Protection 有効。
 - **パスワードハッシュの移行可否**: Firebase Auth のパスワードは Firebase が保管しており、SK は持っていない。エクスポート（`firebase auth:export`）には `passwordHash` と `salt` が含まれ、Firebase の既定は **scrypt（N=2^14, r=8, p=1, keyLen=64、salt 16 バイト、Firebase 独自形式）**、ほかに標準 scrypt パラメータ指定や旧 HMAC-SHA256 も混在し得る（エクスポートで内訳を確認）。
   - **Cloudflare Workers の WebCrypto は PBKDF2 のみで scrypt を持たない**（scrypt を使うには JS/WASM 実装のバンドルと CPU 時間の実測が必要）。
-- **案 A（推奨）: 段階移行（lazy migration）**
-  1. 当面は `/auth/hub-id/sign-in` が Firebase Auth の `accounts:signInWithPassword` で照合（`_workers/artichoke-adapter/src/firebase.js` と同じ方式）。
-  2. 成功したら新しいハッシュを D1 `auth_credentials` に保存（**PBKDF2-HMAC-SHA-256・100,000 回・16 バイト salt・32 バイト導出**。既存 `artichoke-adapter` の `shadow_credentials` と同じ形式）。
-  3. 次回からは D1 で照合し、D1 に無い人だけ Firebase に問い合わせる。
+- **案 A（**確定・2026-12-30**）: 段階移行（lazy migration）**
+  1. 当面は `/auth/password/login` が Firebase Auth の `accounts:signInWithPassword` で照合（`_workers/artichoke-adapter/src/firebase.js` と同じ方式。返った ID トークンを `verifyFirebaseToken` で確かめ、`password` プロバイダ・`email_verified`・`localId` 一致を見る）。
+  2. 成功したら新しいハッシュを D1 `auth_credentials` に保存（**PBKDF2-HMAC-SHA-256・100,000 回・16 バイト salt・32 バイト導出**。既存 `artichoke-adapter` の `shadow_credentials` と同じ形式。`source: "firebase_lazy"`）。
+  3. 次回からは D1 で照合（定数時間比較）し、D1 に無い人だけ Firebase に問い合わせる。D1 にあるメールは間違っていても Firebase に問い合わせない。
   4. scrypt の実装が要らない。Firebase Auth を閉じる前に「D1 に載っていない人」のバックフィル（エクスポートのハッシュをそのまま保存し、初回ログイン時に PBKDF2 へ再ハッシュ）を行う。
+  5. ログイン時の sk_uid 解決は `_workers/hub-id` の `/exchange` と同じ規則（`src/identity.js` の `resolveSkUid`）。① `hub_identities/{identity_uid}.accountUid` → `accounts/{accountUid}` が実在。② 無ければ `accounts/{identity_uid}` が実在（既存 SK Hub Account にパスワードを足した人）。③ どちらも無ければ `403 not-linked`（`reason`: `unlinked`｜`create-account`｜`relink`）。`status: disabled` は `403 disabled`。移行中はこの解決のため `src/firestore.js` がサービスアカウント（`SA_EMAIL`・`SA_PRIVATE_KEY`）で Firestore を**読むだけ**（書かない）。Step 6b で D1 に移ったら不要。
 - **案 B: 一括移行**
   - エクスポートの `passwordHash`・`salt` をそのまま `auth_credentials` に取り込み、同じ方式で照合して成功時に PBKDF2 へ再ハッシュ。scrypt の JS/WASM 実装と Workers の CPU 時間（有料 30 秒/リクエスト、無料 10ms）の実測が必要。
-- **保存形式**（案 A・B 共通）: `auth_credentials(identity_uid PK, scheme 'pbkdf2-sha256', iterations 100000, salt b64url(16B), password_hash b64url(32B), updated_at)`。比較は定数時間。反復回数は上限と実測で決める（100,000 は既存実績）。パスワード変更時は再ハッシュ＋`revokeSessionsByUid`。
+- **保存形式**（案 A で確定・実装済み）: `auth_credentials(uid = identity_uid PK, email 小文字, scheme 'pbkdf2-sha256', iterations 100000, salt b64url(16B), password_hash b64url(32B), source 'firebase_lazy', created_at, updated_at)`。比較は定数時間。反復回数が範囲外（10,000〜600,000）の行・salt 16B/導出 32B 以外の行は通さない。将来のパスワード変更時は再ハッシュ＋`revokeSessionsByUid`。
 - **メール確認・パスワード再設定・メール変更・再認証**: Firebase の `sendEmailVerification` / `sendPasswordResetEmail` / `verifyBeforeUpdateEmail` の代替を Auth Worker に置く。送信は既存の Resend（`RESEND_API_KEY`・`noreply@sk-hub.jp`。管理画面の招待メールと同じ）。トークンは一回限り・短命（確認 24 時間・再設定 1 時間）、SHA-256 ハッシュだけを D1 `auth_email_tokens` に保存。再認証は `auth_time`（ログインから 4 分以内。既存 `confirmIdentity` と同じ）で代替。
-- ログイン試行の保護: Firebase Auth のブルートフォース保護が無くなるので、メール（ハッシュ）単位・IP 単位の失敗回数制限と遅延を入れる（未決）。
+- ログイン試行の保護: Firebase Auth のブルートフォース保護が無くなるので、メール（ハッシュ）単位・IP 単位の失敗回数制限と遅延を入れる。**いまは** IP 30 回/分（routing）＋ メール単位の `RATE_LIMIT`（キー `pw:<SHA-256(email)>`）。失敗回数の段階的遅延＋ロックアウトは未決（§12.3）。
 
 ### 8.4 LINE / Kakao / LIFF（既存 `api.sk-hub.jp` のカスタムトークン連携）
 - 当面: `sk-api`（別リポジトリ）が本人確認と Firebase カスタムトークン発行（`skLogin: line|kakao`）を続ける。**触らない**。
@@ -236,6 +253,7 @@ auth_sessions (
 - ライブラリは既存と同じく `navigator.credentials` と WebCrypto で実装可能（設計のみ）。
 
 ### 8.6 匿名認証（Windows ログオン・lyrics）
+**置き換え時期は SK の確認待ち（§12 Q7）。**
 - 用途: (a) `_windows-logon` の端末トークン（`identitytoolkit accounts:signUp` → `securetoken refresh`）、(b) `lyrics` のカラオケ部屋（`signInAnonymously`）。
 - **ユーザーセッションと混ぜない**。将来 `POST /session/device`（`login_provider:"anonymous"`・`scope:"device"|"karaoke"`・短命・userId なし）を作り、`verifyAnyToken` は既定で匿名を拒否するまま、匿名を許す API だけ `{ allowAnonymous: true }` を渡す。
 - Windows は C++ クライアントの配布バイナリ更新が必要なので最後（Step 9/13）。`lyrics` の `karaokeRooms` は本番ルールに存在しない（R-02）→ 生きているか確認してから決める。
@@ -248,7 +266,7 @@ auth_sessions (
 - Step 2 までは両方動かす（dual verify が Firebase のカスタムトークンも受け続ける）。クライアント切替（Step 6）のあと:
   - `/exchange` 相当 → 同じ `aud` のアクセストークンをそのまま使う（`Origin` は同じ許可リスト）。
   - `/grant` 相当 → `POST /session/rp-grant`（`rp`・`service` クレーム付き短命アクセストークン）。
-  - `hub-id` の `/exchange`・`/create-account` → `/auth/hub-id/sign-in`・`/sign-up` に吸収。
+  - `hub-id` の `/exchange`・`/create-account` → `/auth/password/login`（実装済み）・`/auth/hub-id/sign-up` に吸収。
 - Worker の廃止は最後（Step 13）。
 
 ---
@@ -294,11 +312,11 @@ if (!principal) return json(401, { error: "invalid-token" });
 - **トークン**: access 15 分・Bearer（メモリ）。refresh は `__Host-` の HttpOnly/Secure/SameSite=Lax Cookie。D1 には SHA-256 のみ。更新のたびに付け替え。
 - **CSRF**: Cookie を使う POST（`/session/refresh`・`/session/logout`）は、`SameSite=Lax`（クロスサイト POST に Cookie が付かない）＋ブラウザは POST に必ず付ける `Origin` を完全一致で確認＋JSON だけ受け付け。
 - **CORS**: 完全一致の 5 オリジン。ワイルドカードなし。`Allow-Credentials` は許可オリジンにだけ。JWKS のみ `*`。
-- **レート制限**: Workers ratelimits の `RATE_LIMIT`（namespace 2008・30 回/分/IP）を POST に。将来、ログイン失敗はメール（ハッシュ）単位・プロバイダ単位で段階的遅延＋ロックアウト（Firebase の保護の代替。未決）。
+- **レート制限**: Workers ratelimits の `RATE_LIMIT`（namespace 2008・30 回/分/IP）を POST に。`/auth/password/login` はさらにメール単位（キー `pw:<SHA-256(email)>`）でも同じバインディングを呼ぶ。失敗回数の段階的遅延＋ロックアウト（Firebase の保護の代替）は未決（§12.3）。
 - **ログ**: エラー種別だけ（トークン・鍵・メール・パスワードは出さない）。`console.error("auth-failed", <message 先頭 80 文字>)`。
 - **OAuth**: `state`・`nonce`・PKCE(S256)、リダイレクト URI は完全一致、`next`/`returnTo` は許可オリジンの完全一致（既存 `safeNext` と同じ）。
 - **即時失効**: access はステートレスなので最大 15 分。パスワード変更・アカウント削除は `revokeSessionsByUid` ＋ 将来 `/session/introspect`。refresh の再利用検知（前のハッシュを一定時間覚えて再利用ならセッション失効）は次段階。
-- **プライバシー**: D1 に置くのは uid・email（小文字）・login_provider・時刻・refresh ハッシュだけ。IP・User-Agent・ログイン履歴は持たない（Firebase Auth の「ログイン日時」代替が必要なら別途設計＝R-13）。
+- **プライバシー**: D1 に置くのは uid・email（小文字）・login_provider・時刻・refresh ハッシュ、と SK Hub ID のパスワードハッシュ（PBKDF2。平文は置かない）だけ。IP・User-Agent・ログイン履歴は持たない（Firebase Auth の「ログイン日時」代替が必要なら別途設計＝R-13）。
 - **CSP（Step 6）**: クライアントが auth.sk-hub.jp を呼ぶときは `connect-src https://auth.sk-hub.jp` を `account/index.html`・`login/index.html`・`account/id/*`・`admin/ops/index.html` に追加（R-10 の CSP ハッシュにも注意）。
 
 ---
@@ -307,8 +325,8 @@ if (!principal) return json(401, { error: "invalid-token" });
 
 | 段階 | やること | ロールバック |
 |---|---|---|
-| **2-0（本 PR）** | 設計＋`_workers/auth/` の土台＋テスト。deploy なし | なし（既存に影響ゼロ） |
-| **2-1 インフラ準備** | 署名鍵を作り `wrangler secret put AUTH_SIGNING_JWK`。`wrangler d1 create sk-hub-auth` → `schema.sql` 適用 → `wrangler.jsonc` の仮 `database_id` 差し替え。`wrangler deploy`。`curl /`・`/.well-known/jwks.json` 確認 | Worker を消す／ルートを外すだけ。Firebase・Firestore は不変 |
+| **2-0（本 PR）** | 設計＋`_workers/auth/` の土台＋SK Hub ID 案A（lazy migration）＋招待制 Google 限定判定＋テスト。deploy なし | なし（既存に影響ゼロ） |
+| **2-1 インフラ準備** | 署名鍵を作り `wrangler secret put AUTH_SIGNING_JWK`、サービスアカウントの秘密鍵を `wrangler secret put SA_PRIVATE_KEY`。`wrangler d1 create sk-hub-auth` → `schema.sql` 適用 → `wrangler.jsonc` の仮 `database_id` 差し替え。`wrangler deploy`。`curl /`・`/.well-known/jwks.json` 確認 | Worker を消す／ルートを外すだけ。Firebase・Firestore は不変 |
 | **2-2 Step 2（dual verify）** | 7 Worker に `verifyAnyToken` を 1 本ずつ入れて deploy。Firebase の既存トークンで今までどおり動くことを確認 | 各 Worker を 1 つ前のデプロイに戻す |
 | **2-3 クライアント切替（Step 6 と同時）** | ログイン後に `/session/exchange`（まず Firebase ログイン → 新セッション）を併用。Firebase Auth のエクスポートで `auth_identities` を初期化。OAuth・SK Hub ID の直接ログインを実装し、クライアントの Firestore 呼び出しを新 API へ | クライアントのフラグで Firebase のログインに戻す（dual verify が Firebase を受け続ける） |
 | **2-4 Firebase Auth 停止（Step 13・並行稼働 数日〜1 週間後）** | 全アクティブユーザーが `auth_identities` / `hub_identities` に載っている・パスワードが D1 に移っている・`sk-api` のグラント切替済み・7 Worker の Firebase 検証を削除、を確認してから | 停止まではいつでも Firebase に戻せる。データは消さない |
@@ -317,20 +335,29 @@ if (!principal) return json(401, { error: "invalid-token" });
 
 ---
 
-## 12. 未決事項と、SK に決めてほしいこと
+## 12. 決定事項と、SK の確認待ち（2026-12-30 10:01 時点）
 
-1. **ドメイン・Worker 名**: `auth.sk-hub.jp`（`_workers/auth`・Worker 名 `sk-hub-auth`）でよいか（`id.sk-hub.jp` などの対案）。
-2. **トークンの持ち方**: 「15 分の Bearer アクセストークン ＋ HttpOnly Cookie のリフレッシュトークン」（推奨）でよいか。ネイティブ・CLI は本文 `refresh_token` を使う。
-3. **署名アルゴリズム**: ES256（推奨）か、EdDSA（Ed25519）か。
-4. **アクセストークンの寿命**: 15 分（推奨。更新は `/session/refresh` で黙って行う）か、Firebase と同じ 1 時間か。
-5. **SK Hub ID のパスワード移行**: 案 A「当面 Firebase の `signInWithPassword` で照合し、成功時に PBKDF2-SHA-256（100,000 回）へ再ハッシュして D1 に保存」（推奨・scrypt 実装不要）か、案 B「エクスポートの scrypt ハッシュを一括移行」（Workers での scrypt 実装と CPU 実測が必要）。PBKDF2 の反復回数 100,000 でよいか。
-6. **OAuth クライアントの用意**: Google Cloud の OAuth クライアント（Web）新規作成と、GitHub OAuth App の新規作成（Firebase の secret は取り出せない）。リダイレクト URI を `https://auth.sk-hub.jp/auth/{google,github}/callback` にしてよいか。
-7. **招待制プロダクト（SK Study・Office・Y-FILTER.）**: 当面 **Google 限定のまま**（推奨。互換クレーム `google` も同じ意味）か、SK Hub ID（メール確認済み）にも開くか（§8.3・`_sk-hub-id-design.md` 10章の未決と同じ）。
-8. **匿名認証（Windows ログオン・lyrics）**: 新しい device トークン（`POST /session/device`）に置き換える時期。Windows は配布バイナリの更新が要る。lyrics の `karaokeRooms` が生きているかの確認も必要（R-02）。
-9. **Firebase Auth のエクスポート**: Step 0 のエクスポートに**認証ユーザー（`firebase auth:export`）も含める**ことの了承（メール・プロバイダの rawId・パスワードハッシュを含むため、保存先と保管期間を決める）。長期間ログインのないユーザーの手当て。
-10. **D1**: 名前 `sk-hub-auth`・database_id の作成。refresh 再利用検知と `/session/introspect` を 2-1 に入れるか、後半（2-3 以降）でよいか。
-11. **メール送信**: Resend の差出人・ドメイン（既存の招待メールと同じ `noreply@sk-hub.jp` でよいか）と、確認・再設定メールの文面。
-12. **規約・プライバシーポリシーの保存先の文言**（R-15）: いつ更新するか（Step 13 でまとめて、か）。
+### 12.1 確定（2026-12-30 SK 決定）
+| Q | 論点 | 決定 | 設計への反映 |
+|---|---|---|---|
+| Q1 | ドメイン・Worker 名 | **`auth.sk-hub.jp` / Worker 名 `sk-hub-auth`** で確定 | §3・`wrangler.jsonc`・§4.3 CORS |
+| Q2 | トークンの持ち方 | **15 分の Bearer アクセストークン ＋ HttpOnly `__Host-` Cookie のリフレッシュトークン（30 日・更新のたびに付け替え）** で確定 | §5.1・§5.3 |
+| Q3 | 署名アルゴリズム・アクセストークンの寿命 | **ES256（ECDSA P-256 + SHA-256）・アクセス寿命 15 分** で確定 | §5.2（`AUTH_ACCESS_TTL=900`） |
+| Q4 | SK Hub ID のパスワード移行 | **案A（lazy migration）** で確定。当面 Firebase `accounts:signInWithPassword` で照合 → 成功時に **PBKDF2-HMAC-SHA-256・100,000 回・16B salt・32B 導出**で D1 `auth_credentials` に保存（`source: "firebase_lazy"`）→ 次回から D1 で照合 | §8.3・§5.5・`POST /auth/password/login` として実装済み（§4.1） |
+| Q6 | 招待制プロダクト（SK Study・Office・Y-FILTER.） | **当面 Google 限定** で確定（互換クレーム `google` も同じ意味） | `src/claims.js` の `isGoogleLogin(principal)`（`login_provider === "google" && email_verified === true`。SK Hub ID・他プロバイダは弾く）＋単体テスト |
+
+### 12.2 確認待ち（未決。SK の回答待ち）
+| Q | 論点 | 必要なこと |
+|---|---|---|
+| Q5 | Google OAuth クライアント（Google Cloud・Web）と GitHub OAuth App の新規作成 | Firebase の OAuth クライアントの secret は取り出せないため別途作成が必要。リダイレクト URI は `https://auth.sk-hub.jp/auth/{google,github}/callback` でよいか。作成・登録は SK の操作（Google Cloud / GitHub）が要る |
+| Q7 | Step 0 エクスポートに **Firebase Auth ユーザー情報（`firebase auth:export`）を含めるか**（メール・プロバイダの rawId・パスワードハッシュを含む。保存先・保管期間を決める。長期間ログインのないユーザーの手当て）と、**匿名認証（Windows ログオン・lyrics）を新しい device トークン（`POST /session/device`）に置き換える時期**（Windows は配布バイナリの更新が必要。`lyrics` の `karaokeRooms` が生きているか確認も必要＝R-02） | SK の了承・時期の判断 |
+
+### 12.3 そのほかの未決（次段階で詰める）
+- **D1**: 名前 `sk-hub-auth`・`database_id` の作成（`wrangler d1 create sk-hub-auth` → `schema.sql` 適用 → `wrangler.jsonc` の仮値を置換）。refresh 再利用検知と `/session/introspect` を 2-1 に入れるか、後半（2-3 以降）でよいか。
+- **本番 deploy 前に必要な実設定**: `AUTH_SIGNING_JWK`（secret・ES256 秘密 JWK）・`SA_PRIVATE_KEY`（secret・`_workers/sso`/`hub-id` と同じサービスアカウントの秘密鍵。`hub_identities` / `accounts` の Firestore 読み取りに使う）・D1 `sk-hub-auth` 作成と `schema.sql` 適用・`database_id` 差し替え。`FIREBASE_API_KEY`・`SA_EMAIL`・`FIREBASE_PROJECT` は `wrangler.jsonc` の `vars` に追加済み（公開してよい値）。
+- **メール送信**: Resend の差出人・ドメイン（既存の招待メールと同じ `noreply@sk-hub.jp` でよいか）と、確認・再設定メールの文面。
+- **規約・プライバシーポリシーの保存先の文言**（R-15）: いつ更新するか（Step 13 でまとめて、か）。
+- **ログイン失敗の保護**: メール（ハッシュ）単位の失敗回数制限・段階的遅延・ロックアウト（Firebase Auth のブルートフォース保護の代替）。いまは IP 30 回/分 ＋ メール単位の `RATE_LIMIT` のみ。
 
 ---
 
@@ -341,29 +368,34 @@ if (!principal) return json(401, { error: "invalid-token" });
 |---|---|
 | `work/sk-hub-auth-phase2/DESIGN.md` | この設計書 |
 | `_workers/auth/src/jwt.js` | ES256 の署名・検証、JWKS、`AUTH_SIGNING_JWK`・`AUTH_VERIFY_JWKS`・kid（thumbprint） |
-| `_workers/auth/src/claims.js` | `classifyFirebaseClaims`・`normalizeFirebasePrincipal`・`buildAccessClaims`・`normalizeAuthPrincipal`・`publicPrincipal`・TTL/iss/aud の既定値 |
+| `_workers/auth/src/claims.js` | `classifyFirebaseClaims`・`normalizeFirebasePrincipal`・`buildAccessClaims`・`normalizeAuthPrincipal`・`publicPrincipal`・**`isGoogleLogin`（招待制プロダクトは Google 限定の判定）**・TTL/iss/aud の既定値 |
 | `_workers/auth/src/verify.js` | **dual verify の共通ヘルパ**: `verifyAuthToken`（ES256）・`verifyFirebaseToken`（RS256）・`verifyAnyToken`・`bearer`・`peekHeader` |
 | `_workers/auth/src/sessions.js` | D1 `auth_sessions` の読み書き、refresh トークンの生成・SHA-256・付け替え・失効（`revokeSessionsByUid` 含む） |
-| `_workers/auth/src/worker.js` | Worker 本体（`/`・`/health`・`/.well-known/jwks.json`・`/session/exchange`・`/session/refresh`・`/session/logout`・`/session/me`、CORS・Origin 検証・レート制限・セキュリティヘッダー） |
-| `_workers/auth/wrangler.jsonc` | `sk-hub-auth`・`auth.sk-hub.jp`・D1（仮 ID）・vars・ratelimits(2008) |
-| `_workers/auth/schema.sql` | `auth_sessions`（+ 索引） |
-| `_workers/auth/README.md` | API・設定・deploy 手順・鍵ローテーション・dual verify の使い方 |
+| `_workers/auth/src/password.js` | SK Hub ID のパスワードハッシュ（PBKDF2-HMAC-SHA-256・100,000 回・16B salt・32B 導出、定数時間比較） |
+| `_workers/auth/src/credentials.js` | D1 `auth_credentials` の読み書き（uid = identity_uid、email 小文字で照合、`source: firebase_lazy`） |
+| `_workers/auth/src/identity.js` | SK Hub ID（identity_uid）→ SK Hub Account（sk_uid）の解決（`_workers/hub-id` の `/exchange` と同じ規則。純粋関数 `resolveSkUid`） |
+| `_workers/auth/src/firestore.js` | 移行中だけ使う Firestore の読み取り（`hub_identities/{uid}`・`accounts/{uid}` の実在確認。サービスアカウントで読むだけ・書かない） |
+| `_workers/auth/src/firebase-auth.js` | SK Hub ID の Firebase 照合（`accounts:signInWithPassword` → 返った ID トークンを `verifyFirebaseToken` で確認） |
+| `_workers/auth/src/worker.js` | Worker 本体（`/`・`/health`・`/.well-known/jwks.json`・`/session/exchange`・`/session/refresh`・`/session/logout`・`/session/me`・**`POST /auth/password/login`**、CORS・Origin 検証・レート制限・セキュリティヘッダー） |
+| `_workers/auth/wrangler.jsonc` | `sk-hub-auth`・`auth.sk-hub.jp`・D1（仮 ID）・vars（`FIREBASE_API_KEY`・`SA_EMAIL` を追加）・ratelimits(2008)・シークレットのコメント（`AUTH_SIGNING_JWK`・`SA_PRIVATE_KEY`） |
+| `_workers/auth/schema.sql` | `auth_sessions`（+ 索引）・**`auth_credentials`（+ email 索引）** |
+| `_workers/auth/README.md` | API・設定・deploy 手順・鍵ローテーション・dual verify の使い方・SK Hub ID 案A の説明 |
 | `_workers/auth/test.mjs` | 単体テスト（外部通信なし） |
 | `_workers/security-headers.test.mjs` | auth Worker の health・OPTIONS のセキュリティヘッダーを 1 ブロック追加（既存 Worker の挙動は不変） |
 
 ### 13.2 テスト結果
 - `node _workers/auth/test.mjs` → `auth claims: all tests passed` / `auth worker: all tests passed`
-  - 内容: クレーム判定・組み立て、ES256 の署名/検証（改ざん・別鍵・期限切れ・iss/aud 違い・refresh 用・alg none）、Firebase RS256 の検証、dual verify（新/旧/匿名/0F8）、health・JWKS（`d` を出さない）・CORS/Origin・`/session/exchange`（Google・SK Hub ID・匿名/0F8 拒否・D1 には SHA-256 だけ）・`/session/me`・`/session/refresh`（付け替えで旧トークン 401）・`/session/logout`（失効後 `session-revoked`・Cookie 消去・Bearer でも可）・レート制限 429・鍵/D1 未設定 503。
-- 既存テスト（Node 22.24 で実行）: `security-headers`・`hub-id`・`sso`・`billing`・`support`（182 checks）・`pickle-bridge`（386 checks）・`artichoke-adapter`（63 passed）すべて通過。
+  - 内容: クレーム判定・組み立て、**`isGoogleLogin`（Google＋メール確認済みだけ true。SK Hub ID・GitHub・LINE・Kakao・パスキー・SSO・匿名・unknown・未確認 Google は false）**、**パスワードの PBKDF2（Node の `pbkdf2Sync` と同じ値・salt 16B／導出 32B・壊れた行・切り詰め・方式違い・反復回数範囲外を拒否・定数時間比較）**、**`resolveSkUid`（①対応表→実在、②accounts/{identity_uid}、③未連携。relink・create-account・disabled）**、ES256 の署名/検証（改ざん・別鍵・期限切れ・iss/aud 違い・refresh 用・alg none）、Firebase RS256 の検証、dual verify（新/旧/匿名/0F8）、health・JWKS（`d` を出さない）・CORS/Origin・`/session/exchange`（Google・SK Hub ID・匿名/0F8 拒否・D1 には SHA-256 だけ）・`/session/me`・`/session/refresh`（付け替えで旧トークン 401）・`/session/logout`（失効後 `session-revoked`・Cookie 消去・Bearer でも可）・**`/auth/password/login`（初回 Firebase 照合→D1 保存→新セッション、2 回目は D1 だけで照合し Firebase を呼ばない、間違ったパスワードでも D1 に居れば Firebase に問い合わせない、対応表の sk_uid を引き継ぐ、未連携 403 not-linked（unlinked/relink/create-account）、disabled、メール未確認、誤り 401、500→502 upstream、USER_DISABLED、`FIREBASE_API_KEY` なしで D1 のみ継続／D1 に無ければ 503、設定不足 503、入力不備 400、Origin 403、メール単位の 429、パスワード・メールがログとレスポンスに出ない）**・レート制限 429・鍵/D1 未設定 503。
+- 既存テスト（Node 22.24 で実行）: `security-headers`・`hub-id`・`sso`・`billing`（39 tests）・`support`（182 checks）・`pickle-bridge`（386 checks）・`artichoke-adapter`（63 passed）・`status`（ALL PASS）すべて通過。
   - 注: この環境の Node 22.12 では `support`・`pickle-bridge`・`artichoke-adapter` のテストが `node:sqlite` が無くて動かない（既存の環境差。Node 22.24 では通る）。
 
 ### 13.3 未着手（次段階）
-- Google / GitHub OAuth の実フロー、SK Hub ID のサインアップ・照合・メール確認・再設定・メール変更。
-- `sk-api` からの `/session/external`、`/session/device`（匿名）、パスキーの取り込み、`/session/rp-grant`、`/session/introspect`。
-- D1 の `auth_identities`・`auth_credentials`・`auth_passkeys`・`auth_email_tokens` と Firebase Auth エクスポートの ETL。
+- Google / GitHub OAuth の実フロー（OAuth クライアントの新規作成は SK の確認待ち＝§12 Q5）、SK Hub ID のサインアップ・メール確認・パスワード再設定・メール変更・メール送信。
+- `sk-api` からの `/session/external`、`/session/device`（匿名。置き換え時期は SK の確認待ち＝§12 Q7）、パスキーの取り込み、`/session/rp-grant`、`/session/introspect`。
+- D1 の `auth_identities`・`auth_passkeys`・`auth_email_tokens` と Firebase Auth エクスポートの ETL（含めるかは §12 Q7）。`hub_identities` が D1 に移ったら `src/firestore.js` は不要になる（Step 6b）。
 - 7 Worker の `verifyAnyToken` への書き換え（Step 2）と、`support`・`admin invite-mail` の developers 判定の新 API 化（Step 5）。
 - クライアント（`assets/hub/account.js`・`account/account-page.js`・`account/id/*` ほか）の差し替え、CSP の `connect-src` 追加（Step 6）。
-- 本番 deploy（SK の確認後）。
+- 本番 deploy（SK の確認後。必要な実設定は §12.3）。
 
 ---
 
