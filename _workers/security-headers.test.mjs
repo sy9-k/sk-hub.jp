@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import accountWorker from "./account/src/worker.js";
 import adminWorker from "./admin/src/worker.js";
 import artichokeWorker from "./artichoke-adapter/src/index.js";
+import authWorker from "./auth/src/worker.js";
 import billingWorker from "./billing/src/worker.js";
 import developWorker from "./develop/src/worker.js";
 import hubIdWorker from "./hub-id/src/worker.js";
@@ -110,6 +111,19 @@ try {
     // artichoke は既存の Referrer-Policy: no-referrer を維持する
     assertSecurityHeaders(res, "artichoke", "no-referrer");
     await res.text();
+  }
+  {
+    const res = await authWorker.fetch(new Request("https://auth.sk-hub.jp/health"), {});
+    assert.equal(res.status, 200, "auth: status");
+    assertSecurityHeaders(res, "auth");
+    await res.text();
+
+    const preflight = await authWorker.fetch(new Request("https://auth.sk-hub.jp/session/exchange", {
+      method: "OPTIONS",
+      headers: { Origin: "https://sk-hub.jp" }
+    }), {});
+    assert.equal(preflight.status, 204, "auth OPTIONS: status");
+    assertSecurityHeaders(preflight, "auth OPTIONS");
   }
 } finally {
   globalThis.fetch = originalFetch;
