@@ -38,8 +38,8 @@
     var c = /^#[0-9a-f]{6}$/i.test(h.color || "") ? ' style="background:' + h.color + ';color:#fff"' : "";
     return '<span class="am-av"' + c + ">" + esc(h.letter || "?") + "</span>";
   }
-  // Artichoke Account は、ログイン中のメニューにだけ出す（ログインしていないときは出さない）
-  var artichoke = '<div class="am-box am-art"><img src="/assets/artichoke/artichoke-logo.svg" alt=""><div><b>Artichoke Account</b><small>' + esc(t("共通のアカウント")) + "</small></div><em>Coming Soon</em></div>";
+  // Artichoke Account は、ログイン中のメニューにだけ出す（ログインしていないときは出さない）。押すとアカウントのページの「サービス」（Artichoke の接続）へ
+  var artichoke = '<a class="am-box am-art am-art-link" href="' + esc(lp("/account/#services")) + '"><img src="/assets/artichoke/artichoke-logo.svg" alt=""><div><b>Artichoke Account</b><small>' + esc(t("共通のアカウント")) + '</small></div><span class="am-art-go" aria-hidden="true"><span class="msr">chevron_right</span></span></a>';
   // SK Hub ID は、ログイン中のメニューにだけ Artichoke Account と同じ形のカードで、そのとなりに並べる（PC は左の列、スマホは上の段）。押すと SK Hub ID の設定へ
   var hubid = '<a class="am-box am-art am-id" href="' + esc(lp("/account/id/settings/")) + '"><img src="/assets/logo.svg" alt=""><div><b>SK Hub ID</b><small>' + esc(t("メールとパスワード")) + '</small></div><span class="am-id-go" aria-hidden="true"><span class="msr">chevron_right</span></span></a>';
 
