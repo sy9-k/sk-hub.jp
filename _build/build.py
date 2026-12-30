@@ -75,6 +75,8 @@ pages = [
     ("policies.html", "policies/index.html", "利用規約・プライバシーポリシー | SK", "SK 利用規約・SK プライバシーポリシーと、SK Hub Account・Y-FILTER. の利用規約。", True, True),
     ("lang.html", "lang/index.html", "Language | SK", "Choose your language / 言語を選択", True, False),
     ("invites.html", "account/invites/index.html", "招待の状況 | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。ログインしているアカウントが招待されているかを確かめて、そのまま開けます。", True, False),
+    # Artichoke 連携のテスト画面（/account/artichoke-check/）。SK Hub Account と Artichoke Account がつながっているかを目で見て確かめる。読み取りだけ。検索には載せない（indexable=False）
+    ("artichoke-check.html", "account/artichoke-check/index.html", "Artichoke 連携チェック | SK Hub Account | SK", "SK Hub Account と Artichoke Account の連携状態を、この端末と本番の応答から確かめるテスト画面です。", True, False),
     ("waiting.html", "waiting/index.html", "早期アクセス | SK", "SK Study・SK Office・Y-FILTER. は、いまは招待制です。早期アクセスに登録すると、順番がきたときにお知らせします。", True, False),
     # 地域版で、その地域では出さないプロダクトのページに来たときの専用の案内（_workers/kr の Worker が /<地域>/unavailable/?product=<id> へ移す）。検索に載せない
     ("unavailable.html", "unavailable/index.html", "この地域では提供されていません | SK", "お住まいの地域では提供されていない SK のサービスについてのご案内。", True, False),
@@ -83,7 +85,7 @@ pages = [
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
 NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
-NOT_TRANSLATED = {"privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+NOT_TRANSLATED = {"artichoke-check.html", "privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
 
 # ---- SK's Brand（作り直し）----------------------------------------------------------------
 # このページたちは、新しい見た目（assets/brand/）で出す。ヘッダーはそのまま、フッターは作り直したものに入れ替える。
@@ -101,7 +103,8 @@ BRAND_PAGES = {
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
 BRAND_SHELL = {"account.html": "/account/account-brand.css", "login.html": "/account/account-brand.css", "lang.html": "/lang/lang-brand.css",
                "brand.html": "/brand/brand-shell.css", "material.html": "/brand/material/material-shell.css",
-               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css", "id-reset.html": "/account/id/id.css"}
+               "id-index.html": "/account/id/id.css", "id-settings.html": "/account/id/id.css", "id-signup.html": "/account/id/id.css", "id-reset.html": "/account/id/id.css",
+               "artichoke-check.html": "/account/artichoke-check/artichoke-check.css"}
 BRAND_MAIN_CLASS = {"home.html": "bx"}  # ほかは "bp"
 # スマホのノッチ・ホームバー（セーフエリア）に合わせて画面いっぱいに描くページ（viewport-fit=cover）。
 # トップ・主要ページの 4 枚だけ。共通の header.css・brand.css の env(safe-area-inset-*) は、この設定のページでだけ効く
@@ -184,6 +187,8 @@ EXTRA = {
     ),
     "account.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
     "login.html": (ACCOUNT_CSP + '  <script type="module" src="/account/account-page.js"></script>\n', None),
+    # Artichoke 連携チェック（テスト画面）。CSP はアカウントのページと同じ（artichoke.sk-hub.jp・中央 Worker・Firebase への通信を含む）
+    "artichoke-check.html": (ACCOUNT_CSP + '  <script type="module" src="/account/artichoke-check/artichoke-check.js"></script>\n', None),
     # SK Hub ID の 3 画面。CSP はログイン画面と同じ（インラインのスクリプトは template.html のものなので同じ sha256）。動きは /account/id/id-page.js
     "id-index.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
     "id-settings.html": (ACCOUNT_CSP + '  <script type="module" src="/account/id/id-page.js"></script>\n', None),
