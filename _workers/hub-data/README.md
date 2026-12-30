@@ -1,10 +1,11 @@
-# SK Hub Data（Cloudflare D1: `sk-hub-data`）— D1 スキーマ（Phase 3-B）＋ Worker 本体（Phase 4-A）
+# SK Hub Data（Cloudflare D1: `sk-hub-data`）— D1 スキーマ（Phase 3-B）＋ Worker 本体（Phase 4-A・4-B）
 
 `_` で始まるフォルダなので、GitHub Pages では公開されません。
 Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合のデータ層です。
 - Phase 3-B（§1〜§8）: スキーマ・掃除クエリ・テスト（D1 作成・本投入は 3-C で完了、§10）
 - **Phase 4-A（§11・`src/`・`wrangler.jsonc`）: Worker 本体（公開系・認可の土台・掃除 Cron）。設計は [`work/sk-hub-phase4/PHASE4A_DESIGN.md`](../../work/sk-hub-phase4/PHASE4A_DESIGN.md)**
-  ※ この PR では deploy・`main` マージ・フロントの差し替えはしない（OPEN の PR まで）
+- **Phase 4-B（§12）: accounts 本体・notices・hub_identities の API。設計は [`work/sk-hub-phase4b/DESIGN.md`](../../work/sk-hub-phase4b/DESIGN.md)**
+  ※ この PR では deploy・`main` マージ・本番 D1/KV への書き込み・フロントの差し替えはしない（OPEN の PR まで）
 入力は Phase 3-A の実測 [`work/sk-hub-phase3/INVENTORY.md`](../../work/sk-hub-phase3/INVENTORY.md) と `work/sk-hub-integration-audit/02-collections.md`（作業フォルダの監査メモ）、要点は [`work/sk-hub-phase3/SCHEMA_DESIGN.md`](../../work/sk-hub-phase3/SCHEMA_DESIGN.md)。
 
 | ファイル | 中身 |
@@ -14,9 +15,11 @@ Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合のデータ層�
 | `test.mjs` | 単体テスト（Node 22 の `node:sqlite` で `:memory:` に適用。外部通信なし）。`node _workers/hub-data/test.mjs` |
 | `scripts/etl.mjs` | Firestore → D1 / KV の ETL（Phase 3-C）。既定は `--dry-run`（:memory: で検証だけ）、`--apply` で実書き込み |
 | `scripts/etl.test.mjs` | ETL の単体テスト（架空 doc・外部通信なし）。`node --no-warnings _workers/hub-data/scripts/etl.test.mjs` |
-| `src/worker.js` | **Phase 4-A の Worker 本体**（`data.sk-hub.jp`）。公開系・認可の土台（dual verify）・`/internal/…`・`scheduled()`（§11） |
-| `src/http.js` | JSON 応答・CORS・セキュリティヘッダー・入力の検証 |
+| `src/worker.js` | **Phase 4-A/4-B の Worker 本体**（`data.sk-hub.jp`）。公開系・認可の土台（dual verify）・`/internal/…`・`scheduled()`（§11・§12） |
+| `src/http.js` | JSON 応答・CORS（Phase 4-B で PATCH/PUT/DELETE を追加）・セキュリティヘッダー・入力の検証・レート制限の小道具 |
 | `src/auth.js` | トークンの確認（`_workers/auth/src/verify.js` の `verifyAnyToken`）・`isDeveloper`・`/internal/…` のキー確認 |
+| `src/accounts.js` | **Phase 4-B**: accounts 本体と notices のハンドラ（`/me/account`・`/me/notices`・`/accounts`・`/internal/accounts/:uid`） |
+| `src/identities.js` | **Phase 4-B**: `hub_identities` の internal ハンドラ（`/internal/identities…`） |
 | `src/housekeeping.js` | 掃除 9 本の SQL（`housekeeping.sql` と同文）と `runHousekeeping()` |
 | `wrangler.jsonc` | Worker の設定（`data.sk-hub.jp`・D1 `DB`・KV `CONFIG`・Cron 1 時間ごと・RATE_LIMIT 2009） |
 | `worker.test.mjs` | Worker の単体テスト（Node 22 の `node:sqlite` `:memory:`・メモリ KV・使い捨て鍵・JWKS は fetch 差し替え・外部通信なし）。`node _workers/hub-data/worker.test.mjs` |
@@ -289,4 +292,44 @@ node _workers/hub-data/test.mjs          # Node 22 以上（node:sqlite）。--n
 node _workers/hub-data/worker.test.mjs   # Node 22.13 以上（node:sqlite）。--no-warnings で ExperimentalWarning を消せる
 ```
 
-`node --no-warnings _workers/hub-data/worker.test.mjs` → ALL PASSED (228 checks)。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（41.60 KiB / gzip 9.39 KiB）。
+`node --no-warnings _workers/hub-data/worker.test.mjs` → ALL PASSED (228 checks。Phase 4-A 時点の数。Phase 4-B を加えた後は §12 の 576)。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（41.60 KiB / gzip 9.39 KiB）。
+
+## 12. Phase 4-B：accounts 本体・notices・hub_identities API（2026-12-30）
+
+設計・認可マトリクス・スコープ境界・判断点は [`work/sk-hub-phase4b/DESIGN.md`](../../work/sk-hub-phase4b/DESIGN.md)。
+**この PR では deploy・`main` マージ・本番 D1/KV への書き込み・既存 Worker・フロントの差し替えはしない**（OPEN の PR まで）。**スキーマ変更なし**（`schema.sql` はそのまま。列・索引とも足りている）。
+
+- 追加ファイル: `src/accounts.js`（accounts 本体・notices）・`src/identities.js`（hub_identities）。`src/worker.js` は認証経路を `matchAuthRoute()` の対応表に整理して新経路を追加。`src/http.js` は CORS の許可メソッドに `PATCH, PUT, DELETE` を追加し、`isValidUid`・`isBoundedString`・`rateLimitKey`・`rateLimitByIp` を足した（既存の公開 POST の IP レート制限は同じ挙動）。
+- バインディング・vars・Cron・`wrangler.jsonc` は 4-A から変更なし。
+
+### API（追加分）
+
+| 区分 | メソッド・パス | 中身 |
+|---|---|---|
+| 本人（dual verify） | `GET /me/account` | `{ account }`（未作成は `account: null`） |
+| 本人 | `POST /me/account` | アカウント作成（規約同意の記録）。`{ termsVersion, region? }` → 201。既存は 409 `already-exists` |
+| 本人 | `PATCH /me/account` | `{ termsVersion }` 単独（同意し直し）｜`{ profile?, settings?, region?, connect?, disconnect?, seen? }`。時刻はサーバ時刻。JSON 列は CAS（最大 3 回）で更新 |
+| 本人 | `DELETE /me/account` | accounts と notices を 1 batch で削除（他のサブは各フェーズ） |
+| 本人 | `GET /me/notices?limit=30` | `{ notices, unread, noticesSeenAt }`（`created_at DESC`） |
+| 本人 | `POST /me/notices/seen` | `notices_seen_at` = サーバ時刻 → `{ ok: true, noticesSeenAt }` |
+| 本人 | `DELETE /me/notices/:noticeId` | 自分のお知らせを 1 件削除 |
+| 本人か開発者 | `GET /accounts/:uid` | `{ account }`（他人・非開発者は 403、無ければ 404） |
+| 開発者 | `GET /accounts?limit=50&before=&beforeUid=` | `{ accounts, nextBefore, nextBeforeUid }`（`created_at DESC, uid ASC`） |
+| 開発者 | `POST /accounts/:uid/notices` | お知らせ作成（`{ kind, title, body, contactId? }`）→ 201。宛先の accounts が無ければ 404 `no-account` |
+| 内部（`X-Internal-Key`） | `GET /internal/accounts/:uid` | `{ uid, account \| null }`（hub-id の存在確認・sso の services 用） |
+| 内部 | `GET /internal/identities/:identityUid` | `{ identityUid, identity \| null }` |
+| 内部 | `GET /internal/identities?email=&limit=` | `{ identities }`（email は小文字化して照合） |
+| 内部 | `PUT /internal/identities/:identityUid` | 作成 201 ／ 置き換え 200 `{ identity, created }`（`updatedAt` はサーバ時刻） |
+| 内部 | `DELETE /internal/identities/:identityUid` | 200 `{ ok: true }`（無ければ 404） |
+
+- レート制限: `/me/*` の書き込み（POST/PATCH/DELETE）で `RATE_LIMIT` を uid ごとに 1 回（キー `account-write:<uid>`）。`POST /accounts/:uid/notices` は一斉送信があるため付けない（認可で守る）。
+- 検証は Firestore ルールと同じ **UTF-8 バイト数**（`title` 120・`body` 5000・`profile.name` 40・`settings.malu/qrdrop` 4000・`termsVersion` 20 など）。`termsAgreedAt`・`createdAt`・`seen.at`・`updatedAt` などはクライアントから受け取らない。
+- `hub_identities` はクライアント・開発者向けの経路を作らない（元のルールもクライアントは全拒否。Worker 間の `/internal/…` だけ）。
+
+### テスト
+
+```sh
+node --experimental-sqlite --no-warnings _workers/hub-data/worker.test.mjs   # Node 22.12 では --experimental-sqlite を付ける（22.13 以上は不要）
+```
+
+→ ALL PASSED (576 checks)（4-A の 228 ＋ 4-B の 348）。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（71.03 KiB / gzip 14.17 KiB）。

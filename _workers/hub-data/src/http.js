@@ -28,10 +28,12 @@ export function allowedOrigins(env) {
   return raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : DEFAULT_ALLOWED_ORIGINS;
 }
 
+// 許可メソッド: Phase 4-B で accounts の更新（PATCH）・お知らせの既読（POST）・アカウント削除（DELETE）を使う。
+// internal は Worker 間（CORS なし）なので PUT はプリフライトに関係しないが、一覧に載せておく
 export function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "600",
     "Vary": "Origin"
@@ -102,6 +104,41 @@ export function isValidContactEmail(email) {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isUuid(value) {
   return typeof value === "string" && UUID_RE.test(value);
+}
+
+// accounts/{uid}・hub_identities/{identity_uid} の UID（_workers/auth/src/claims.js の isValidUid と同じ）
+export function isValidUid(uid) {
+  return typeof uid === "string" && uid.length > 0 && uid.length <= 128
+    && !uid.includes("/") && uid !== "." && uid !== ".." && !/^__.*__$/.test(uid);
+}
+
+// 文字列の UTF-8 バイト数が minBytes〜maxBytes か（Firestore ルールの size() はバイト数）
+export function isBoundedString(value, minBytes, maxBytes) {
+  if (typeof value !== "string") return false;
+  const n = byteLength(value);
+  return n >= minBytes && n <= maxBytes;
+}
+
+export function byteLength(value) {
+  return new TextEncoder().encode(String(value)).length;
+}
+
+// レート制限（RATE_LIMIT バインディング）。キーの回数制限を超えたら 429 の応答を返す。バインディングが無い・こけたら null（止めない）
+export async function rateLimitKey(env, key, origin) {
+  if (!env || !env.RATE_LIMIT) return null;
+  try {
+    const { success } = await env.RATE_LIMIT.limit({ key });
+    if (!success) return json(429, { error: "rate-limited" }, { origin });
+  } catch {
+    // 制限の仕組みがこけただけで送信を止めない
+  }
+  return null;
+}
+
+// IP ごとのレート制限（公開 POST 用）。prefix:ip がキー
+export function rateLimitByIp(request, env, prefix, origin) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return rateLimitKey(env, `${prefix}:${ip}`, origin);
 }
 
 // view_pages.page_id（パスワードから PBKDF2 で作った 16 進 64 文字）
