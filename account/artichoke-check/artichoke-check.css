@@ -1,0 +1,87 @@
+/* Artichoke 連携チェック（テスト画面・/account/artichoke-check/）。SK's Brand の見た目（白い面・1px の線・角丸 22〜28px・影なし）。
+   すべて .brand-shell .ach の中に閉じる（ほかのページ・ヘッダー・フッターに影響させない）。 */
+.brand-shell .ach {
+  --ach-ink: #051766; --ach-mute: #52618f; --ach-line: #d5deee; --ach-wash: #e1eff9; --ach-card: #f3f7fb;
+  --ach-link: #1d6fb8; --ach-teal: #00BBBB; --ach-teal-ink: #0A7776;
+  background: linear-gradient(180deg, #f3f7fb 0%, #fff 420px);
+  color: var(--ach-ink); line-height: 1.7; font-weight: 300; padding: 52px 0 92px;
+}
+.brand-shell .ach *, .brand-shell .ach *::before, .brand-shell .ach *::after { box-sizing: border-box; }
+.brand-shell .ach [hidden] { display: none !important; }
+.brand-shell .ach .ach-wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+
+/* ヘッダー */
+.brand-shell .ach-hero { max-width: 960px; }
+.brand-shell .ach-eyebrow { display: inline-block; font-size: 11.5px; letter-spacing: .14em; color: var(--ach-mute); border: 1px solid rgba(5,23,102,.3); border-radius: 999px; padding: 3px 14px; margin-bottom: 20px; }
+.brand-shell .ach-hero h1 { margin: 0; font-weight: 300; font-size: clamp(32px, 4.4vw, 54px); line-height: 1.25; letter-spacing: 0; }
+.brand-shell .ach-lead { margin: 16px 0 0; max-width: 720px; font-size: 15px; line-height: 1.95; color: var(--ach-mute); word-break: auto-phrase; text-wrap: pretty; }
+
+/* 総合判定 */
+.brand-shell .ach-verdict { display: flex; align-items: center; gap: 18px; margin-top: 28px; padding: 22px 26px; border-radius: 24px; border: 1px solid var(--ach-line); background: #fff; transition: background-color .2s ease, border-color .2s ease; }
+.brand-shell .ach-verdict-ico { width: 56px; height: 56px; border-radius: 22.4%; background: #fff; box-shadow: inset 0 0 0 1px rgba(0,187,187,.3); display: grid; place-items: center; flex: none; }
+.brand-shell .ach-verdict-ico img { width: 40px; height: 40px; display: block; }
+.brand-shell .ach-verdict-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.brand-shell .ach-verdict-body small { font-size: 11.5px; letter-spacing: .1em; color: var(--ach-mute); }
+.brand-shell .ach-verdict-body strong { font-weight: 400; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.35; }
+.brand-shell .ach-verdict-body span { font-size: 13px; line-height: 1.8; color: var(--ach-mute); overflow-wrap: anywhere; }
+.brand-shell .ach-verdict[data-state="ok"] { background: rgba(0,187,187,.09); border-color: rgba(0,187,187,.45); }
+.brand-shell .ach-verdict[data-state="ok"] .ach-verdict-body span { color: var(--ach-teal-ink); }
+.brand-shell .ach-verdict[data-state="ng"] { background: #f3f7fb; border-color: var(--ach-line); }
+.brand-shell .ach-verdict[data-state="warn"] { background: #fff8e9; border-color: #f0d49b; }
+
+/* バッジ（つながっています／つながっていません など） */
+.brand-shell .ach-badge { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12.5px; line-height: 1.5; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--ach-line); background: #f5f6f7; color: var(--ach-mute); white-space: nowrap; }
+.brand-shell .ach-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .7; }
+.brand-shell .ach-badge[data-state="ok"] { background: #e4f7f7; border-color: #7fd6d6; color: var(--ach-teal-ink); }
+.brand-shell .ach-badge[data-state="ng"] { background: #f5f6f7; border-color: var(--ach-line); color: var(--ach-mute); }
+.brand-shell .ach-badge[data-state="warn"] { background: #fff4dd; border-color: #f0d49b; color: #8a5a00; }
+.brand-shell .ach-badge[data-state="checking"] { background: #fff; border-color: var(--ach-line); color: var(--ach-mute); }
+
+/* 操作 */
+.brand-shell .ach-toolbar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 18px; }
+.brand-shell .ach-btn { appearance: none; border: 1px solid var(--ach-ink); background: var(--ach-ink); color: #fff; border-radius: 999px; padding: 10px 26px; font: inherit; font-size: 13.5px; cursor: pointer; transition: background-color .15s ease; }
+.brand-shell .ach-btn:hover:not(:disabled) { background: #0a2288; }
+.brand-shell .ach-btn:disabled { opacity: .5; cursor: default; }
+.brand-shell .ach-link { color: var(--ach-link); font-size: 13.5px; text-underline-offset: 4px; }
+.brand-shell .ach-updated { font-size: 12px; color: var(--ach-mute); }
+
+/* カード */
+.brand-shell .ach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 30px; }
+.brand-shell .ach-card { background: #fff; border: 1px solid var(--ach-line); border-radius: 22px; padding: 24px; display: grid; gap: 0; align-content: start; min-width: 0; transition: border-color .2s ease; }
+.brand-shell .ach-card--wide { grid-column: 1 / -1; }
+.brand-shell .ach-card-head { display: flex; align-items: center; gap: 14px; }
+.brand-shell .ach-ico { width: 40px; height: 40px; border-radius: 12px; background: var(--ach-wash); color: var(--ach-ink); display: grid; place-items: center; flex: none; }
+.brand-shell .ach-ico .msr { font-size: 22px; }
+.brand-shell .ach-card-head > div { flex: 1; min-width: 0; }
+.brand-shell .ach-card-head h2 { margin: 0; font-size: 16.5px; font-weight: 500; line-height: 1.45; letter-spacing: 0; }
+.brand-shell .ach-card-head p { margin: 1px 0 0; font-size: 12px; color: var(--ach-mute); line-height: 1.5; overflow-wrap: anywhere; }
+.brand-shell .ach-card-head .ach-badge { margin-left: auto; align-self: flex-start; }
+.brand-shell .ach-card[data-state="ok"] { border-color: rgba(0,187,187,.4); }
+
+.brand-shell .ach-rows { margin: 18px 0 0; padding: 0; border-top: 1px solid var(--ach-ink); }
+.brand-shell .ach-rows > div { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 11px 2px; border-bottom: 1px solid var(--ach-line); }
+.brand-shell .ach-rows dt { font-size: 12.5px; color: var(--ach-mute); line-height: 1.6; }
+.brand-shell .ach-rows dd { margin: 0; font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; word-break: auto-phrase; }
+.brand-shell .ach-rows code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; background: var(--ach-card); border-radius: 7px; padding: 2px 7px; word-break: break-all; }
+.brand-shell .ach-detail { margin: 14px 0 0; font-size: 12.5px; line-height: 1.85; color: var(--ach-mute); text-wrap: pretty; }
+
+.brand-shell .ach-note { margin: 28px 0 0; font-size: 12.5px; line-height: 1.9; color: var(--ach-mute); }
+.brand-shell .ach-note a { color: var(--ach-link); text-underline-offset: 4px; }
+
+@media (max-width: 860px) {
+  .brand-shell .ach { padding: 36px 0 72px; }
+  .brand-shell .ach .ach-wrap { width: min(1180px, calc(100% - 32px)); }
+  .brand-shell .ach-grid { grid-template-columns: 1fr; }
+  .brand-shell .ach-card--wide { grid-column: auto; }
+  .brand-shell .ach-verdict { flex-wrap: wrap; padding: 20px; }
+  .brand-shell .ach-verdict .ach-badge { margin-left: 74px; }
+}
+@media (max-width: 540px) {
+  .brand-shell .ach-rows > div { grid-template-columns: 1fr; gap: 2px; padding: 10px 2px; }
+  .brand-shell .ach-card { padding: 20px 18px; }
+  .brand-shell .ach-verdict { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px 14px; align-items: center; padding: 18px; }
+  .brand-shell .ach-verdict-ico { grid-column: 1; }
+  .brand-shell .ach-verdict-body { grid-column: 2; min-width: 0; }
+  .brand-shell .ach-verdict .ach-badge { grid-column: 2; justify-self: start; margin-left: 0; }
+  .brand-shell .ach-verdict-body strong { font-size: 22px; }
+}

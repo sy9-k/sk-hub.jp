@@ -1,0 +1,113 @@
+    <!-- Artichoke 連携チェック（テスト画面・/account/artichoke-check/）。
+         SK Hub Account と Artichoke Account がつながっているかを、この端末（ログイン・接続印）と本番の応答（アダプタ・中央）から目で見て確かめる。
+         読み取りだけで、接続やデータの変更はしない。動きは /account/artichoke-check/artichoke-check.js -->
+    <section class="ach" data-ach>
+      <div class="ach-wrap">
+        <header class="ach-hero">
+          <span class="ach-eyebrow">SK Hub Account × Artichoke Account ・ テスト画面</span>
+          <h1>Artichoke 連携チェック</h1>
+          <p class="ach-lead">SK Hub Account と Artichoke Account が「つながっているか」を、この端末と本番の応答から目で見て確かめる画面です。確認するだけで、接続やデータの変更はしません。</p>
+
+          <div class="ach-verdict" data-ach-verdict data-state="checking" role="status" aria-live="polite">
+            <span class="ach-verdict-ico"><img src="/assets/artichoke/artichoke-logo.svg" alt="" width="40" height="40"></span>
+            <div class="ach-verdict-body">
+              <small>総合判定</small>
+              <strong data-ach-verdict-text>確認中…</strong>
+              <span data-ach-verdict-sub>この端末のログインと、Artichoke の接続印を調べています。</span>
+            </div>
+            <span class="ach-badge" data-ach-verdict-badge data-state="checking">確認中</span>
+          </div>
+
+          <div class="ach-toolbar">
+            <button class="ach-btn" type="button" data-ach-refresh>もう一度確認</button>
+            <a class="ach-link" href="/account/#services">アカウントの「サービス」を開く</a>
+            <span class="ach-updated" data-ach-updated></span>
+          </div>
+        </header>
+
+        <div class="ach-grid">
+          <!-- 1. SK Hub のログイン（このブラウザの Firebase セッション） -->
+          <article class="ach-card" data-ach-card="login" data-state="checking">
+            <header class="ach-card-head">
+              <span class="ach-ico"><span class="msr" aria-hidden="true">person</span></span>
+              <div><h2>SK Hub のログイン</h2><p>このブラウザの Firebase セッション</p></div>
+              <span class="ach-badge" data-ach-badge data-state="checking">確認中</span>
+            </header>
+            <dl class="ach-rows">
+              <div><dt>ログイン</dt><dd data-ach-login-status>確認中…</dd></div>
+              <div><dt>アカウント ID（uid）</dt><dd><code data-ach-uid>-</code></dd></div>
+              <div><dt>メールアドレス</dt><dd data-ach-email>-</dd></div>
+              <div><dt>予定している Artichoke ID</dt><dd><code data-ach-expected-id>-</code></dd></div>
+            </dl>
+            <p class="ach-detail" data-ach-login-detail>ログインしているアカウントを確かめています…</p>
+          </article>
+
+          <!-- 2. この端末の接続印（localStorage の skhub_artichoke） -->
+          <article class="ach-card" data-ach-card="connection" data-state="checking">
+            <header class="ach-card-head">
+              <span class="ach-ico"><span class="msr" aria-hidden="true">link</span></span>
+              <div><h2>この端末の接続印</h2><p>localStorage ・ skhub_artichoke</p></div>
+              <span class="ach-badge" data-ach-badge data-state="checking">確認中</span>
+            </header>
+            <dl class="ach-rows">
+              <div><dt>接続の印</dt><dd data-ach-conn-status>確認中…</dd></div>
+              <div><dt>Artichoke ID（shadow）</dt><dd><code data-ach-shadow-id>-</code></dd></div>
+              <div><dt>接続した日時</dt><dd data-ach-connected-at>-</dd></div>
+              <div><dt>裏アカウント</dt><dd data-ach-created>-</dd></div>
+              <div><dt>印の uid</dt><dd><code data-ach-conn-uid>-</code></dd></div>
+            </dl>
+            <p class="ach-detail" data-ach-conn-detail>接続の印は、この端末（ブラウザ）にだけ保存されます。別の端末やブラウザでは、また接続が必要です。</p>
+          </article>
+
+          <!-- 3. SK 系列アダプタ（artichoke.sk-hub.jp）の health -->
+          <article class="ach-card" data-ach-card="adapter" data-state="checking">
+            <header class="ach-card-head">
+              <span class="ach-ico"><span class="msr" aria-hidden="true">database</span></span>
+              <div><h2>SK 系列アダプタ</h2><p>artichoke.sk-hub.jp ・ /v1/artichoke/health</p></div>
+              <span class="ach-badge" data-ach-badge data-state="checking">確認中</span>
+            </header>
+            <dl class="ach-rows">
+              <div><dt>応答（ok）</dt><dd data-ach-adapter-ok>-</dd></div>
+              <div><dt>サービス・系列</dt><dd data-ach-adapter-service>-</dd></div>
+              <div><dt>データベース（D1）</dt><dd data-ach-adapter-db>-</dd></div>
+              <div><dt>シークレット</dt><dd data-ach-adapter-secrets>-</dd></div>
+              <div><dt>Firebase の設定</dt><dd data-ach-adapter-firebase>-</dd></div>
+            </dl>
+            <p class="ach-detail" data-ach-adapter-detail>SK Hub Account から Artichoke 用の裏アカウント（sk_&lt;uid&gt;）を用意する係の状態です。</p>
+          </article>
+
+          <!-- 4. アダプタの接続口（POST /v1/shadow/sso-grant・認証なしの生存確認） -->
+          <article class="ach-card" data-ach-card="grant" data-state="checking">
+            <header class="ach-card-head">
+              <span class="ach-ico"><span class="msr" aria-hidden="true">passkey</span></span>
+              <div><h2>アダプタの接続口</h2><p>POST /v1/shadow/sso-grant（認証なし）</p></div>
+              <span class="ach-badge" data-ach-badge data-state="checking">確認中</span>
+            </header>
+            <dl class="ach-rows">
+              <div><dt>HTTP ステータス</dt><dd data-ach-grant-status>-</dd></div>
+              <div><dt>返ってきたコード</dt><dd><code data-ach-grant-code>-</code></dd></div>
+              <div><dt>判定</dt><dd data-ach-grant-verdict>-</dd></div>
+            </dl>
+            <p class="ach-detail" data-ach-grant-detail>ID トークンを付けずに呼びます。401「invalid_token」は「認証が必要」という正常な応答で、接続口が生きていることを示します。何も作成・変更しません。</p>
+          </article>
+
+          <!-- 5. 中央 Artichoke（Cookie SSO のセッション） -->
+          <article class="ach-card ach-card--wide" data-ach-card="central" data-state="checking">
+            <header class="ach-card-head">
+              <span class="ach-ico"><span class="msr" aria-hidden="true">monitoring</span></span>
+              <div><h2>中央の Artichoke Account</h2><p>artichoke-account.artichoke-dg.workers.dev ・ /v1/sso/session</p></div>
+              <span class="ach-badge" data-ach-badge data-state="checking">確認中</span>
+            </header>
+            <dl class="ach-rows ach-rows--4">
+              <div><dt>応答（ok）</dt><dd data-ach-central-ok>-</dd></div>
+              <div><dt>Cookie SSO セッション</dt><dd data-ach-central-session>-</dd></div>
+              <div><dt>規約への同意</dt><dd data-ach-central-consent>-</dd></div>
+              <div><dt>フォーム方式（ITP 向け）</dt><dd data-ach-central-form>-</dd></div>
+            </dl>
+            <p class="ach-detail" data-ach-central-detail>中央 Artichoke の Cookie SSO セッションが、このブラウザにあるかを見ます（credentials 付きの読み取りだけ）。</p>
+          </article>
+        </div>
+
+        <p class="ach-note">このページは連携状態を確認するためのテスト画面です。接続・解除・データの変更はしません。接続するときは <a href="/account/#services">アカウントの「サービス」</a> の Artichoke Account から行えます。</p>
+      </div>
+    </section>
