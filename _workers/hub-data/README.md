@@ -1,8 +1,10 @@
-# SK Hub Data（Cloudflare D1: `sk-hub-data`）— Phase 3-B の D1 スキーマ設計
+# SK Hub Data（Cloudflare D1: `sk-hub-data`）— D1 スキーマ（Phase 3-B）＋ Worker 本体（Phase 4-A）
 
 `_` で始まるフォルダなので、GitHub Pages では公開されません。
-Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合の **Phase 3-B**、データ層のスキーマ・掃除クエリ・テストです。
-**この段階では D1 の作成・Worker の実装・デプロイ・`main` へのマージはしません**（PR は OPEN のまま、SK の確認後に 3-C へ）。
+Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合のデータ層です。
+- Phase 3-B（§1〜§8）: スキーマ・掃除クエリ・テスト（D1 作成・本投入は 3-C で完了、§10）
+- **Phase 4-A（§11・`src/`・`wrangler.jsonc`）: Worker 本体（公開系・認可の土台・掃除 Cron）。設計は [`work/sk-hub-phase4/PHASE4A_DESIGN.md`](../../work/sk-hub-phase4/PHASE4A_DESIGN.md)**
+  ※ この PR では deploy・`main` マージ・フロントの差し替えはしない（OPEN の PR まで）
 入力は Phase 3-A の実測 [`work/sk-hub-phase3/INVENTORY.md`](../../work/sk-hub-phase3/INVENTORY.md) と `work/sk-hub-integration-audit/02-collections.md`（作業フォルダの監査メモ）、要点は [`work/sk-hub-phase3/SCHEMA_DESIGN.md`](../../work/sk-hub-phase3/SCHEMA_DESIGN.md)。
 
 | ファイル | 中身 |
@@ -12,6 +14,12 @@ Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合の **Phase 3-B**
 | `test.mjs` | 単体テスト（Node 22 の `node:sqlite` で `:memory:` に適用。外部通信なし）。`node _workers/hub-data/test.mjs` |
 | `scripts/etl.mjs` | Firestore → D1 / KV の ETL（Phase 3-C）。既定は `--dry-run`（:memory: で検証だけ）、`--apply` で実書き込み |
 | `scripts/etl.test.mjs` | ETL の単体テスト（架空 doc・外部通信なし）。`node --no-warnings _workers/hub-data/scripts/etl.test.mjs` |
+| `src/worker.js` | **Phase 4-A の Worker 本体**（`data.sk-hub.jp`）。公開系・認可の土台（dual verify）・`/internal/…`・`scheduled()`（§11） |
+| `src/http.js` | JSON 応答・CORS・セキュリティヘッダー・入力の検証 |
+| `src/auth.js` | トークンの確認（`_workers/auth/src/verify.js` の `verifyAnyToken`）・`isDeveloper`・`/internal/…` のキー確認 |
+| `src/housekeeping.js` | 掃除 9 本の SQL（`housekeeping.sql` と同文）と `runHousekeeping()` |
+| `wrangler.jsonc` | Worker の設定（`data.sk-hub.jp`・D1 `DB`・KV `CONFIG`・Cron 1 時間ごと・RATE_LIMIT 2009） |
+| `worker.test.mjs` | Worker の単体テスト（Node 22 の `node:sqlite` `:memory:`・メモリ KV・使い捨て鍵・JWKS は fetch 差し替え・外部通信なし）。`node _workers/hub-data/worker.test.mjs` |
 | `README.md` | このファイル |
 
 ## 1. 設計方針（確定・2026-12-30）
@@ -244,3 +252,41 @@ node _workers/hub-data/test.mjs          # Node 22 以上（node:sqlite）。--n
 - **本投入（まだ実行していない）**: `FIREBASE_SERVICE_ACCOUNT_JSON=... CLOUDFLARE_API_TOKEN=... node _workers/hub-data/scripts/etl.mjs --apply`。
   - `--apply` は先にドライランと同じ検証をし、エラーがあれば書かずに中止する。書き込み前にトークンがメインアカウント（`5bb201dc8251c0c7d7c7d8bd2a159664`）を見えること・D1 名・KV 名を照合する。
   - 対象 D1 の表が空でなければ中止（消して入れ直すときだけ `--truncate` を付ける）。
+
+## 11. Phase 4-A：Worker 本体（`src/`・`wrangler.jsonc`・2026-12-30）
+
+設計の詳細・認証/認可マトリクス・後続の段取りは [`work/sk-hub-phase4/PHASE4A_DESIGN.md`](../../work/sk-hub-phase4/PHASE4A_DESIGN.md)。
+**この PR では deploy・`main` マージ・D1/KV への本番書き込み・フロントの差し替えはしない**（OPEN の PR まで）。
+
+- Worker 名 `sk-hub-data`、公開アドレスの候補 `data.sk-hub.jp`（**deploy 前に SK の確認**）。
+- バインディング: D1 `DB` = `sk-hub-data`・KV `CONFIG` = `sk-hub-config`・`RATE_LIMIT`（namespace 2009・30 回/分/IP）。vars: `AUTH_ISSUER`・`AUTH_AUDIENCE`・`FIREBASE_PROJECT`（dual verify の既定値）。secret: `INTERNAL_KEY`（`/internal/…` 用。未設定なら 503。**未投入**）。
+- Cron `0 * * * *`（1 時間ごと）。`scheduled()` が `housekeeping.sql` と同文の 9 本を順に流す（1 本 400 行まで。1 本こけても残りは流す。ログは `housekeeping { ok, tasks, total, errors }` の行数・タスク名だけ）。
+
+### API（要点）
+
+| 区分 | メソッド・パス | 中身 |
+|---|---|---|
+| 公開 | `GET /health` | `{ ok: true, service: "sk-hub-data" }` |
+| 公開 | `GET /config/maintenance`・`GET /config/categories` | KV の値をそのまま（`public, max-age=60`） |
+| 公開 | `GET /view-pages/:pageId`・`GET /view-pages/:pageId/docs/:docId` | `view_pages`・`view_docs`（`enabled` かつ期限内のときだけ。`password` は列もレスポンスも無い） |
+| 公開 | `GET /hub/blocklist/:supportId` | `{ blocked: true \| false }` |
+| 公開 | `POST /hub/access-logs` | `hub_access_logs` に 1 件追加（サーバ時刻・+365 日・レート制限） |
+| 公開 | `POST /contacts` | `contacts` に 1 件追加（任意の Bearer で `uid` をひもづけ。レート制限） |
+| 公開 | `POST /hub/waitlist` | `hub_waitlist` に 1 件追加（登録済みは 200 `already: true`。レート制限） |
+| ログイン必須（dual verify） | `GET /config/billing` | KV `config/billing`（`private, max-age=60`） |
+| ログイン必須 | `GET /config/developers`・`GET /authz/developer` | `config_developers.uids`（開発者だけ）・自分の `isDeveloper` |
+| ログイン必須 | `GET /authz/invite?product=study` | `invitedTo` 相当（Google ログイン＋メール確認済みだけ。`{ invited, reason? }`） |
+| ログイン必須 | `GET /me/entitlements`・`GET /entitlements/:uid` | `hub_entitlements`（自分・本人か開発者） |
+| 内部（`X-Internal-Key`） | `GET /internal/authz/developer`・`GET /internal/authz/invite`・`GET /internal/entitlements/:uid` | ほかの Worker からサービスバインディングで聞く用（`INTERNAL_KEY` 未設定なら 503） |
+
+- `isDeveloper` は Firestore ルールの `isDeveloper()`（`isAdmin() && uid ∈ config_developers.uids`）の移植。`hub_id`（SK Hub ID のメール＋パスワード）・匿名・旧 0F8 は、uid が載っていても false。
+- CORS は完全一致の許可 Origin（`ALLOWED_ORIGINS` で上書き可・既定は `src/http.js`）。セキュリティヘッダーは `_workers/security-headers.test.mjs` の基準（hub-data も追加済み）。
+- 書き込み系 API（`viewPages`・`hub_invites`・`hub_entitlements`・`config/*` の更新、管理画面用）とフロントの差し替えは Phase 4-B 以降。
+
+### テスト
+
+```sh
+node _workers/hub-data/worker.test.mjs   # Node 22.13 以上（node:sqlite）。--no-warnings で ExperimentalWarning を消せる
+```
+
+`node --no-warnings _workers/hub-data/worker.test.mjs` → ALL PASSED (228 checks)。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（41.60 KiB / gzip 9.39 KiB）。
