@@ -383,12 +383,7 @@ async function handleAdmin(request, env, url) {
   if (!token || token.length > 4096) return json(401, { error: "signed-out" }, cors);
   const verified = await verifyToken(env, token);
   if (!verified) return json(401, { error: "invalid-token" }, cors);
-  if (verified.source === "auth") {
-    // 新 Auth のトークンでは本人のトークンで Firestore（config/developers）を読めないので、
-    // developers 判定を新 API（Step 5）に移すまでは安全に拒否する（dual verify の設計書 9.2）
-    return json(403, { error: "not-developer" }, cors);
-  }
-  const dev = await checkDeveloper(env, token);
+  const dev = await checkDeveloper(env, verified);
   if (!dev.ok) return json(dev.status, { error: dev.error }, cors);
 
   const path = url.pathname;

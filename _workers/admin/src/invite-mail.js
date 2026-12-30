@@ -1,20 +1,13 @@
 // 招待のメール（POST admin.sk-hub.jp/api/invite-mail）。管理画面の「招待と早期アクセス」（admin/invites/）が呼ぶ
-//   受け取るもの: Authorization: Bearer <Firebase の ID トークン>、本文 { email }
-//   ・開発者かどうかは、そのトークンで Firestore の config/developers を読めるかで確かめる（ルールで、登録された本人だけが読める）。
-//     トークンが本物かどうかも Firestore が確かめるので、ここで署名を調べなくてよい
-//   ・送るのは、hub_invites/{email} に招待があるときだけ（招待のプロダクトを、そのまま本文に入れる）。ほかのアドレスには送れない
+//   受け取るもの: Authorization: Bearer <トークン>、本文 { email }
+//   ・トークンは dual verify（_workers/auth/src/verify.js の verifyAnyToken）で確かめる
+//     （新 Auth の ES256 / Firebase の ID トークン RS256 の両対応。Phase 5-A で Firestore 検証をやめた）
+//   ・開発者かどうかは、data.sk-hub.jp の内部 API（/internal/authz/developer）で確かめる
+//   ・送るのは、招待があるときだけ（招待のプロダクトを、そのまま本文に入れる）。ほかのアドレスには送れない
 //   ・送るのは Resend（https://resend.com/）。API キーは Worker のシークレット RESEND_API_KEY（手順は ../README.md）
 //   ・送れたら { ok: true }。送った日時（hub_invites の mailedAt）は、管理画面が入れる
-//
-// dual verify（Step 2）: Authorization が新 Auth（auth.sk-hub.jp）の ES256 アクセストークンなら
-//   _workers/auth/src/verify.js の verifyAnyToken で確かめる。Firebase の ID トークン（RS256）は今までどおり
-//   Firestore を本人のトークンで読んで確かめる（config/developers が読めるか）。
-//   新 Auth のトークンでは Firestore を読めないので、developers 判定を新 API（Step 5）に移すまでは
-//   本人確認ができても 403 not-developer で止める（dual verify の設計書 9.2）。
-import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
-
-const PROJECT = "y-filter-systems";
-const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+import { verifyAnyToken } from "../../auth/src/verify.js";
+import { isDeveloper as dataIsDeveloper, getInvite } from "../../hub-data/src/data-client.js";
 const EMAIL_RE = /^[^\s@/]{1,64}@[^\s@/]{1,190}\.[^\s@/]{2,}$/;
 
 const PRODUCTS = {
@@ -28,16 +21,13 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
 });
 
-const readDoc = (path, token) => fetch(`${FIRESTORE}/${path}`, { headers: { Authorization: `Bearer ${token}` } });
-
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// 招待のプロダクト（Firestore の REST の形）→ ["study", "office"]
-function productsOf(doc) {
-  const values = doc && doc.fields && doc.fields.products && doc.fields.products.arrayValue && doc.fields.products.arrayValue.values || [];
-  const list = values.map((v) => v.stringValue).filter(Boolean);
-  if (list.includes("*")) return Object.keys(PRODUCTS);
-  return list.filter((p) => PRODUCTS[p]);
+// 招待のプロダクト（内部 API の素の配列）→ ["study", "office"]（"*" は全プロダクト。知らないキーは除く）
+function productsOf(list) {
+  const arr = Array.isArray(list) ? list.filter((v) => typeof v === "string" && v) : [];
+  if (arr.includes("*")) return Object.keys(PRODUCTS);
+  return arr.filter((p) => PRODUCTS[p]);
 }
 
 export function inviteMail(email, products) {
@@ -137,29 +127,31 @@ export async function handleInviteMail(request, env) {
   if (request.headers.get("Origin") !== url.origin) return json({ error: "origin" }, 403);
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token || token.length > 4096) return json({ error: "signed-out" }, 401);
-  // 新 Auth のアクセストークン（ES256）は dual verify で署名・期限・宛先を確かめる。
-  //   Firebase の ID トークン（RS256）は今までどおり下の Firestore の読み取りに任せる（挙動を変えない）
-  const head = peekHeader(token);
-  if (head && head.alg === "ES256") {
-    const principal = await verifyAnyToken(env, token);
-    if (!principal) return json({ error: "signed-out" }, 401);
-    return json({ error: "not-developer" }, 403); // Step 5 の config API（developers 判定）待ち
-  }
+  // トークンを確かめる（ES256 / RS256 両対応）。だめならログインし直し
+  const principal = await verifyAnyToken(env, token);
+  if (!principal || !principal.uid) return json({ error: "signed-out" }, 401);
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: "bad-request" }, 400); }
   const email = String((body && body.email) || "").trim().toLowerCase();
   if (!EMAIL_RE.test(email) || email.length > 254) return json({ error: "bad-request" }, 400);
 
-  // 開発者か（config/developers を読めるのは、登録された本人だけ）
-  const dev = await readDoc("config/developers", token);
-  if (dev.status === 401) return json({ error: "signed-out" }, 401);
-  if (!dev.ok) return json({ error: "not-developer" }, 403);
+  // 開発者か（data.sk-hub.jp の内部 API で判定。失敗したら閉じる方向に倒す）
+  let dev;
+  try {
+    dev = await dataIsDeveloper(env, principal.uid, principal.loginProvider || "");
+  } catch {
+    return json({ error: "data" }, 502);
+  }
+  if (!dev) return json({ error: "not-developer" }, 403);
 
   // 招待されているか
-  const inv = await readDoc(`hub_invites/${encodeURIComponent(email)}`, token);
-  if (inv.status === 404) return json({ error: "not-invited" }, 404);
-  if (!inv.ok) return json({ error: "firestore" }, 502);
-  const products = productsOf(await inv.json());
+  let inv;
+  try {
+    inv = await getInvite(env, email);
+  } catch {
+    return json({ error: "data" }, 502);
+  }
+  const products = productsOf(inv && inv.products);
   if (!products.length) return json({ error: "not-invited" }, 404);
 
   if (!env.RESEND_API_KEY) return json({ error: "mail-not-configured" }, 503);

@@ -1,5 +1,5 @@
 // node _workers/billing/test.mjs
-//   鍵を作り、Firebase・Stripe・Firestore への問い合わせを差し替えて、決済の Worker の振る舞いを確かめる（外には出ない）
+//   鍵を作り、Firebase（lookup）・Stripe・data.sk-hub.jp 内部 API への問い合わせを差し替えて、決済の Worker の振る舞いを確かめる（外には出ない）
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import worker, { verifySignature } from "./src/worker.js";
@@ -22,7 +22,8 @@ const env = {
   STRIPE_PRICE_PLUS_MONTH_KRW: "price_plus_m_krw",
   STRIPE_PRICE_PLUS_YEAR_KRW: "price_plus_y_krw",
   SITE_ORIGIN: "https://sk-hub.jp",
-  TRIAL_DAYS: "14"
+  TRIAL_DAYS: "14",
+  INTERNAL_KEY: "test-internal-key"
 };
 
 // dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵
@@ -39,51 +40,119 @@ const authPayload = (over = {}) => ({
 const authTok = (over = {}) => signAuthJwt(authEnv, authPayload(over));
 
 // ---------- 差し替える外の世界 ----------
-const store = new Map();           // Firestore のドキュメント（パス → fields）
-const calls = [];                  // 外への問い合わせ（検証用）
-const oauthCalls = [];             // oauth の問い合わせ（この配列は消さない）
-let subscriptions = [];            // runQuery が返す hub_subscriptions
-let stripeSub = null;              // GET /v1/subscriptions/{id} が返すもの
+const developers = new Set(["dev"]);       // config_developers の uids
+const accounts = new Map();                // uid -> { region }
+const subscriptionsMap = new Map();        // subscriptionId -> subscriptionView 形
+const entitlements = new Map();            // uid -> { plans, flags }
+const billingEvents = new Map();           // eventId -> event 形
+let billingConfig = { publicOpen: false, updatedAt: null, updatedBy: "" };
+const calls = [];                          // 外への問い合わせ（検証用）
+let stripeSub = null;                      // GET /v1/subscriptions/{id} が返すもの
+let firestoreCalls = 0;
+let oauthCallsCount = 0;
+let internalKeyOk = true;
+let internalKeySeen = 0;
 const seed = () => {
-  store.set("config/developers", { uids: { arrayValue: { values: [{ stringValue: "dev" }] } } });
-  store.set("accounts/uid-1", { region: { stringValue: "jp" } });
-  store.set("accounts/kr1", { region: { stringValue: "kr" } });
+  developers.clear(); developers.add("dev");
+  accounts.clear();
+  accounts.set("uid-1", { region: "jp" });
+  accounts.set("kr1", { region: "kr" });
+  billingConfig = { publicOpen: false, updatedAt: null, updatedBy: "" };
 };
 seed();
 
-const docPath = (url) => decodeURIComponent(String(url).split("/documents/")[1] || "").split("?")[0];
-const fieldsOf = (obj) => obj;     // モックでは fields をそのまま持つ
+const subView = (over = {}) => ({
+  id: "sub_old", ownerType: "user", ownerId: "uid-1", plan: "plus", interval: "month", currency: "jpy",
+  status: "active", currentPeriodEnd: null, cancelAtPeriodEnd: false,
+  stripeCustomerId: "cus_old", stripeSubscriptionId: "sub_old", updatedAt: Date.now(), updatedBy: "billing",
+  ...over
+});
+const jsonRes = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   const method = (init.method || "GET").toUpperCase();
-  calls.push({ url: u, method, body: init.body || "" });
+  calls.push({ url: u, method, body: init.body || "", headers: init.headers || {} });
+  if (u.startsWith("https://firestore.googleapis.com/")) { firestoreCalls++; throw new Error("firestore should not be called"); }
+  if (u === "https://oauth2.googleapis.com/token") { oauthCallsCount++; return jsonRes({ access_token: "at", expires_in: 3600 }); }
   if (u === AUTH_JWKS_URL) return new Response(JSON.stringify({ keys: await authPublicJwksList(authEnv) }), { headers: { "Cache-Control": "public, max-age=300" } });
   if (u.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup")) {
     const { idToken } = JSON.parse(init.body);
-    if (idToken === "good") return new Response(JSON.stringify({ users: [{ localId: "uid-1", email: "u1@example.com" }] }));
-    if (idToken === "kr1") return new Response(JSON.stringify({ users: [{ localId: "kr1", email: "kr1@example.com" }] }));
-    if (idToken === "dev") return new Response(JSON.stringify({ users: [{ localId: "dev", email: "dev@example.com" }] }));
-    if (idToken === "off") return new Response(JSON.stringify({ users: [{ localId: "uid-2", disabled: true }] }));
-    return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
+    const prov = [{ providerId: "google.com" }];
+    if (idToken === "good") return jsonRes({ users: [{ localId: "uid-1", email: "u1@example.com", providerUserInfo: prov }] });
+    if (idToken === "kr1") return jsonRes({ users: [{ localId: "kr1", email: "kr1@example.com", providerUserInfo: prov }] });
+    if (idToken === "dev") return jsonRes({ users: [{ localId: "dev", email: "dev@example.com", providerUserInfo: prov }] });
+    if (idToken === "off") return jsonRes({ users: [{ localId: "uid-2", disabled: true, providerUserInfo: prov }] });
+    return jsonRes({ error: { message: "INVALID_ID_TOKEN" } }, 400);
   }
-  if (u === "https://oauth2.googleapis.com/token") {
-    oauthCalls.push({ body: init.body });
-    return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
-  }
-  if (u.startsWith("https://firestore.googleapis.com/") && u.includes(":runQuery")) {
-    return new Response(JSON.stringify(subscriptions));
-  }
-  if (u.startsWith("https://firestore.googleapis.com/")) {
-    const p = docPath(u);
-    if (method === "PATCH") {
-      // 本物と同じ: updateMask 付きの PATCH は、ドキュメントがないと 404（update と同じ）
-      if (u.includes("updateMask") && !store.has(p)) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
-      store.set(p, fieldsOf(JSON.parse(init.body).fields));
-      return new Response(JSON.stringify({ name: p, fields: store.get(p) }));
+  if (u.startsWith("https://data.sk-hub.jp/internal/")) {
+    internalKeySeen++;
+    const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
+    if (key !== "test-internal-key") { internalKeyOk = false; return jsonRes({ error: "forbidden" }, 403); }
+    const parsed = new URL(u);
+    const path = parsed.pathname;
+    let m;
+    if (path === "/internal/authz/developer") {
+      const uid = parsed.searchParams.get("uid") || "";
+      const lp = parsed.searchParams.get("login_provider") || "";
+      const adminProviders = ["google","github","microsoft","line","kakao","passkey","sso"];
+      return jsonRes({ uid, isDeveloper: adminProviders.includes(lp) && developers.has(uid) });
     }
-    if (store.has(p)) return new Response(JSON.stringify({ name: p, fields: store.get(p) }));
-    return new Response("{}", { status: 404 });
+    if (path === "/internal/config/billing") return jsonRes({ ...billingConfig });
+    if (path === "/internal/subscriptions" && method === "GET") {
+      const ownerId = parsed.searchParams.get("ownerId") || "";
+      const list = [...subscriptionsMap.values()].filter((x) => !ownerId || x.ownerId === ownerId)
+        .sort((a,b) => (b.updatedAt||0)-(a.updatedAt||0)).slice(0, 500);
+      return jsonRes({ subscriptions: list });
+    }
+    if ((m = /^\/internal\/subscriptions\/([^/]+)$/.exec(path))) {
+      const id = decodeURIComponent(m[1]);
+      if (method === "GET") return jsonRes({ subscriptionId: id, subscription: subscriptionsMap.get(id) || null });
+      if (method === "PUT") {
+        const b = JSON.parse(init.body || "{}");
+        const cur = subscriptionsMap.get(id) || {};
+        const view = { id, ownerType: b.ownerType ?? cur.ownerType ?? "user", ownerId: b.ownerId ?? cur.ownerId ?? "", plan: b.plan ?? cur.plan ?? "plus", interval: b.interval ?? cur.interval ?? "month", currency: b.currency ?? cur.currency ?? "jpy", status: b.status ?? cur.status ?? "active", currentPeriodEnd: b.currentPeriodEnd ?? cur.currentPeriodEnd ?? null, cancelAtPeriodEnd: !!b.cancelAtPeriodEnd, stripeCustomerId: b.stripeCustomerId ?? cur.stripeCustomerId ?? "", stripeSubscriptionId: b.stripeSubscriptionId ?? cur.stripeSubscriptionId ?? "", updatedAt: Date.now(), updatedBy: b.updatedBy ?? cur.updatedBy ?? "" };
+        subscriptionsMap.set(id, view);
+        return jsonRes({ subscription: view, created: !cur.id }, cur.id ? 200 : 201);
+      }
+      if (method === "PATCH") {
+        const cur = subscriptionsMap.get(id);
+        if (!cur) return jsonRes({ error: "not-found" }, 404);
+        const b = JSON.parse(init.body || "{}");
+        Object.assign(cur, b, { updatedAt: Date.now() });
+        return jsonRes({ subscription: cur });
+      }
+    }
+    if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(path))) {
+      const uid = decodeURIComponent(m[1]);
+      const acct = accounts.get(uid);
+      return jsonRes({ uid, account: acct ? { uid, region: acct.region || "" } : null });
+    }
+    if ((m = /^\/internal\/entitlements\/([^/]+)$/.exec(path))) {
+      const uid = decodeURIComponent(m[1]);
+      if (method === "GET") {
+        const e = entitlements.get(uid);
+        return jsonRes({ uid, entitlement: e ? { uid, plans: e.plans || {}, flags: e.flags ?? null, updatedAt: e.updatedAt || null } : null });
+      }
+      if (method === "PUT") {
+        const b = JSON.parse(init.body || "{}");
+        const view = { plans: b.plans || {}, flags: ("flags" in b ? b.flags : null), updatedAt: Date.now() };
+        entitlements.set(uid, view);
+        return jsonRes({ uid, entitlement: { uid, ...view } }, 200);
+      }
+    }
+    if ((m = /^\/internal\/billing-events\/([^/]+)$/.exec(path))) {
+      const id = decodeURIComponent(m[1]);
+      if (method === "GET") return jsonRes({ eventId: id, event: billingEvents.get(id) || null });
+      if (method === "PUT") {
+        if (billingEvents.has(id)) return jsonRes({ created: false, event: billingEvents.get(id) }, 200);
+        const b = JSON.parse(init.body || "{}");
+        const ev = { type: b.type || "", livemode: !!b.livemode, receivedAt: b.receivedAt || Date.now(), uid: b.uid || "", subscriptionId: b.subscriptionId || "" };
+        billingEvents.set(id, ev);
+        return jsonRes({ created: true, event: ev }, 201);
+      }
+    }
+    throw new Error("unexpected data path " + method + " " + path);
   }
   if (u === "https://api.stripe.com/v1/checkout/sessions" && method === "POST") {
     return new Response(JSON.stringify({ id: "cs_test_1", url: "https://checkout.stripe.com/c/pay/cs_test_1" }));
@@ -98,7 +167,8 @@ globalThis.fetch = async (url, init = {}) => {
   throw new Error("unexpected fetch " + method + " " + u);
 };
 
-const emptyStore = () => { store.clear(); seed(); };
+const emptyStore = () => { subscriptionsMap.clear(); entitlements.clear(); billingEvents.clear(); seed(); };
+const openBilling = () => { billingConfig = { publicOpen: true, updatedAt: Date.now(), updatedBy: "test" }; };
 const call = (path, init = {}) => worker.fetch(new Request("https://billing.sk-hub.jp" + path, init), env);
 const post = (path, { token, origin = "https://sk-hub.jp", body } = {}) => call(path, {
   method: "POST",
@@ -166,7 +236,7 @@ await t("status: 公開前でも開発者はテストできる（テストモー
   assert.equal(b.testMode, true);
 });
 await t("status: 公開したらだれでも購入できる", async () => {
-  store.set("config/billing", { publicOpen: { booleanValue: true }, updatedAt: { timestampValue: new Date().toISOString() } });
+  openBilling();
   const b = await (await get("/billing/status", { token: "good" })).json();
   assert.equal(b.publicOpen, true);
   assert.equal(b.canPurchase, true);
@@ -207,7 +277,7 @@ await t("checkout: 公開前の一般ユーザーは 403 not-open（Stripe を�
 });
 await t("checkout: 公開前でも開発者は Checkout を作れる（パラメータも正しい）", async () => {
   calls.length = 0;
-  subscriptions = [];
+  subscriptionsMap.clear();
   const r = await post("/billing/checkout", { token: "dev", body: { plan: "plus", interval: "month" } });
   assert.equal(r.status, 200);
   const b = await r.json();
@@ -228,8 +298,8 @@ await t("checkout: 公開前でも開発者は Checkout を作れる（パラメ
 });
 await t("checkout: 前の契約があれば同じ顧客を使い、無料お試しは付けない", async () => {
   calls.length = 0;
-  subscriptions = [{ document: { name: "projects/p/databases/(default)/documents/hub_subscriptions/sub_old", fields: { ownerId: { stringValue: "uid-1" }, stripeCustomerId: { stringValue: "cus_old" } } } }];
-  store.set("config/billing", { publicOpen: { booleanValue: true }, updatedAt: { timestampValue: new Date().toISOString() } });
+  subscriptionsMap.set("sub_old", subView());
+  openBilling();
   const r = await post("/billing/checkout", { token: "good", body: { plan: "plus", interval: "year" } });
   assert.equal(r.status, 200);
   const p = new URLSearchParams(stripeCalls("/checkout/sessions")[0].body);
@@ -257,7 +327,7 @@ await t("checkout: Price ID がまだ入っていなければ 503", async () => 
 
 // ---------- 地域と通貨（日本は円・韓国はウォン） ----------
 await t("status: 地域で通貨が変わる（jp は円・kr はウォン）", async () => {
-  store.set("config/billing", { publicOpen: { booleanValue: true }, updatedAt: { timestampValue: new Date().toISOString() } });
+  openBilling();
   const jp = await (await get("/billing/status", { token: "good" })).json();
   assert.equal(jp.region, "jp");
   assert.equal(jp.currency, "jpy");
@@ -276,7 +346,7 @@ await t("status: 地域で通貨が変わる（jp は円・kr はウォン）", 
 });
 await t("checkout: 韓国の人はウォンの Price になる（metadata にも通貨）", async () => {
   calls.length = 0;
-  subscriptions = [];
+  subscriptionsMap.clear();
   const r = await post("/billing/checkout", { token: "kr1", body: { plan: "plus", interval: "month" } });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).currency, "krw");
@@ -323,14 +393,14 @@ await t("checkout: Stripe の秘密鍵がなければ 503", async () => {
 
 // ---------- /billing/portal ----------
 await t("portal: 契約（Stripe の顧客）がなければ 404", async () => {
-  subscriptions = [];
+  subscriptionsMap.clear();
   const r = await post("/billing/portal", { token: "good" });
   assert.equal(r.status, 404);
   assert.equal((await r.json()).error, "no-customer");
 });
 await t("portal: 顧客があれば Customer Portal の URL を返す", async () => {
   calls.length = 0;
-  subscriptions = [{ document: { name: "projects/p/databases/(default)/documents/hub_subscriptions/sub_old", fields: { ownerId: { stringValue: "uid-1" }, stripeCustomerId: { stringValue: "cus_old" } } } }];
+  subscriptionsMap.set("sub_old", subView());
   const r = await post("/billing/portal", { token: "good" });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).url, "https://billing.stripe.com/p/session/bps_1");
@@ -346,7 +416,7 @@ await t("webhook: 署名が違えば 400（何も書かない）", async () => {
   const r = await hook(event, { secret: "other" });
   assert.equal(r.status, 400);
   assert.equal((await r.json()).error, "signature");
-  assert.equal(store.has("hub_billing_events/evt_bad"), false);
+  assert.equal(billingEvents.has("evt_bad"), false);
 });
 await t("webhook: 古い署名（リプレイ）も 400", async () => {
   const event = { id: "evt_old", type: "checkout.session.completed", data: { object: {} } };
@@ -363,25 +433,25 @@ await t("webhook: checkout の完了で契約と権利を作る", async () => {
   const r = await hook(event);
   assert.equal(r.status, 200);
   // 契約（支払いの単位）
-  const sub = store.get("hub_subscriptions/sub_new");
-  assert.equal(sub.ownerId.stringValue, "uid-1");
-  assert.equal(sub.plan.stringValue, "plus");
-  assert.equal(sub.interval.stringValue, "month");
-  assert.equal(sub.status.stringValue, "trialing");
-  assert.equal(sub.stripeCustomerId.stringValue, "cus_1");
-  assert.equal(sub.cancelAtPeriodEnd.booleanValue, false);
-  assert.equal(Date.parse(sub.currentPeriodEnd.timestampValue), end * 1000);
+  const sub = subscriptionsMap.get("sub_new");
+  assert.equal(sub.ownerId, "uid-1");
+  assert.equal(sub.plan, "plus");
+  assert.equal(sub.interval, "month");
+  assert.equal(sub.status, "trialing");
+  assert.equal(sub.stripeCustomerId, "cus_1");
+  assert.equal(sub.cancelAtPeriodEnd, false);
+  assert.equal(sub.currentPeriodEnd, end * 1000);
   // 権利（アプリはここだけ読む）
-  const ent = store.get("hub_entitlements/uid-1");
-  const plus = ent.plans.mapValue.fields.plus.mapValue.fields;
-  assert.equal(plus.source.stringValue, "subscription");
-  assert.equal(plus.canceled.booleanValue, false);
-  assert.equal(Date.parse(plus.until.timestampValue), end * 1000);
+  const ent = entitlements.get("uid-1");
+  const plus = ent.plans.plus;
+  assert.equal(plus.source, "subscription");
+  assert.equal(plus.canceled, false);
+  assert.equal(plus.until, end * 1000);
   // 処理済みの記録
-  const ev = store.get("hub_billing_events/evt_checkout");
-  assert.equal(ev.type.stringValue, "checkout.session.completed");
-  assert.equal(ev.uid.stringValue, "uid-1");
-  assert.equal(ev.subscriptionId.stringValue, "sub_new");
+  const ev = billingEvents.get("evt_checkout");
+  assert.equal(ev.type, "checkout.session.completed");
+  assert.equal(ev.uid, "uid-1");
+  assert.equal(ev.subscriptionId, "sub_new");
 });
 await t("webhook: 同じイベントが 2 回届いても、何もしない（冪等）", async () => {
   calls.length = 0;
@@ -398,11 +468,11 @@ await t("webhook: 解約（deleted）で権利を外す（期限はそのまま�
     data: { object: { id: "sub_new", status: "canceled", current_period_end: end, cancel_at_period_end: false, customer: "cus_1", metadata: { uid: "uid-1", plan: "plus", interval: "month" } } }
   };
   assert.equal((await hook(event)).status, 200);
-  const ent = store.get("hub_entitlements/uid-1");
-  const plus = ent.plans.mapValue.fields.plus.mapValue.fields;
-  assert.equal(plus.canceled.booleanValue, true);
-  assert.equal(Date.parse(plus.until.timestampValue), end * 1000);
-  assert.equal(store.get("hub_subscriptions/sub_new").status.stringValue, "canceled");
+  const ent = entitlements.get("uid-1");
+  const plus = ent.plans.plus;
+  assert.equal(plus.canceled, true);
+  assert.equal(plus.until, end * 1000);
+  assert.equal(subscriptionsMap.get("sub_new").status, "canceled");
 });
 await t("webhook: 更新（updated）は期間末の解約予約を権利に反映する", async () => {
   const end = nowSec() + 30 * 86400;
@@ -411,16 +481,16 @@ await t("webhook: 更新（updated）は期間末の解約予約を権利に反�
     data: { object: { id: "sub_new", status: "active", current_period_end: end, cancel_at_period_end: true, customer: "cus_1", metadata: { uid: "uid-1", plan: "plus", interval: "month" } } }
   };
   assert.equal((await hook(event)).status, 200);
-  const plus = store.get("hub_entitlements/uid-1").plans.mapValue.fields.plus.mapValue.fields;
-  assert.equal(plus.canceled.booleanValue, true);
-  assert.equal(Date.parse(plus.until.timestampValue), end * 1000);
+  const plus = entitlements.get("uid-1").plans.plus;
+  assert.equal(plus.canceled, true);
+  assert.equal(plus.until, end * 1000);
 });
 await t("webhook: 権利に、ほかのプランや旗があっても消さない", async () => {
-  const keepUntil = new Date((nowSec() + 10 * 86400) * 1000).toISOString();
-  store.set("hub_entitlements/uid-1", {
-    plans: { mapValue: { fields: { teacher: { mapValue: { fields: { until: { timestampValue: keepUntil }, source: { stringValue: "manual" }, canceled: { booleanValue: false } } } } } } },
-    flags: { arrayValue: { values: [{ stringValue: "mcp" }] } },
-    updatedAt: { timestampValue: new Date().toISOString() }
+  const keepUntil = (nowSec() + 10 * 86400) * 1000;
+  entitlements.set("uid-1", {
+    plans: { teacher: { until: keepUntil, source: "manual", canceled: false } },
+    flags: ["mcp"],
+    updatedAt: Date.now()
   });
   const end = nowSec() + 20 * 86400;
   const event = {
@@ -428,33 +498,33 @@ await t("webhook: 権利に、ほかのプランや旗があっても消さな�
     data: { object: { id: "sub_new", status: "active", current_period_end: end, cancel_at_period_end: false, customer: "cus_1", metadata: { uid: "uid-1", plan: "plus", interval: "month" } } }
   };
   assert.equal((await hook(event)).status, 200);
-  const ent = store.get("hub_entitlements/uid-1");
-  assert.equal(ent.plans.mapValue.fields.teacher.mapValue.fields.source.stringValue, "manual");
-  assert.equal(ent.plans.mapValue.fields.teacher.mapValue.fields.until.timestampValue, keepUntil);
-  assert.deepEqual(ent.flags.arrayValue.values.map((v) => v.stringValue), ["mcp"]);
-  assert.equal(ent.plans.mapValue.fields.plus.mapValue.fields.source.stringValue, "subscription");
-  assert.equal(Date.parse(ent.plans.mapValue.fields.plus.mapValue.fields.until.timestampValue), end * 1000);
+  const ent = entitlements.get("uid-1");
+  assert.equal(ent.plans.teacher.source, "manual");
+  assert.equal(ent.plans.teacher.until, keepUntil);
+  assert.deepEqual(ent.flags, ["mcp"]);
+  assert.equal(ent.plans.plus.source, "subscription");
+  assert.equal(ent.plans.plus.until, end * 1000);
 });
 await t("webhook: 支払いの失敗は past_due だけ（権利は消さない）", async () => {
-  const before = store.get("hub_entitlements/uid-1");
+  const before = JSON.parse(JSON.stringify(entitlements.get("uid-1")));
   const event = { id: "evt_failed", type: "invoice.payment_failed", data: { object: { id: "in_1", subscription: "sub_new", customer: "cus_1" } } };
   assert.equal((await hook(event)).status, 200);
-  assert.equal(store.get("hub_subscriptions/sub_new").status.stringValue, "past_due");
-  assert.deepEqual(store.get("hub_entitlements/uid-1"), before); // 権利は変えない
+  assert.equal(subscriptionsMap.get("sub_new").status, "past_due");
+  assert.deepEqual(entitlements.get("uid-1"), before); // 権利は変えない
 });
 await t("webhook: 知らない種類も処理済みとして残す（200）", async () => {
   const event = { id: "evt_other", type: "customer.created", data: { object: { id: "cus_9" } } };
   const r = await hook(event);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).ignored, undefined); // 応答は { ok, type }
-  assert.equal(store.get("hub_billing_events/evt_other").type.stringValue, "customer.created");
+  assert.equal(billingEvents.get("evt_other").type, "customer.created");
 });
 await t("webhook: subscription のモードでない完了は無視する", async () => {
   const event = { id: "evt_onetime", type: "checkout.session.completed", data: { object: { id: "cs_9", mode: "payment" } } };
   const r = await hook(event);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).ignored, "checkout.session.completed");
-  assert.equal(store.has("hub_entitlements/undefined"), false);
+  assert.equal(entitlements.has("undefined"), false);
 });
 await t("webhook: 本文が壊れていたら 400", async () => {
   const r = await hook("not json", {});
@@ -473,17 +543,11 @@ await t("health・知らない道・回数制限", async () => {
   const r = await worker.fetch(new Request("https://billing.sk-hub.jp/billing/status", { headers: { Origin: "https://sk-hub.jp" } }), limited);
   assert.equal(r.status, 429);
 });
-await t("サービスアカウントの JSON から JWT を作れている（署名が確かめられる）", async () => {
-  const oauth = oauthCalls[0];
-  const assertion = new URLSearchParams(oauth.body).get("assertion");
-  const [h, b, s] = assertion.split(".");
-  assert.ok(crypto.verify("sha256", Buffer.from(h + "." + b), publicKey, Buffer.from(s, "base64url")));
-  const claims = JSON.parse(Buffer.from(b, "base64url"));
-  assert.equal(claims.iss, sa.client_email);
-  assert.equal(claims.scope, "https://www.googleapis.com/auth/datastore");
-});
-await t("アクセストークンは使い回す（oauth は 1 回だけ）", async () => {
-  assert.equal(oauthCalls.length, 1);
+await t("Phase 5-A: Firestore / oauth2 token を呼ばず、data.sk-hub.jp の内部 API（X-Internal-Key 付き）だけを使う", async () => {
+  assert.equal(firestoreCalls, 0);
+  assert.equal(oauthCallsCount, 0);
+  assert.ok(internalKeySeen > 0);
+  assert.equal(internalKeyOk, true);
 });
 
 // ---------- dual verify（Step 2）: 新 Auth の ES256 トークンも受け付ける ----------
@@ -527,11 +591,11 @@ await t("dual verify: 不正な ES256 トークン（改ざん・期限切れ・
 });
 await t("dual verify: 新 Auth の ES256 トークンで checkout・portal ができる（Firebase のトークンと同じ振る舞い）", async () => {
   calls.length = 0;
-  subscriptions = [];
-  store.set("config/developers", { uids: { arrayValue: { values: [{ stringValue: "dev" }] } } });
-  store.set("accounts/uid-1", { region: { stringValue: "jp" } });
-  store.set("accounts/kr1", { region: { stringValue: "kr" } });
-  store.set("config/billing", { publicOpen: { booleanValue: false }, updatedAt: { timestampValue: new Date().toISOString() } });
+  subscriptionsMap.clear();
+  developers.clear(); developers.add("dev");
+  accounts.set("uid-1", { region: "jp" });
+  accounts.set("kr1", { region: "kr" });
+  billingConfig = { publicOpen: false, updatedAt: Date.now(), updatedBy: "test" };
   let r = await callAuth("/billing/checkout", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok(), "Content-Type": "application/json" }, body: JSON.stringify({ plan: "plus", interval: "month" }) });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).url, "https://checkout.stripe.com/c/pay/cs_test_1");
@@ -540,7 +604,7 @@ await t("dual verify: 新 Auth の ES256 トークンで checkout・portal が�
   assert.equal(p.get("customer_email"), "dev@example.com");
   assert.equal(p.get("metadata[uid]"), "dev");
   // 地域が kr の人の新 Auth トークンはウォンで checkout（Firebase の kr1 と同じ経路）
-  store.set("config/billing", { publicOpen: { booleanValue: true }, updatedAt: { timestampValue: new Date().toISOString() } });
+  openBilling();
   calls.length = 0;
   r = await callAuth("/billing/checkout", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok({ sub: "kr1", email: "kr1@example.com" }), "Content-Type": "application/json" }, body: JSON.stringify({ plan: "plus", interval: "month" }) });
   assert.equal(r.status, 200);
@@ -550,7 +614,7 @@ await t("dual verify: 新 Auth の ES256 トークンで checkout・portal が�
   assert.equal(r.status, 404);
   assert.equal((await r.json()).error, "no-customer");
   // 一般ユーザー（開発者でない）の新 Auth トークンは公開前は 403 not-open
-  store.set("config/billing", { publicOpen: { booleanValue: false }, updatedAt: { timestampValue: new Date().toISOString() } });
+  billingConfig = { publicOpen: false, updatedAt: Date.now(), updatedBy: "test" };
   r = await callAuth("/billing/checkout", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok({ sub: "uid-1", email: "u1@example.com" }), "Content-Type": "application/json" }, body: JSON.stringify({ plan: "plus", interval: "month" }) });
   assert.equal(r.status, 403);
   assert.equal((await r.json()).error, "not-open");

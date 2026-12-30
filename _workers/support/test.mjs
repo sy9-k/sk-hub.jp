@@ -67,7 +67,10 @@ const ADMIN_TOKEN = signToken(payloadFor(ADMIN_EMAIL));
 const USER_TOKEN = signToken(payloadFor(USER_EMAIL));
 const OTHER_TOKEN = signToken(payloadFor(OTHER_EMAIL));
 
-// JWKS と Firestore（config/developers）のモックだけを差し替える（外部通信なし）
+// JWKS と data.sk-hub.jp 内部 API（開発者判定）のモックだけを差し替える（外部通信なし）
+const DEV_UIDS = new Set([payloadFor(ADMIN_EMAIL).sub, "es256-admin"]);
+let firestoreCalls = 0;
+let internalKeyOk = true;
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input.url;
   if (url === AUTH_JWKS_URL) {
@@ -82,12 +85,15 @@ globalThis.fetch = async (input, init = {}) => {
       headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
     });
   }
-  if (url === `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/developers`) {
-    const auth = (init.headers && (init.headers.Authorization || init.headers.authorization)) || "";
-    const token = String(auth).replace(/^Bearer\s+/i, "");
-    if (token === ADMIN_TOKEN) return new Response(JSON.stringify({ name: "projects/x/databases/(default)/documents/config/developers" }), { status: 200 });
-    if (token === USER_TOKEN || token === OTHER_TOKEN) return new Response(JSON.stringify({ error: { code: 403 } }), { status: 403 });
-    return new Response(JSON.stringify({ error: { code: 401 } }), { status: 401 });
+  if (String(url).startsWith("https://firestore.googleapis.com/")) { firestoreCalls++; throw new Error("firestore should not be called"); }
+  if (String(url).startsWith("https://data.sk-hub.jp/internal/authz/developer")) {
+    const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
+    if (key !== "test-internal-key") { internalKeyOk = false; return new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }); }
+    const u = new URL(url);
+    const uid = u.searchParams.get("uid") || "";
+    const lp = u.searchParams.get("login_provider") || "";
+    const adminProviders = ["google","github","microsoft","line","kakao","passkey","sso"];
+    return new Response(JSON.stringify({ uid, isDeveloper: adminProviders.includes(lp) && DEV_UIDS.has(uid) }), { status: 200 });
   }
   throw new Error("unexpected fetch: " + url);
 };
@@ -152,6 +158,7 @@ function makeEnv(overrides = {}) {
     FIREBASE_PROJECT: PROJECT,
     JWKS_URL,
     ADMIN_ORIGINS: ADMIN_ORIGIN,
+    INTERNAL_KEY: "test-internal-key",
     ...overrides,
   };
 }
@@ -593,11 +600,13 @@ let articleFirst = null;
   statusIs("dual verify: GET by owner ES256 Bearer → 200", await call("GET", `/api/chat/threads/${esId}/messages`, { token: esTok }), 200);
   statusIs("dual verify: GET by other ES256 Bearer → 403", await call("GET", `/api/chat/threads/${esId}/messages`, { token: await authTok({ sub: "es256-uid-2" }) }), 403);
   statusIs("dual verify: POST by owner ES256 Bearer → 201", await call("POST", `/api/chat/threads/${esId}/messages`, { token: esTok, body: { message: "ES256 で追記" } }), 201);
-  // 管理者 API: 新 Auth のトークン（developers のメールでも）は source==="auth" なので安全に 403 not-developer
-  //（Firestore を本人のトークンで読めないため。Step 5 の config API 待ち）
+  // 管理者 API: 新 Auth のトークンでも、開発者リストにある uid は内部 API 判定で通る（Phase 5-A）
   const esAdmin = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: await authTok({ sub: "es256-admin", email: ADMIN_EMAIL }) });
-  statusIs("dual verify: admin API with ES256 token → 403", esAdmin, 403);
-  ok("dual verify: admin API with ES256 token → not-developer", esAdmin.data.error === "not-developer", esAdmin.data);
+  statusIs("dual verify: admin API with ES256 developer token → 200", esAdmin, 200);
+  // 開発者でない ES256 ユーザーは 403 not-developer
+  const esNonDev = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: await authTok({ sub: "es256-uid-1" }) });
+  statusIs("dual verify: admin API with ES256 non-developer → 403", esNonDev, 403);
+  ok("dual verify: ES256 non-developer → not-developer", esNonDev.data.error === "not-developer", esNonDev.data);
   // 不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none）は 401 invalid-token
   const good = esTok;
   const [h, b, sat] = good.split(".");
@@ -622,4 +631,6 @@ let articleFirst = null;
   env = old;
 }
 
+ok("Phase 5-A: Firestore を呼ばない", firestoreCalls === 0, firestoreCalls);
+ok("Phase 5-A: X-Internal-Key が正しい", internalKeyOk === true, internalKeyOk);
 console.log(`OK: ${passed} checks passed`);

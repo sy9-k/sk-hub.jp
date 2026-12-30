@@ -9,6 +9,11 @@
   ],
   "workers_dev": false,
   // 招待のメール（src/invite-mail.js）。Resend の API キーはシークレット RESEND_API_KEY（npx wrangler secret put RESEND_API_KEY）
+  // INTERNAL_KEY は data.sk-hub.jp の内部 API 用シークレット（sk-hub-data と同じ値を入れる。Phase 5-A）
+  // Phase 5-A: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key はシークレット）
+  "services": [
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
   "vars": {
     "MAIL_FROM": "SK Hub Systems <noreply@sk-hub.jp>"
   },

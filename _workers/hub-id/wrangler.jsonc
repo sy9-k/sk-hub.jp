@@ -1,5 +1,6 @@
 // SK Hub ID の broker（hub-id.sk-hub.jp）の Worker。手順は README.md
 // ・シークレット SA_PRIVATE_KEY は _workers/sso と同じサービスアカウントの秘密鍵（Firebase Auth の確認と Firestore REST に使う）
+// ・INTERNAL_KEY は data.sk-hub.jp の内部 API 用シークレット（sk-hub-data と同じ値を入れる。Phase 5-A）
 // ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・artichoke-adapter=2003・hub-id=2004）
 {
   "name": "sk-hub-id",
@@ -9,6 +10,10 @@
     { "pattern": "hub-id.sk-hub.jp", "custom_domain": true }
   ],
   "workers_dev": false,
+  // Phase 5-A: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key はシークレット）
+  "services": [
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
   "vars": {
     // ウェブ用の API キー（y-filter/firebase-config.js の apiKey。公開してよい値）
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",

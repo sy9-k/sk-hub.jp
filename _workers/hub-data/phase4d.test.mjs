@@ -1125,4 +1125,71 @@ const INT = { "X-Internal-Key": "test-internal-key" };
   statusIs("unknown admin path 404", await call("GET", "/admin/nope", { token: ES_DEV }), 404);
 }
 
+// ---------- 8. Phase 5-A 新規内部 API ----------
+{
+  // GET /internal/subscriptions/:id（単体取得）
+  const subBody5 = { ownerId: "user-uid-1", plan: "plus", interval: "month", status: "active", currentPeriodEnd: now + 30 * DAY, cancelAtPeriodEnd: false, stripeCustomerId: "cus_5", stripeSubscriptionId: "sub_5", updatedBy: "billing" };
+  statusIs("internal subscription get no key 403", await call("GET", "/internal/subscriptions/sub-5a"), 403);
+  statusIs("internal subscription get wrong key 403", await call("GET", "/internal/subscriptions/sub-5a", { headers: { "X-Internal-Key": "wrong" } }), 403);
+  statusIs("internal subscription get key unset 503", await call("GET", "/internal/subscriptions/sub-5a", { headers: INT, e: { ...env, INTERNAL_KEY: "" } }), 503);
+  statusIs("internal subscription put for get 201", await call("PUT", "/internal/subscriptions/sub-5a", { headers: INT, body: subBody5 }), 201);
+  const sg = await call("GET", "/internal/subscriptions/sub-5a", { headers: INT });
+  statusIs("internal subscription get 200", sg, 200);
+  ok("internal subscription get view", sg.data.subscriptionId === "sub-5a" && sg.data.subscription.id === "sub-5a" && sg.data.subscription.ownerId === "user-uid-1" && sg.data.subscription.status === "active", sg.data);
+  ok("internal subscription get missing null", (await call("GET", "/internal/subscriptions/nope-5a", { headers: INT })).data.subscription === null);
+  statusIs("internal subscription get bad id 400", await call("GET", "/internal/subscriptions/" + "x".repeat(129), { headers: INT }), 400);
+  statusIs("internal subscription get post 405", await call("POST", "/internal/subscriptions/sub-5a", { headers: INT, body: {} }), 405);
+
+  // GET /internal/subscriptions?ownerId=&limit=
+  statusIs("internal subscription list no key 403", await call("GET", "/internal/subscriptions?ownerId=user-uid-1"), 403);
+  statusIs("internal subscription put sub-5b 201", await call("PUT", "/internal/subscriptions/sub-5b", { headers: INT, body: { ...subBody5, status: "past_due" } }), 201);
+  const sl = await call("GET", "/internal/subscriptions?ownerId=user-uid-1&limit=10", { headers: INT });
+  statusIs("internal subscription list 200", sl, 200);
+  ok("internal subscription list includes", Array.isArray(sl.data.subscriptions) && sl.data.subscriptions.some((s) => s.id === "sub-5a") && sl.data.subscriptions.some((s) => s.id === "sub-5b"), sl.data);
+  ok("internal subscription list other owner empty", (await call("GET", "/internal/subscriptions?ownerId=user-uid-2", { headers: INT })).data.subscriptions.length === 0);
+  statusIs("internal subscription list no owner 400", await call("GET", "/internal/subscriptions", { headers: INT }), 400);
+  statusIs("internal subscription list bad owner 400", await call("GET", "/internal/subscriptions?ownerId=bad%2Fuid", { headers: INT }), 400);
+  statusIs("internal subscription list bad limit 400", await call("GET", "/internal/subscriptions?ownerId=user-uid-1&limit=abc", { headers: INT }), 400);
+  statusIs("internal subscription list post 405", await call("POST", "/internal/subscriptions?ownerId=user-uid-1", { headers: INT, body: {} }), 405);
+
+  // PATCH /internal/subscriptions/:id
+  statusIs("internal subscription patch no key 403", await call("PATCH", "/internal/subscriptions/sub-5a", { body: { status: "past_due" } }), 403);
+  const patch1 = await call("PATCH", "/internal/subscriptions/sub-5a", { headers: INT, body: { status: "past_due", updatedBy: "billing" } });
+  statusIs("internal subscription patch 200", patch1, 200);
+  ok("internal subscription patch fields", patch1.data.subscription.status === "past_due" && patch1.data.subscription.updatedBy === "billing" && patch1.data.subscription.ownerId === "user-uid-1" && patch1.data.subscription.plan === "plus", patch1.data);
+  const patch2 = await call("PATCH", "/internal/subscriptions/sub-5a", { headers: INT, body: { updatedBy: "billing-2" } });
+  ok("internal subscription patch keeps status", patch2.data.subscription.status === "past_due" && patch2.data.subscription.updatedBy === "billing-2", patch2.data);
+  statusIs("internal subscription patch missing 404", await call("PATCH", "/internal/subscriptions/nope-5a", { headers: INT, body: { status: "past_due" } }), 404);
+  statusIs("internal subscription patch empty 400", await call("PATCH", "/internal/subscriptions/sub-5a", { headers: INT, body: {} }), 400);
+  statusIs("internal subscription patch extra field 400", await call("PATCH", "/internal/subscriptions/sub-5a", { headers: INT, body: { status: "active", ownerId: "x" } }), 400);
+  statusIs("internal subscription patch bad status 400", await call("PATCH", "/internal/subscriptions/sub-5a", { headers: INT, body: { status: 123 } }), 400);
+  statusIs("internal subscription patch empty status 400", await call("PATCH", "/internal/subscriptions/sub-5a", { headers: INT, body: { status: "" } }), 400);
+
+  // GET /internal/config/billing
+  statusIs("internal config billing no key 403", await call("GET", "/internal/config/billing"), 403);
+  statusIs("internal config billing key unset 503", await call("GET", "/internal/config/billing", { headers: INT, e: { ...env, INTERNAL_KEY: "" } }), 503);
+  const icb = await call("GET", "/internal/config/billing", { headers: INT });
+  statusIs("internal config billing 200", icb, 200);
+  ok("internal config billing value", icb.data.publicOpen === true && typeof icb.data.updatedAt === "number" && icb.data.updatedBy === "dev-es-uid", icb.data);
+  const kvEmpty = new MemoryKV({});
+  const icb2 = await call("GET", "/internal/config/billing", { headers: INT, e: { ...env, CONFIG: kvEmpty } });
+  statusIs("internal config billing missing default 200", icb2, 200);
+  ok("internal config billing default", icb2.data.publicOpen === false && icb2.data.updatedAt === null && icb2.data.updatedBy === "", icb2.data);
+  statusIs("internal config billing no KV 503", await call("GET", "/internal/config/billing", { headers: INT, e: { ...env, CONFIG: null } }), 503);
+  statusIs("internal config billing post 405", await call("POST", "/internal/config/billing", { headers: INT, body: {} }), 405);
+
+  // GET /internal/invites/:email
+  statusIs("internal invite get no key 403", await call("GET", "/internal/invites/invited@example.com"), 403);
+  const ig = await call("GET", "/internal/invites/invited@example.com", { headers: INT });
+  statusIs("internal invite get 200", ig, 200);
+  ok("internal invite get fields", ig.data.email === "invited@example.com" && ig.data.invite && ig.data.invite.email === "invited@example.com" && ig.data.products.length === 1 && ig.data.products[0] === "study", ig.data);
+  const igCase = await call("GET", "/internal/invites/Invited@Example.com", { headers: INT });
+  ok("internal invite get case-insensitive", igCase.data.invite && igCase.data.products[0] === "study", igCase.data);
+  const igNone = await call("GET", "/internal/invites/nobody@example.com", { headers: INT });
+  statusIs("internal invite get missing 200", igNone, 200);
+  ok("internal invite get missing null", igNone.data.invite === null && igNone.data.products.length === 0, igNone.data);
+  statusIs("internal invite get bad email 400", await call("GET", "/internal/invites/not-an-email", { headers: INT }), 400);
+  statusIs("internal invite get post 405", await call("POST", "/internal/invites/invited@example.com", { headers: INT, body: {} }), 405);
+}
+
 console.log(`\nALL PASSED (${passed} checks)`);

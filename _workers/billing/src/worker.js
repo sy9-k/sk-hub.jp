@@ -17,7 +17,8 @@
 // 設定（wrangler.jsonc の vars とシークレット。README.md）
 //   FIREBASE_API_KEY                … ウェブ用の API キー（公開してよい値）。ID トークンを Firebase に確かめてもらうのに使う
 //   FIREBASE_PROJECT                … y-filter-systems
-//   FIREBASE_SERVICE_ACCOUNT_JSON   … シークレット。サービスアカウントの鍵 JSON をそのまま（Firestore の読み書き・Admin SDK 相当）
+//   INTERNAL_KEY                    … シークレット。data.sk-hub.jp の内部 API 用（Phase 5-A 以降、Firestore 参照は廃止）
+ //   FIREBASE_SERVICE_ACCOUNT_JSON   … 旧シークレット。Firestore 参照の廃止により未使用（残置可）
 //                                     SA_EMAIL と SA_PRIVATE_KEY を分けて置いてもよい（_workers/sso と同じ）
 //   STRIPE_SECRET_KEY               … シークレット。Stripe の秘密鍵（テストモードは sk_test_…）
 //   STRIPE_WEBHOOK_SECRET           … シークレット。Webhook の署名の鍵（whsec_…）
@@ -33,8 +34,12 @@
 // dual verify（Step 2）: Authorization のトークンが新 Auth のアクセストークン（ES256）なら
 //   _workers/auth/src/verify.js の verifyAnyToken で確かめる。Firebase の ID トークン（RS256）は今までどおり
 //   lookup（accounts:lookup。無効化も見る）を使う。AUTH_ISSUER / AUTH_AUDIENCE / AUTH_JWKS_URL（任意）は既定値のままでよい
-import { fromRest, toMillis } from "../../../assets/hub/plan-core.js";
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
+import {
+  getAccount, getBillingConfig, isDeveloper as dataIsDeveloper,
+  listSubscriptions, getSubscription, putSubscription, patchSubscription,
+  getEntitlement, putEntitlement, getBillingEvent, putBillingEvent
+} from "../../hub-data/src/data-client.js";
 
 // 呼べるオリジン（この Worker はブラウザから直接呼ばれる）。sk-hub.jp と、アカウントのページの account.sk-hub.jp
 const ALLOWED_ORIGINS = ["https://sk-hub.jp", "https://account.sk-hub.jp"];
@@ -130,151 +135,9 @@ export async function verifySignature(rawBody, header, secret, nowSec = Math.flo
   return v1.some((v) => sameHex(v, expected));
 }
 
-// ---------- サービスアカウント（Firestore をルールを通さずに読む・書く） ----------
-// FIREBASE_SERVICE_ACCOUNT_JSON（鍵 JSON をそのまま）か、SA_EMAIL と SA_PRIVATE_KEY（_workers/sso と同じ）のどちらでもよい
-function serviceAccount(env) {
-  if (env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    let data;
-    try { data = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON); } catch (e) { throw new Error("sa-json"); }
-    const email = String(data.client_email || "").trim();
-    const key = String(data.private_key || "");
-    if (!email || !key) throw new Error("sa-json");
-    return { email, key };
-  }
-  const email = String(env.SA_EMAIL || "").trim();
-  const key = String(env.SA_PRIVATE_KEY || "");
-  if (!email || !key) throw new Error("sa-missing");
-  return { email, key };
-}
-
-function b64url(input) {
-  const bytes = typeof input === "string" ? enc.encode(input) : new Uint8Array(input);
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).split("+").join("-").split("/").join("_").split("=").join("");
-}
-
-// PEM（-----BEGIN PRIVATE KEY----- …）→ ArrayBuffer。シークレットに \n の文字のまま入っていても読めるようにする
-function pemToDer(pem) {
-  const body = String(pem)
-    .split("\\n").join("\n")
-    .replace("-----BEGIN PRIVATE KEY-----", "")
-    .replace("-----END PRIVATE KEY-----", "")
-    .split(/[ \n\r\t]+/).join("");
-  const raw = atob(body);
-  const out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
-  return out.buffer;
-}
-
-const keyCache = new Map();
-async function signingKey(sa) {
-  const cached = keyCache.get(sa.key);
-  if (cached) return cached;
-  const key = crypto.subtle.importKey("pkcs8", pemToDer(sa.key), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  keyCache.set(sa.key, key);
-  return key;
-}
-
-async function signJwt(sa, claims) {
-  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const body = b64url(JSON.stringify(claims));
-  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await signingKey(sa), enc.encode(`${head}.${body}`));
-  return `${head}.${body}.${b64url(sig)}`;
-}
-
-// Firestore を読むための、サービスアカウントのアクセストークン（寿命の半分くらいまで使い回す）
-let accessCache = { key: "", token: "", exp: 0 };
-async function accessToken(env) {
-  const sa = serviceAccount(env);
-  const now = Math.floor(Date.now() / 1000);
-  const cacheKey = `${sa.email}|${sa.key.slice(-32)}`;
-  if (accessCache.token && accessCache.key === cacheKey && accessCache.exp - 300 > now) return accessCache.token;
-  const assertion = await signJwt(sa, {
-    iss: sa.email, sub: sa.email, aud: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/datastore", iat: now, exp: now + 3600
-  });
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
-  });
-  if (!res.ok) throw new Error("oauth-" + res.status);
-  const data = await res.json();
-  accessCache = { key: cacheKey, token: data.access_token, exp: now + (data.expires_in || 3600) };
-  return accessCache.token;
-}
-
-const docsBase = (env) => `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT || "y-filter-systems")}/databases/(default)/documents`;
-
-// 1 件読む。{ exists, data }。data は fromRest（timestamp は { timestampValue } のまま）
-async function readDoc(env, path, token) {
-  const res = await fetch(`${docsBase(env)}/${path}`, { headers: { Authorization: `Bearer ${token || (await accessToken(env))}` } });
-  if (res.status === 404) return { exists: false, data: null };
-  if (!res.ok) throw new Error("firestore-" + res.status);
-  return { exists: true, data: fromRest(await res.json()) };
-}
-
-const tsValue = (ms) => ({ timestampValue: new Date(ms).toISOString() });
-
-// ドキュメント全体を置きかえる（Worker が形を決めているドキュメント用）
-async function writeDoc(env, path, fields) {
-  const res = await fetch(`${docsBase(env)}/${path}`, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ fields })
-  });
-  if (!res.ok) throw new Error("firestore-write-" + res.status);
-}
-
-// 決まったフィールドだけを書く（ほかのプラン・旗を消さない）。mask は "plans.plus.until" のような形
-//   注意: updateMask 付きの PATCH は、ドキュメントがないと 404 になる（update と同じ）。既存があると分かっているときだけ使う
-async function patchDoc(env, path, fields, mask) {
-  const q = mask.map((m) => `updateMask.fieldPaths=${encodeURIComponent(m)}`).join("&");
-  const res = await fetch(`${docsBase(env)}/${path}?${q}`, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ fields })
-  });
-  if (!res.ok) throw new Error("firestore-write-" + res.status);
-}
-
-// JS の値 → Firestore REST の値（null も書けるようにしておく）
-function toValue(v) {
-  if (v === null || v === undefined) return { nullValue: null };
-  if (typeof v === "string") return { stringValue: v };
-  if (typeof v === "boolean") return { booleanValue: v };
-  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
-  if (typeof v === "object") {
-    if (typeof v.timestampValue === "string") return { timestampValue: v.timestampValue };
-    const fields = {};
-    Object.entries(v).forEach(([k, x]) => { if (x !== undefined) fields[k] = toValue(x); });
-    return { mapValue: { fields } };
-  }
-  return { nullValue: null };
-}
-
-// ownerId が uid の hub_subscriptions を探す（いちばん新しい 1 件）
-async function findSubscriptions(env, uid) {
-  const res = await fetch(`${docsBase(env)}:runQuery`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "hub_subscriptions" }],
-        where: { fieldFilter: { field: { fieldPath: "ownerId" }, op: "EQUAL", value: { stringValue: uid } } },
-        limit: 5
-      }
-    })
-  });
-  if (!res.ok) throw new Error("firestore-query-" + res.status);
-  const rows = await res.json();
-  return (Array.isArray(rows) ? rows : []).filter((r) => r && r.document).map((r) => ({
-    id: String(r.document.name || "").split("/").pop(),
-    data: fromRest(r.document)
-  }));
-}
+// ---------- データ参照（Phase 5-A） ----------
+// Firestore への直接参照は廃止し、data.sk-hub.jp の内部 API（_workers/hub-data/src/data-client.js）経由にする。
+// env.DATA（サービスバインディング）があればそちら、無ければ https://data.sk-hub.jp へ X-Internal-Key 付きで呼ぶ。
 
 // ---------- ID トークン ----------
 // Firebase に確かめてもらう（期限・失効・無効化も見てくれる）。使えないトークンは null
@@ -289,7 +152,13 @@ async function lookup(env, idToken) {
   const data = await res.json();
   const user = data.users && data.users[0];
   if (!user || !user.localId) return null;
-  return { uid: user.localId, disabled: !!user.disabled, email: String(user.email || "") };
+  const rawProvider = user.providerUserInfo && user.providerUserInfo[0] ? String(user.providerUserInfo[0].providerId || "") : "";
+  const loginProvider = rawProvider === "google.com" ? "google"
+    : rawProvider === "github.com" ? "github"
+    : rawProvider === "microsoft.com" ? "microsoft"
+    : rawProvider === "password" ? "hub_id"
+    : (rawProvider.endsWith(".com") ? rawProvider.slice(0, -4) : rawProvider);
+  return { uid: user.localId, disabled: !!user.disabled, email: String(user.email || ""), loginProvider };
 }
 
 // dual verify: 新 Auth のアクセストークン（ES256）は verifyAnyToken、Firebase の ID トークン（RS256）は今までどおり lookup。
@@ -299,34 +168,29 @@ async function verifyUser(env, token) {
   if (head && head.alg === "ES256") {
     const p = await verifyAnyToken(env, token);
     if (!p) return null;
-    return { uid: p.uid, disabled: false, email: p.email }; // 新 Auth のトークンには disabled の印が無い
+    return { uid: p.uid, disabled: false, email: p.email, loginProvider: p.loginProvider }; // 新 Auth のトークンには disabled の印が無い
   }
   return lookup(env, token);
 }
 
-// 開発者か（管理画面と同じ: config/developers の uids に入っていること。Firestore のルールも同じものを見ている）
-async function isDeveloper(env, uid) {
+// 開発者か（Phase 5-A: data.sk-hub.jp の内部 API。hub-data の isDeveloperIn と同じ規則＝管理系ログイン手段＋開発者リスト）
+async function isDeveloper(env, userOrUid, loginProviderArg) {
+  const uid = typeof userOrUid === "string" ? userOrUid : (userOrUid && userOrUid.uid) || "";
+  const loginProvider = typeof userOrUid === "string" ? loginProviderArg : (userOrUid && userOrUid.loginProvider) || "";
   if (!uid) return false;
-  const dev = await readDoc(env, "config/developers");
-  const uids = dev.exists && dev.data ? dev.data.uids : null;
-  return Array.isArray(uids) && uids.includes(uid);
+  return dataIsDeveloper(env, uid, loginProvider);
 }
 
-// 公開スイッチ。ドキュメントがなければ「公開していない」
-async function readBilling(env) {  const doc = await readDoc(env, "config/billing");
-  const d = doc.exists ? doc.data || {} : {};
-  return {
-    publicOpen: d.publicOpen === true,
-    updatedAt: toMillis(d.updatedAt),
-    updatedBy: typeof d.updatedBy === "string" ? d.updatedBy : ""
-  };
+// 公開スイッチ（data.sk-hub.jp の内部 config API。KV 欠落時は publicOpen:false）
+async function readBilling(env) {
+  return getBillingConfig(env);
 }
 
 // 地域（accounts/{uid}.region）。読めなければ空（円あつかい）
 async function regionOf(env, uid) {
   if (!uid) return "";
-  const doc = await readDoc(env, `accounts/${encodeURIComponent(uid)}`);
-  return doc.exists && doc.data ? String(doc.data.region || "") : "";
+  const account = await getAccount(env, uid).catch(() => null);
+  return account ? String(account.region || "") : "";
 }
 
 // ---------- Stripe ----------
@@ -398,40 +262,33 @@ function grantOf(sub, fallbackUntilMs) {
 function subscriptionFields({ uid, plan, interval, currency, sub, customerId, fallbackUntilMs }) {
   const end = periodEndSec(sub);
   return {
-    ownerType: { stringValue: "user" },
-    ownerId: { stringValue: uid },
-    plan: { stringValue: plan || "plus" },
-    interval: { stringValue: interval || "month" },
-    currency: { stringValue: currency || "jpy" },
-    status: { stringValue: (sub && sub.status) || "active" },
-    currentPeriodEnd: tsValue(end ? end * 1000 : fallbackUntilMs),
-    cancelAtPeriodEnd: { booleanValue: !!(sub && sub.cancel_at_period_end) },
-    stripeCustomerId: { stringValue: customerId || (sub && sub.customer) || "" },
-    stripeSubscriptionId: { stringValue: (sub && sub.id) || "" },
-    updatedAt: tsValue(Date.now()),
-    updatedBy: { stringValue: "billing" }
+    ownerType: "user",
+    ownerId: uid,
+    plan: plan || "plus",
+    interval: interval || "month",
+    currency: currency || "jpy",
+    status: (sub && sub.status) || "active",
+    currentPeriodEnd: end ? end * 1000 : fallbackUntilMs,
+    cancelAtPeriodEnd: !!(sub && sub.cancel_at_period_end),
+    stripeCustomerId: customerId || (typeof (sub && sub.customer) === "string" ? sub.customer : (sub && sub.customer && sub.customer.id) || ""),
+    stripeSubscriptionId: (sub && sub.id) || "",
+    updatedBy: "billing"
   };
 }
 
 // hub_entitlements/{uid} の plans.{plan} だけを書く（ほかのプラン・旗は消さない）
 async function writeEntitlement(env, uid, plan, grant) {
   const key = plan === "teacher" ? "teacher" : "plus";
-  const path = `hub_entitlements/${encodeURIComponent(uid)}`;
-  // ドキュメントがない人のときもあるので、いまの内容を読んでから、まとめて置きかえる
-  //   （updateMask 付きの PATCH は、ないドキュメントに使うと 404 になる）
-  const doc = await readDoc(env, path).catch(() => ({ exists: false, data: null }));
-  const cur = doc.exists && doc.data ? doc.data : {};
-  const plans = { ...(cur.plans || {}) };
+  const cur = await getEntitlement(env, uid).catch(() => null);
+  const plans = { ...((cur && cur.plans) || {}) };
   plans[key] = {
-    ...(plans[key] || {}),
-    // until は Timestamp で書く（設計メモ 4 章。判定の toMillis は数値でも読めるが、形をそろえておく）
-    until: typeof grant.until === "number" ? { timestampValue: new Date(grant.until).toISOString() } : grant.until,
+    ...(plans[key] && typeof plans[key] === "object" ? plans[key] : {}),
+    until: grant.until,
     source: "subscription",
     canceled: !!grant.canceled
   };
-  const fields = { plans: toValue(plans), updatedAt: tsValue(Date.now()) };
-  if (Array.isArray(cur.flags) && cur.flags.length) fields.flags = toValue(cur.flags);
-  await writeDoc(env, path, fields);
+  const body = { plans, flags: cur && Array.isArray(cur.flags) && cur.flags.length ? cur.flags : null };
+  await putEntitlement(env, uid, body);
 }
 
 async function handleCheckoutCompleted(env, session) {
@@ -448,7 +305,7 @@ async function handleCheckoutCompleted(env, session) {
     sub = got;
   }
   const fallbackUntilMs = Date.now();
-  await writeDoc(env, `hub_subscriptions/${encodeURIComponent(subId || `checkout_${session.id}`)}`, subscriptionFields({ uid, plan, interval, currency, sub, customerId, fallbackUntilMs }));
+  await putSubscription(env, subId || `checkout_${session.id}`, subscriptionFields({ uid, plan, interval, currency, sub, customerId, fallbackUntilMs }));
   await writeEntitlement(env, uid, plan, grantOf(sub, fallbackUntilMs));
   return { uid, plan, subscriptionId: subId };
 }
@@ -457,11 +314,7 @@ async function handleCheckoutCompleted(env, session) {
 async function subscriptionMeta(env, sub) {
   const id = (sub && sub.id) || "";
   const md = (sub && sub.metadata) || {};
-  let saved = null;
-  if (id) {
-    const doc = await readDoc(env, `hub_subscriptions/${encodeURIComponent(id)}`);
-    saved = doc.exists ? doc.data : null;
-  }
+  const saved = id ? await getSubscription(env, id).catch(() => null) : null;
   return {
     uid: md.uid || (saved && saved.ownerId) || "",
     plan: md.plan || (saved && saved.plan) || "plus",
@@ -477,7 +330,7 @@ async function handleSubscriptionChange(env, sub, deleted) {
   if (!meta.uid) throw new Error("no-uid");
   const fallbackUntilMs = Date.now();
   const effective = deleted ? { ...sub, cancel_at_period_end: true, status: "canceled" } : sub;
-  await writeDoc(env, `hub_subscriptions/${encodeURIComponent(sub.id)}`, subscriptionFields({
+  await putSubscription(env, sub.id, subscriptionFields({
     uid: meta.uid, plan: meta.plan, interval: meta.interval, currency: meta.currency, sub: effective, customerId: meta.customerId, fallbackUntilMs
   }));
   await writeEntitlement(env, meta.uid, meta.plan, grantOf(effective, fallbackUntilMs));
@@ -488,29 +341,22 @@ async function handleSubscriptionChange(env, sub, deleted) {
 async function handlePaymentFailed(env, invoice) {
   const subId = typeof invoice.subscription === "string" ? invoice.subscription : (invoice.subscription && invoice.subscription.id) || "";
   if (!subId) return { subscriptionId: "" };
-  const path = `hub_subscriptions/${encodeURIComponent(subId)}`;
-  const doc = await readDoc(env, path);
-  const saved = doc.exists ? doc.data : null;
+  const saved = await getSubscription(env, subId).catch(() => null);
   const ownerId = (saved && saved.ownerId) || "";
-  const fields = {
-    status: { stringValue: "past_due" },
-    updatedAt: tsValue(Date.now()),
-    updatedBy: { stringValue: "billing" }
-  };
-  // ドキュメントに無い契約（古い・別のもの）は作らない。あるときだけ状態を変える
-  if (doc.exists) await patchDoc(env, path, fields, ["status", "updatedAt", "updatedBy"]);
+  if (saved) await patchSubscription(env, subId, { status: "past_due", updatedBy: "billing" });
   return { uid: ownerId, subscriptionId: subId };
 }
 
 // ---------- エンドポイント ----------
 async function status(env, request, origin) {
   const m = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
-  let uid = "";
+  let verifiedUser = null;
   if (m) {
-    const user = await verifyUser(env, m[1]);
-    if (user && !user.disabled) uid = user.uid;
+    const u = await verifyUser(env, m[1]);
+    if (u && !u.disabled) verifiedUser = u;
   }
-  const [billing, developer, region] = await Promise.all([readBilling(env), isDeveloper(env, uid), regionOf(env, uid)]);
+  const uid = verifiedUser ? verifiedUser.uid : "";
+  const [billing, developer, region] = await Promise.all([readBilling(env), isDeveloper(env, verifiedUser), regionOf(env, uid)]);
   const open = billing.publicOpen || developer;
   const currency = currencyForRegion(region);
   return json(200, {
@@ -545,7 +391,7 @@ async function status(env, request, origin) {
 }
 
 async function checkout(env, request, origin, user) {
-  if (!(await canPurchaseNow(env, user.uid))) return json(403, { error: "not-open" }, origin);
+  if (!(await canPurchaseNow(env, user))) return json(403, { error: "not-open" }, origin);
   let body;
   try { body = await request.json(); } catch (e) { return json(400, { error: "bad-request" }, origin); }
   const entry = planEntry(String((body && body.plan) || ""), String((body && body.interval) || ""));
@@ -563,8 +409,8 @@ async function checkout(env, request, origin, user) {
   if (!priced.price) return json(503, { error: "price-not-configured" }, origin);
 
   // 前の契約があれば、同じ顧客（Customer）を使う。無料お試しは、はじめてのときだけ
-  const earlier = await findSubscriptions(env, user.uid).catch(() => []);
-  const customerId = earlier.map((x) => x.data && x.data.stripeCustomerId).find(Boolean) || "";
+  const earlier = await listSubscriptions(env, user.uid, 5).catch(() => []);
+  const customerId = earlier.map((x) => x && x.stripeCustomerId).find(Boolean) || "";
   const site = String(env.SITE_ORIGIN || "https://sk-hub.jp").replace(/\/+$/, "");
   const params = {
     mode: "subscription",
@@ -584,16 +430,16 @@ async function checkout(env, request, origin, user) {
 }
 
 async function portal(env, request, origin, user) {
-  const earlier = await findSubscriptions(env, user.uid);
-  const customerId = earlier.map((x) => x.data && x.data.stripeCustomerId).find(Boolean) || "";
+  const earlier = await listSubscriptions(env, user.uid, 5);
+  const customerId = earlier.map((x) => x && x.stripeCustomerId).find(Boolean) || "";
   if (!customerId) return json(404, { error: "no-customer" }, origin);
   const site = String(env.SITE_ORIGIN || "https://sk-hub.jp").replace(/\/+$/, "");
   const session = await stripe(env, "POST", "/billing_portal/sessions", { customer: customerId, return_url: `${site}/account/#plan` });
   return json(200, { url: session.url }, origin);
 }
 
-async function canPurchaseNow(env, uid) {
-  const [billing, developer] = await Promise.all([readBilling(env), isDeveloper(env, uid)]);
+async function canPurchaseNow(env, user) {
+  const [billing, developer] = await Promise.all([readBilling(env), isDeveloper(env, user)]);
   return billing.publicOpen || developer;
 }
 
@@ -610,8 +456,8 @@ async function webhook(env, request) {
   if (!id || !type) return json(400, { error: "event" }, "");
 
   // 冪等: 処理済みのイベントは、何もしないで 200 を返す（Stripe の再送で二重に書かない）
-  const seen = await readDoc(env, `hub_billing_events/${encodeURIComponent(id)}`);
-  if (seen.exists) return json(200, { ok: true, duplicate: true }, "");
+  const seen = await getBillingEvent(env, id).catch(() => null);
+  if (seen) return json(200, { ok: true, duplicate: true }, "");
 
   const object = (event.data && event.data.object) || {};
   let result = {};
@@ -629,12 +475,12 @@ async function webhook(env, request) {
     result = { ignored: true };
   }
 
-  await writeDoc(env, `hub_billing_events/${encodeURIComponent(id)}`, {
-    type: { stringValue: type },
-    livemode: { booleanValue: !!event.livemode },
-    receivedAt: tsValue(Date.now()),
-    uid: { stringValue: String(result.uid || "") },
-    subscriptionId: { stringValue: String(result.subscriptionId || "") }
+  await putBillingEvent(env, id, {
+    type,
+    livemode: !!event.livemode,
+    receivedAt: Date.now(),
+    uid: String(result.uid || ""),
+    subscriptionId: String(result.subscriptionId || "")
   });
   return json(200, { ok: true, type }, "");
 }
