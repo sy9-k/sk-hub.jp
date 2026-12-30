@@ -3,6 +3,10 @@
 //   ・管理者（開発者）かどうかは、そのトークンで Firestore の config/developers を読めるかで確かめる
 //     （Firestore のルールで、登録された本人だけが読める。招待メールの _workers/admin/src/invite-mail.js と同じ確かめ方）
 //   ・トークン・本文・秘密値はログにもレスポンスにも出さない
+//   ・dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 アクセストークンは _workers/auth/src/verify.js の
+//     verifyAnyToken で確かめる（verifyToken）。Firebase の ID トークンは今までどおり verifyIdToken
+
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const DEFAULT_PROJECT = "y-filter-systems";
@@ -125,8 +129,30 @@ export async function verifyIdToken(env, token) {
   };
 }
 
+// dual verify（Step 2）: トークンを確かめて { uid, email, emailVerified, provider, source } を返す（だめなら null）。
+//   ・新 Auth のアクセストークン（ES256）… verifyAnyToken。source: "auth"（provider は login_provider）
+//   ・Firebase の ID トークン（RS256）… 今までどおり verifyIdToken。source: "firebase"
+export async function verifyToken(env, token) {
+  const head = peekHeader(token);
+  if (head && head.alg === "ES256") {
+    const p = await verifyAnyToken(env, token);
+    if (!p) return null;
+    return {
+      uid: p.uid,
+      email: p.email,
+      emailVerified: p.emailVerified === true,
+      provider: p.loginProvider,
+      source: "auth"
+    };
+  }
+  const v = await verifyIdToken(env, token);
+  return v ? { ...v, source: "firebase" } : null;
+}
+
 // 既存の管理者チェック。Firestore の config/developers を、その ID トークンで読めるかで決める。
 //   （ルールで登録された開発者の UID だけが読める。トークンが本物かも Firestore が確かめる）
+//   ※ 本人の Firebase ID トークンで Firestore を読む方式。新 Auth のトークン（source: "auth"）では読めないので、
+//     呼ぶ側（api.js）が Step 5 の config API ができるまで 403 にしている
 //   → { ok: true } | { ok: false, status: 401 | 403 | 502, error }
 export async function checkDeveloper(env, token) {
   const project = projectId(env);

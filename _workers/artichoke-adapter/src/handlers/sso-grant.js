@@ -10,7 +10,7 @@
 // - grant は 60 秒だけ有効。中央側で nonce を単回消費する（使い回せない）。
 // - ID トークンは保存しない・ログに出さない。grant も保存しない（その場で作って返すだけ）。
 import { HttpError, json } from "../http.js";
-import { lookupIdToken, jwtPayload } from "../firebase.js";
+import { verifyBearerToken } from "../firebase.js";
 import { b64url, hmacSha256, randomBytes, seriesSecret } from "../hmac.js";
 import { ensureShadowForFirebaseUser } from "./shadow.js";
 
@@ -26,12 +26,11 @@ export async function handleShadowSsoGrant(request, env) {
   const idToken = bearerToken(request);
   if (!idToken) throw new HttpError(401, "invalid_token", "Firebase ID token is required.");
 
-  const user = await lookupIdToken(env, idToken);
+  const user = await verifyBearerToken(env, idToken);
   if (!user) throw new HttpError(401, "invalid_token", "Firebase ID token is invalid.");
   if (user.disabled) throw new HttpError(403, "account_disabled", "This account is disabled.");
 
-  const payload = jwtPayload(idToken);
-  const signInProvider = String((payload && payload.firebase && payload.firebase.sign_in_provider) || "");
+  const signInProvider = user.signInProvider;
   const { shadowId } = await ensureShadowForFirebaseUser(env, user, signInProvider);
 
   const secret = seriesSecret(env);

@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { createHmac, createPublicKey, createVerify } from "node:crypto";
 import worker, { createWorker } from "./src/index.js";
 import { signRequest, sha256Hex } from "./src/hmac.js";
+import { generateKeyPairSync } from "node:crypto";
+import { signJwt as signAuthJwt, publicJwksList as authPublicJwksList } from "../auth/src/jwt.js";
 import {
   generateShadowPassword,
   hashShadowPassword,
@@ -1988,6 +1990,122 @@ await t("data /v1/sk/firebase-token: 他系列ユーザーは 403 series_account
   });
   assert.equal(r.body.status, 405);
   assert.equal(r.body.data.error.code, "method_not_allowed");
+});
+
+// ===========================================================================
+// 11. dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 アクセストークン
+// ===========================================================================
+const AUTH_JWKS_URL = "https://jwks.test/auth";
+const authEcJwk = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+const authJwkEnv = { AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk) };
+const nowAuthSec = Math.floor(Date.now() / 1000);
+const authPayload = (over = {}) => ({
+  iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "es256-sk-uid-1", iat: nowAuthSec, exp: nowAuthSec + 900, auth_time: nowAuthSec,
+  token_use: "access", sid: "sid-1", email: "es256@example.com", email_verified: true, login_provider: "google",
+  sso: true, google: true, ...over
+});
+const authTokenFor = (over = {}) => signAuthJwt(authJwkEnv, authPayload(over));
+
+// 新 Auth 用のモック: AUTH の JWKS・SA のアクセストークン・Firestore（accounts の実在）
+function authBackend({ accounts = [] } = {}) {
+  const calls = { jwks: 0, lookup: 0, firestore: 0 };
+  const handler = async (url, init = {}) => {
+    if (url === AUTH_JWKS_URL) {
+      calls.jwks += 1;
+      return { status: 200, body: { keys: await authPublicJwksList(authJwkEnv) }, headers: { "Cache-Control": "public, max-age=300" } };
+    }
+    if (url.startsWith("https://oauth2.googleapis.com/token")) return { status: 200, body: { access_token: "dummy-access-token", expires_in: 3600 } };
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")) {
+      calls.lookup += 1;
+      return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
+    }
+    if (url.startsWith("https://firestore.googleapis.com/v1/projects/")) {
+      calls.firestore += 1;
+      const docPath = url.split("/documents/")[1] || "";
+      if (docPath.startsWith("accounts/")) {
+        const uid = decodeURIComponent(docPath.slice("accounts/".length));
+        return accounts.includes(uid) ? { status: 200, body: { name: docPath } } : { status: 404, body: {} };
+      }
+      return { status: 404, body: {} };
+    }
+    throw new Error("unexpected fetch in test: " + url);
+  };
+  return { handler, calls };
+}
+
+await t("dual verify: shadow/from-firebase は新 Auth の ES256 トークンでも shadow を作れる（accounts:lookup を呼ばない）", async () => {
+  const { db, env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
+  const backend = authBackend({ accounts: ["es256-sk-uid-1"] });
+  const token = await authTokenFor();
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token, origin: "https://account.sk-hub.jp" }));
+  const body = await res.json();
+  assert.equal(res.status, 201, JSON.stringify(body));
+  assert.equal(body.shadow_id, "sk_es256-sk-uid-1");
+  assert.equal(body.created, true);
+  assert.equal(backend.calls.lookup, 0);
+  const row = await db.prepare("SELECT account_uid, email FROM shadow_accounts WHERE id = ?").bind("sk_es256-sk-uid-1").first();
+  assert.equal(row.account_uid, "es256-sk-uid-1");
+  assert.equal(row.email, "es256@example.com");
+});
+
+await t("dual verify: sso-grant は新 Auth の ES256 トークン（google / hub_id）でも grant を返す", async () => {
+  const { env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
+  const backend = authBackend({ accounts: ["es256-sk-uid-1", "es256-hub-uid"] });
+  const googleTok = await authTokenFor();
+  let res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: googleTok, origin: "https://account.sk-hub.jp" }));
+  let body = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(body));
+  assert.equal(body.id, "sk_es256-sk-uid-1");
+  let payload = JSON.parse(Buffer.from(body.grant.split(".")[0], "base64url").toString());
+  assert.equal(payload.sub, "es256-sk-uid-1");
+  assert.equal(payload.series_id, "sk");
+  // SK Hub ID（hub_id）の新 Auth トークン: sub は既存の sk_uid。accounts/{sub} が実在すれば通る
+  const hubTok = await authTokenFor({ sub: "es256-hub-uid", email: "es256-hub@example.com", login_provider: "hub_id", google: false });
+  res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: hubTok, origin: "https://account.sk-hub.jp" }));
+  body = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(body));
+  assert.equal(body.id, "sk_es256-hub-uid");
+  assert.equal(backend.calls.lookup, 0);
+});
+
+await t("dual verify: 新 Auth の ES256 トークンで未連携は 409 account_not_linked", async () => {
+  const { env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
+  const backend = authBackend({ accounts: [] });
+  const unlinkedTok = await authTokenFor({ sub: "not-linked-uid" });
+  const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: unlinkedTok, origin: "https://account.sk-hub.jp" }));
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, "account_not_linked");
+});
+
+await t("dual verify: 不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none・匿名）は 401 invalid_token", async () => {
+  const { db, env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
+  const backend = authBackend({ accounts: ["es256-sk-uid-1"] });
+  const good = await authTokenFor();
+  const [h, p, sat] = good.split(".");
+  const tampered = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(p, "base64url").toString()), sub: "someone-else" })).toString("base64url");
+  const otherKey = { AUTH_SIGNING_JWK: JSON.stringify({ ...generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+  const bads = [
+    `${h}.${tampered}.${sat}`,
+    await authTokenFor({ iat: nowAuthSec - 3600, exp: nowAuthSec - 1 }),
+    await signAuthJwt(otherKey, authPayload()),
+    await authTokenFor({ aud: "other" }),
+    await authTokenFor({ token_use: "refresh" }),
+    `${Buffer.from(JSON.stringify({ alg: "none", typ: "JWT", kid: "auth-kid-1" })).toString("base64url")}.${p}.`,
+    await authTokenFor({ login_provider: "anonymous", google: false }),
+    await authTokenFor({ login_provider: "of8", google: false })
+  ];
+  for (const bad of bads) {
+    let res = await withFetch(backend.handler, () => shadowPost(env, { idToken: bad, origin: "https://account.sk-hub.jp" }));
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error.code, "invalid_token");
+    res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: bad, origin: "https://account.sk-hub.jp" }));
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error.code, "invalid_token");
+  }
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
+  // alg none（ES256 ではない）は従来どおり Firebase の accounts:lookup に渡り、400 で 401 になる（2 回 = shadow と sso-grant）
+  assert.equal(backend.calls.lookup, 2);
 });
 
 // ===========================================================================

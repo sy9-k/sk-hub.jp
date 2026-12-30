@@ -25,12 +25,18 @@
 // 設定（wrangler.jsonc の vars とシークレット）は _workers/sso と同じ
 //   FIREBASE_API_KEY / FIREBASE_PROJECT / SA_EMAIL、シークレット SA_PRIVATE_KEY（サービスアカウントの秘密鍵）
 //   RATE_LIMIT（任意）… Workers の rate limiting のバインド。あれば IP ごとに制限する
+//   AUTH_ISSUER / AUTH_AUDIENCE / AUTH_JWKS_URL（任意）… 新 Auth（auth.sk-hub.jp）の dual verify 用。既定値のままでよい
+//
+// dual verify（Step 2）: Authorization のトークンが新 Auth のアクセストークン（ES256）なら
+//   _workers/auth/src/verify.js の verifyAnyToken で確かめる（SK Hub ID の判定は loginProvider === "hub_id" && emailVerified）。
+//   Firebase の ID トークン（RS256）は今までどおり verifyIdToken（JWKS）で確かめる。
 
 import {
   HUB_ID_KIND, IDENTITY_STATUS,
   normalizeEmail, isValidEmail, isValidUid,
   isHubIdCredential, newIdentityDoc, linkIdentityToAccount, unlinkIdentityFromAccount, hubIdGrantClaims
 } from "./identity-core.js";
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 
 // account.js の HUB_ID_API を呼ぶサイト（完全一致だけ）。sk-hub.jp は /login/ の同一オリジン完結ログイン、
 // account.sk-hub.jp は統合ログイン画面と SK Hub ID の画面。yeorm・obang は sso と同じブランドサイト
@@ -186,6 +192,24 @@ async function verifyIdToken(env, token, { requirePassword = false } = {}) {
     if (!isValidEmail(email)) return null;
   }
   return { uid, email, emailVerified, provider };
+}
+
+// dual verify: 新 Auth のアクセストークン（ES256）は verifyAnyToken、Firebase の ID トークン（RS256）は今までどおり verifyIdToken。
+//   返り値は同じ形（{ uid, email, emailVerified, provider }。だめなら null）
+//   requirePassword（SK Hub ID のトークンだけ）: Firebase は sign_in_provider == "password" + email_verified、
+//   新 Auth は login_provider == "hub_id" + email_verified + メールの形が正しいこと
+async function verifyToken(env, token, { requirePassword = false } = {}) {
+  const head = peekHeader(token);
+  if (head && head.alg === "ES256") {
+    const p = await verifyAnyToken(env, token);
+    if (!p) return null;
+    const email = normalizeEmail(p.email);
+    if (requirePassword) {
+      if (p.loginProvider !== "hub_id" || p.emailVerified !== true || !isValidEmail(email)) return null;
+    }
+    return { uid: p.uid, email, emailVerified: p.emailVerified === true, provider: p.loginProvider === "hub_id" ? "password" : p.loginProvider };
+  }
+  return verifyIdToken(env, token, { requirePassword });
 }
 
 // ---------- Firestore（REST・サービスアカウント） ----------
@@ -344,7 +368,7 @@ async function readJson(request) {
 async function handleExchange(request, env, origin) {
   const token = bearer(request);
   if (!token) return json(401, { error: "no-token" }, origin);
-  const hub = await verifyIdToken(env, token, { requirePassword: true });
+  const hub = await verifyToken(env, token, { requirePassword: true });
   if (!hub) return json(401, { error: "invalid-token" }, origin);
 
   const existing = await readIdentity(env, hub.uid);
@@ -436,7 +460,7 @@ async function findMatchingAccountUid(env, email, excludeUid) {
 async function handleCreateAccount(request, env, origin) {
   const token = bearer(request);
   if (!token) return json(401, { error: "no-token" }, origin);
-  const hub = await verifyIdToken(env, token, { requirePassword: true });
+  const hub = await verifyToken(env, token, { requirePassword: true });
   if (!hub) return json(401, { error: "invalid-token" }, origin);
 
   const existing = await readIdentity(env, hub.uid);
@@ -481,7 +505,7 @@ async function handleCreateAccount(request, env, origin) {
 async function handleLink(request, env, origin) {
   const accountToken = bearer(request);
   if (!accountToken) return json(401, { error: "no-token" }, origin);
-  const account = await verifyIdToken(env, accountToken);
+  const account = await verifyToken(env, accountToken);
   if (!account) return json(401, { error: "invalid-token" }, origin);
 
   const body = await readJson(request);
@@ -489,7 +513,7 @@ async function handleLink(request, env, origin) {
     ? (typeof body.hubIdToken === "string" ? body.hubIdToken : (typeof body.idToken === "string" ? body.idToken : ""))
     : "";
   if (!hubToken) return json(400, { error: "hub-token-required" }, origin);
-  const hub = await verifyIdToken(env, hubToken, { requirePassword: true });
+  const hub = await verifyToken(env, hubToken, { requirePassword: true });
   if (!hub) return json(401, { error: "invalid-token" }, origin);
 
   if (!(await docExists(env, `accounts/${encodeURIComponent(account.uid)}`))) {
@@ -514,7 +538,7 @@ async function handleLink(request, env, origin) {
 async function handleUnlink(request, env, origin) {
   const accountToken = bearer(request);
   if (!accountToken) return json(401, { error: "no-token" }, origin);
-  const account = await verifyIdToken(env, accountToken);
+  const account = await verifyToken(env, accountToken);
   if (!account) return json(401, { error: "invalid-token" }, origin);
 
   const body = await readJson(request);
@@ -528,6 +552,8 @@ async function handleUnlink(request, env, origin) {
 
   // ほかに残るログイン方法の数。identity_uid == sk_uid（同じ Firebase ユーザーにパスワードを足した人）のときは、
   // そのパスワード（providerId "password"）が SK Hub ID のログイン方法なので、数から除く
+  // ※ lookupUser は Firebase の accounts:lookup（本人の Firebase ID トークン）に依存する（設計書 Step 2 のとおり当面残す）。
+  //   新 Auth のトークンでは Firebase の lookup が通らないため null になり、401 invalid-token で止まる（解除はされない）
   const user = await lookupUser(env, accountToken);
   if (!user) return json(401, { error: "invalid-token" }, origin);
   if (user.disabled) return json(403, { error: "disabled" }, origin);

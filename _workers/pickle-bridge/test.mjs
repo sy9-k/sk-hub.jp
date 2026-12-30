@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import worker from "./src/worker.js";
+import { signJwt as signAuthJwt, publicJwksList as authPublicJwksList } from "../auth/src/jwt.js";
 
 // ---------- テスト用の使い捨て RSA 鍵（このプロセスのなかだけ。実在の鍵ではない） ----------
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -12,6 +13,19 @@ const { privateKey: otherPrivateKey } = crypto.generateKeyPairSync("rsa", { modu
 const jwk = publicKey.export({ format: "jwk" });
 Object.assign(jwk, { kid: "test-kid-1", alg: "RS256", use: "sig" });
 const JWKS_URL = "https://jwks.test/securetoken/keys";
+
+// dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵
+const authEcJwk = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+const AUTH_JWKS_URL = "https://jwks.test/auth";
+const authJwkEnv = { AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk) };
+const nowAuthSec = Math.floor(Date.now() / 1000);
+const authPayload = (over = {}) => ({
+  iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "uid-sk-es256", iat: nowAuthSec, exp: nowAuthSec + 900, auth_time: nowAuthSec,
+  token_use: "access", sid: "sid-1", email: "sakueinakai2023@gmail.com", email_verified: true, login_provider: "google",
+  sso: true, google: true, ...over
+});
+const authTok = (over = {}) => signAuthJwt(authJwkEnv, authPayload(over));
 
 const ALLOWED_A = "sakueinakai2023@gmail.com";
 const ALLOWED_B = "b1230@js.kuas.ac.jp";
@@ -57,6 +71,12 @@ let webhookCalls = [];
 let webhookHandler = async () => new Response("ok", { status: 200 });
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input.url;
+  if (url === AUTH_JWKS_URL) {
+    return new Response(JSON.stringify({ keys: await authPublicJwksList(authJwkEnv) }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+    });
+  }
   if (url === JWKS_URL) {
     return new Response(JSON.stringify({ keys: [jwk] }), {
       status: 200,
@@ -1250,6 +1270,66 @@ let agentImageOnlyMsgId = "";
   );
   const migratedMainData = await migratedMain.json();
   ok("migration: worker with migrated DB — main pending sees old + default rows", migratedMainData.messages.length === 2 && migratedMainData.messages[0].id === "def-1" && migratedMainData.messages[1].id === "old-1", migratedMainData.messages);
+}
+
+// ---------- dual verify（Step 2）: 新 Auth の ES256 トークン ----------
+{
+  const authEnv = makeEnv({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
+  const callAuth = async (method, path, { token, origin = ORIGIN_OK, body } = {}) => {
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (origin) headers.Origin = origin;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const res = await worker.fetch(new Request("https://pickle-bridge.sk-hub.jp" + path, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+    }), authEnv);
+    let data = null;
+    try { data = await res.json(); } catch { /* 204 など */ }
+    return { status: res.status, data };
+  };
+  const assertResult = (res, status, err, name) => ok(`ES256 ${name}: ${status} ${err}`, res.status === status && res.data && res.data.error === err, { got: res.status, body: res.data });
+  // 新 Auth の Google ログイン（メール確認済み・許可メール）→ Firebase の Google ログインと同じように通る
+  const esGood = await authTok();
+  statusIs("ES256: GET /api/messages → 200", await callAuth("GET", "/api/messages", { token: esGood }), 200);
+  {
+    const sent = await callAuth("POST", "/api/send", { token: esGood, body: { channel: "main", text: "新 Auth の ES256 トークンから送信" } });
+    statusIs("ES256: POST /api/send → 201", sent, 201);
+    const row = await db.prepare("SELECT sender_email FROM messages WHERE id = ?").bind(sent.data.message.id).first();
+    ok("ES256: sender_email is the token email", row && row.sender_email === ALLOWED_A, row && row.sender_email);
+  }
+  statusIs("ES256: 大文字混じりでも小文字に正規化して許可（b1230）", await callAuth("GET", "/api/messages", { token: await authTok({ email: "B1230@js.kuas.ac.jp" }) }), 200);
+  // Google 以外のログインは 403 google-only（SK Hub ID・GitHub）・メール未確認は 403 email-not-verified・許可外メールは 403 not-allowed
+  for (const [name, over, err] of [
+    ["hub_id", { login_provider: "hub_id", google: false }, "google-only"],
+    ["github", { login_provider: "github", google: false }, "google-only"],
+    ["unverified", { email_verified: false, google: false }, "email-not-verified"],
+    ["not-allowed", { email: "someone@gmail.com" }, "not-allowed"]
+  ]) {
+    const r = await callAuth("GET", "/api/messages", { token: await authTok(over) });
+    assertResult(r, 403, err, name);
+    const s = await callAuth("POST", "/api/send", { token: await authTok(over), body: { text: "x" } });
+    assertResult(s, 403, err, name + " send");
+  }
+  // 匿名・0F8・unknown の login_provider は verifyAnyToken が受け付けない（401 invalid-token）
+  for (const lp of ["anonymous", "of8", "unknown"]) {
+    const r = await callAuth("GET", "/api/messages", { token: await authTok({ login_provider: lp, google: false }) });
+    assertResult(r, 401, "invalid-token", lp);
+  }
+  // 不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none）は 401 invalid-token
+  const [h, b, sat] = esGood.split(".");
+  const tampered = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(b, "base64url").toString()), email: ALLOWED_B })).toString("base64url");
+  const otherKey = { AUTH_SIGNING_JWK: JSON.stringify({ ...crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+  for (const [name, bad] of [
+    ["tampered", `${h}.${tampered}.${sat}`],
+    ["expired", await authTok({ iat: nowAuthSec - 3600, exp: nowAuthSec - 1 })],
+    ["wrong key", await signAuthJwt(otherKey, authPayload())],
+    ["wrong aud", await authTok({ aud: "other" })],
+    ["refresh", await authTok({ token_use: "refresh" })],
+    ["alg none", `${b64url({ alg: "none", typ: "JWT", kid: "auth-kid-1" })}.${b}.`]
+  ]) {
+    const r = await callAuth("GET", "/api/messages", { token: bad });
+    assertResult(r, 401, "invalid-token", "bad ES256 " + name);
+  }
 }
 
 console.log(`pickle-bridge worker tests: ${passed} checks passed`);

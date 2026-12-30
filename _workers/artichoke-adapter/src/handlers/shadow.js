@@ -13,7 +13,7 @@
 //   PBKDF2 でハッシュ化して shadow_credentials に保存する（設計ドキュメント「SK系列」・誰も知らない・返さない）
 // - ID トークンは保存しない・ログに出さない
 import { HttpError, json, normalizeId } from "../http.js";
-import { firestoreDocExists, jwtPayload, lookupIdToken, readHubIdentityAccountUid } from "../firebase.js";
+import { firestoreDocExists, readHubIdentityAccountUid, verifyBearerToken } from "../firebase.js";
 import { ensureShadowCredential } from "../shadow-password.js";
 
 const NEXT = "sign_out_firebase_and_use_shadow_id";
@@ -29,12 +29,11 @@ export async function handleShadowFromFirebase(request, env) {
   const idToken = typeof body.idToken === "string" ? body.idToken : "";
   if (!idToken) throw new HttpError(401, "invalid_token", "Firebase ID token is required.");
 
-  const user = await lookupIdToken(env, idToken);
+  const user = await verifyBearerToken(env, idToken);
   if (!user) throw new HttpError(401, "invalid_token", "Firebase ID token is invalid.");
   if (user.disabled) throw new HttpError(403, "account_disabled", "This account is disabled.");
 
-  const payload = jwtPayload(idToken);
-  const signInProvider = String((payload && payload.firebase && payload.firebase.sign_in_provider) || "");
+  const signInProvider = user.signInProvider;
   const { shadowId, created } = await ensureShadowForFirebaseUser(env, user, signInProvider);
 
   return json(

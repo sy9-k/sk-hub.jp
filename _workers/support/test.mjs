@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import worker from "./src/worker.js";
+import { signJwt as signAuthJwt, publicJwksList as authPublicJwksList } from "../auth/src/jwt.js";
 
 // ---------- テスト用の使い捨て RSA 鍵（このプロセスのなかだけ。実在の鍵ではない） ----------
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -12,6 +13,19 @@ const { privateKey: otherPrivateKey } = crypto.generateKeyPairSync("rsa", { modu
 const jwk = publicKey.export({ format: "jwk" });
 Object.assign(jwk, { kid: "test-kid-1", alg: "RS256", use: "sig" });
 const JWKS_URL = "https://jwks.test/securetoken/keys";
+
+// dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵
+const authEcJwk = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+const AUTH_JWKS_URL = "https://jwks.test/auth";
+const authJwkEnv = { AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk) };
+const nowAuthSec = Math.floor(Date.now() / 1000);
+const authPayload = (over = {}) => ({
+  iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "es256-uid-1", iat: nowAuthSec, exp: nowAuthSec + 900, auth_time: nowAuthSec,
+  token_use: "access", sid: "sid-1", email: "es256@example.com", email_verified: true, login_provider: "google",
+  sso: true, google: true, ...over
+});
+const authTok = (over = {}) => signAuthJwt(authJwkEnv, authPayload(over));
 
 const PROJECT = "y-filter-systems";
 const EXPECTED_ISS = `https://securetoken.google.com/${PROJECT}`;
@@ -56,6 +70,12 @@ const OTHER_TOKEN = signToken(payloadFor(OTHER_EMAIL));
 // JWKS と Firestore（config/developers）のモックだけを差し替える（外部通信なし）
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input.url;
+  if (url === AUTH_JWKS_URL) {
+    return new Response(JSON.stringify({ keys: await authPublicJwksList(authJwkEnv) }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+    });
+  }
   if (url === JWKS_URL) {
     return new Response(JSON.stringify({ keys: [jwk] }), {
       status: 200,
@@ -557,6 +577,49 @@ let articleFirst = null;
   statusIs("GET admin article item → 405", await call("GET", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN }), 405);
   statusIs("POST admin article item → 405", await call("POST", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN, token: ADMIN_TOKEN, body: {} }), 405);
   statusIs("DELETE article no token → 401", await call("DELETE", "/api/admin/articles/test-article-1", { origin: ADMIN_ORIGIN }), 401);
+}
+
+// ---------- dual verify（Step 2）: 新 Auth の ES256 トークン ----------
+{
+  const old = env;
+  env = makeEnv({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
+  // 公開 API: 新 Auth の ES256 トークンでログイン中の相談を作れる（uid は sub）
+  const esTok = await authTok();
+  const res = await call("POST", "/api/chat/threads", { token: esTok, body: { message: "新 Auth でログイン", route_path: ["アカウント・ログイン"], product: "systems" } });
+  statusIs("dual verify: create thread with ES256 token → 201", res, 201);
+  const esId = res.data.thread.id;
+  const row = await db.prepare("SELECT uid FROM chat_threads WHERE id = ?").bind(esId).first();
+  ok("dual verify: uid stored from ES256 token sub", row.uid === "es256-uid-1", row.uid);
+  statusIs("dual verify: GET by owner ES256 Bearer → 200", await call("GET", `/api/chat/threads/${esId}/messages`, { token: esTok }), 200);
+  statusIs("dual verify: GET by other ES256 Bearer → 403", await call("GET", `/api/chat/threads/${esId}/messages`, { token: await authTok({ sub: "es256-uid-2" }) }), 403);
+  statusIs("dual verify: POST by owner ES256 Bearer → 201", await call("POST", `/api/chat/threads/${esId}/messages`, { token: esTok, body: { message: "ES256 で追記" } }), 201);
+  // 管理者 API: 新 Auth のトークン（developers のメールでも）は source==="auth" なので安全に 403 not-developer
+  //（Firestore を本人のトークンで読めないため。Step 5 の config API 待ち）
+  const esAdmin = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: await authTok({ sub: "es256-admin", email: ADMIN_EMAIL }) });
+  statusIs("dual verify: admin API with ES256 token → 403", esAdmin, 403);
+  ok("dual verify: admin API with ES256 token → not-developer", esAdmin.data.error === "not-developer", esAdmin.data);
+  // 不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none）は 401 invalid-token
+  const good = esTok;
+  const [h, b, sat] = good.split(".");
+  const tampered = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(b, "base64url").toString()), sub: "es256-uid-9" })).toString("base64url");
+  const otherKey = { AUTH_SIGNING_JWK: JSON.stringify({ ...crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+  const bads = [
+    `${h}.${tampered}.${sat}`,
+    await authTok({ iat: nowAuthSec - 3600, exp: nowAuthSec - 1 }),
+    await signAuthJwt(otherKey, authPayload()),
+    await authTok({ aud: "other" }),
+    await authTok({ token_use: "refresh" }),
+    `${Buffer.from(JSON.stringify({ alg: "none", typ: "JWT", kid: "auth-kid-1" })).toString("base64url")}.${b}.`
+  ];
+  for (const bad of bads) {
+    const pub = await call("POST", "/api/chat/threads", { token: bad, body: { message: "x", route_path: ["アカウント・ログイン"], product: "systems" } });
+    statusIs("dual verify: bad ES256 public → 401", pub, 401);
+    ok("dual verify: bad ES256 public error", pub.data.error === "invalid-token", pub.data);
+    const adm = await call("GET", "/api/admin/chats", { origin: ADMIN_ORIGIN, token: bad });
+    statusIs("dual verify: bad ES256 admin → 401", adm, 401);
+    ok("dual verify: bad ES256 admin error", adm.data.error === "invalid-token", adm.data);
+  }
+  env = old;
 }
 
 console.log(`OK: ${passed} checks passed`);

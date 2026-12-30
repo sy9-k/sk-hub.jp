@@ -29,7 +29,12 @@
 //
 // ・秘密（Stripe の鍵・サービスアカウントの鍵・Webhook の署名の鍵）は、コードにもログにも出さない
 // ・決済の中身は、アプリからは見えない（アプリが読むのは hub_entitlements だけ。plan-core.js）
+//
+// dual verify（Step 2）: Authorization のトークンが新 Auth のアクセストークン（ES256）なら
+//   _workers/auth/src/verify.js の verifyAnyToken で確かめる。Firebase の ID トークン（RS256）は今までどおり
+//   lookup（accounts:lookup。無効化も見る）を使う。AUTH_ISSUER / AUTH_AUDIENCE / AUTH_JWKS_URL（任意）は既定値のままでよい
 import { fromRest, toMillis } from "../../../assets/hub/plan-core.js";
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 
 // 呼べるオリジン（この Worker はブラウザから直接呼ばれる）。sk-hub.jp と、アカウントのページの account.sk-hub.jp
 const ALLOWED_ORIGINS = ["https://sk-hub.jp", "https://account.sk-hub.jp"];
@@ -287,6 +292,18 @@ async function lookup(env, idToken) {
   return { uid: user.localId, disabled: !!user.disabled, email: String(user.email || "") };
 }
 
+// dual verify: 新 Auth のアクセストークン（ES256）は verifyAnyToken、Firebase の ID トークン（RS256）は今までどおり lookup。
+//   返り値は同じ形（{ uid, disabled, email }。だめなら null）
+async function verifyUser(env, token) {
+  const head = peekHeader(token);
+  if (head && head.alg === "ES256") {
+    const p = await verifyAnyToken(env, token);
+    if (!p) return null;
+    return { uid: p.uid, disabled: false, email: p.email }; // 新 Auth のトークンには disabled の印が無い
+  }
+  return lookup(env, token);
+}
+
 // 開発者か（管理画面と同じ: config/developers の uids に入っていること。Firestore のルールも同じものを見ている）
 async function isDeveloper(env, uid) {
   if (!uid) return false;
@@ -490,7 +507,7 @@ async function status(env, request, origin) {
   const m = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
   let uid = "";
   if (m) {
-    const user = await lookup(env, m[1]);
+    const user = await verifyUser(env, m[1]);
     if (user && !user.disabled) uid = user.uid;
   }
   const [billing, developer, region] = await Promise.all([readBilling(env), isDeveloper(env, uid), regionOf(env, uid)]);
@@ -661,7 +678,7 @@ async function handle(request, env) {
 
       const m = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
       if (!m) return json(401, { error: "no-token" }, allowed);
-      const user = await lookup(env, m[1]);
+      const user = await verifyUser(env, m[1]);
       if (!user) return json(401, { error: "invalid-token" }, allowed);
       if (user.disabled) return json(403, { error: "disabled" }, allowed);
       if (route === "/billing/checkout") return await checkout(env, request, allowed, user);

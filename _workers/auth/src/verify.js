@@ -1,16 +1,13 @@
 // SK Hub Auth（auth.sk-hub.jp）— トークン検証と、新旧両対応（dual verify）の共通ヘルパ
 //
-// これは Step 2 で 7 Worker（sso / hub-id / billing / support / admin invite-mail / artichoke-adapter / pickle-bridge）が
-// 各自の verifyIdToken を置き換えるための雛形。いまは この Worker の /session/me だけが使っている。
-//
-//   import { verifyAnyToken, bearer } from "../../auth/src/verify.js";
-//   const principal = await verifyAnyToken(env, bearer(request));
-//   if (!principal) return json(401, { error: "invalid-token" });
-//   principal.uid / principal.email / principal.emailVerified / principal.loginProvider / principal.source ("auth" | "firebase")
-//
 // ・新 Auth のトークン（ES256）… auth.sk-hub.jp/.well-known/jwks.json の公開鍵で署名を確かめる（秘密鍵は要らない）
 // ・Firebase の ID トークン（RS256）… Google の公開鍵（JWKS）で署名を確かめる（移行中の並行稼働用。Firebase を閉じたら消す）
 // ・どちらも、だめなら null。トークンの値はログに出さない。
+//
+// Step 2 で 7 Worker（sso / hub-id / billing / support / admin invite-mail / artichoke-adapter / pickle-bridge）が
+// dual verify として組み込んでいる。各 Worker はトークンのヘッダーが ES256 のとき verifyAnyToken を通し、
+// RS256（Firebase の ID トークン）は今までどおりの検証（accounts:lookup / 自前の JWKS 検証）をそのまま通す
+// （既存の Firebase トークンの挙動を完全に保つため）。この Worker 自身の /session/me は verifyAnyToken を使う。
 
 import { b64urlDecode, b64urlJson } from "./jwt.js";
 import {

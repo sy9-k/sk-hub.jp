@@ -5,6 +5,14 @@
 //   ・送るのは、hub_invites/{email} に招待があるときだけ（招待のプロダクトを、そのまま本文に入れる）。ほかのアドレスには送れない
 //   ・送るのは Resend（https://resend.com/）。API キーは Worker のシークレット RESEND_API_KEY（手順は ../README.md）
 //   ・送れたら { ok: true }。送った日時（hub_invites の mailedAt）は、管理画面が入れる
+//
+// dual verify（Step 2）: Authorization が新 Auth（auth.sk-hub.jp）の ES256 アクセストークンなら
+//   _workers/auth/src/verify.js の verifyAnyToken で確かめる。Firebase の ID トークン（RS256）は今までどおり
+//   Firestore を本人のトークンで読んで確かめる（config/developers が読めるか）。
+//   新 Auth のトークンでは Firestore を読めないので、developers 判定を新 API（Step 5）に移すまでは
+//   本人確認ができても 403 not-developer で止める（dual verify の設計書 9.2）。
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
+
 const PROJECT = "y-filter-systems";
 const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const EMAIL_RE = /^[^\s@/]{1,64}@[^\s@/]{1,190}\.[^\s@/]{2,}$/;
@@ -129,6 +137,14 @@ export async function handleInviteMail(request, env) {
   if (request.headers.get("Origin") !== url.origin) return json({ error: "origin" }, 403);
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token || token.length > 4096) return json({ error: "signed-out" }, 401);
+  // 新 Auth のアクセストークン（ES256）は dual verify で署名・期限・宛先を確かめる。
+  //   Firebase の ID トークン（RS256）は今までどおり下の Firestore の読み取りに任せる（挙動を変えない）
+  const head = peekHeader(token);
+  if (head && head.alg === "ES256") {
+    const principal = await verifyAnyToken(env, token);
+    if (!principal) return json({ error: "signed-out" }, 401);
+    return json({ error: "not-developer" }, 403); // Step 5 の config API（developers 判定）待ち
+  }
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: "bad-request" }, 400); }
   const email = String((body && body.email) || "").trim().toLowerCase();
