@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import worker from "./src/worker.js";
+import { signJwt as signAuthJwt, publicJwksList as authPublicJwksList } from "../auth/src/jwt.js";
 import {
   HUB_ID_KIND, IDENTITY_STATUS, HUB_ID_PASSWORD_MIN, HUB_ID_PASSWORD_MAX,
   normalizeEmail, isValidEmail, isValidUid, passwordPolicyProblem, identityDocId, newIdentityDoc,
@@ -152,6 +153,19 @@ console.log("hub-id identity-core: all tests passed");
     SA_PRIVATE_KEY: saPem.split("\n").join("\\n") // シークレットに \n の文字のまま入っていても読めること
   };
 
+  // dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵
+  const authEcJwk = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+  const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+  const AUTH_JWKS_URL = "https://jwks.test/auth";
+  const authEnv = { ...wEnv, AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL };
+  const nowAuthSec = Math.floor(Date.now() / 1000);
+  const authPayload = (over = {}) => ({
+    iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "es256-hub-1", iat: nowAuthSec, exp: nowAuthSec + 900, auth_time: nowAuthSec,
+    token_use: "access", sid: "sid-1", email: "es256@example.com", email_verified: true, login_provider: "hub_id",
+    hub_id: true, sso: true, ...over
+  });
+  const authTok = (over = {}) => signAuthJwt(authEnv, authPayload(over));
+
   const b64u = (buf) => Buffer.from(buf).toString("base64url");
   function signJwtRS256(payload, { kid = "test-kid", key = idPair.privateKey } = {}) {
     const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT", kid }));
@@ -192,6 +206,7 @@ console.log("hub-id identity-core: all tests passed");
 
   globalThis.fetch = async (url, init = {}) => {
     url = String(url);
+    if (url === AUTH_JWKS_URL) return new Response(JSON.stringify({ keys: await authPublicJwksList(authEnv) }), { headers: { "Cache-Control": "public, max-age=300" } });
     if (url === "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com") {
       jwksFetches++;
       return new Response(JSON.stringify({ keys: [idJwk] }), { headers: { "Cache-Control": "public, max-age=3600" } });
@@ -597,6 +612,75 @@ console.log("hub-id identity-core: all tests passed");
   r = await call("/create-account", { token: newHubTok, env: limitedEnv });
   assert.equal(r.status, 429);
   assert.equal((await r.json()).error, "rate-limited");
+
+  // ---------- dual verify（Step 2）: 新 Auth の ES256 トークンも受け付ける ----------
+  // /exchange: 新 Auth の SK Hub ID（login_provider=hub_id・メール確認済み）→ 同じ規則で sk_uid を解決してカスタムトークンを返す
+  accounts.add("es256-hub-1");
+  r = await call("/exchange", { origin: O1, token: await authTok(), env: authEnv });
+  assert.equal(r.status, 200);
+  {
+    const body = await r.json();
+    assert.equal(body.destination, "account");
+    const c = JSON.parse(Buffer.from(body.token.split(".")[1], "base64url"));
+    assert.equal(c.uid, "es256-hub-1");
+    assert.deepEqual(c.claims, { sso: true, hub_id: true, email: "es256@example.com", email_verified: true });
+  }
+  assert.equal(identities.get("es256-hub-1").accountUid.stringValue, "es256-hub-1");
+  // 新 Auth でも SK Hub ID 以外（Google・メール未確認・メールの形が不正）は /exchange で断る
+  for (const [name, over] of Object.entries({
+    google: { login_provider: "google", google: true },
+    github: { login_provider: "github" },
+    unverified: { email_verified: false },
+    badEmail: { email: "not-an-email" }
+  })) {
+    r = await call("/exchange", { token: await authTok(over), env: authEnv });
+    assert.equal(r.status, 401, name);
+    assert.equal((await r.json()).error, "invalid-token", name);
+  }
+  // 新 Auth の不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none）は 401
+  {
+    const good = await authTok();
+    const [h, b, sat] = good.split(".");
+    const tampered = b64u(JSON.stringify({ ...JSON.parse(Buffer.from(b, "base64url").toString()), sub: "someone-else" }));
+    const otherKeyEnv = { ...authEnv, AUTH_SIGNING_JWK: JSON.stringify({ ...crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+    for (const [name, bad] of Object.entries({
+      tampered: `${h}.${tampered}.${sat}`,
+      expired: await authTok({ iat: nowAuthSec - 3600, exp: nowAuthSec - 1 }),
+      wrongKey: await signAuthJwt(otherKeyEnv, authPayload()),
+      wrongAud: await authTok({ aud: "other" }),
+      refresh: await authTok({ token_use: "refresh" }),
+      algNone: `${b64u(JSON.stringify({ alg: "none", typ: "JWT", kid: "auth-kid-1" }))}.${b}.`
+    })) {
+      r = await call("/exchange", { token: bad, env: authEnv });
+      assert.equal(r.status, 401, name);
+    }
+  }
+  // /create-account: 新 Auth の SK Hub ID でも新規作成できる
+  accounts.delete("es256-hub-new");
+  r = await call("/create-account", { origin: O2, token: await authTok({ sub: "es256-hub-new", email: "new-es256@example.com" }), env: authEnv });
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).uid, "es256-hub-new");
+  assert.equal(identities.get("es256-hub-new").accountUid.stringValue, "es256-hub-new");
+  // /link: 新 Auth の SK Hub Account トークン（Google）＋新 Auth の SK Hub ID トークンで紐付けられる
+  accounts.add("es256-acct-1");
+  r = await call("/link", {
+    origin: O2,
+    token: await authTok({ sub: "es256-acct-1", email: "acct-es256@example.com", login_provider: "google", google: true, hub_id: undefined }),
+    body: { hubIdToken: await authTok({ sub: "es256-hub-link", email: "link-es256@example.com" }) },
+    env: authEnv
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, linked: true });
+  assert.equal(identities.get("es256-hub-link").accountUid.stringValue, "es256-acct-1");
+  // /unlink: 新 Auth のトークンでは Firebase の lookupUser が通らないため 401（紐付けは解除されない）
+  r = await call("/unlink", {
+    origin: O2,
+    token: await authTok({ sub: "es256-acct-1", email: "acct-es256@example.com", login_provider: "google", google: true, hub_id: undefined }),
+    body: { identityUid: "es256-hub-link" },
+    env: authEnv
+  });
+  assert.equal(r.status, 401);
+  assert.equal(identities.get("es256-hub-link").accountUid.stringValue, "es256-acct-1", "解除されない");
 
   console.log("hub-id broker worker: all tests passed");
 }

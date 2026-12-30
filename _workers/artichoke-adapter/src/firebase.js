@@ -3,7 +3,10 @@
 // - Firestore 読み取りは _workers/sso / _workers/hub-id と同じサービスアカウント JWT（SA_PRIVATE_KEY）
 // - パスワード検証は Identity Toolkit の accounts:signInWithPassword（SK Hub ID のメール＋パスワード）
 // - 生の ID トークン・パスワード・秘密値はログにもレスポンスにも D1 にも残さない
+// - dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 アクセストークンは _workers/auth/src/verify.js の
+//   verifyAnyToken で確かめる（verifyBearerToken）。Firebase の ID トークンは今までどおり accounts:lookup
 import { HttpError } from "./http.js";
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -169,6 +172,34 @@ export async function lookupIdToken(env, idToken) {
     displayName: typeof user.displayName === "string" ? user.displayName : "",
     providers,
   };
+}
+
+// dual verify（Step 2）: Bearer のトークンを確かめて、使う人の情報を返す（だめなら null）。
+//   返り値: { uid, disabled, email, emailVerified, displayName, providers, signInProvider, source: "auth" | "firebase" }
+//   ・新 Auth のアクセストークン（ES256）… verifyAnyToken。sub は既存の sk_uid。displayName は持たない（空）
+//   ・Firebase の ID トークン（RS256）… 今までどおり lookupIdToken（accounts:lookup。期限・失効・無効化も見る）＋ jwtPayload
+//     （sign_in_provider。署名は accounts:lookup が確かめている）
+export async function verifyBearerToken(env, idToken) {
+  const head = peekHeader(idToken);
+  if (head && head.alg === "ES256") {
+    const p = await verifyAnyToken(env, idToken);
+    if (!p) return null;
+    return {
+      uid: p.uid,
+      disabled: false, // 新 Auth のトークンには disabled の印が無い
+      email: p.email,
+      emailVerified: p.emailVerified === true,
+      displayName: "",
+      providers: [],
+      signInProvider: p.loginProvider === "hub_id" ? "password" : (p.loginProvider === "google" ? "google.com" : p.loginProvider),
+      source: "auth"
+    };
+  }
+  const user = await lookupIdToken(env, idToken);
+  if (!user) return null;
+  const payload = jwtPayload(idToken);
+  const signInProvider = String((payload && payload.firebase && payload.firebase.sign_in_provider) || "");
+  return { ...user, signInProvider, source: "firebase" };
 }
 
 // 署名検証は accounts:lookup に任せ、ここでは sign_in_provider を読むためだけに payload をデコードする

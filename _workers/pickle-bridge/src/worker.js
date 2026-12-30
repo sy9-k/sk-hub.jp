@@ -39,6 +39,13 @@
 // cue Webhook 通知: POST /api/send で保存できた user メッセージが channel === "cue" かつ CUE_WEBHOOK_URL があるときだけ、
 //   ctx.waitUntil で非同期に POST（Content-Type: application/json のみ・Authorization なし・本文 { channel: "cue", messageId }）。
 //   失敗・タイムアウトしても送信レスポンスは 201 のまま。https 以外の URL には送らない。main では絶対に呼ばない。
+//
+// dual verify（Step 2）: Authorization が新 Auth（auth.sk-hub.jp）の ES256 アクセストークンなら
+//   _workers/auth/src/verify.js の verifyAnyToken で確かめる（Google 限定・メール確認済み・許可メールは
+//   loginProvider === "google" && emailVerified && allowedEmails で同じ意味に判定する。claims.sso は見ない）。
+//   Firebase の ID トークン（RS256）は今までどおり verifyIdToken で確かめる。
+
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const CHANNELS = ["main", "cue"];
@@ -227,12 +234,28 @@ async function verifyIdToken(env, token) {
 
 // ユーザー向け API の認可。トークン無し・不正署名・期限切れは 401、検証済みでも
 // Google 以外のログイン・メール未確認・許可外メールは 403。
+//   dual verify: 新 Auth の ES256 トークンは verifyAnyToken（loginProvider === "google" か）、
+//   Firebase の ID トークン（RS256）は今までどおり verifyIdToken（provider === "google.com" か）
 async function authorizeUser(request, env, origin) {
   const token = bearer(request);
   if (!token) return { ok: false, response: json(401, { error: "no-token" }, origin) };
-  const verified = await verifyIdToken(env, token);
-  if (!verified) return { ok: false, response: json(401, { error: "invalid-token" }, origin) };
-  if (verified.provider !== "google.com") {
+  const head = peekHeader(token);
+  let verified;
+  if (head && head.alg === "ES256") {
+    const p = await verifyAnyToken(env, token);
+    if (!p) return { ok: false, response: json(401, { error: "invalid-token" }, origin) };
+    verified = {
+      uid: p.uid,
+      email: p.email,
+      emailVerified: p.emailVerified === true,
+      isGoogle: p.loginProvider === "google"
+    };
+  } else {
+    const v = await verifyIdToken(env, token);
+    if (!v) return { ok: false, response: json(401, { error: "invalid-token" }, origin) };
+    verified = { uid: v.uid, email: v.email, emailVerified: v.emailVerified === true, isGoogle: v.provider === "google.com" };
+  }
+  if (!verified.isGoogle) {
     return { ok: false, response: json(403, { error: "google-only" }, origin) };
   }
   if (!verified.emailVerified) {

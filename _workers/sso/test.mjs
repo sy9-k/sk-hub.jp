@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import worker from "./src/worker.js";
+import { signJwt, publicJwksList } from "../auth/src/jwt.js";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" });
@@ -10,6 +11,20 @@ const env = {
   // シークレットに \n の文字のまま入っていた場合も読めること
   SA_PRIVATE_KEY: pem.split("\n").join("\\n")
 };
+
+// 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵（dual verify のテスト用）
+const ecJwk = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+const authSigningJwk = { ...ecJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+const AUTH_JWKS_URL = "https://jwks.test/auth";
+const authEnv = { ...env, AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL };
+const nowSec = Math.floor(Date.now() / 1000);
+const b64url = (s) => Buffer.from(s).toString("base64url");
+const authPayload = (over = {}) => ({
+  iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "uid-1", iat: nowSec, exp: nowSec + 900, auth_time: nowSec,
+  token_use: "access", sid: "sid-1", email: "sakuei@example.com", email_verified: true, login_provider: "google",
+  sso: true, google: true, ...over
+});
+const authToken = (over = {}) => signJwt(authEnv, authPayload(over));
 
 let users = {
   good: { localId: "uid-1" }, off: { localId: "uid-2", disabled: true }, noacct: { localId: "uid-3" },
@@ -25,6 +40,7 @@ const calls = [];
 globalThis.fetch = async (url, init) => {
   url = String(url);
   calls.push(url);
+  if (url === AUTH_JWKS_URL) return new Response(JSON.stringify({ keys: await publicJwksList(authEnv) }), { headers: { "Cache-Control": "public, max-age=300" } });
   if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup")) {
     const { idToken } = JSON.parse(init.body);
     const u = users[idToken];
@@ -142,6 +158,53 @@ r = await post("good", "https://account.sk-hub.jp"); assert.equal(r.status, 403)
 r = await call({ method: "GET" }); assert.equal(r.status, 405, "GET は断る");
 r = await call({}, "/health"); assert.equal(r.status, 200);
 r = await call({}, "/nope"); assert.equal(r.status, 404);
+
+// ---------- dual verify（Step 2）: 新 Auth の ES256 トークンも受け付ける ----------
+const postAuth = (token, origin = "https://sk-hub.jp") => worker.fetch(new Request("https://sso.sk-hub.jp/exchange", {
+  method: "POST", headers: { ...(origin ? { Origin: origin } : {}), ...(token ? { Authorization: "Bearer " + token } : {}) }
+}), authEnv);
+const claimsOfAuth = async (token) => JSON.parse(Buffer.from((await (await postAuth(token)).json()).token.split(".")[1], "base64url"));
+
+// 新 Auth の Google ログイン（メール確認済み）: 同じ uid のカスタムトークンに google・email・email_verified が載る
+{
+  const lookupCallsBefore = calls.filter((u) => u.includes("accounts:lookup")).length;
+  const r = await postAuth(await authToken());
+  assert.equal(r.status, 200);
+  assert.equal(calls.filter((u) => u.includes("accounts:lookup")).length, lookupCallsBefore, "新 Auth のトークンで accounts:lookup を呼ばない");
+  const c = await claimsOfAuth(await authToken());
+  assert.equal(c.uid, "uid-1");
+  assert.deepEqual(c.claims, { sso: true, google: true, email: "sakuei@example.com", email_verified: true });
+}
+// 新 Auth の SK Hub ID（hub_id）ログイン: google は載せない（招待制のプロダクトは開けない）
+assert.deepEqual((await claimsOfAuth(await authToken({ login_provider: "hub_id", google: false }))).claims, { sso: true });
+// 新 Auth の Google でもメール未確認なら google を載せない
+assert.deepEqual((await claimsOfAuth(await authToken({ email_verified: false, google: false }))).claims, { sso: true });
+// 新 Auth の GitHub ログイン: google は載せない
+assert.deepEqual((await claimsOfAuth(await authToken({ login_provider: "github", google: false }))).claims, { sso: true });
+// アカウント未登録（accounts/{uid} なし）は 404 no-account
+assert.equal((await postAuth(await authToken({ sub: "uid-3" }))).status, 404);
+// 不正・改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none は 401 invalid-token
+{
+  const good = await authToken();
+  const [h, b, s] = good.split(".");
+  const tampered = b64url(JSON.stringify({ ...JSON.parse(Buffer.from(b, "base64url").toString()), sub: "uid-1", email_verified: false }));
+  const otherKeyEnv = { ...authEnv, AUTH_SIGNING_JWK: JSON.stringify({ ...crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+  for (const bad of [
+    `${h}.${tampered}.${s}`,
+    await authToken({ iat: nowSec - 3600, exp: nowSec - 1 }),
+    await signJwt(otherKeyEnv, authPayload()),
+    await authToken({ aud: "other" }),
+    await authToken({ token_use: "refresh" }),
+    `${b64url(JSON.stringify({ alg: "none", typ: "JWT", kid: "auth-kid-1" }))}.${b}.`
+  ]) {
+    const r = await postAuth(bad);
+    assert.equal(r.status, 401, "bad ES256 token");
+    assert.equal((await r.json()).error, "invalid-token");
+  }
+}
+// 新 Auth のトークンでも Origin 制限は同じ（/grant は account.sk-hub.jp だけ、/exchange は account.sk-hub.jp から 403）
+assert.equal((await postAuth(await authToken(), "https://account.sk-hub.jp")).status, 403);
+assert.equal((await postAuth(await authToken(), "https://evil.example")).status, 403);
 
 // 回数制限
 const limited = { ...env, RATE_LIMIT: { limit: async () => ({ success: false }) } };

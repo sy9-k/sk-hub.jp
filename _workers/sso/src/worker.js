@@ -19,6 +19,13 @@
 //   SA_EMAIL           … サービスアカウントのメールアドレス（firebase-adminsdk-…@y-filter-systems.iam.gserviceaccount.com）
 //   SA_PRIVATE_KEY     … シークレット。サービスアカウントの鍵 JSON の private_key
 //   RATE_LIMIT（任意） … Workers の rate limiting のバインド。あれば IP ごとに制限する
+//   AUTH_ISSUER / AUTH_AUDIENCE / AUTH_JWKS_URL（任意） … 新 Auth（auth.sk-hub.jp）の dual verify 用。既定値のままでよい
+//
+// dual verify（Step 2）: Authorization のトークンが新 Auth のアクセストークン（ES256）なら
+//   _workers/auth/src/verify.js の verifyAnyToken で確かめる。Firebase の ID トークン（RS256）は今までどおり
+//   accounts:lookup で確かめる（応答は完全に同じ）。
+
+import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 
 const ALLOWED_ORIGINS = ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
 const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
@@ -106,6 +113,26 @@ async function lookup(env, idToken) {
   };
 }
 
+// dual verify: トークンを確かめてユーザーを返す（だめなら null）。
+//   ・新 Auth のアクセストークン（ES256）… verifyAnyToken。{ uid, disabled:false, email, emailVerified, google }
+//   ・Firebase の ID トークン（RS256）… 今までどおり lookup（accounts:lookup。期限・失効・無効化も見る）
+async function verifyUser(env, token) {
+  const head = peekHeader(token);
+  if (head && head.alg === "ES256") {
+    const p = await verifyAnyToken(env, token);
+    if (!p) return null;
+    return {
+      uid: p.uid,
+      disabled: false, // 新 Auth のトークンには disabled の印が無い（失効は最大 15 分で反映される）
+      email: p.email,
+      emailVerified: p.emailVerified === true,
+      // 本物のログインが Google でメール確認済みのときだけ true（googleClaims の条件と同じ意味）
+      google: p.loginProvider === "google" && p.emailVerified === true
+    };
+  }
+  return lookup(env, token);
+}
+
 // accounts/{UID}（アカウントの登録）を読む。なければ null、あれば { services: 連携しているアプリのキーの一覧 }
 async function readAccount(env, uid) {
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/databases/(default)/documents/accounts/${encodeURIComponent(uid)}`;
@@ -188,7 +215,7 @@ async function handle(request, env) {
     if (!m) return json(401, { error: "no-token" }, allowed);
 
     try {
-      const user = await lookup(env, m[1]);
+      const user = await verifyUser(env, m[1]);
       if (!user) return json(401, { error: "invalid-token" }, allowed);
       if (user.disabled) return json(403, { error: "disabled" }, allowed);
       const account = await readAccount(env, user.uid);

@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import worker, { verifySignature } from "./src/worker.js";
+import { signJwt as signAuthJwt, publicJwksList as authPublicJwksList } from "../auth/src/jwt.js";
 
 // ---------- 鍵（サービスアカウントの JSON をそのまま入れた場合も読めること） ----------
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -24,6 +25,19 @@ const env = {
   TRIAL_DAYS: "14"
 };
 
+// dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵
+const authEcJwk = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+const AUTH_JWKS_URL = "https://jwks.test/auth";
+const authEnv = { ...env, AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL };
+const nowAuthSec = Math.floor(Date.now() / 1000);
+const authPayload = (over = {}) => ({
+  iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "dev", iat: nowAuthSec, exp: nowAuthSec + 900, auth_time: nowAuthSec,
+  token_use: "access", sid: "sid-1", email: "dev@example.com", email_verified: true, login_provider: "google",
+  sso: true, google: true, ...over
+});
+const authTok = (over = {}) => signAuthJwt(authEnv, authPayload(over));
+
 // ---------- 差し替える外の世界 ----------
 const store = new Map();           // Firestore のドキュメント（パス → fields）
 const calls = [];                  // 外への問い合わせ（検証用）
@@ -44,6 +58,7 @@ globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   const method = (init.method || "GET").toUpperCase();
   calls.push({ url: u, method, body: init.body || "" });
+  if (u === AUTH_JWKS_URL) return new Response(JSON.stringify({ keys: await authPublicJwksList(authEnv) }), { headers: { "Cache-Control": "public, max-age=300" } });
   if (u.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup")) {
     const { idToken } = JSON.parse(init.body);
     if (idToken === "good") return new Response(JSON.stringify({ users: [{ localId: "uid-1", email: "u1@example.com" }] }));
@@ -469,6 +484,76 @@ await t("サービスアカウントの JSON から JWT を作れている（署
 });
 await t("アクセストークンは使い回す（oauth は 1 回だけ）", async () => {
   assert.equal(oauthCalls.length, 1);
+});
+
+// ---------- dual verify（Step 2）: 新 Auth の ES256 トークンも受け付ける ----------
+const callAuth = (path, init = {}) => worker.fetch(new Request("https://billing.sk-hub.jp" + path, init), authEnv);
+await t("dual verify: status は新 Auth の ES256 トークンでも開発者を判定する（accounts:lookup を呼ばない）", async () => {
+  calls.length = 0;
+  const r = await callAuth("/billing/status", { headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok() } });
+  assert.equal(r.status, 200);
+  const b = await r.json();
+  assert.equal(b.developer, true);
+  assert.equal(b.canPurchase, true);
+  assert.equal(calls.filter((c) => c.url.includes("accounts:lookup")).length, 0);
+});
+await t("dual verify: 不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用）は無視・または 401", async () => {
+  const good = await authTok();
+  const [h, b, sat] = good.split(".");
+  const tampered = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(b, "base64url").toString()), sub: "uid-1" })).toString("base64url");
+  const otherKeyEnv = { ...authEnv, AUTH_SIGNING_JWK: JSON.stringify({ ...crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+  const bads = [
+    `${h}.${tampered}.${sat}`,
+    await authTok({ iat: nowAuthSec - 3600, exp: nowAuthSec - 1 }),
+    await signAuthJwt(otherKeyEnv, authPayload()),
+    await authTok({ aud: "other" }),
+    await authTok({ token_use: "refresh" }),
+    `${Buffer.from(JSON.stringify({ alg: "none", typ: "JWT", kid: "auth-kid-1" })).toString("base64url")}.${b}.`
+  ];
+  for (const bad of bads) {
+    // status はトークンがだめなら未ログイン扱い（developer は false）
+    const s = await callAuth("/billing/status", { headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + bad } });
+    assert.equal(s.status, 200);
+    assert.equal((await s.json()).developer, false);
+    // 認証が要る API は 401 invalid-token
+    const p = await callAuth("/billing/portal", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + bad } });
+    assert.equal(p.status, 401);
+    assert.equal((await p.json()).error, "invalid-token");
+  }
+  // 無効化は Firebase のトークンで今までどおり 403
+  const off = await callAuth("/billing/portal", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer off" } });
+  assert.equal(off.status, 403);
+  assert.equal((await off.json()).error, "disabled");
+});
+await t("dual verify: 新 Auth の ES256 トークンで checkout・portal ができる（Firebase のトークンと同じ振る舞い）", async () => {
+  calls.length = 0;
+  subscriptions = [];
+  store.set("config/developers", { uids: { arrayValue: { values: [{ stringValue: "dev" }] } } });
+  store.set("accounts/uid-1", { region: { stringValue: "jp" } });
+  store.set("accounts/kr1", { region: { stringValue: "kr" } });
+  store.set("config/billing", { publicOpen: { booleanValue: false }, updatedAt: { timestampValue: new Date().toISOString() } });
+  let r = await callAuth("/billing/checkout", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok(), "Content-Type": "application/json" }, body: JSON.stringify({ plan: "plus", interval: "month" }) });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).url, "https://checkout.stripe.com/c/pay/cs_test_1");
+  const p = new URLSearchParams(stripeCalls("/checkout/sessions")[0].body);
+  assert.equal(p.get("client_reference_id"), "dev");
+  assert.equal(p.get("customer_email"), "dev@example.com");
+  assert.equal(p.get("metadata[uid]"), "dev");
+  // 地域が kr の人の新 Auth トークンはウォンで checkout（Firebase の kr1 と同じ経路）
+  store.set("config/billing", { publicOpen: { booleanValue: true }, updatedAt: { timestampValue: new Date().toISOString() } });
+  calls.length = 0;
+  r = await callAuth("/billing/checkout", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok({ sub: "kr1", email: "kr1@example.com" }), "Content-Type": "application/json" }, body: JSON.stringify({ plan: "plus", interval: "month" }) });
+  assert.equal(r.status, 200);
+  assert.equal(new URLSearchParams(stripeCalls("/checkout/sessions")[0].body).get("metadata[currency]"), "krw");
+  // portal: 契約が無ければ 404 no-customer（同じ規則で 404）
+  r = await callAuth("/billing/portal", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok() } });
+  assert.equal(r.status, 404);
+  assert.equal((await r.json()).error, "no-customer");
+  // 一般ユーザー（開発者でない）の新 Auth トークンは公開前は 403 not-open
+  store.set("config/billing", { publicOpen: { booleanValue: false }, updatedAt: { timestampValue: new Date().toISOString() } });
+  r = await callAuth("/billing/checkout", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer " + await authTok({ sub: "uid-1", email: "u1@example.com" }), "Content-Type": "application/json" }, body: JSON.stringify({ plan: "plus", interval: "month" }) });
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).error, "not-open");
 });
 
 console.log(fail ? `billing worker: ${fail} 件が失敗しました（${pass} 件は通りました）` : `billing worker: all ${pass} tests passed`);
