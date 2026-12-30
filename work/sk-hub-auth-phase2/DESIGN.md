@@ -3,6 +3,7 @@
 - 作成: 2026-12-30（`main` = `bfe8fca` 基準・feature ブランチ `feat/auth-worker-phase2`）
 - 更新: 2026-12-30（SK の決定 1〜4・6 を「確定」に反映。SK Hub ID **案A（lazy migration）**の実装＋単体テスト、招待制プロダクトの **Google 限定**判定 `isGoogleLogin` を追加。5・7 は確認待ち）
 - 更新（2回目）: 2026-12-30（**Google / GitHub / Microsoft の OAuth 2.0 フロー（Authorization Code + PKCE S256 + state + nonce）**と D1 `auth_identities` を実装・単体テスト追加。Q5 は **Google/GitHub 作成済み・vault 保存済み、Microsoft 枠実装済み（Azure アプリ登録待ち）** に更新）
+- 更新（3回目）: 2026-12-30（**Q7 確定（2026-12-30）**。2-1 インフラ準備として D1 `sk-hub-auth` 作成・`schema.sql` 適用・`database_id` 差し替え・secret 4 つ（`AUTH_SIGNING_JWK`・`SA_PRIVATE_KEY`・`GOOGLE_OAUTH_CLIENT_SECRET`・`GITHUB_OAUTH_CLIENT_SECRET`）投入・初回 deploy と疎通確認を実施）
 - 位置づけ: Phase 2「Firebase Auth の代わりになる新しい認証基盤」の **設計＋土台の実装＋テスト**。本番デプロイ・本番切替・Firestore ルール変更・既存 Worker の書き換えは **一切していない**（PR は OPEN のまま）。
 - 関連資料: `work/sk-hub-integration-audit/06-migration-order.md`（Step 0〜2）、`01-firestore-usage.md`、`02-collections.md`、`05-risk-checklist.md`、`_sk-hub-id-design.md`、`_account-sso-design.md`。
 
@@ -207,9 +208,9 @@ auth_sessions (
    - 同じメールの別アカウントがあるときは自動合流しない（既存 `link-needed` 方針）。
 3. **Google / GitHub など Firebase の OAuth ユーザー**: Firebase の uid は Google の `sub` から計算できないので、対応表が要る。
    - D1 `auth_identities(provider, subject, account_uid, email, created_at)`（`PRIMARY KEY (provider, subject)`、`account_uid` に索引）。
-   - 初期化: Step 0 で **Firebase Auth のエクスポート（`firebase auth:export --format=json`）も取る**（**含めるか・保存先・保管期間は SK の確認待ち＝§12 Q7**）。`users[].localId`（＝sk_uid）、`providerUserInfo[].providerId` と `rawId`（Google の `sub`・GitHub の数値 id・LINE/Kakao の ID）、`email`、`emailVerified` から `auth_identities` を作る。
+   - 初期化: Step 0 で **Firebase Auth のエクスポート（`firebase auth:export --format=json`）も取る**（**SK 確定（2026-12-30）＝§12 Q7**: 対応表 `auth_identities` 用に含める・非公開の暗号化保存・投入後に削除）。`users[].localId`（＝sk_uid）、`providerUserInfo[].providerId` と `rawId`（Google の `sub`・GitHub の数値 id・LINE/Kakao の ID）、`email`、`emailVerified` から `auth_identities` を作る。
    - 自動補完: 移行中はクライアントが Firebase でログインして `/session/exchange` を通るので、そのとき Firebase ID トークンの `firebase.identities` の `rawId` を `auth_identities` に記録していく（実装は次段階。ただし TTL 付きの記録でよい）。
-   - プライバシー: `email` は小文字のみ（照合用）。Firebase Auth エクスポートは個人情報を含むので扱い注意（ダウンロード先と保管期間を決める＝未決).
+   - プライバシー: `email` は小文字のみ（照合用）。Firebase Auth エクスポートは個人情報を含むので扱い注意（SK 確定（2026-12-30）: 対応表 `auth_identities` 用に非公開の暗号化保存・投入後に削除).
 4. **新規ユーザー**（SK Hub ID 単体など）: Auth Worker が `sk_uid` を採番（`identity_uid == sk_uid` の規則なら Firebase の UID も不要）。
 5. **Firebase Auth を閉じる前の条件**: アクティブな全ユーザーが `auth_identities` または `hub_identities` に載っていること（未ログインで放置されたユーザーの扱いを先に決める＝未決）。
 
@@ -259,7 +260,7 @@ auth_sessions (
 - ライブラリは既存と同じく `navigator.credentials` と WebCrypto で実装可能（設計のみ）。
 
 ### 8.6 匿名認証（Windows ログオン・lyrics）
-**置き換え時期は SK の確認待ち（§12 Q7）。**
+**置き換え時期は SK 確定（2026-12-30・§12 Q7）: 本体移行の後に回す。**
 - 用途: (a) `_windows-logon` の端末トークン（`identitytoolkit accounts:signUp` → `securetoken refresh`）、(b) `lyrics` のカラオケ部屋（`signInAnonymously`）。
 - **ユーザーセッションと混ぜない**。将来 `POST /session/device`（`login_provider:"anonymous"`・`scope:"device"|"karaoke"`・短命・userId なし）を作り、`verifyAnyToken` は既定で匿名を拒否するまま、匿名を許す API だけ `{ allowAnonymous: true }` を渡す。
 - Windows は C++ クライアントの配布バイナリ更新が必要なので最後（Step 9/13）。`lyrics` の `karaokeRooms` は本番ルールに存在しない（R-02）→ 生きているか確認してから決める。
@@ -346,7 +347,7 @@ if (!principal) return json(401, { error: "invalid-token" });
 
 ---
 
-## 12. 決定事項と、SK の確認待ち（2026-12-30 10:01 時点）
+## 12. 決定事項（2026-12-30 SK 決定）
 
 ### 12.1 確定（2026-12-30 SK 決定）
 | Q | 論点 | 決定 | 設計への反映 |
@@ -357,15 +358,14 @@ if (!principal) return json(401, { error: "invalid-token" });
 | Q4 | SK Hub ID のパスワード移行 | **案A（lazy migration）** で確定。当面 Firebase `accounts:signInWithPassword` で照合 → 成功時に **PBKDF2-HMAC-SHA-256・100,000 回・16B salt・32B 導出**で D1 `auth_credentials` に保存（`source: "firebase_lazy"`）→ 次回から D1 で照合 | §8.3・§5.5・`POST /auth/password/login` として実装済み（§4.1） |
 | Q6 | 招待制プロダクト（SK Study・Office・Y-FILTER.） | **当面 Google 限定** で確定（互換クレーム `google` も同じ意味） | `src/claims.js` の `isGoogleLogin(principal)`（`login_provider === "google" && email_verified === true`。SK Hub ID・他プロバイダは弾く）＋単体テスト |
 | Q5 | Google / GitHub / Microsoft の OAuth クライアント | **Google/GitHub 作成済み・vault 保存済み、Microsoft 枠実装済み（Azure アプリ登録待ち）** に確定（2026-12-30）。Google・GitHub の公開 Client ID は `wrangler.jsonc` の vars、secret は Cloudflare Secret 名 `GOOGLE_OAUTH_CLIENT_SECRET`・`GITHUB_OAUTH_CLIENT_SECRET`（実体は vault 保存済み）。Microsoft は `MICROSOFT_OAUTH_TENANT=common`・`MICROSOFT_OAUTH_CLIENT_ID` 空のあいだ `503 not-configured` | §8.1・§8.2・§8.7・`_workers/auth/src/oauth.js`・`wrangler.jsonc`・`schema.sql`（`auth_identities`） |
+| Q7 | Step 0 エクスポートの Firebase Auth ユーザー情報と、匿名認証（Windows ログオン・lyrics）の置き換え時期 | **確定（2026-12-30）**。① Step 0 エクスポートに **Firebase Auth ユーザー情報（`firebase auth:export --format=json`）を含める**（対応表 `auth_identities` 用・非公開の暗号化保存・投入後に削除）。② **匿名認証（Windows ログオン・lyrics）の置き換えは本体移行の後に回す**（`POST /session/device` は本体移行後に着手） | §7.3・§8.6・§13.3・`schema.sql`（`auth_identities`） |
 
 ### 12.2 確認待ち（未決。SK の回答待ち）
-| Q | 論点 | 必要なこと |
-|---|---|---|
-| Q7 | Step 0 エクスポートに **Firebase Auth ユーザー情報（`firebase auth:export`）を含めるか**（メール・プロバイダの rawId・パスワードハッシュを含む。保存先・保管期間を決める。長期間ログインのないユーザーの手当て）と、**匿名認証（Windows ログオン・lyrics）を新しい device トークン（`POST /session/device`）に置き換える時期**（Windows は配布バイナリの更新が必要。`lyrics` の `karaokeRooms` が生きているか確認も必要＝R-02） | SK の了承・時期の判断 |
+なし（Q7 も 2026-12-30 に確定＝§12.1）。
 
 ### 12.3 そのほかの未決（次段階で詰める）
-- **D1**: 名前 `sk-hub-auth`・`database_id` の作成（`wrangler d1 create sk-hub-auth` → `schema.sql` 適用 → `wrangler.jsonc` の仮値を置換）。refresh 再利用検知と `/session/introspect` を 2-1 に入れるか、後半（2-3 以降）でよいか。
-- **本番 deploy 前に必要な実設定**: `AUTH_SIGNING_JWK`（secret・ES256 秘密 JWK）・`SA_PRIVATE_KEY`（secret・`_workers/sso`/`hub-id` と同じサービスアカウントの秘密鍵。`hub_identities` / `accounts` の Firestore 読み取りに使う）・`GOOGLE_OAUTH_CLIENT_SECRET`・`GITHUB_OAUTH_CLIENT_SECRET`（secret・vault 保存済み）・D1 `sk-hub-auth` 作成と `schema.sql`（`auth_sessions`・`auth_credentials`・`auth_identities`）適用・`database_id` 差し替え。`FIREBASE_API_KEY`・`SA_EMAIL`・`FIREBASE_PROJECT`・`GOOGLE_OAUTH_CLIENT_ID`・`GITHUB_OAUTH_CLIENT_ID`・`MICROSOFT_OAUTH_CLIENT_ID`（空）・`MICROSOFT_OAUTH_TENANT`（`common`）は `wrangler.jsonc` の `vars` に追加済み（公開してよい値）。OAuth ユーザーをログインさせるには、Step 0 の Firebase Auth エクスポートから `auth_identities` を作っておく（未登録の人は `403 not-linked`）。
+- **D1（2026-12-30 実施済み）**: `sk-hub-auth` を `wrangler d1 create sk-hub-auth` で作成（database_id `143f74d2-b8e7-4314-a713-c666cb3cdfe7`・region WNAM・sk-hub.jp と同じメインアカウント）し、`schema.sql`（`auth_sessions`・`auth_credentials`・`auth_identities`）をリモート適用、`wrangler.jsonc` の仮 `database_id` を差し替えた。refresh 再利用検知と `/session/introspect` を 2-1 に入れるか、後半（2-3 以降）でよいかは未決。
+- **本番 deploy 前に必要な実設定（2026-12-30 投入済み）**: `AUTH_SIGNING_JWK`（secret・ES256 秘密 JWK。vault にも保存）・`SA_PRIVATE_KEY`（secret・`_workers/sso`/`hub-id` と同じサービスアカウントの秘密鍵。`FIREBASE_SERVICE_ACCOUNT_JSON` の `private_key` から投入）・`GOOGLE_OAUTH_CLIENT_SECRET`・`GITHUB_OAUTH_CLIENT_SECRET`（secret・vault 保存済み）を Cloudflare Secret に投入済み。D1 `sk-hub-auth` 作成と `schema.sql`（`auth_sessions`・`auth_credentials`・`auth_identities`）適用・`database_id` 差し替え・初回 deploy・疎通確認まで実施（Microsoft の `MICROSOFT_OAUTH_CLIENT_SECRET` は Azure アプリ登録後）。`FIREBASE_API_KEY`・`SA_EMAIL`・`FIREBASE_PROJECT`・`GOOGLE_OAUTH_CLIENT_ID`・`GITHUB_OAUTH_CLIENT_ID`・`MICROSOFT_OAUTH_CLIENT_ID`（空）・`MICROSOFT_OAUTH_TENANT`（`common`）は `wrangler.jsonc` の `vars` に追加済み（公開してよい値）。OAuth ユーザーをログインさせるには、Step 0 の Firebase Auth エクスポートから `auth_identities` を作っておく（未登録の人は `403 not-linked`）。
 - **メール送信**: Resend の差出人・ドメイン（既存の招待メールと同じ `noreply@sk-hub.jp` でよいか）と、確認・再設定メールの文面。
 - **規約・プライバシーポリシーの保存先の文言**（R-15）: いつ更新するか（Step 13 でまとめて、か）。
 - **ログイン失敗の保護**: メール（ハッシュ）単位の失敗回数制限・段階的遅延・ロックアウト（Firebase Auth のブルートフォース保護の代替）。いまは IP 30 回/分 ＋ メール単位の `RATE_LIMIT` のみ。
@@ -406,7 +406,7 @@ if (!principal) return json(401, { error: "invalid-token" });
 ### 13.3 未着手（次段階）
 - SK Hub ID のサインアップ・メール確認・パスワード再設定・メール変更・メール送信。
 - Microsoft の有効化（Azure / Entra ID のアプリ登録 1 回 → `MICROSOFT_OAUTH_CLIENT_ID` と secret `MICROSOFT_OAUTH_CLIENT_SECRET` の投入）。
-- `sk-api` からの `/session/external`、`/session/device`（匿名。置き換え時期は SK の確認待ち＝§12 Q7）、パスキーの取り込み、`/session/rp-grant`、`/session/introspect`。
+- `sk-api` からの `/session/external`、`/session/device`（匿名。置き換えは本体移行の後＝§12 Q7 SK 確定）、パスキーの取り込み、`/session/rp-grant`、`/session/introspect`。
 - `auth_identities` の初期化（Step 0 の Firebase Auth エクスポートの ETL。自動補完は次段階）。`auth_passkeys`・`auth_email_tokens` と Firebase Auth エクスポートの ETL。`hub_identities` が D1 に移ったら `src/firestore.js` は不要になる（Step 6b）。
 - 7 Worker の `verifyAnyToken` への書き換え（Step 2）と、`support`・`admin invite-mail` の developers 判定の新 API 化（Step 5）。
 - クライアント（`assets/hub/account.js`・`account/account-page.js`・`account/id/*` ほか）の差し替え、CSP の `connect-src` 追加（Step 6）。

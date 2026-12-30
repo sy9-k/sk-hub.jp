@@ -1,6 +1,6 @@
 // SK Hub Auth（auth.sk-hub.jp）— Phase 2 の新しい認証基盤の Worker。手順は README.md、設計は work/sk-hub-auth-phase2/DESIGN.md
-// ・まだ deploy しない（本番切替は SK の確認後）。deploy の前に README の手順で
-//   署名鍵（secret AUTH_SIGNING_JWK）・秘密鍵（secret SA_PRIVATE_KEY）と D1（sk-hub-auth。database_id を wrangler d1 create の表示値に置き換える）を用意する。
+// ・2026-12-30 に初回 deploy 済み（認証基盤の Worker のみ。本番切替・既存 Worker の書き換えは SK の確認後）。
+//   署名鍵（secret AUTH_SIGNING_JWK）・秘密鍵（secret SA_PRIVATE_KEY）・OAuth secret と D1（sk-hub-auth）は README の手順で用意済み。
 // ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・hub-id=2004・artichoke-adapter=2005・pickle-bridge=2006・support=2007・auth=2008）
 {
   "name": "sk-hub-auth",
@@ -15,8 +15,8 @@
     {
       "binding": "DB",
       "database_name": "sk-hub-auth",
-      // 未確定の仮の値。`npx wrangler d1 create sk-hub-auth` の表示値に置き換える（置き換えるまで deploy は失敗する）
-      "database_id": "00000000-0000-4000-8000-000000000000"
+      // 2026-12-30 に `wrangler d1 create sk-hub-auth` で作成（region WNAM・sk-hub.jp と同じメインアカウント）
+      "database_id": "143f74d2-b8e7-4314-a713-c666cb3cdfe7"
     }
   ],
   "vars": {
