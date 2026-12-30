@@ -29,13 +29,25 @@
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
     // サービスアカウント（_workers/sso・hub-id と同じ。hub_identities / accounts の読み取りに使う。鍵はシークレット SA_PRIVATE_KEY）
     "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com",
+    // OAuth 2.0（Google / GitHub / Microsoft）の公開クライアント ID。リダイレクト URI は https://auth.sk-hub.jp/auth/{google,github,microsoft}/callback
+    // Google: 名前「SK Hub Auth (Cloudflare)」（プロジェクト y-filter-systems）。secret は GOOGLE_OAUTH_CLIENT_SECRET
+    "GOOGLE_OAUTH_CLIENT_ID": "70230546608-qe49uanl320806h2a237sh0i4mgqf3ah.apps.googleusercontent.com",
+    // GitHub: OAuth App「SK Hub Auth (Cloudflare)」（App ID 4159737）。secret は GITHUB_OAUTH_CLIENT_SECRET
+    "GITHUB_OAUTH_CLIENT_ID": "Ov23liURWnlmmeeuzjfq",
+    // Microsoft: Azure（Entra ID）のアプリ登録はまだ。client_id が空のあいだは /auth/microsoft/* が 503 not-configured を返す。secret は MICROSOFT_OAUTH_CLIENT_SECRET
+    "MICROSOFT_OAUTH_CLIENT_ID": "",
+    // Microsoft のテナント。common = 個人アカウント＋学校・仕事アカウント（consumers / organizations / テナント ID に変更できる）
+    "MICROSOFT_OAUTH_TENANT": "common",
     // アクセストークン 15 分・リフレッシュ 30 日（更新のたびに延びる）
     "AUTH_ACCESS_TTL": "900",
     "AUTH_REFRESH_TTL": "2592000"
   },
-  // シークレット（npx wrangler secret put …）:
-  //   AUTH_SIGNING_JWK  -- ES256 の署名鍵（秘密 JWK の JSON）
-  //   SA_PRIVATE_KEY    -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso・hub-id と同じ）
+  // シークレット（npx wrangler secret put …。値は Vault の名前付きシークレットに保存済み・未投入のものもある）:
+  //   AUTH_SIGNING_JWK            -- ES256 の署名鍵（秘密 JWK の JSON）
+  //   SA_PRIVATE_KEY              -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso・hub-id と同じ）
+  //   GOOGLE_OAUTH_CLIENT_SECRET  -- Google OAuth の client secret（作成済み・vault 保存済み）
+  //   GITHUB_OAUTH_CLIENT_SECRET  -- GitHub OAuth App の client secret（作成済み・vault 保存済み）
+  //   MICROSOFT_OAUTH_CLIENT_SECRET -- Microsoft OAuth の client secret（Azure アプリ登録のあと）
   // IP ごとの回数制限（1 分に 30 回。ほかの認証系 Worker と同じ）
   "ratelimits": [
     { "name": "RATE_LIMIT", "namespace_id": "2008", "simple": { "limit": 30, "period": 60 } }

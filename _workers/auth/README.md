@@ -16,8 +16,10 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `src/identity.js` | SK Hub ID（identity_uid）→ SK Hub Account（sk_uid）の解決（`_workers/hub-id` の `/exchange` と同じ規則。純粋関数） |
 | `src/firestore.js` | 移行中だけ使う Firestore の読み取り（`hub_identities/{uid}`・`accounts/{uid}` の実在確認。サービスアカウントで読むだけ・書かない） |
 | `src/firebase-auth.js` | SK Hub ID の Firebase 照合（`accounts:signInWithPassword` → 返った ID トークンを `verifyFirebaseToken` で確認） |
-| `src/worker.js` | Worker 本体（health・JWKS・セッション発行/更新/ログアウト/me・SK Hub ID のパスワードログイン、CORS、回数制限） |
-| `schema.sql` | D1 `sk-hub-auth` のスキーマ（`auth_sessions`・`auth_credentials`） |
+| `src/oauth.js` | Google / GitHub / Microsoft の OAuth 2.0（Authorization Code + PKCE S256 + state + nonce）。署名 Cookie（`__Host-sk_auth_oauth`・10 分）、認可 URL、トークン交換、id_token / プロフィール検証 |
+| `src/identities.js` | D1 `auth_identities`（`(provider, subject)` → `account_uid` = sk_uid の対応表）の読み取り・メール更新 |
+| `src/worker.js` | Worker 本体（health・JWKS・セッション発行/更新/ログアウト/me・SK Hub ID のパスワードログイン・OAuth の start/callback、CORS、回数制限） |
+| `schema.sql` | D1 `sk-hub-auth` のスキーマ（`auth_sessions`・`auth_credentials`・`auth_identities`） |
 | `wrangler.jsonc` | Worker の設定（`auth.sk-hub.jp`・D1 の仮 ID・vars・レート制限 namespace 2008） |
 | `test.mjs` | 単体テスト（外部通信なし。`node _workers/auth/test.mjs`） |
 
@@ -32,8 +34,10 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `POST /session/logout` | Cookie（または Bearer のアクセストークン）のセッションを失効させ、Cookie を消す |
 | `GET /session/me` | Bearer のアクセストークンで `{ uid, email, email_verified, login_provider, auth_time, expires_at, source }` を返す（`/api/me` 相当の最小） |
 | `POST /auth/password/login` | SK Hub ID（メール＋パスワード）。本文 `{ "email", "password" }`。① D1 `auth_credentials` にあればそこで PBKDF2 照合、② 無ければ Firebase `accounts:signInWithPassword` で照合して成功時に PBKDF2 で D1 に保存（案A lazy migration）、③ `hub_identities` / `accounts/{uid}` の規則で既存の sk_uid を引き継いで新しいセッションを発行。`200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated }` ＋ `Set-Cookie: __Host-sk_auth_rt`（リフレッシュトークンは本文に出さない） |
+| `GET /auth/:provider/start` | `provider` は `google`・`github`・`microsoft`。state（32B）・nonce・PKCE verifier（S256）を作り、HMAC 署名した Cookie `__Host-sk_auth_oauth`（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`）に入れてプロバイダの認可画面へ `302`。任意の `return_to` は許可オリジン（CORS と同じ完全一致）の https URL だけ（駄目なら `400 invalid-return-to`・Cookie も出さない）。無ければ `https://account.sk-hub.jp/` に戻す。設定不足は `503 not-configured` |
+| `GET /auth/:provider/callback` | state を Cookie と定数時間比較（成否にかかわらず Cookie を即削除 `Max-Age=0`）→ `code` をトークンに交換 → プロフィール検証（Google: `email_verified`／GitHub: `/user` の数値 id と `/user/emails` の primary & verified／Microsoft: `id_token` の `oid`・`xms_edov`）→ `auth_identities(provider, subject)` で `account_uid`（sk_uid）を引き、無ければ `403 not-linked`（`reason: unlinked`。自動で作らない）→ `auth_sessions` にセッションを作り、リフレッシュトークン（`__Host-sk_auth_rt`）を Cookie で付けて `return_to` へ `302`（URL にトークンを載せない）。アクセストークンはクライアントが `POST /session/refresh` で受け取る |
 
-エラー: `400 invalid-request / refresh-token-required`、`401 no-token / invalid-token / invalid-credentials / invalid-refresh-token / session-revoked / session-expired`、`403 origin / anonymous-not-supported / provider-not-supported / disabled / email-not-verified / not-linked`（`not-linked` は `reason`: `unlinked` | `create-account` | `relink`）、`405 method`、`429 rate-limited`、`502 upstream`（Firebase 側の障害）、`503 not-configured`、`500 server`。
+エラー: `400 invalid-request / refresh-token-required / invalid-return-to / invalid-state / invalid-nonce / oauth-denied`、`401 no-token / invalid-token / invalid-credentials / invalid-refresh-token / session-revoked / session-expired / invalid-id-token / invalid-profile`、`403 origin / anonymous-not-supported / provider-not-supported / disabled / email-not-verified / not-linked`（`not-linked` は `reason`: `unlinked` | `create-account` | `relink`）、`405 method`、`429 rate-limited`、`502 upstream`（Firebase・OAuth プロバイダ側の障害）、`503 not-configured`、`500 server`。
 トークン・鍵・メールアドレスの値はログにもレスポンスにも出しません（エラーの種類だけ）。
 
 ### CORS・CSRF
@@ -60,6 +64,28 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 - メール単位の回数制限は `RATE_LIMIT` を `pw:<SHA-256(email)>` のキーでも呼ぶ（IP 単位は POST 共通の 30 回/分）。パスワード・メール・鍵・トークンの値はログにもレスポンスにも出さない。
 - 必要な環境: `DB`・`AUTH_SIGNING_JWK`・`SA_EMAIL`・`SA_PRIVATE_KEY`（secret。`hub_identities` / `accounts` の Firestore 読み取り）・`FIREBASE_API_KEY`（D1 に無い人の照合）。どれか欠けると `503 not-configured`（外部へは問い合わせない）。
 - 招待制プロダクト（SK Study・Office・Y-FILTER.）は当面 **Google 限定**。判定は `src/claims.js` の `isGoogleLogin(principal)`（`login_provider === "google" && email_verified === true`）。SK Hub ID など他のプロバイダは弾く。
+
+## OAuth（Google / GitHub / Microsoft）
+
+Authorization Code + PKCE(S256) + state + nonce。クライアント ID は `wrangler.jsonc` の vars（公開）、client secret は Cloudflare Secrets（値はチャット・レポート・リポジトリに出さない）。
+
+| プロバイダ | 状態 | Client ID（vars） | Secret（Cloudflare Secrets） | リダイレクト URI | メモ |
+|---|---|---|---|---|---|
+| Google | 作成済み（vault 保存済み） | `GOOGLE_OAUTH_CLIENT_ID`（`70230546608-qe49uanl320806h2a237sh0i4mgqf3ah.apps.googleusercontent.com`） | `GOOGLE_OAUTH_CLIENT_SECRET` | `https://auth.sk-hub.jp/auth/google/callback` | scope `openid email profile`・nonce・PKCE・`prompt=select_account`。id_token を Google の JWKS（`https://www.googleapis.com/oauth2/v3/certs`）で検証し、`email_verified` が true のときだけ通す |
+| GitHub | 作成済み（vault 保存済み） | `GITHUB_OAUTH_CLIENT_ID`（`Ov23liURWnlmmeeuzjfq`） | `GITHUB_OAUTH_CLIENT_SECRET` | `https://auth.sk-hub.jp/auth/github/callback` | scope `read:user user:email`・state・PKCE S256（GitHub は 2025-07-14 から OAuth App も PKCE 対応。`nonce` は OIDC ではないので使わない）。`/user` の数値 id が subject、`/user/emails` の primary かつ verified のメールだけ使う。アクセストークンは保存しない |
+| Microsoft | 枠は実装済み・Azure（Entra ID）のアプリ登録待ち（client_id が空のあいだ `503 not-configured`） | `MICROSOFT_OAUTH_CLIENT_ID`（空）・`MICROSOFT_OAUTH_TENANT=common` | `MICROSOFT_OAUTH_CLIENT_SECRET` | `https://auth.sk-hub.jp/auth/microsoft/callback` | scope `openid email profile`・nonce・PKCE・`response_mode=query`。id_token の `oid`（無ければ `sub`）が subject。メール確認は `xms_edov`（任意クレーム・true のときだけ通す） |
+
+- 状態は署名付き Cookie `__Host-sk_auth_oauth`（10 分・HttpOnly・Secure・SameSite=Lax）。HMAC-SHA-256 の署名鍵は `AUTH_SIGNING_JWK` の秘密値 `d` から作る（新しいシークレットは要らない）。中身は `{ p: provider, s: state, n: nonce, v: verifier, r: return_to, e: exp }`。callback で即削除する。
+- `auth_identities(provider, subject, account_uid, email, created_at, updated_at, PRIMARY KEY (provider, subject))` で既存の sk_uid（`account_uid`）を引き継ぐ。対応表に無い人は自動でアカウントを作らない・メール一致で自動リンクしない（`403 not-linked`）。初期化は Step 0 の Firebase Auth エクスポートから（`users[].localId` → `account_uid`、`providerUserInfo[].providerId` / `rawId` → `provider` / `subject`）。
+- 成功時は `302` で `return_to`（無ければ `https://account.sk-hub.jp/`）へ戻し、リフレッシュトークンだけを `__Host-sk_auth_rt` Cookie で付ける。URL にトークンは載せない。クライアントは `POST /session/refresh` でアクセストークンを受け取る。
+- client_secret・認可コード・id_token・プロバイダのアクセストークンは、ログにもレスポンス本文にも出さない（D1 にも保存しない）。
+
+### Microsoft を有効にするのに必要な操作（Azure / Entra ID のアプリ登録 1 回）
+
+1. Azure Portal → Microsoft Entra ID → アプリの登録 → 新規登録（名前は「SK Hub Auth (Cloudflare)」など。サポートされるアカウントの種類は「この組織ディレクトリ内のアカウントと個人の Microsoft アカウント」）。
+2. 「認証」→ リダイレクト URI（種類: Web）に `https://auth.sk-hub.jp/auth/microsoft/callback` を追加。
+3. 「トークン構成」→ ID トークンに任意クレーム `email` と `xms_edov` を追加（メール確認に使う）。
+4. 「概要」のアプリケーション（クライアント）ID を `wrangler.jsonc` の vars `MICROSOFT_OAUTH_CLIENT_ID` に、クライアント シークレットの値は Vault の名前付きシークレットに入れて `cd _workers/auth && npx wrangler secret put MICROSOFT_OAUTH_CLIENT_SECRET` で投入する（値を画面・チャット・レポート・リポジトリに出さない）。
 
 ## 最初にすること（deploy するとき。まだやらない）
 
@@ -113,4 +139,5 @@ node _workers/auth/test.mjs
 パスワードの PBKDF2（Node の `pbkdf2Sync` と同じ値・壊れた行や切り詰めを拒否）・SK Hub ID → sk_uid の解決・
 dual verify・health・JWKS・CORS・`/session/exchange`・`/session/refresh`（付け替え）・`/session/logout`（失効）・`/session/me`・
 `/auth/password/login`（初回は Firebase 照合 → D1 保存 → セッション、2 回目は D1 だけで照合、対応表の sk_uid 引き継ぎ、未連携・relink・create-account・disabled・メール未確認・誤り・障害・設定不足）、
+**OAuth（Google / GitHub / Microsoft）の start（認可 URL・state/nonce/PKCE S256・署名 Cookie・不正 return_to の拒否・未設定 503）と callback（正常系・PKCE verifier と challenge の一致・auth_identities の account_uid 引き継ぎ・state 不一致・改ざん・期限切れ・別プロバイダ・nonce 違い・email_verified / xms_edov なし・aud/iss/署名/期限切れの id_token 拒否・未連携 403 not-linked・トークン交換障害 502 upstream・秘密値/コード/トークンがログとレスポンスに出ない）**、
 回数制限・設定不足（鍵・D1 なし）を確かめます（外には出ません）。

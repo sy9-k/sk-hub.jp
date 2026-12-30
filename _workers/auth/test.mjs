@@ -18,6 +18,11 @@ import {
 } from "./src/password.js";
 import { resolveSkUid } from "./src/identity.js";
 import { hasFirestoreAccess } from "./src/firestore.js";
+import {
+  OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE, DEFAULT_OAUTH_RETURN_TO,
+  oauthProviderConfig, isOAuthProviderConfigured, oauthRedirectUri, validateReturnTo,
+  newOAuthRequest, signOAuthState, verifyOAuthState, buildAuthorizeUrl, constantTimeEqualString
+} from "./src/oauth.js";
 
 // ---------- 純粋な関数（claims.js） ----------
 assert.equal(normalizeEmail("  Sakuei@Example.COM "), "sakuei@example.com");
@@ -208,6 +213,103 @@ assert.equal(hasFirestoreAccess({}), false);
 assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k" }), false); // FIREBASE_PROJECT が無い
 assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k", FIREBASE_PROJECT: "proj" }), true);
 
+// ---------- OAuth（Google / GitHub / Microsoft）の純粋な部分 ----------
+assert.deepEqual(OAUTH_PROVIDERS, ["google", "github", "microsoft"]);
+assert.equal(OAUTH_COOKIE, "__Host-sk_auth_oauth");
+assert.equal(OAUTH_COOKIE_MAX_AGE, 600);
+assert.equal(DEFAULT_OAUTH_RETURN_TO, "https://account.sk-hub.jp/");
+assert.equal(oauthRedirectUri({ AUTH_ISSUER: "https://auth.sk-hub.jp" }, "google"), "https://auth.sk-hub.jp/auth/google/callback");
+assert.equal(oauthRedirectUri({}, "github"), "https://auth.sk-hub.jp/auth/github/callback");
+assert.equal(oauthRedirectUri({}, "microsoft"), "https://auth.sk-hub.jp/auth/microsoft/callback");
+
+// プロバイダの設定（client_secret は env のシークレットから。未設定は not configured）
+const gCfg = oauthProviderConfig({ GOOGLE_OAUTH_CLIENT_ID: "gid", GOOGLE_OAUTH_CLIENT_SECRET: "gsec" }, "google");
+assert.equal(gCfg.authorizeUrl, "https://accounts.google.com/o/oauth2/v2/auth");
+assert.equal(gCfg.tokenUrl, "https://oauth2.googleapis.com/token");
+assert.equal(gCfg.scope, "openid email profile");
+assert.equal(gCfg.pkce, true);
+assert.equal(gCfg.nonce, true);
+assert.equal(isOAuthProviderConfigured({ GOOGLE_OAUTH_CLIENT_ID: "gid", GOOGLE_OAUTH_CLIENT_SECRET: "gsec" }, "google"), true);
+assert.equal(isOAuthProviderConfigured({ GOOGLE_OAUTH_CLIENT_ID: "gid" }, "google"), false);
+assert.equal(isOAuthProviderConfigured({ GOOGLE_OAUTH_CLIENT_ID: "gid", GOOGLE_OAUTH_CLIENT_SECRET: "" }, "google"), false);
+const ghCfg = oauthProviderConfig({ GITHUB_OAUTH_CLIENT_ID: "ghid", GITHUB_OAUTH_CLIENT_SECRET: "ghsec" }, "github");
+assert.equal(ghCfg.authorizeUrl, "https://github.com/login/oauth/authorize");
+assert.equal(ghCfg.scope, "read:user user:email");
+assert.equal(ghCfg.pkce, true); // GitHub も 2025-07 から OAuth App で PKCE 対応
+assert.equal(ghCfg.nonce, false);
+const msCfg = oauthProviderConfig({ MICROSOFT_OAUTH_CLIENT_ID: "msid", MICROSOFT_OAUTH_CLIENT_SECRET: "mssec" }, "microsoft");
+assert.equal(msCfg.tenant, "common");
+assert.equal(msCfg.authorizeUrl, "https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
+assert.equal(msCfg.tokenUrl, "https://login.microsoftonline.com/common/oauth2/v2.0/token");
+assert.equal(msCfg.jwksUrl, "https://login.microsoftonline.com/common/discovery/v2.0/keys");
+assert.equal(oauthProviderConfig({ MICROSOFT_OAUTH_TENANT: "consumers" }, "microsoft").authorizeUrl, "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize");
+assert.equal(oauthProviderConfig({ MICROSOFT_OAUTH_TENANT: "../evil" }, "microsoft").tenant, "common"); // 変な値は common に戻す
+assert.equal(oauthProviderConfig({ MICROSOFT_OAUTH_CLIENT_ID: "msid", MICROSOFT_OAUTH_CLIENT_SECRET: "mssec" }, "microsoft").clientId, "msid");
+assert.equal(isOAuthProviderConfigured({}, "microsoft"), false);
+assert.equal(oauthProviderConfig({}, "twitter"), null);
+
+// return_to（許可オリジンの完全一致の https URL だけ。無ければ既定）
+const ORIGINS_FOR_RT = ["https://sk-hub.jp", "https://account.sk-hub.jp"];
+assert.deepEqual(validateReturnTo("", ORIGINS_FOR_RT), { ok: true, value: DEFAULT_OAUTH_RETURN_TO });
+assert.deepEqual(validateReturnTo(undefined, ORIGINS_FOR_RT), { ok: true, value: DEFAULT_OAUTH_RETURN_TO });
+assert.deepEqual(validateReturnTo("https://account.sk-hub.jp/login?tab=1", ORIGINS_FOR_RT), { ok: true, value: "https://account.sk-hub.jp/login?tab=1" });
+for (const bad of [
+  "https://evil.example/", "https://sk-hub.jp.evil.example/", "http://sk-hub.jp/", "https://sub.sk-hub.jp/",
+  "javascript:alert(1)", "/relative/path", "https://user:pass@account.sk-hub.jp/", "https://account.sk-hub.jp/" + "a".repeat(1100)
+]) {
+  assert.deepEqual(validateReturnTo(bad, ORIGINS_FOR_RT), { ok: false }, bad);
+}
+
+// 定数時間比較
+assert.equal(constantTimeEqualString("abc", "abc"), true);
+assert.equal(constantTimeEqualString("abc", "abd"), false);
+assert.equal(constantTimeEqualString("abc", "ab"), false);
+assert.equal(constantTimeEqualString("", ""), false);
+assert.equal(constantTimeEqualString(null, "abc"), false);
+
+// state / nonce / PKCE
+{
+  const a = await newOAuthRequest();
+  const b = await newOAuthRequest();
+  assert.match(a.state, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(a.nonce, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(a.verifier, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(a.challenge, b64url(crypto.createHash("sha256").update(a.verifier).digest()));
+  assert.notEqual(a.state, b.state);
+  assert.notEqual(a.verifier, b.verifier);
+}
+
+// 認可 URL（Google: PKCE + nonce + prompt / GitHub: PKCE + state（nonce なし） / Microsoft: PKCE + nonce + response_mode=query）
+{
+  const req = { state: "s-123", nonce: "n-456", challenge: "c-789" };
+  const gu = new URL(buildAuthorizeUrl({ GOOGLE_OAUTH_CLIENT_ID: "gid", GOOGLE_OAUTH_CLIENT_SECRET: "gsec" }, "google", req));
+  assert.equal(gu.origin + gu.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+  assert.equal(gu.searchParams.get("client_id"), "gid");
+  assert.equal(gu.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/google/callback");
+  assert.equal(gu.searchParams.get("response_type"), "code");
+  assert.equal(gu.searchParams.get("scope"), "openid email profile");
+  assert.equal(gu.searchParams.get("state"), "s-123");
+  assert.equal(gu.searchParams.get("nonce"), "n-456");
+  assert.equal(gu.searchParams.get("code_challenge"), "c-789");
+  assert.equal(gu.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(gu.searchParams.get("prompt"), "select_account");
+  assert.equal(gu.toString().includes("gsec"), false); // client_secret は入れない
+  const ghu = new URL(buildAuthorizeUrl({ GITHUB_OAUTH_CLIENT_ID: "ghid", GITHUB_OAUTH_CLIENT_SECRET: "ghsec" }, "github", req));
+  assert.equal(ghu.origin + ghu.pathname, "https://github.com/login/oauth/authorize");
+  assert.equal(ghu.searchParams.get("scope"), "read:user user:email");
+  assert.equal(ghu.searchParams.get("state"), "s-123");
+  assert.equal(ghu.searchParams.get("code_challenge"), "c-789"); // GitHub も PKCE S256
+  assert.equal(ghu.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(ghu.searchParams.get("nonce"), null); // GitHub は OIDC ではない
+  const mu = new URL(buildAuthorizeUrl({ MICROSOFT_OAUTH_CLIENT_ID: "msid", MICROSOFT_OAUTH_CLIENT_SECRET: "mssec" }, "microsoft", req));
+  assert.equal(mu.origin + mu.pathname, "https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
+  assert.equal(mu.searchParams.get("code_challenge"), "c-789");
+  assert.equal(mu.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(mu.searchParams.get("nonce"), "n-456");
+  assert.equal(mu.searchParams.get("response_mode"), "query");
+  assert.equal(buildAuthorizeUrl({}, "google", req), ""); // 未設定は空
+}
+
 console.log("auth claims: all tests passed");
 
 // ---------- 鍵・JWT・dual verify・Worker ----------
@@ -228,10 +330,11 @@ console.log("auth claims: all tests passed");
   const saPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
   const saPrivateKeyPem = saPair.privateKey.export({ type: "pkcs8", format: "pem" });
 
-  // D1（auth_sessions・auth_credentials）の代わりのメモリ
+  // D1（auth_sessions・auth_credentials・auth_identities）の代わりのメモリ
   function makeFakeD1() {
     const rows = new Map();
     const creds = new Map();
+    const identities = new Map(); // "provider:subject" → { provider, subject, account_uid, email, created_at, updated_at }
     const norm = (s) => String(s).replace(/\s+/g, " ").trim();
     function prepare(sql) {
       const q = norm(sql);
@@ -273,6 +376,12 @@ console.log("auth claims: all tests passed");
             for (const r of rows.values()) if (r.refresh_hash === hash && r.revoked_at == null) r.revoked_at = now;
             return { success: true };
           }
+          if (q.startsWith("UPDATE auth_identities SET email = ?, updated_at = ? WHERE provider = ? AND subject = ?")) {
+            const [email, updatedAt, provider, subject] = args;
+            const r = identities.get(`${provider}:${subject}`);
+            if (r) { r.email = email; r.updated_at = updatedAt; }
+            return { success: true };
+          }
           throw new Error("fake-d1: unsupported run: " + q.slice(0, 60));
         },
         async first() {
@@ -292,12 +401,16 @@ console.log("auth claims: all tests passed");
             const r = creds.get(args[0]);
             return r ? { ...r } : null;
           }
+          if (q.includes("FROM auth_identities WHERE provider = ? AND subject = ?")) {
+            const r = identities.get(`${args[0]}:${args[1]}`);
+            return r ? { ...r } : null;
+          }
           throw new Error("fake-d1: unsupported first: " + q.slice(0, 60));
         }
       };
       return stmt;
     }
-    return { prepare, rows, creds };
+    return { prepare, rows, creds, identities };
   }
 
   const db = makeFakeD1();
@@ -311,6 +424,13 @@ console.log("auth claims: all tests passed");
     FIREBASE_API_KEY: "test-firebase-api-key",
     SA_EMAIL: "sa-test@proj.iam.gserviceaccount.com",
     SA_PRIVATE_KEY: saPrivateKeyPem,
+    // OAuth（Google / GitHub は作成済みの公開 ID。Microsoft は Azure 登録待ちなので空）
+    GOOGLE_OAUTH_CLIENT_ID: "google-client-id.apps.googleusercontent.com",
+    GOOGLE_OAUTH_CLIENT_SECRET: "google-client-secret-FOR-TEST",
+    GITHUB_OAUTH_CLIENT_ID: "github-client-id",
+    GITHUB_OAUTH_CLIENT_SECRET: "github-client-secret-FOR-TEST",
+    MICROSOFT_OAUTH_CLIENT_ID: "",
+    MICROSOFT_OAUTH_TENANT: "common",
     DB: db
   };
 
@@ -329,11 +449,67 @@ console.log("auth claims: all tests passed");
           : { nullValue: null }
   ]));
 
+  // ---------- OAuth（Google / GitHub / Microsoft）の外部通信の状態 ----------
+  //   id_token の署名は Firebase のテスト鍵（fbPair）を使い、JWKS の kid だけプロバイダごとに変える
+  const googleJwk = { ...fbPair.publicKey.export({ format: "jwk" }), kid: "google-kid-1", alg: "RS256", use: "sig" };
+  const msJwk = { ...fbPair.publicKey.export({ format: "jwk" }), kid: "ms-kid-1", alg: "RS256", use: "sig" };
+  const oauthMock = {
+    googleTokenCalls: 0, githubTokenCalls: 0, microsoftTokenCalls: 0,
+    lastGoogleParams: null, lastGithubParams: null, lastMicrosoftParams: null,
+    googleIdToken: "", microsoftIdToken: "",
+    googleTokenStatus: 200, microsoftTokenStatus: 200,
+    githubTokenStatus: 200, githubUserStatus: 200, githubEmailsStatus: 200,
+    githubUser: { id: 1234567, login: "sk-test" },
+    githubEmails: [
+      { email: "other@example.com", primary: false, verified: true },
+      { email: "GhUser@Example.com", primary: true, verified: true }
+    ]
+  };
+
   // 外部通信の差し替え（Firebase の公開鍵・自前の公開鍵・Firebase 照合・OAuth・Firestore のみ）
   globalThis.fetch = async (url, init = {}) => {
     url = String(url);
     if (url === wEnv.FIREBASE_JWKS_URL) return new Response(JSON.stringify({ keys: [fbJwk] }), { headers: { "Cache-Control": "public, max-age=3600" } });
     if (url === wEnv.AUTH_JWKS_URL) return new Response(JSON.stringify({ keys: await publicJwksList(wEnv) }), { headers: { "Cache-Control": "public, max-age=300" } });
+    if (url === "https://www.googleapis.com/oauth2/v3/certs") return new Response(JSON.stringify({ keys: [googleJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+    if (/^https:\/\/login\.microsoftonline\.com\/[^/]+\/discovery\/v2\.0\/keys$/.test(url)) return new Response(JSON.stringify({ keys: [msJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+
+    // GitHub OAuth のトークン交換（https://github.com/login/oauth/access_token）
+    if (url === "https://github.com/login/oauth/access_token") {
+      oauthMock.githubTokenCalls++;
+      const params = new URLSearchParams(String(init.body || ""));
+      oauthMock.lastGithubParams = params;
+      if (oauthMock.githubTokenStatus !== 200) return new Response("{}", { status: oauthMock.githubTokenStatus });
+      if (params.get("client_id") !== wEnv.GITHUB_OAUTH_CLIENT_ID || params.get("client_secret") !== wEnv.GITHUB_OAUTH_CLIENT_SECRET) {
+        return new Response(JSON.stringify({ error: "incorrect_client_credentials" }), { status: 200 });
+      }
+      if (params.get("code") !== "github-auth-code") return new Response(JSON.stringify({ error: "bad_verification_code" }), { status: 200 });
+      return new Response(JSON.stringify({ access_token: "github-provider-access-token-SECRET", token_type: "bearer", scope: "read:user,user:email" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    // GitHub のプロフィール（/user）とメール（/user/emails）
+    if (url === "https://api.github.com/user" || url === "https://api.github.com/user/emails") {
+      const h = init.headers || {};
+      if (h.Authorization !== "Bearer github-provider-access-token-SECRET") return new Response("{}", { status: 401 });
+      if (!h["User-Agent"]) return new Response("{}", { status: 403 }); // GitHub は User-Agent 必須
+      if (url.endsWith("/user/emails")) {
+        if (oauthMock.githubEmailsStatus !== 200) return new Response("{}", { status: oauthMock.githubEmailsStatus });
+        return new Response(JSON.stringify(oauthMock.githubEmails), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (oauthMock.githubUserStatus !== 200) return new Response("{}", { status: oauthMock.githubUserStatus });
+      return new Response(JSON.stringify(oauthMock.githubUser), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    // Microsoft のトークン交換（https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token）
+    if (/^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/token$/.test(url)) {
+      oauthMock.microsoftTokenCalls++;
+      const params = new URLSearchParams(String(init.body || ""));
+      oauthMock.lastMicrosoftParams = params;
+      if (oauthMock.microsoftTokenStatus !== 200) return new Response("{}", { status: oauthMock.microsoftTokenStatus });
+      if (params.get("client_id") !== "ms-client-id" || params.get("client_secret") !== "ms-client-secret-FOR-TEST") {
+        return new Response(JSON.stringify({ error: "invalid_client" }), { status: 401 });
+      }
+      if (params.get("code") !== "microsoft-auth-code") return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      return new Response(JSON.stringify({ token_type: "Bearer", scope: "openid email profile", expires_in: 3600, access_token: "microsoft-provider-access-token-SECRET", id_token: oauthMock.microsoftIdToken }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
 
     // SK Hub ID の照合（Firebase Identity Toolkit の accounts:signInWithPassword）
     if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=")) {
@@ -351,10 +527,20 @@ console.log("auth claims: all tests passed");
       return new Response(JSON.stringify({ error: { message: "INVALID_LOGIN_CREDENTIALS" } }), { status: 400 });
     }
 
-    // サービスアカウントのアクセストークン（OAuth 2.0 の JWT ベアラ）
+    // サービスアカウントのアクセストークン（OAuth 2.0 の JWT ベアラ）／Google OAuth のトークン交換
     if (url === "https://oauth2.googleapis.com/token") {
-      oauthCalls++;
       const params = new URLSearchParams(String(init.body || ""));
+      if (params.get("grant_type") === "authorization_code") {
+        oauthMock.googleTokenCalls++;
+        oauthMock.lastGoogleParams = params;
+        if (oauthMock.googleTokenStatus !== 200) return new Response("{}", { status: oauthMock.googleTokenStatus });
+        if (params.get("client_id") !== wEnv.GOOGLE_OAUTH_CLIENT_ID || params.get("client_secret") !== wEnv.GOOGLE_OAUTH_CLIENT_SECRET) {
+          return new Response(JSON.stringify({ error: "invalid_client" }), { status: 401 });
+        }
+        if (params.get("code") !== "google-auth-code") return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+        return new Response(JSON.stringify({ access_token: "google-provider-access-token-SECRET", token_type: "Bearer", expires_in: 3600, id_token: oauthMock.googleIdToken, scope: "openid email profile" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      oauthCalls++;
       const assertion = params.get("assertion") || "";
       let payload = null;
       try { payload = b64urlJson(assertion.split(".")[1] || ""); } catch (e) { payload = null; }
@@ -933,6 +1119,501 @@ console.log("auth claims: all tests passed");
     }
     assert.equal(logged.some((line) => line.includes("Zz-Log-Leak-Check-9911") || line.includes("logcheck@example.com")), false);
     assert.equal((await r2.text()).includes("Zz-Log-Leak-Check-9911"), false);
+  }
+
+  // ---------- OAuth 2.0（Google / GitHub / Microsoft） ----------
+  {
+    const setCookies = (res) => (typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [res.headers.get("set-cookie") || ""]);
+    const oauthCookieValueOf = (res) => {
+      for (const c of setCookies(res)) {
+        const m = /^__Host-sk_auth_oauth=([^;]*)/.exec(c);
+        if (m) return m[1];
+      }
+      return "";
+    };
+    const hasClearedOAuthCookie = (res) => setCookies(res).some((c) => /^__Host-sk_auth_oauth=;/.test(c)
+      && /Path=\//.test(c) && /HttpOnly/.test(c) && /Secure/.test(c) && /SameSite=Lax/.test(c) && /Max-Age=0/.test(c));
+    const sessionRowsOf = (uid) => Array.from(db.rows.values()).filter((row) => row.uid === uid);
+    const flipFirst = (s) => (s[0] === "A" ? "B" : "A") + s.slice(1);
+    // 署名部分の先頭を変える（末尾 1 文字は base64url の余った 2 ビットだけのことがあるので使わない）
+    const tamperCookie = (c) => {
+      const i = c.indexOf(".");
+      const sig = c.slice(i + 1);
+      return c.slice(0, i + 1) + flipFirst(sig);
+    };
+
+    const startCall = (provider, { env = wEnv, returnTo } = {}) => {
+      const qs = returnTo !== undefined ? `?return_to=${encodeURIComponent(returnTo)}` : "";
+      return call(`/auth/${provider}/start${qs}`, { method: "GET", env });
+    };
+    const callbackCall = (provider, { state, code, cookie, env = wEnv }) => {
+      const p = new URLSearchParams();
+      if (code !== undefined) p.set("code", code);
+      if (state !== undefined) p.set("state", state);
+      const qs = p.toString();
+      return call(`/auth/${provider}/callback${qs ? "?" + qs : ""}`, { method: "GET", env, cookie });
+    };
+
+    // ===== Google =====
+    db.identities.set("google:google-sub-1", {
+      provider: "google", subject: "google-sub-1", account_uid: "uid-google-acct-1", email: "old-google@example.com", created_at: 111, updated_at: 111
+    });
+
+    // start: state・nonce・PKCE(S256) を署名 Cookie に入れて Google の認可画面へ 302
+    oauthMock.googleTokenCalls = 0;
+    let gr = await startCall("google");
+    assert.equal(gr.status, 302);
+    assert.equal(gr.headers.get("cache-control"), "no-store");
+    let glue = new URL(gr.headers.get("location"));
+    assert.equal(glue.origin + glue.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+    assert.equal(glue.searchParams.get("client_id"), wEnv.GOOGLE_OAUTH_CLIENT_ID);
+    assert.equal(glue.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/google/callback");
+    assert.equal(glue.searchParams.get("response_type"), "code");
+    assert.equal(glue.searchParams.get("scope"), "openid email profile");
+    assert.equal(glue.searchParams.get("prompt"), "select_account");
+    assert.equal(glue.searchParams.get("code_challenge_method"), "S256");
+    const gState = glue.searchParams.get("state");
+    const gNonce = glue.searchParams.get("nonce");
+    const gChallenge = glue.searchParams.get("code_challenge");
+    assert.match(gState, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(gNonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(gChallenge, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(glue.toString().includes(wEnv.GOOGLE_OAUTH_CLIENT_SECRET), false, "client_secret は認可 URL に出さない");
+    const gCookie = oauthCookieValueOf(gr);
+    assert.ok(gCookie.length > 40);
+    const gSetCookie = setCookies(gr).find((c) => c.startsWith("__Host-sk_auth_oauth="));
+    assert.match(gSetCookie, /^__Host-sk_auth_oauth=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=600$/);
+
+    // state Cookie は署名付きで中身が読める（改ざんは検出）
+    const gPlain = await verifyOAuthState(wEnv, gCookie);
+    assert.equal(gPlain.p, "google");
+    assert.equal(gPlain.s, gState);
+    assert.equal(gPlain.n, gNonce);
+    assert.equal(gPlain.r, DEFAULT_OAUTH_RETURN_TO);
+    assert.equal(await verifyOAuthState(wEnv, tamperCookie(gCookie)), null);
+    assert.equal(await verifyOAuthState({ ...wEnv, AUTH_SIGNING_JWK: JSON.stringify(otherSigningJwk) }, gCookie), null);
+
+    // callback（正常系）: code 交換 → id_token 検証 → auth_identities の account_uid でセッション → return_to へ 302
+    oauthMock.googleIdToken = signFirebase({
+      iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: "google-sub-1", email: "Sakuei@Example.com", email_verified: true, nonce: gNonce, name: "SK"
+    }, { kid: "google-kid-1" });
+    let res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(await res.text(), "", "callback の本文にトークンを出さない");
+    assert.equal(hasClearedOAuthCookie(res), true, "state Cookie は即削除");
+    const resCookies = setCookies(res);
+    assert.match(resCookies.find((c) => c.startsWith("__Host-sk_auth_rt=")) || "", /^__Host-sk_auth_rt=rt_[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000$/);
+    const gRt = cookieValueOf(res);
+    assert.equal(isRefreshTokenFormat(gRt), true);
+
+    // トークン交換のパラメータ（PKCE verifier は challenge と一致。code・secret は POST の本文だけ）
+    assert.equal(oauthMock.googleTokenCalls, 1);
+    const gp = oauthMock.lastGoogleParams;
+    assert.equal(gp.get("grant_type"), "authorization_code");
+    assert.equal(gp.get("code"), "google-auth-code");
+    assert.equal(gp.get("redirect_uri"), "https://auth.sk-hub.jp/auth/google/callback");
+    assert.equal(gp.get("client_id"), wEnv.GOOGLE_OAUTH_CLIENT_ID);
+    assert.equal(gp.get("client_secret"), wEnv.GOOGLE_OAUTH_CLIENT_SECRET);
+    assert.equal(b64url(crypto.createHash("sha256").update(gp.get("code_verifier")).digest()), gChallenge);
+
+    // auth_identities の account_uid（sk_uid）を引き継いだセッション。メールは小文字、auth_identities は最新に更新
+    const gSessions = sessionRowsOf("uid-google-acct-1");
+    assert.equal(gSessions.length, 1);
+    assert.equal(gSessions[0].provider, "google");
+    assert.equal(gSessions[0].email, "sakuei@example.com");
+    assert.equal(gSessions[0].email_verified, 1);
+    assert.equal(gSessions[0].refresh_hash, await sha256Hex(gRt));
+    assert.equal(gSessions[0].refresh_hash === gRt, false);
+    assert.equal(db.identities.get("google:google-sub-1").email, "sakuei@example.com");
+    assert.ok(db.identities.get("google:google-sub-1").updated_at > 111);
+
+    // リフレッシュトークンでアクセストークンが取れる（Google ログイン・メール確認済み → google クレーム）
+    let rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${gRt}` });
+    assert.equal(rr.status, 200);
+    const gAcc = b64urlJson((await rr.json()).access_token.split(".")[1]);
+    assert.equal(gAcc.sub, "uid-google-acct-1");
+    assert.equal(gAcc.login_provider, "google");
+    assert.equal(gAcc.google, true);
+    assert.equal(gAcc.sso, true);
+    assert.equal(gAcc.email, "sakuei@example.com");
+    assert.equal(gAcc.email_verified, true);
+
+    // return_to が許可オリジンなら、そこへ戻す
+    gr = await startCall("google", { returnTo: "https://sk-hub.jp/account/?tab=login" });
+    assert.equal(gr.status, 302);
+    glue = new URL(gr.headers.get("location"));
+    oauthMock.googleIdToken = signFirebase({
+      iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: "google-sub-1", email: "sakuei@example.com", email_verified: true, nonce: glue.searchParams.get("nonce")
+    }, { kid: "google-kid-1" });
+    res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login");
+
+    // 不正な return_to は 400 invalid-return-to（Cookie も出さない）
+    for (const bad of ["https://evil.example/", "https://sk-hub.jp.evil.example/", "http://sk-hub.jp/", "https://sub.sk-hub.jp/", "javascript:alert(1)", "/relative", "https://user:pass@account.sk-hub.jp/"]) {
+      gr = await startCall("google", { returnTo: bad });
+      assert.equal(gr.status, 400, bad);
+      assert.equal((await gr.json()).error, "invalid-return-to", bad);
+      assert.equal(setCookies(gr).some((c) => c.startsWith("__Host-sk_auth_oauth=")), false, bad);
+    }
+
+    // state 不一致（同じ長さで違う値）→ 400 invalid-state。Cookie は削除、セッションは作らない、トークン交換もしない
+    let rowsBefore = db.rows.size;
+    let callsBefore = oauthMock.googleTokenCalls;
+    res = await callbackCall("google", { state: flipFirst(gState), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(db.rows.size, rowsBefore);
+    assert.equal(oauthMock.googleTokenCalls, callsBefore);
+
+    // Cookie なし・改ざん・期限切れ・別プロバイダの Cookie → 400 invalid-state
+    res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: "" });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${tamperCookie(gCookie)}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    const expiredStateCookie = await signOAuthState(wEnv, { p: "google", s: gState, n: gNonce, v: "v".repeat(43), r: DEFAULT_OAUTH_RETURN_TO, e: nowSec - 1 });
+    res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${expiredStateCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    res = await callbackCall("github", { state: gState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+
+    // code なし → 400 invalid-request ／ プロバイダが error を返した → 400 oauth-denied
+    res = await callbackCall("google", { state: gState, code: undefined, cookie: `__Host-sk_auth_oauth=${gCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-request");
+    res = await call(`/auth/google/callback?error=access_denied&state=${encodeURIComponent(gState)}`, { method: "GET", cookie: `__Host-sk_auth_oauth=${gCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "oauth-denied");
+
+    // id_token の検証: nonce 違い → 400 invalid-nonce ／ email_verified=false → 403 email-not-verified ／
+    //   aud 違い・署名違い・期限切れ → 401 invalid-id-token。どの失敗でもセッションは作らず Cookie は削除
+    const googleTokenWith = (over = {}) => signFirebase({
+      iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: "google-sub-1", email: "sakuei@example.com", email_verified: true, nonce: gNonce, ...over
+    }, { kid: "google-kid-1" });
+    const googleBadCases = [
+      [{ nonce: "another-nonce-" + "x".repeat(30) }, 400, "invalid-nonce"],
+      [{ email_verified: false }, 403, "email-not-verified"],
+      [{ email: "not-an-email", email_verified: true }, 403, "email-not-verified"],
+      [{ aud: "other-client" }, 401, "invalid-id-token"],
+      [{ iss: "https://evil.example" }, 401, "invalid-id-token"],
+      [{ exp: nowSec - 10 }, 401, "invalid-id-token"]
+    ];
+    for (const [over, status, error] of googleBadCases) {
+      rowsBefore = db.rows.size;
+      oauthMock.googleIdToken = googleTokenWith(over);
+      res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
+      assert.equal(res.status, status, JSON.stringify(over));
+      assert.equal((await res.json()).error, error, JSON.stringify(over));
+      assert.equal(hasClearedOAuthCookie(res), true, JSON.stringify(over));
+      assert.equal(db.rows.size, rowsBefore, JSON.stringify(over));
+    }
+    // 別の鍵で署名（JWKS に無い鍵と同名の kid）→ 401 invalid-id-token
+    oauthMock.googleIdToken = signFirebase({
+      iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: "google-sub-1", email: "sakuei@example.com", email_verified: true, nonce: gNonce
+    }, { kid: "google-kid-1", key: wrongFbPair.privateKey });
+    res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+
+    // auth_identities に無い subject → 403 not-linked（自動でアカウントを作らない）
+    gr = await startCall("google");
+    glue = new URL(gr.headers.get("location"));
+    oauthMock.googleIdToken = signFirebase({
+      iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: "google-sub-unknown", email: "new@example.com", email_verified: true, nonce: glue.searchParams.get("nonce")
+    }, { kid: "google-kid-1" });
+    rowsBefore = db.rows.size;
+    res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 403);
+    const notLinked = await res.json();
+    assert.equal(notLinked.error, "not-linked");
+    assert.equal(notLinked.reason, "unlinked");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(db.rows.size, rowsBefore);
+    assert.equal(sessionRowsOf("google-sub-unknown").length, 0);
+
+    // トークン交換の障害 → 502 upstream
+    oauthMock.googleTokenStatus = 500;
+    res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "upstream");
+    oauthMock.googleTokenStatus = 200;
+
+    // プロバイダの未設定（client_id / client_secret なし）・DB・署名鍵なしは 503 not-configured
+    const noGoogleEnv = { ...wEnv, GOOGLE_OAUTH_CLIENT_ID: "" };
+    gr = await startCall("google", { env: noGoogleEnv });
+    assert.equal(gr.status, 503);
+    assert.equal((await gr.json()).error, "not-configured");
+    res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}`, env: noGoogleEnv });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, "not-configured");
+    assert.equal((await startCall("google", { env: { ...wEnv, GOOGLE_OAUTH_CLIENT_SECRET: "" } })).status, 503);
+    assert.equal((await startCall("github", { env: { ...wEnv, GITHUB_OAUTH_CLIENT_SECRET: "" } })).status, 503);
+    assert.equal((await startCall("google", { env: { ...wEnv, DB: null } })).status, 503);
+    assert.equal((await startCall("google", { env: { ...wEnv, AUTH_SIGNING_JWK: "" } })).status, 503);
+    assert.equal((await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}`, env: { ...wEnv, DB: null } })).status, 503);
+
+    // 知らないプロバイダ・メソッド・プリフライト
+    assert.equal((await call("/auth/twitter/start", { method: "GET" })).status, 404);
+    assert.equal((await call("/auth/google/start", { method: "POST" })).status, 405);
+    assert.equal((await call("/auth/google/callback", { method: "POST" })).status, 405);
+    const pre = await call("/auth/google/start", { method: "OPTIONS", origin: O1 });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers.get("access-control-allow-origin"), O1);
+
+    // ===== GitHub =====
+    db.identities.set("github:1234567", {
+      provider: "github", subject: "1234567", account_uid: "uid-github-acct-1", email: "old-gh@example.com", created_at: 222, updated_at: 222
+    });
+    oauthMock.githubTokenCalls = 0;
+    oauthMock.githubEmails = [
+      { email: "other@example.com", primary: false, verified: true },
+      { email: "GhUser@Example.com", primary: true, verified: true }
+    ];
+    gr = await startCall("github");
+    assert.equal(gr.status, 302);
+    let ghUrl = new URL(gr.headers.get("location"));
+    assert.equal(ghUrl.origin + ghUrl.pathname, "https://github.com/login/oauth/authorize");
+    assert.equal(ghUrl.searchParams.get("client_id"), wEnv.GITHUB_OAUTH_CLIENT_ID);
+    assert.equal(ghUrl.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/github/callback");
+    assert.equal(ghUrl.searchParams.get("response_type"), "code");
+    assert.equal(ghUrl.searchParams.get("scope"), "read:user user:email");
+    const ghState = ghUrl.searchParams.get("state");
+    const ghChallenge = ghUrl.searchParams.get("code_challenge");
+    assert.match(ghState, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(ghChallenge, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(ghUrl.searchParams.get("code_challenge_method"), "S256"); // GitHub も PKCE S256
+    assert.equal(ghUrl.searchParams.get("nonce"), null);
+    assert.equal(ghUrl.toString().includes(wEnv.GITHUB_OAUTH_CLIENT_SECRET), false);
+    const ghCookie = oauthCookieValueOf(gr);
+    assert.match(setCookies(gr).find((c) => c.startsWith("__Host-sk_auth_oauth=")), /Max-Age=600$/);
+
+    // callback（正常系）: /user の数値 id と /user/emails の primary & verified のメール
+    res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(await res.text(), "");
+    assert.equal(oauthMock.githubTokenCalls, 1);
+    const ghp = oauthMock.lastGithubParams;
+    assert.equal(ghp.get("grant_type"), "authorization_code");
+    assert.equal(ghp.get("client_id"), wEnv.GITHUB_OAUTH_CLIENT_ID);
+    assert.equal(ghp.get("client_secret"), wEnv.GITHUB_OAUTH_CLIENT_SECRET);
+    assert.equal(ghp.get("redirect_uri"), "https://auth.sk-hub.jp/auth/github/callback");
+    assert.equal(b64url(crypto.createHash("sha256").update(ghp.get("code_verifier")).digest()), ghChallenge);
+    const ghSessions = sessionRowsOf("uid-github-acct-1");
+    assert.equal(ghSessions.length, 1);
+    assert.equal(ghSessions[0].provider, "github");
+    assert.equal(ghSessions[0].email, "ghuser@example.com");
+    assert.equal(ghSessions[0].email_verified, 1);
+    assert.equal(db.identities.get("github:1234567").email, "ghuser@example.com");
+    const ghRt = cookieValueOf(res);
+    rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${ghRt}` });
+    assert.equal(rr.status, 200);
+    const ghAcc = b64urlJson((await rr.json()).access_token.split(".")[1]);
+    assert.equal(ghAcc.sub, "uid-github-acct-1");
+    assert.equal(ghAcc.login_provider, "github");
+    assert.equal(ghAcc.google, undefined); // 招待制（Google 限定）は通らない
+    assert.equal(ghAcc.sso, true);
+    assert.equal(ghAcc.email, "ghuser@example.com");
+
+    // GitHub: state 不一致
+    res = await callbackCall("github", { state: flipFirst(ghState), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+
+    // GitHub: primary かつ verified のメールが無い → 403 email-not-verified
+    oauthMock.githubEmails = [{ email: "unverified@example.com", primary: true, verified: false }];
+    rowsBefore = db.rows.size;
+    res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error, "email-not-verified");
+    assert.equal(db.rows.size, rowsBefore);
+    oauthMock.githubEmails = [
+      { email: "other@example.com", primary: false, verified: true },
+      { email: "ghuser@example.com", primary: true, verified: true }
+    ];
+
+    // GitHub: /user/emails が失敗 → 502 upstream／/user が失敗 → 502 upstream
+    oauthMock.githubEmailsStatus = 500;
+    res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "upstream");
+    oauthMock.githubEmailsStatus = 200;
+    oauthMock.githubUserStatus = 500;
+    res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 502);
+    oauthMock.githubUserStatus = 200;
+
+    // GitHub: 認可コードが違う（プロバイダがエラーを返す）→ 502 upstream
+    res = await callbackCall("github", { state: ghState, code: "wrong-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "upstream");
+
+    // ===== Microsoft =====
+    // 未設定（Azure アプリ登録待ち）は 503 not-configured
+    gr = await startCall("microsoft");
+    assert.equal(gr.status, 503);
+    assert.equal((await gr.json()).error, "not-configured");
+    res = await callbackCall("microsoft", { state: "x", code: "c", cookie: "__Host-sk_auth_oauth=x", env: wEnv });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(oauthMock.microsoftTokenCalls, 0);
+
+    // 設定済み（テスト用 env。実物の Azure 登録はまだ）
+    const msEnv = { ...wEnv, MICROSOFT_OAUTH_CLIENT_ID: "ms-client-id", MICROSOFT_OAUTH_CLIENT_SECRET: "ms-client-secret-FOR-TEST" };
+    const msTid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const msOid = "11111111-2222-3333-4444-555555555555";
+    db.identities.set(`microsoft:${msOid}`, {
+      provider: "microsoft", subject: msOid, account_uid: "uid-ms-acct-1", email: "", created_at: 333, updated_at: 333
+    });
+    oauthMock.microsoftTokenCalls = 0;
+    gr = await startCall("microsoft", { env: msEnv });
+    assert.equal(gr.status, 302);
+    let msUrl = new URL(gr.headers.get("location"));
+    assert.equal(msUrl.origin + msUrl.pathname, "https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
+    assert.equal(msUrl.searchParams.get("client_id"), "ms-client-id");
+    assert.equal(msUrl.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/microsoft/callback");
+    assert.equal(msUrl.searchParams.get("response_type"), "code");
+    assert.equal(msUrl.searchParams.get("response_mode"), "query");
+    assert.equal(msUrl.searchParams.get("scope"), "openid email profile");
+    assert.equal(msUrl.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(msUrl.searchParams.get("prompt"), "select_account");
+    const msState = msUrl.searchParams.get("state");
+    const msNonce = msUrl.searchParams.get("nonce");
+    const msChallenge = msUrl.searchParams.get("code_challenge");
+    assert.match(msState, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(msNonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(msChallenge, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(msUrl.toString().includes("ms-client-secret-FOR-TEST"), false);
+    const msCookie = oauthCookieValueOf(gr);
+    assert.match(setCookies(gr).find((c) => c.startsWith("__Host-sk_auth_oauth=")), /Max-Age=600$/);
+
+    const msTokenWith = (over = {}) => signFirebase({
+      iss: `https://login.microsoftonline.com/${msTid}/v2.0`, aud: "ms-client-id", iat: nowSec, exp: nowSec + 3600,
+      sub: "ms-sub-pairwise", oid: msOid, tid: msTid, nonce: msNonce,
+      email: "MsUser@Example.com", preferred_username: "msuser@example.com", xms_edov: true, name: "MS User", ...over
+    }, { kid: "ms-kid-1" });
+
+    // callback（正常系）: oid で auth_identities を引き、account_uid でセッション
+    oauthMock.microsoftIdToken = msTokenWith();
+    res = await callbackCall("microsoft", { state: msState, code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${msCookie}`, env: msEnv });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(await res.text(), "");
+    assert.equal(oauthMock.microsoftTokenCalls, 1);
+    const msp = oauthMock.lastMicrosoftParams;
+    assert.equal(msp.get("grant_type"), "authorization_code");
+    assert.equal(msp.get("client_id"), "ms-client-id");
+    assert.equal(msp.get("client_secret"), "ms-client-secret-FOR-TEST");
+    assert.equal(msp.get("redirect_uri"), "https://auth.sk-hub.jp/auth/microsoft/callback");
+    assert.equal(msp.get("scope"), "openid email profile"); // Entra ID v2.0 のトークン端点は scope が必要
+    assert.equal(b64url(crypto.createHash("sha256").update(msp.get("code_verifier")).digest()), msChallenge);
+    const msSessions = sessionRowsOf("uid-ms-acct-1");
+    assert.equal(msSessions.length, 1);
+    assert.equal(msSessions[0].provider, "microsoft");
+    assert.equal(msSessions[0].email, "msuser@example.com");
+    assert.equal(msSessions[0].email_verified, 1);
+    assert.equal(db.identities.get(`microsoft:${msOid}`).email, "msuser@example.com");
+    const msRt = cookieValueOf(res);
+    rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${msRt}` });
+    assert.equal(rr.status, 200);
+    const msAcc = b64urlJson((await rr.json()).access_token.split(".")[1]);
+    assert.equal(msAcc.sub, "uid-ms-acct-1");
+    assert.equal(msAcc.login_provider, "microsoft");
+    assert.equal(msAcc.google, undefined);
+    assert.equal(msAcc.sso, true);
+    assert.equal(msAcc.email, "msuser@example.com");
+
+    // Microsoft: メール確認なし（xms_edov なし）→ 403 email-not-verified／nonce 違い → 400 invalid-nonce／
+    //   iss（tid）違い・aud 違い・期限切れ → 401 invalid-id-token
+    const msBadCases = [
+      [{ xms_edov: false }, 403, "email-not-verified"],
+      [{ xms_edov: undefined }, 403, "email-not-verified"],
+      [{ email: "", preferred_username: "not-an-email" }, 403, "email-not-verified"],
+      [{ nonce: "another-nonce-" + "x".repeat(30) }, 400, "invalid-nonce"],
+      [{ iss: "https://login.microsoftonline.com/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/v2.0" }, 401, "invalid-id-token"],
+      [{ aud: "other-client" }, 401, "invalid-id-token"],
+      [{ exp: nowSec - 10 }, 401, "invalid-id-token"]
+    ];
+    for (const [over, status, error] of msBadCases) {
+      rowsBefore = db.rows.size;
+      oauthMock.microsoftIdToken = msTokenWith(over);
+      res = await callbackCall("microsoft", { state: msState, code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${msCookie}`, env: msEnv });
+      assert.equal(res.status, status, JSON.stringify(over));
+      assert.equal((await res.json()).error, error, JSON.stringify(over));
+      assert.equal(hasClearedOAuthCookie(res), true, JSON.stringify(over));
+      assert.equal(db.rows.size, rowsBefore, JSON.stringify(over));
+    }
+
+    // Microsoft: preferred_username がメール形式なら email が無くても使える（xms_edov が true のとき）
+    oauthMock.microsoftIdToken = msTokenWith({ email: undefined, preferred_username: "MsUser@Example.com" });
+    res = await callbackCall("microsoft", { state: msState, code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${msCookie}`, env: msEnv });
+    assert.equal(res.status, 302);
+
+    // Microsoft: テナントを GUID に固定して、別テナントの tid の id_token は拒否
+    const msFixedTenantEnv = { ...msEnv, MICROSOFT_OAUTH_TENANT: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb" };
+    gr = await startCall("microsoft", { env: msFixedTenantEnv });
+    assert.equal(gr.status, 302);
+    msUrl = new URL(gr.headers.get("location"));
+    assert.equal(msUrl.origin + msUrl.pathname, "https://login.microsoftonline.com/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/oauth2/v2.0/authorize");
+    oauthMock.microsoftIdToken = msTokenWith({ nonce: msUrl.searchParams.get("nonce") });
+    rowsBefore = db.rows.size;
+    res = await callbackCall("microsoft", { state: msUrl.searchParams.get("state"), code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}`, env: msFixedTenantEnv });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(db.rows.size, rowsBefore);
+
+    // ===== 秘密値・認可コード・トークンがログとレスポンスに出ない =====
+    const loggedOAuth = [];
+    const origError2 = console.error;
+    console.error = (...args) => { loggedOAuth.push(args.map(String).join(" ")); };
+    try {
+      gr = await startCall("google");
+      const lu = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: "google-sub-1", email: "sakuei@example.com", email_verified: true, nonce: lu.searchParams.get("nonce")
+      }, { kid: "google-kid-1" });
+      const okRes = await callbackCall("google", { state: lu.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(okRes.status, 302);
+      assert.equal(await okRes.text(), "");
+      assert.equal(setCookies(okRes).join("\n").includes("provider-access-token"), false);
+      // 失敗時（id_token が変な値）も本文に中身を出さない
+      gr = await startCall("google");
+      const lu2 = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = "leaky-id-token-value-SHOULD-NOT-APPEAR";
+      const failRes = await callbackCall("google", { state: lu2.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(failRes.status, 401);
+      const failText = await failRes.text();
+      assert.equal(failText.includes("leaky-id-token-value"), false);
+      assert.equal(failText.includes("google-auth-code"), false);
+      assert.equal(failText.includes(wEnv.GOOGLE_OAUTH_CLIENT_SECRET), false);
+    } finally {
+      console.error = origError2;
+    }
+    const allLogged = loggedOAuth.join("\n");
+    for (const secret of [
+      wEnv.GOOGLE_OAUTH_CLIENT_SECRET, wEnv.GITHUB_OAUTH_CLIENT_SECRET, "ms-client-secret-FOR-TEST",
+      "google-auth-code", "github-auth-code", "microsoft-auth-code",
+      "google-provider-access-token-SECRET", "github-provider-access-token-SECRET", "microsoft-provider-access-token-SECRET",
+      "leaky-id-token-value"
+    ]) {
+      assert.equal(allLogged.includes(secret), false, "log leak: " + secret);
+    }
+    assert.equal(JSON.stringify(Array.from(db.rows.values())).includes("provider-access-token"), false, "D1 のセッションにプロバイダのトークンを保存しない");
   }
 
   console.log("auth worker: all tests passed");

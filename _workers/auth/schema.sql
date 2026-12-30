@@ -46,3 +46,22 @@ CREATE TABLE IF NOT EXISTS auth_credentials (
 );
 
 CREATE INDEX IF NOT EXISTS idx_auth_credentials_email ON auth_credentials(email);
+
+-- OAuth（Google / GitHub / Microsoft）の外部 ID → SK Hub Account（account_uid = sk_uid）の対応表
+--   ・provider … 'google' | 'github' | 'microsoft'
+--   ・subject  … プロバイダの安定 ID（Google: sub / GitHub: 数値 id の文字列 / Microsoft: oid（無ければ sub））
+--   ・account_uid … SK Hub Account の UID（accounts/{uid} の uid。変えない。新 Auth の sub になる）
+--   ・email … 照合用の小文字（ログインのたびに最新の値へ更新する）
+--   ・初期化は Step 0 の Firebase Auth エクスポートから（users[].localId → account_uid、providerUserInfo[].providerId / rawId → subject）
+--   ・対応表に無い人は自動でアカウントを作らない・メールが同じだけでは自動リンクしない（403 not-linked）
+CREATE TABLE IF NOT EXISTS auth_identities (
+  provider TEXT NOT NULL,                 -- 'google' | 'github' | 'microsoft'
+  subject TEXT NOT NULL,                  -- プロバイダの安定なユーザー ID
+  account_uid TEXT NOT NULL,              -- SK Hub Account の UID（sk_uid）
+  email TEXT NOT NULL DEFAULT '',         -- 小文字（照合用）
+  created_at INTEGER NOT NULL,            -- 最初に登録した時刻（秒）
+  updated_at INTEGER NOT NULL,            -- 最後に更新した時刻（秒）
+  PRIMARY KEY (provider, subject)
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_identities_account_uid ON auth_identities(account_uid);
