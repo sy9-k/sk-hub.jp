@@ -1,5 +1,5 @@
-// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A（公開系・認可の土台）＋ 4-B（accounts・notices・hub_identities）の Worker 本体
-// 設計は work/sk-hub-phase4/PHASE4A_DESIGN.md・work/sk-hub-phase4b/DESIGN.md（リポジトリ内）／README.md。スキーマは schema.sql、掃除は housekeeping.sql。
+// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A（公開系・認可の土台）＋ 4-B（accounts・notices・hub_identities）＋ 4-C（SK Study）の Worker 本体
+// 設計は work/sk-hub-phase4/PHASE4A_DESIGN.md・work/sk-hub-phase4b/DESIGN.md・work/sk-hub-phase4c/DESIGN.md（リポジトリ内）／README.md。スキーマは schema.sql、掃除は housekeeping.sql。
 //
 // ・公開（ログイン不要）
 //   GET  /health                              … { ok: true, service: "sk-hub-data" }
@@ -30,6 +30,11 @@
 //   GET    /accounts?limit=&before=&beforeUid= … { accounts, nextBefore, nextBeforeUid }（開発者だけ）
 //   GET    /accounts/:uid                     … { account }（本人か開発者だけ）
 //   POST   /accounts/:uid/notices             … お知らせを作る（開発者だけ。宛先の accounts が実在すること）
+//   ── Phase 4-C（SK Study）… ルート表は src/study-routes.js、判定は src/study-core.js ──
+//   /me/study/classes・/me/study/staff・/me/study/orgs・/me/study/records/:ctx … 本人の Study データ（study_* の accounts 配下）
+//   /study/join・/study/staff-codes…（利用）・/study/join-codes/:code・/study/teacher-apps・/study/teachers・
+//   /study/content-editors・/study/admins・/study/sk-content・/study/sk-drafts・/study/schools（people・code・classes・staff）・
+//   /study/classes（members・profiles・teachers・enrollments・announcements・assignments・submissions・grades）
 //
 // ・ほかの Worker から（サービスバインディング経由。X-Internal-Key = env.INTERNAL_KEY）
 //   GET    /internal/authz/developer?uid=&login_provider=       … { uid, isDeveloper }
@@ -60,6 +65,7 @@ import {
 import {
   handleInternalIdentityGet, handleInternalIdentityList, handleInternalIdentityPut, handleInternalIdentityDelete
 } from "./identities.js";
+import { matchStudyRoute } from "./study-routes.js";
 
 const INVITE_PRODUCTS = ["study", "office", "yfilter"];
 const CONTACT_KINDS = ["bug", "question", "request", "data", "other"];
@@ -545,6 +551,9 @@ function matchAuthRoute(path) {
     let uid; try { uid = decodeURIComponent(m[1]); } catch { uid = ""; }
     return { methods: ["POST"], handle: (c) => handleCreateNotice({ ...c, uid }) };
   }
+  // ---- Phase 4-C: SK Study（ルート表は study-routes.js） ----
+  const studyRoute = matchStudyRoute(path);
+  if (studyRoute) return studyRoute;
   return null;
 }
 

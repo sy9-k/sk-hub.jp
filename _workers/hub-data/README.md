@@ -333,3 +333,38 @@ node --experimental-sqlite --no-warnings _workers/hub-data/worker.test.mjs   # N
 ```
 
 → ALL PASSED (576 checks)（4-A の 228 ＋ 4-B の 348）。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（71.03 KiB / gzip 14.17 KiB）。
+
+## 13. Phase 4-C：SK Study 一式 API（2026-12-30）
+
+設計・認可マトリクス・Firestore ルールとの差分・判断点は [`work/sk-hub-phase4c/DESIGN.md`](../../work/sk-hub-phase4c/DESIGN.md)。
+**この PR では deploy・`main` マージ・本番 D1/KV への書き込み・既存 Worker・フロントの差し替えはしない**（OPEN の PR まで）。**スキーマ / `wrangler.jsonc` 変更なし**（`study_*` 26 表の列・索引はそのまま。`study_org_links.school_name` は保存せず、`/me/study/orgs` の応答で `study_schools.name` を JOIN して返す）。
+
+- 追加ファイル: `src/study-core.js`（定数・上限・view・認可の判定 `createStudyCtx`）・`src/study-self.js`（`/me/study/*`・`/study/join`・スタッフコードの利用）・`src/study-org.js`（指導者・編集者・総合管理者・SK認定コンテンツ・学校（組織モデル）・名簿）・`src/study-class.js`（クラス・担任・在籍・プロファイル・お知らせ・配信・提出・採点）・`src/study-routes.js`（52 本のパスのルート表）。`src/worker.js` は `matchAuthRoute()` の末尾で `matchStudyRoute(path)` を呼ぶだけ（既存経路は変更なし）。
+- 認証は 4-A/4-B と同じ dual verify（`Authorization: Bearer`）。Study に公開経路は無い。認可は Firestore ルールの `isStudyAdmin`・`isSchoolOwner`・`isSchoolStaff`・`isOrgMember`・`isClassTeacher`・`isClassEnrolled`・`isClassLegacyOwner`・`isClassOwner`・`isClassManager`・`canSeeClass`・`isClassMember`・`ownsSlot` を移植（`isAdmin` は admin 系ログイン、`invitedTo('study')` は Google ログイン＋メール確認済み＋`hub_invites`）。
+- 複数行の操作（クラス参加・名簿参加・スタッフコード利用・クラス作成・参加コード/プロファイル/名簿の作成・削除 など）は D1 の `batch`。未使用の条件は `WHERE claimed_by IS NULL` ＋ 影響行数 0 → `409 claimed`、続く INSERT は `WHERE EXISTS (... claimed_by = ?)` の条件つき INSERT（Firestore の `getAfter` 同梱検証の代わり）。
+- レート制限は既存の `RATE_LIMIT` を流用し、キーだけ分ける: 書き込み `study-write:<uid>`・参加 `study-join:<uid>`・スタッフコード利用 `study-redeem:<uid>`・コード照会 `study-code:<uid>`（すべて 30 回/60 秒）。
+- 検証は Firestore ルールと同じ **UTF-8 バイト数**（`study_records` 600,000 / 50,000 / 200,000・SK認定コンテンツ json 900,000・配信 print.html 1,000,000・set.words ≤1,000・test.count 1〜100・submissions.data 200,000・grades.marks 20,000 など）。時刻（createdAt・updatedAt・joinedAt・claimedAt・submittedAt・gradedAt など）はすべてサーバ時刻で、クライアントからは受け取らない。
+
+### API（追加分の要点。全 52 パスは DESIGN.md §4）
+
+| 区分 | メソッド・パス | 中身 |
+|---|---|---|
+| 本人（dual verify） | `GET/PUT/DELETE /me/study/records/:ctx` | 学習記録（`progress`・`days`・`tests` は文字列のまま） |
+| 本人 | `GET/PUT/DELETE /me/study/classes[/:cid]` | 参加クラスの目印。`DELETE` はクラスから抜ける一連の操作（プロファイル解除・members 削除・目印削除）を 1 batch |
+| 本人 | `GET/PUT/DELETE /me/study/staff[/:sid]`・`/me/study/orgs[/:sid]` | 先生の目印・入っている学校の目印（`DELETE` は名簿の結びつけを外す） |
+| 参加 | `POST /study/join` | `{ code }` でクラス（専用コード）または学校の名簿に入る |
+| コード | `GET/DELETE /study/join-codes/:code`・`GET/DELETE /study/staff-codes/:code`・`POST /study/staff-codes/:code/redeem`・`GET/POST /study/staff-codes` | 照会・発行・利用（claim＋作成を 1 batch）・削除 |
+| 指導者など | `/study/teacher-apps[/:uid]`・`/study/teachers[/:uid]`・`/study/content-editors[/:uid]`・`/study/admins[/:uid]` | 申し込み・承認・一覧（開発者）・本人の照会 |
+| 認定コンテンツ | `GET /study/sk-content[/:docId]`（PUT/DELETE は開発者）・`/study/sk-drafts[/:docId]` | 読むのは `studyUser`。申請は編集者（自分の分だけ） |
+| 学校 | `/study/schools[/:sid]`・`/study/schools/:sid/people[/:pid]`・`.../people/:pid/code`・`.../people/:pid/classes`・`/study/schools/:sid/staff[/:uid]` | 組織モデル（名簿・専用コード・先生名簿） |
+| クラス | `/study/classes[/:cid]`・`.../:cid/join-code`・`.../members[/:uid]`・`.../profiles[/:pid]`・`.../profiles/:pid/reset`・`.../teachers[/:pid]`・`.../enrollments[/:pid]` | クラス・参加コード再発行・生徒・名簿プロファイル・担任・在籍 |
+| 配信 | `.../announcements[/:nid]`・`.../assignments[/:aid]`・`.../assignments/:aid/submissions[/:sid]`・`.../assignments/:aid/grades[/:sid]` | お知らせ・配信（words/wordtest/print）・提出・採点 |
+
+### テスト
+
+```sh
+node --experimental-sqlite --no-warnings _workers/hub-data/study.test.mjs    # Phase 4-C（新規）
+node --experimental-sqlite --no-warnings _workers/hub-data/worker.test.mjs   # Phase 4-A + 4-B（4-B の通知テストの 3ms 待ち 1 行だけ）
+```
+
+→ `study.test.mjs` **ALL PASSED (568 checks)**、`worker.test.mjs` ALL PASSED (576 checks)。既存の `test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`worker.test.mjs` の 4-B 「owner sees new notices unread」は、2 通が同じミリ秒に作られると並び順が `notice_id` 順になって落ちることがあったため、テストの 2 通の間に 3ms の待ちを 1 行入れた（テストだけの変更）。`wrangler deploy --dry-run` 成功（256.83 KiB / gzip 36.87 KiB、bindings は 4-A から変更なし）。
