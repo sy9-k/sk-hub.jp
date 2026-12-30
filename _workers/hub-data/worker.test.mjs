@@ -1014,6 +1014,8 @@ const ANON_ACCT = signFirebase(fbPayload("acct-uid-1", { firebase: { sign_in_pro
   ok("create notice fields", n1.data.notice && n1.data.notice.kind === "info" && n1.data.notice.title === "テストお知らせ" && n1.data.notice.body === "本文テスト" && n1.data.notice.contactId === "c-123" && n1.data.notice.createdAt >= nb && n1.data.notice.createdAt <= Date.now() && typeof n1.data.notice.id === "string", n1.data);
   const nrow = adb.raw.prepare("SELECT * FROM notices WHERE uid = 'acct-uid-1' AND notice_id = ?").get(n1.data.notice.id);
   ok("create notice row", nrow && nrow.kind === "info" && nrow.contact_id === "c-123" && nrow.created_at === n1.data.notice.createdAt, nrow);
+  // 2 通が同じミリ秒に作られると、並び順（created_at DESC, notice_id ASC）が UUID の順になってこの下の new が先頭に来ないことがある（3ms 待って時刻をずらす）
+  await new Promise((r) => setTimeout(r, 3));
   const n2 = await call("POST", "/accounts/acct-uid-1/notices", { token: ES_DEV, body: { kind: "reply", title: "返信", body: "お問い合わせへの返信です" }, e: AENV });
   ok("create notice without contactId 201", n2.status === 201 && n2.data.notice.contactId === null, n2.data);
   const ownerSees = await call("GET", "/me/notices", { token: ES_ACCT1, e: AENV });
