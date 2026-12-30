@@ -323,11 +323,12 @@ CREATE TABLE IF NOT EXISTS study_people_classes (
 );
 
 -- studySchools/{sid}/staff/{uid}（学校の先生。実測 1 件）
+--   code は未設定のとき空文字（実測 1 件は ''）。3-C のドライランで CHECK 違反が出たため '' を許容した（2026-12-30）
 CREATE TABLE IF NOT EXISTS study_school_staff (
   school_id TEXT NOT NULL,
   uid TEXT NOT NULL,
   name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
-  code TEXT NOT NULL CHECK (length(code) = 6 AND code NOT GLOB '*[^A-Z0-9]*'),
+  code TEXT NOT NULL DEFAULT '' CHECK (code = '' OR (length(code) = 6 AND code NOT GLOB '*[^A-Z0-9]*')),
   joined_at INTEGER NOT NULL,
   PRIMARY KEY (school_id, uid)
 );

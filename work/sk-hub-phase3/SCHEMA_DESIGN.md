@@ -2,7 +2,8 @@
 
 - 実装: [`_workers/hub-data/`](../../_workers/hub-data/)（`schema.sql`・`housekeeping.sql`・`test.mjs`・`README.md`）
 - 入力: `work/sk-hub-phase3/INVENTORY.md`（Phase 3-A 実測 7,493 件・約 6.05MB・最大 97.8KB）／`work/sk-hub-integration-audit/02-collections.md`
-- 検証: `node _workers/hub-data/test.mjs` → ALL PASSED（171 checks）。外部通信なし・Node 22 の `node:sqlite` `:memory:`
+- 検証: `node _workers/hub-data/test.mjs` → ALL PASSED（172 checks）。外部通信なし・Node 22 の `node:sqlite` `:memory:`
+- 3-C のドライランで `study_school_staff.code` が空文字の実データが 1 件見つかったため、CHECK を `code = ''` 許容に緩めた（2026-12-30、`work/sk-hub-phase3` の README §10 参照）
 - この PR では **D1/KV の作成・Worker 実装・デプロイ・main マージはしない**（OPEN の PR まで）
 
 ## 1. 結論

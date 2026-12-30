@@ -10,6 +10,8 @@ Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合の **Phase 3-B**
 | `schema.sql` | 全 61 表（主キー・CHECK・索引）。`IF NOT EXISTS` なので何度流しても壊れない |
 | `housekeeping.sql` | `admin/shared/housekeeping.js` の掃除 9 本相当の DELETE（1 本 400 行まで）。Cron Triggers から流す前提 |
 | `test.mjs` | 単体テスト（Node 22 の `node:sqlite` で `:memory:` に適用。外部通信なし）。`node _workers/hub-data/test.mjs` |
+| `scripts/etl.mjs` | Firestore → D1 / KV の ETL（Phase 3-C）。既定は `--dry-run`（:memory: で検証だけ）、`--apply` で実書き込み |
+| `scripts/etl.test.mjs` | ETL の単体テスト（架空 doc・外部通信なし）。`node --no-warnings _workers/hub-data/scripts/etl.test.mjs` |
 | `README.md` | このファイル |
 
 ## 1. 設計方針（確定・2026-12-30）
@@ -80,7 +82,7 @@ Firebase（Firestore `y-filter-systems`）→ Cloudflare 統合の **Phase 3-B**
 | `study_people` | `studySchools/{sid}/people/{pid}` | 15 | `(school_id, person_id)` | `role` = student / teacher、`status` = active / suspended |
 | `study_people_codes` | `studySchools/{sid}/people/{pid}/secret/code` | 9 | `(school_id, person_id)` | doc ID は `code` だけ。値は `code` 列 |
 | `study_people_classes` | `studySchools/{sid}/people/{pid}/classes/{cid}` | 14 | `(school_id, person_id, class_id)` | |
-| `study_school_staff` | `studySchools/{sid}/staff/{uid}` | 1 | `(school_id, uid)` | |
+| `study_school_staff` | `studySchools/{sid}/staff/{uid}` | 1 | `(school_id, uid)` | `code` は未設定なら空文字（3-C のドライランで実測 → `code = ''` を許容） |
 | `study_classes` | `studyClasses/{cid}` | 3 | `class_id` | `org_model`・`open` は 0/1 |
 | `study_class_teachers` | `studyClasses/{cid}/teachers/{pid}` | 2 | `(class_id, pid)` | |
 | `study_class_enrollments` | `studyClasses/{cid}/enrollments/{pid}` | 12 | `(class_id, pid)` | `slot_id` は任意 |
@@ -218,12 +220,27 @@ node _workers/hub-data/test.mjs          # Node 22 以上（node:sqlite）。--n
 
 1. `schema.sql` を 2 回流しても壊れない・表ちょうど 61・索引ちょうど 39・全表に主キー・除外した表が無い・`view_page_private` に `password` 列が無い
 2. 実測（INVENTORY §9）のフィールドの形をした行が全 61 表に入る・主キー重複を弾く
-3. Firestore ルールの条件に対応する CHECK 72 本が悪い値を弾く
+3. Firestore ルールの条件に対応する CHECK 73 本が悪い値を弾く（`study_school_staff.code = ''` は 3-C の実測に合わせて許容）
 4. `housekeeping.sql` の 9 本が期限切れだけを消す（有効・猶予内・NULL は残す）／1 回 400 行まで（450 → 50 → 0）
 5. 掃除 9 本の条件がすべて索引を使う（`EXPLAIN QUERY PLAN`）
 
 ## 9. やっていないこと（3-B の範囲外）
 
-- D1 `sk-hub-data`・KV `sk-hub-config` の作成、`wrangler.jsonc`、Worker の実装・デプロイ、Cron Trigger の登録
-- ETL（Firestore からのデータ投入）→ 3-C
+- `wrangler.jsonc`、Worker の実装・デプロイ、Cron Trigger の登録（D1・KV の作成と schema 適用は 3-C で実施、§10）
+- 本番 D1 / KV への実データ投入（`--apply`）。3-C では ETL の作成とドライランまで（§10）
 - 各フロント・既存 Worker の API 差し替え、Firestore ルール変更、Firebase の停止 → 3-C 以降
+
+## 10. Phase 3-C の結果（2026-12-30）
+
+- **D1 `sk-hub-data`**: `b179836a-6720-45b9-95ee-970d7d6655dd`（region WNAM・アカウント `5bb201dc8251c0c7d7c7d8bd2a159664`）。`schema.sql` 適用済み・表 61（＋D1 内部の `_cf_KV`）・索引 39・行は空。
+- **KV `sk-hub-config`**: `1c0fbdf1d69448cf98f0045b21bf93a0`（キー 0 本で開始）。
+- **ETL `scripts/etl.mjs` のドライラン**（実 Firestore を読み取り専用で読み、`:memory:` の SQLite に全件投入。生データはディスクに保存しない）:
+  - 取得 7,434 doc＝D1 へ **7,431 行**（61 表すべて INVENTORY 実測と一致）＋ KV へ 3 文書（`config/billing`・`config/maintenance`・`config/categories`）。`team_members` は `teams` から派生して **4 行**。
+  - 移行しないもの（集計のみ）: `articles` 49・`karaokeRooms` 4（`accounts/*/search3958/*/items` は collection group から除外）。
+  - 検証: PK 重複 0・CHECK 違反 0・NOT NULL 違反 0・型変換エラー 0・未対応パターン 0。
+  - KV 3 本の JSON サイズ: `config/billing` 89 B・`config/maintenance` 956 B・`config/categories` 20,671 B（camelCase・Timestamp は ms）。
+  - `housekeeping.sql` は投入後のデータでエラーなく動作。削除は 5 行（`timetable_invites` 4・`pairing_codes` 1＝移行時点で既に期限切れの行。その他の表は 0）。
+  - ドライランで見つかった CHECK 違反 1 件: `study_school_staff.code` が空文字（先生 1 件）→ `code = ''` を許容するよう `schema.sql` の CHECK を緩め（空のリモート表を作り直して再適用）、再ドライランで違反 0 件を確認。
+- **本投入（まだ実行していない）**: `FIREBASE_SERVICE_ACCOUNT_JSON=... CLOUDFLARE_API_TOKEN=... node _workers/hub-data/scripts/etl.mjs --apply`。
+  - `--apply` は先にドライランと同じ検証をし、エラーがあれば書かずに中止する。書き込み前にトークンがメインアカウント（`5bb201dc8251c0c7d7c7d8bd2a159664`）を見えること・D1 名・KV 名を照合する。
+  - 対象 D1 の表が空でなければ中止（消して入れ直すときだけ `--truncate` を付ける）。
