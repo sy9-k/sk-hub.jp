@@ -1,0 +1,47 @@
+// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A の Worker 本体。手順は README.md、設計は work/sk-hub-phase4/PHASE4A_DESIGN.md
+// ・D1 `sk-hub-data`（Phase 3-C で作成・投入済み）と KV `sk-hub-config`（config/billing・config/maintenance・config/categories）を使う
+// ・公開ドメイン `data.sk-hub.jp` は候補。deploy の前に SK の確認を取る（本 PR では deploy しない）
+// ・シークレット（npx wrangler secret put INTERNAL_KEY）: ほかの Worker が /internal/… をサービスバインディングで呼ぶときの共有キー。
+//   未設定のあいだ /internal/… は 503 not-configured（閉じる方向）。値はリポジトリ・vars に書かない
+// ・レート制限の namespace_id は Worker ごとに別（sso=2001・billing=2002・hub-id=2004・artichoke-adapter=2005・pickle-bridge=2006・support=2007・auth=2008・hub-data=2009）
+{
+  "name": "sk-hub-data",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "routes": [
+    { "pattern": "data.sk-hub.jp", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  // Firestore から移した本番データ（schema.sql 適用済み。61 表・索引 39）
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sk-hub-data",
+      "database_id": "b179836a-6720-45b9-95ee-970d7d6655dd"
+    }
+  ],
+  // 公開設定 3 本（config/billing・config/maintenance・config/categories）
+  "kv_namespaces": [
+    {
+      "binding": "CONFIG",
+      "id": "1c0fbdf1d69448cf98f0045b21bf93a0"
+    }
+  ],
+  "vars": {
+    // トークンの確認（dual verify。_workers/auth/src/verify.js の既定値と同じ）
+    "AUTH_ISSUER": "https://auth.sk-hub.jp",
+    "AUTH_AUDIENCE": "sk-hub",
+    "FIREBASE_PROJECT": "y-filter-systems"
+    // CORS の許可 Origin は env.ALLOWED_ORIGINS（カンマ区切り・完全一致）で差し替えられる。
+    // 未設定なら src/http.js の DEFAULT_ALLOWED_ORIGINS（sk-hub.jp の各サイト・管理画面・サポート）
+  },
+  // 掃除 Cron（1 時間ごと）。scheduled() が housekeeping.sql の 9 本を順に流す（1 本 400 行まで）
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  // 公開の POST（contacts・hub/waitlist・hub/access-logs）用。IP ごとに 1 分 30 回まで
+  "ratelimits": [
+    { "name": "RATE_LIMIT", "namespace_id": "2009", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,499 @@
+// SK Hub Data（data.sk-hub.jp）— Firestore → Cloudflare 移行 Phase 4-A の Worker 本体
+// 設計は work/sk-hub-phase4/PHASE4A_DESIGN.md（リポジトリ内）／README.md。スキーマは schema.sql、掃除は housekeeping.sql。
+//
+// ・公開（ログイン不要）
+//   GET  /health                              … { ok: true, service: "sk-hub-data" }
+//   GET  /config/maintenance                  … KV config/maintenance（5 分キャッシュ）
+//   GET  /config/categories                   … KV config/categories（5 分キャッシュ）
+//   GET  /view-pages/:pageId                  … view_pages（enabled かつ期限内のものだけ。無ければ 404）
+//   GET  /view-pages/:pageId/docs/:docId      … view_docs（ページが見られるときだけ）
+//   GET  /hub/blocklist/:supportId            … { blocked: true | false }
+//   POST /hub/access-logs                     … hub_access_logs に 1 件追加（回数制限つき）
+//   POST /contacts                            … contacts に 1 件追加（任意で Bearer = ログイン中の uid をひもづける。回数制限つき）
+//   POST /hub/waitlist                        … hub_waitlist に 1 件追加（登録済みは already: true。回数制限つき）
+//
+// ・ログインが必要（Authorization: Bearer。dual verify = 新 Auth の ES256 と Firebase の RS256 の両方）
+//   GET  /config/billing                      … KV config/billing（ログイン中の人）
+//   GET  /config/developers                   … { uids }（開発者だけ）
+//   GET  /authz/developer                     … { uid, isDeveloper }（自分のトークンから判定）
+//   GET  /authz/invite?product=study          … { invited, reason? }（invitedTo 相当。Google ログイン＋メール確認済みだけ）
+//   GET  /me/entitlements                     … { entitlement }（自分のプランの権利）
+//   GET  /entitlements/:uid                   … { uid, entitlement }（本人か開発者だけ）
+//
+// ・ほかの Worker から（サービスバインディング経由。X-Internal-Key = env.INTERNAL_KEY）
+//   GET  /internal/authz/developer?uid=&login_provider=       … { uid, isDeveloper }
+//   GET  /internal/authz/invite?email=&product=&login_provider=&email_verified= … { invited, reason? }
+//   GET  /internal/entitlements/:uid                          … { uid, entitlement }
+//
+// ・Cron（scheduled）: 1 時間ごとに housekeeping.sql の 9 本を順に流し、消えた行数だけをログに残す（1 回 400 行まで）
+// ・秘密値（INTERNAL_KEY）・トークン・メールアドレス・本文の値はログにもレスポンスにも出さない
+
+import {
+  json, withSecurityHeaders, readJson, cleanText, normalizeEmail, isValidEmail, isValidContactEmail,
+  isUuid, PAGE_ID_RE, DOC_ID_RE, allowedOrigins, corsHeaders
+} from "./http.js";
+import {
+  authenticate, checkInternal, readDeveloperUids, isDeveloper, isDeveloperIn
+} from "./auth.js";
+import { runHousekeeping } from "./housekeeping.js";
+
+const INVITE_PRODUCTS = ["study", "office", "yfilter"];
+const CONTACT_KINDS = ["bug", "question", "request", "data", "other"];
+const CONTACT_PRODUCTS = ["y-filter", "malu", "hub", "account", "lab", "site", "other"];
+const LOG_RETENTION_MS = 365 * 24 * 60 * 60 * 1000; // アクセスの記録は 1 年（Firestore 版と同じ）
+
+const enc = new TextEncoder();
+export function byteLength(s) {
+  return enc.encode(String(s)).length;
+}
+
+// ---------- 共通 ----------
+
+function methodNotAllowed(allow, origin) {
+  return json(405, { error: "method" }, { origin, headers: { Allow: allow } });
+}
+
+async function rateLimit(request, env, prefix, origin) {
+  if (!env.RATE_LIMIT) return null;
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  try {
+    const { success } = await env.RATE_LIMIT.limit({ key: `${prefix}:${ip}` });
+    if (!success) return json(429, { error: "rate-limited" }, { origin });
+  } catch {
+    // 制限の仕組みがこけただけで送信を止めない
+  }
+  return null;
+}
+
+// ---------- 公開: 設定（KV） ----------
+
+async function handlePublicConfig(env, origin, key) {
+  if (!env.CONFIG || typeof env.CONFIG.get !== "function") return json(503, { error: "not-configured" }, { origin });
+  let raw = null;
+  try {
+    raw = await env.CONFIG.get(key);
+  } catch {
+    return json(500, { error: "server" }, { origin });
+  }
+  if (raw == null) return json(404, { error: "not-found" }, { origin });
+  let value;
+  try {
+    value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("shape");
+  } catch {
+    return json(500, { error: "server" }, { origin });
+  }
+  return json(200, value, { origin, headers: { "Cache-Control": "public, max-age=60" } });
+}
+
+// ---------- 公開: 限定公開ページ（view_pages / view_docs） ----------
+
+function viewPageViewable(row, now) {
+  return Number(row.enabled) === 1 && (row.expires_at == null || row.expires_at > now);
+}
+
+async function handleViewPage(env, origin, pageId) {
+  if (!PAGE_ID_RE.test(pageId)) return json(404, { error: "not-found" }, { origin });
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const row = await env.DB.prepare(
+    "SELECT page_id, title, note, items_json, enabled, expires_at, created_at, updated_at FROM view_pages WHERE page_id = ?"
+  ).bind(pageId).first();
+  if (!row || !viewPageViewable(row, Date.now())) return json(404, { error: "not-found" }, { origin });
+  let items = [];
+  try {
+    const v = JSON.parse(row.items_json || "[]");
+    if (Array.isArray(v)) items = v;
+  } catch { /* 空のまま返す */ }
+  return json(200, {
+    pageId: row.page_id,
+    title: row.title,
+    note: row.note,
+    items,
+    enabled: true,
+    expiresAt: row.expires_at == null ? null : row.expires_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }, { origin, headers: { "Cache-Control": "private, max-age=60" } });
+}
+
+async function handleViewDoc(env, origin, pageId, docId) {
+  if (!PAGE_ID_RE.test(pageId) || !DOC_ID_RE.test(docId)) return json(404, { error: "not-found" }, { origin });
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const row = await env.DB.prepare(
+    "SELECT d.doc_id, d.html, d.updated_at, p.enabled, p.expires_at FROM view_docs d JOIN view_pages p ON p.page_id = d.page_id WHERE d.page_id = ? AND d.doc_id = ?"
+  ).bind(pageId, docId).first();
+  if (!row || !viewPageViewable(row, Date.now())) return json(404, { error: "not-found" }, { origin });
+  return json(200, { pageId, docId: row.doc_id, html: row.html, updatedAt: row.updated_at }, {
+    origin, headers: { "Cache-Control": "private, max-age=60" }
+  });
+}
+
+// ---------- 公開: ブロックリストの確認（hub_blocklist） ----------
+
+async function handleBlocklist(env, origin, supportId) {
+  if (!isUuid(supportId)) return json(400, { error: "invalid-support-id" }, { origin });
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const id = supportId.toLowerCase(); // 表は小文字だけ（スキーマの CHECK）
+  const row = await env.DB.prepare("SELECT 1 AS hit FROM hub_blocklist WHERE support_id = ?").bind(id).first();
+  return json(200, { blocked: !!row }, { origin });
+}
+
+// ---------- 公開: アクセスチェックの記録（hub_access_logs に 1 件追加） ----------
+
+async function handleAccessLog(request, env, origin) {
+  const limited = await rateLimit(request, env, "access-logs", origin);
+  if (limited) return limited;
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+
+  const parsed = await readJson(request, 8 * 1024);
+  if (parsed.response) return parsed.response;
+  const b = parsed.value;
+
+  const uuid = typeof b.uuid === "string" ? b.uuid.toLowerCase() : "";
+  if (!isUuid(uuid)) return json(400, { error: "invalid-uuid" }, { origin });
+  const page = cleanText(b.page);
+  if (!page || page.length > 512 || byteLength(page) > 512 || !/^https?:\/\//.test(page)) {
+    return json(400, { error: "invalid-page" }, { origin });
+  }
+  const referrer = b.referrer == null ? "" : cleanText(b.referrer);
+  if (referrer == null || referrer.length > 512 || byteLength(referrer) > 512) return json(400, { error: "invalid-referrer" }, { origin });
+  const userAgent = b.userAgent == null ? "" : cleanText(b.userAgent);
+  if (userAgent == null || userAgent.length > 512 || byteLength(userAgent) > 512) return json(400, { error: "invalid-user-agent" }, { origin });
+  const language = b.language == null ? "" : cleanText(b.language);
+  if (language == null || language.length > 32 || byteLength(language) > 32) return json(400, { error: "invalid-language" }, { origin });
+  const status = b.status;
+  if (status !== "normal" && status !== "blocked") return json(400, { error: "invalid-status" }, { origin });
+
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO hub_access_logs (log_id, uuid, page, referrer, user_agent, language, status, created_at, expire_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(crypto.randomUUID(), uuid, page, referrer, userAgent, language, status, now, now + LOG_RETENTION_MS).run();
+  return json(201, { ok: true }, { origin });
+}
+
+// ---------- 公開: お問い合わせ（contacts に 1 件追加） ----------
+
+async function handleContact(request, env, origin) {
+  const limited = await rateLimit(request, env, "contacts", origin);
+  if (limited) return limited;
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+
+  // ログイン中なら（Authorization があれば）uid をひもづける。トークンが壊れていたら断る
+  let uid = null;
+  if ((request.headers.get("Authorization") || "").trim()) {
+    const auth = await authenticate(request, env);
+    if (auth.error) return json(401, { error: auth.error }, { origin });
+    uid = auth.principal.uid;
+  }
+
+  const parsed = await readJson(request, 16 * 1024);
+  if (parsed.response) return parsed.response;
+  const b = parsed.value;
+
+  const kind = b.kind;
+  if (!CONTACT_KINDS.includes(kind)) return json(400, { error: "invalid-kind" }, { origin });
+  const product = b.product;
+  if (!CONTACT_PRODUCTS.includes(product)) return json(400, { error: "invalid-product" }, { origin });
+  const message = cleanText(b.message);
+  if (!message || message.length < 5 || message.length > 2000 || byteLength(message) > 2000) {
+    return json(400, { error: "invalid-message" }, { origin });
+  }
+  const email = b.email == null ? "" : cleanText(b.email);
+  if (email == null || email.length > 254 || byteLength(email) > 254 || (email && !isValidContactEmail(email))) {
+    return json(400, { error: "invalid-email" }, { origin });
+  }
+  let supportId = "";
+  if (b.supportId != null && b.supportId !== "") {
+    if (typeof b.supportId !== "string" || !isUuid(b.supportId)) return json(400, { error: "invalid-support-id" }, { origin });
+    supportId = b.supportId.toLowerCase();
+  }
+  const userAgent = b.userAgent == null ? "" : cleanText(b.userAgent);
+  if (userAgent == null || userAgent.length > 512 || byteLength(userAgent) > 512) return json(400, { error: "invalid-user-agent" }, { origin });
+  const language = b.language == null ? "" : cleanText(b.language);
+  if (language == null || language.length > 32 || byteLength(language) > 32) return json(400, { error: "invalid-language" }, { origin });
+
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO contacts (contact_id, kind, product, message, email, support_id, user_agent, language, status, uid, via, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, NULL, ?)"
+  ).bind(id, kind, product, message, email, supportId, userAgent, language, uid, now).run();
+  return json(201, { ok: true, id, receipt: id.slice(0, 8).toUpperCase() }, { origin });
+}
+
+// ---------- 公開: 順番待ち（hub_waitlist に 1 件追加。登録済みは already: true） ----------
+
+async function handleWaitlist(request, env, origin) {
+  const limited = await rateLimit(request, env, "waitlist", origin);
+  if (limited) return limited;
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+
+  const parsed = await readJson(request, 2 * 1024);
+  if (parsed.response) return parsed.response;
+  const b = parsed.value;
+
+  const product = b.product;
+  if (!INVITE_PRODUCTS.includes(product)) return json(400, { error: "invalid-product" }, { origin });
+  const email = normalizeEmail(b.email);
+  if (!isValidEmail(email) || byteLength(email) > 254) return json(400, { error: "invalid-email" }, { origin });
+
+  const entryId = `${product}__${email}`;
+  const res = await env.DB.prepare(
+    "INSERT OR IGNORE INTO hub_waitlist (entry_id, product, email, created_at) VALUES (?, ?, ?, ?)"
+  ).bind(entryId, product, email, Date.now()).run();
+  const inserted = Number(res && res.meta && res.meta.changes) > 0;
+  if (!inserted) return json(200, { ok: true, already: true }, { origin });
+  return json(201, { ok: true, already: false }, { origin });
+}
+
+// ---------- 認可の土台（ログイン必須） ----------
+
+async function handleBillingConfig(env, origin) {
+  if (!env.CONFIG || typeof env.CONFIG.get !== "function") return json(503, { error: "not-configured" }, { origin });
+  let raw = null;
+  try {
+    raw = await env.CONFIG.get("config/billing");
+  } catch {
+    return json(500, { error: "server" }, { origin });
+  }
+  if (raw == null) return json(404, { error: "not-found" }, { origin });
+  let value;
+  try {
+    value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("shape");
+  } catch {
+    return json(500, { error: "server" }, { origin });
+  }
+  return json(200, value, { origin, headers: { "Cache-Control": "private, max-age=60" } });
+}
+
+async function handleDevelopersConfig(env, origin, principal) {
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  if (!(await isDeveloper(env.DB, principal))) return json(403, { error: "not-developer" }, { origin });
+  const uids = await readDeveloperUids(env.DB);
+  return json(200, { uids }, { origin });
+}
+
+async function handleDeveloperCheck(env, origin, principal) {
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const dev = await isDeveloper(env.DB, principal);
+  return json(200, { uid: principal.uid, isDeveloper: dev }, { origin });
+}
+
+// 招待の判定（invitedTo）。Google ログイン＋メール確認済みのときだけ hub_invites を引く
+async function inviteOf(env, { email, loginProvider, emailVerified, product }) {
+  const google = loginProvider === "google" && emailVerified === true;
+  if (!google) return { invited: false, reason: "not-google" };
+  const e = normalizeEmail(email);
+  if (!e || byteLength(e) > 254) return { invited: false, reason: "not-invited" };
+  const row = await env.DB.prepare("SELECT products_json FROM hub_invites WHERE email = ?").bind(e).first();
+  if (!row) return { invited: false, reason: "not-invited" };
+  let products = [];
+  try {
+    const v = JSON.parse(row.products_json);
+    if (Array.isArray(v)) products = v;
+  } catch { products = []; }
+  const invited = products.includes(product) || products.includes("*");
+  return invited ? { invited: true } : { invited: false, reason: "not-invited" };
+}
+
+async function handleInviteCheck(env, origin, principal, url) {
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const product = url.searchParams.get("product") || "";
+  if (!INVITE_PRODUCTS.includes(product)) return json(400, { error: "invalid-product" }, { origin });
+  const r = await inviteOf(env, {
+    email: principal.email, loginProvider: principal.loginProvider,
+    emailVerified: principal.emailVerified === true, product
+  });
+  return json(200, { ...r, product }, { origin });
+}
+
+async function readEntitlement(db, uid) {
+  const row = await db.prepare(
+    "SELECT uid, plans_json, flags_json, updated_at FROM hub_entitlements WHERE uid = ?"
+  ).bind(uid).first();
+  if (!row) return null;
+  let plans = {};
+  try {
+    const v = JSON.parse(row.plans_json || "{}");
+    if (v && typeof v === "object" && !Array.isArray(v)) plans = v;
+  } catch { plans = {}; }
+  let flags = [];
+  try {
+    const v = row.flags_json == null ? [] : JSON.parse(row.flags_json);
+    if (Array.isArray(v)) flags = v;
+  } catch { flags = []; }
+  return { uid: row.uid, plans, flags, updatedAt: row.updated_at };
+}
+
+async function handleMyEntitlements(env, origin, principal) {
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const entitlement = await readEntitlement(env.DB, principal.uid);
+  return json(200, { entitlement }, { origin });
+}
+
+async function handleEntitlementByUid(env, origin, principal, uid) {
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  if (!uid || uid.length > 128 || uid.includes("/")) return json(400, { error: "invalid-uid" }, { origin });
+  if (uid !== principal.uid && !(await isDeveloper(env.DB, principal))) {
+    return json(403, { error: "forbidden" }, { origin });
+  }
+  const entitlement = await readEntitlement(env.DB, uid);
+  return json(200, { uid, entitlement }, { origin });
+}
+
+// ---------- ほかの Worker から（X-Internal-Key） ----------
+
+async function handleInternalDeveloper(request, env, origin, url) {
+  const denied = checkInternal(request, env);
+  if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const uid = url.searchParams.get("uid") || "";
+  const loginProvider = url.searchParams.get("login_provider") || "";
+  if (!uid || !loginProvider) return json(400, { error: "invalid-request" }, { origin });
+  const uids = await readDeveloperUids(env.DB);
+  return json(200, { uid, isDeveloper: isDeveloperIn(uids, uid, loginProvider) }, { origin });
+}
+
+async function handleInternalInvite(request, env, origin, url) {
+  const denied = checkInternal(request, env);
+  if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  const email = normalizeEmail(url.searchParams.get("email") || "");
+  const product = url.searchParams.get("product") || "";
+  const loginProvider = url.searchParams.get("login_provider") || "";
+  const ev = url.searchParams.get("email_verified");
+  const emailVerified = ev === "1" || ev === "true";
+  if (!INVITE_PRODUCTS.includes(product)) return json(400, { error: "invalid-product" }, { origin });
+  if (!loginProvider) return json(400, { error: "invalid-request" }, { origin });
+  const r = await inviteOf(env, { email, loginProvider, emailVerified, product });
+  return json(200, { ...r, product }, { origin });
+}
+
+async function handleInternalEntitlement(request, env, origin, uid) {
+  const denied = checkInternal(request, env);
+  if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (!env.DB) return json(503, { error: "not-configured" }, { origin });
+  if (!uid || uid.length > 128 || uid.includes("/")) return json(400, { error: "invalid-uid" }, { origin });
+  const entitlement = await readEntitlement(env.DB, uid);
+  return json(200, { uid, entitlement }, { origin });
+}
+
+// ---------- ルーティング ----------
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+  const originHeader = request.headers.get("Origin") || "";
+
+  // Origin があるのに許可外なら断る（CORS ヘッダーも付けない）。Origin なし（curl・Worker 間）は CORS なしで通す
+  if (originHeader && !allowedOrigins(env).includes(originHeader)) return json(403, { error: "origin" });
+  const origin = originHeader;
+
+  if (method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: origin ? corsHeaders(origin) : { Vary: "Origin" } });
+  }
+
+  if (path === "/" || path === "/health") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return json(200, { ok: true, service: "sk-hub-data" }, { origin });
+  }
+
+  // ---- 公開 ----
+  if (path === "/config/maintenance" || path === "/config/categories") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return handlePublicConfig(env, origin, path.slice(1)); // "config/maintenance" 等が KV のキー
+  }
+
+  let m = /^\/view-pages\/([^/]+)$/.exec(path);
+  if (m) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    let pageId; try { pageId = decodeURIComponent(m[1]); } catch { return json(404, { error: "not-found" }, { origin }); }
+    return handleViewPage(env, origin, pageId);
+  }
+  m = /^\/view-pages\/([^/]+)\/docs\/([^/]+)$/.exec(path);
+  if (m) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    let pageId, docId;
+    try { pageId = decodeURIComponent(m[1]); docId = decodeURIComponent(m[2]); } catch { return json(404, { error: "not-found" }, { origin }); }
+    return handleViewDoc(env, origin, pageId, docId);
+  }
+  m = /^\/hub\/blocklist\/([^/]+)$/.exec(path);
+  if (m) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    let supportId; try { supportId = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-support-id" }, { origin }); }
+    return handleBlocklist(env, origin, supportId);
+  }
+  if (path === "/hub/access-logs") {
+    if (method !== "POST") return methodNotAllowed("POST", origin);
+    return handleAccessLog(request, env, origin);
+  }
+  if (path === "/contacts") {
+    if (method !== "POST") return methodNotAllowed("POST", origin);
+    return handleContact(request, env, origin);
+  }
+  if (path === "/hub/waitlist") {
+    if (method !== "POST") return methodNotAllowed("POST", origin);
+    return handleWaitlist(request, env, origin);
+  }
+
+  // ---- ほかの Worker から（X-Internal-Key。Origin は問わない） ----
+  if (path === "/internal/authz/developer") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return handleInternalDeveloper(request, env, origin, url);
+  }
+  if (path === "/internal/authz/invite") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return handleInternalInvite(request, env, origin, url);
+  }
+  m = /^\/internal\/entitlements\/([^/]+)$/.exec(path);
+  if (m) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    let uid; try { uid = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-uid" }, { origin }); }
+    return handleInternalEntitlement(request, env, origin, uid);
+  }
+
+  // ---- ログインが必要（dual verify） ----
+  const AUTH_PATHS = new Set([
+    "/config/billing", "/config/developers", "/authz/developer", "/authz/invite", "/me/entitlements"
+  ]);
+  const isAuthPath = AUTH_PATHS.has(path) || /^\/entitlements\/[^/]+$/.test(path);
+  if (isAuthPath) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    const auth = await authenticate(request, env);
+    if (auth.error) return json(auth.status, { error: auth.error }, { origin });
+    const principal = auth.principal;
+    if (path === "/config/billing") return handleBillingConfig(env, origin);
+    if (path === "/config/developers") return handleDevelopersConfig(env, origin, principal);
+    if (path === "/authz/developer") return handleDeveloperCheck(env, origin, principal);
+    if (path === "/authz/invite") return handleInviteCheck(env, origin, principal, url);
+    if (path === "/me/entitlements") return handleMyEntitlements(env, origin, principal);
+    m = /^\/entitlements\/([^/]+)$/.exec(path);
+    let uid; try { uid = decodeURIComponent(m[1]); } catch { uid = ""; }
+    return handleEntitlementByUid(env, origin, principal, uid);
+  }
+
+  return json(404, { error: "not-found" }, { origin });
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return withSecurityHeaders(await handle(request, env || {}));
+    } catch (e) {
+      // 値は出さない（エラーの種類だけ）
+      console.error("hub-data-failed", String((e && e.message) || e).slice(0, 80));
+      return withSecurityHeaders(json(500, { error: "server" }));
+    }
+  },
+
+  // Cron Triggers（1 時間ごと）。housekeeping.sql の 9 本を順に流す。消えた行数だけをログに残す（値・メール・UA は出さない）
+  async scheduled(event, env) {
+    try {
+      const result = await runHousekeeping(env && env.DB);
+      console.log("housekeeping", JSON.stringify(result));
+    } catch (e) {
+      console.error("housekeeping-failed", String((e && e.message) || e).slice(0, 80));
+    }
+  }
+};

@@ -8,6 +8,7 @@ import artichokeWorker from "./artichoke-adapter/src/index.js";
 import authWorker from "./auth/src/worker.js";
 import billingWorker from "./billing/src/worker.js";
 import developWorker from "./develop/src/worker.js";
+import hubDataWorker from "./hub-data/src/worker.js";
 import hubIdWorker from "./hub-id/src/worker.js";
 import judgeWorker from "./judge/src/worker.js";
 import krWorker from "./kr/src/worker.js";
@@ -82,6 +83,19 @@ try {
     assert.equal(res.status, 200, "billing: status");
     assertSecurityHeaders(res, "billing");
     await res.text();
+  }
+  {
+    const res = await hubDataWorker.fetch(new Request("https://data.sk-hub.jp/health"), {});
+    assert.equal(res.status, 200, "hub-data: status");
+    assertSecurityHeaders(res, "hub-data");
+    await res.text();
+
+    const preflight = await hubDataWorker.fetch(new Request("https://data.sk-hub.jp/authz/developer", {
+      method: "OPTIONS",
+      headers: { Origin: "https://sk-hub.jp" }
+    }), {});
+    assert.equal(preflight.status, 204, "hub-data OPTIONS: status");
+    assertSecurityHeaders(preflight, "hub-data OPTIONS");
   }
   {
     const res = await judgeWorker.fetch(new Request("https://judge.sk-hub.jp/", {
