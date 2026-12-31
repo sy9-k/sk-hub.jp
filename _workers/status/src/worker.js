@@ -3,6 +3,7 @@
 //   /            ステータスページ（Sky Gureum・空の帯・日本語 / English）
 //   /style.css   /app.js   /favicon.svg   /bg-sky.webp   /robots.txt
 //   /api/status  JSON API（並列チェック＋30 秒のメモリキャッシュ）
+//               メンテナンス告知（https://data.sk-hub.jp/config/maintenance）が有効期間内なら notice を付ける
 //
 // 履歴（90 日分のバー）は任意。STATUS_DB（D1）が結び付けられているときだけ記録・表示する。
 import { GROUPS, SLOW_MS, TIMEOUT_MS } from "./targets.js";
@@ -10,6 +11,7 @@ import { checkTarget, jstDay } from "./check.js";
 import { getDb, readHistory, recordHistory, SHOW_DAYS } from "./history.js";
 import { renderHtml, STYLE_CSS, APP_JS, FAVICON_SVG, ROBOTS_TXT, NOT_FOUND_HTML } from "./page.js";
 import { SKY_WEBP_BASE64 } from "./sky.js";
+import { fetchMaintenanceNotice, MAINTENANCE_TIMEOUT_MS } from "./maintenance.js";
 
 export const CACHE_TTL_MS = 30_000;
 export const MIN_REFRESH_MS = 10_000;
@@ -89,6 +91,7 @@ export function createWorker(overrides = {}) {
     timeoutMs: TIMEOUT_MS,
     cacheTtlMs: CACHE_TTL_MS,
     minRefreshMs: MIN_REFRESH_MS,
+    maintenanceTimeoutMs: MAINTENANCE_TIMEOUT_MS,
     ...overrides
   };
 
@@ -97,12 +100,17 @@ export function createWorker(overrides = {}) {
 
   async function runChecks(env) {
     const flat = GROUPS.flatMap((g) => g.items);
-    const results = await Promise.all(flat.map((target) => checkTarget(target, {
-      fetchImpl: cfg.fetchImpl,
-      now: cfg.now,
-      slowMs: cfg.slowMs,
-      timeoutMs: cfg.timeoutMs
-    })));
+    // 監視対象の確認と並行して、メンテナンス告知（data.sk-hub.jp/config/maintenance）も読む。
+    // 読めなくても null が返るだけで、確認結果には影響しない（src/maintenance.js）
+    const [results, notice] = await Promise.all([
+      Promise.all(flat.map((target) => checkTarget(target, {
+        fetchImpl: cfg.fetchImpl,
+        now: cfg.now,
+        slowMs: cfg.slowMs,
+        timeoutMs: cfg.timeoutMs
+      }))),
+      fetchMaintenanceNotice({ fetchImpl: cfg.fetchImpl, now: cfg.now, timeoutMs: cfg.maintenanceTimeoutMs })
+    ]);
     const byId = new Map(results.map((r) => [r.id, r]));
     const checkedAt = cfg.now();
     const db = getDb(env);
@@ -148,6 +156,8 @@ export function createWorker(overrides = {}) {
       summary: { state, ok: counts.ok, slow: counts.slow, down: counts.down, total: counts.ok + counts.slow + counts.down },
       groups
     };
+    // メンテナンス中（有効期間内）の告知があるときだけ notice を付ける（ページのお知らせ帯がそのまま出す）
+    if (notice) data.notice = notice;
 
     if (db) await recordHistory(db, checkedAt, groups.flatMap((g) => g.items));
     return data;

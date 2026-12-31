@@ -71,7 +71,20 @@
 - `nameEn` / `descEn` / `linkLabelEn` / `noteEn`（グループは `nameEn`）は英語表示用の文言です（既存のキーはそのまま）。
 - 内部エラー時は 500 と `{ "error": "internal_error", "message": "…" }` の JSON を返します。
 - `GET` / `HEAD` / `OPTIONS` に対応（`Access-Control-Allow-Origin: *`）。
-- 旧 API に合わせて `notice`（お知らせ）と `events`（最近の停止）のキーがあるときは、ページ側がそのまま表示します（いまの Worker は出しません。`events` が無くても `days` があれば日ごとの記録から最近の停止を組み立てます）。
+- 旧 API に合わせて `notice`（お知らせ）と `events`（最近の停止）のキーがあるときは、ページ側がそのまま表示します（`notice` はメンテナンス告知との連動で付けます。下の「メンテナンス告知」を参照。`events` が無くても `days` があれば日ごとの記録から最近の停止を組み立てます）。
+
+## メンテナンス告知（data.sk-hub.jp との連動）
+
+`https://data.sk-hub.jp/config/maintenance`（管理画面 `/admin/maintenance/` が書く、だれでも読める KV の値）を、確認のたび（ページの 30 秒キャッシュと同じ間隔）に Worker の中から読んで、**有効期間内の告知があるときだけ `/api/status` に `notice` を 1 件付けます**。ページのお知らせ帯（`[data-notice]`）がそのまま「メンテナンス中です」などを出します。
+
+- 判定は `assets/maintenance.js` の `live()` と同じ: `active` で、`message` か `close` があり、`startsAt ≤ いま < endsAt`（どちらかが無ければその側は制限なし。時刻はミリ秒）。
+- 形は `items: [ { id, active, close, level, message, services, startsAt, endsAt } ]` の配列か、`items` が無い古い形（全体で 1 件）。`items` が空配列なら告知なし（古い読み手向けの上に写した値は見ない）。
+- `notice` の形は `{ level: "maintenance" | "warning" | "info", message, startsAt, endsAt }`（`startsAt`/`endsAt` はミリ秒の数値か `null`）。
+- 出せる告知が複数あるときはレベル（`maintenance` > `warning` > `info`）を優先し、同じなら `items` の順で 1 件だけ返します。
+- `services` では絞りません（稼働状況のページは `assets/maintenance.js` でも「いつも帯を出す」ページのため）。
+- `close` だけで `message` が空の告知は、閉じる画面と同じ文（「ご不便をおかけしてすみません。終わるまで、しばらくお待ちください。」）を入れます。
+- **フェイルセーフ**: 読み取りは監視対象の確認と並行に 3 秒で打ち切り（`MAINTENANCE_TIMEOUT_MS`）。通信エラー・タイムアウト・HTTP エラー・壊れた JSON・想定外の形のときは `notice` なしで普通に応答します（確認結果には影響しません）。
+- 読み取りは Worker 側で行うので、ページの CSP（`connect-src 'self'`）と `wrangler.jsonc`（バインディング）は変更していません。
 
 ## 空の背景（`/bg-sky.webp`）
 
@@ -101,7 +114,7 @@
 node _workers/status/test.mjs
 ```
 
-正常・遅延・HTTP 500・タイムアウト・通信エラー・並列チェック・キャッシュ・`refresh=1` の最短間隔・CORS/セキュリティヘッダー・エラー時 JSON・任意 D1（未バインド／バインド／壊れている）に加えて、`?setlang=ja|en` と `Accept-Language` の言語選択・英語の文言（API と HTML）・`/bg-sky.webp`（WebP のマジックバイトとサイズ）・空の背景の CSS を確かめます。
+正常・遅延・HTTP 500・タイムアウト・通信エラー・並列チェック・キャッシュ・`refresh=1` の最短間隔・CORS/セキュリティヘッダー・エラー時 JSON・任意 D1（未バインド／バインド／壊れている）に加えて、`?setlang=ja|en` と `Accept-Language` の言語選択・英語の文言（API と HTML）・`/bg-sky.webp`（WebP のマジックバイトとサイズ）・空の背景の CSS・メンテナンス告知の連動（有効期間内／終了済み／開始前／`active: false`／`items` が空／古い形／`close` だけ／複数告知の優先順／`data.sk-hub.jp` の障害・タイムアウト・壊れた JSON のとき `notice` なしで 200）を確かめます。
 
 ## deploy と、本番の切り替え
 
