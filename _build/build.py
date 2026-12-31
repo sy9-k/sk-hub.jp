@@ -27,6 +27,7 @@ pages = [
     ("sk-hub-systems.html", "sk-hub-systems/index.html", "SK Hub Systems | SK", "Y-FILTER. の遠隔管理・ブロックリストの配信・アクセスチェックを支える、SK が運営するサーバー基盤「SK Hub Systems」。", True, True),
     # Newsroom（プレスリリースの一覧）と、リリースの本文。公開するまでは検索に載せない（indexable=False）。訳さない（NOT_TRANSLATED）
     ("newsroom.html", "newsroom/index.html", "Newsroom | SK Hub", "SK Hub のプレスリリース。", False, False),
+    ("press-new-year-2027.html", "press/new-year-2027/index.html", "新年のご挨拶と、2026年の歩み・2027年の方針について | お知らせ | SK Hub", "SK Hub は、新年のご挨拶とあわせて、2026年の歩みと2027年の方針をまとめました。ブランド刷新・SK Hub ID・Cloudflare 基盤への移行・SK's Support の刷新・Artichoke Development Group の設立を振り返ります。", False, False),
     ("press-sk-hub-id.html", "press/sk-hub-id/index.html", "SK Hub のログインを、ひとつに。新しい認証基盤「SK Hub ID」を提供開始 | お知らせ | SK Hub", "SK Hub は、SK Hub 自身の認証基盤「SK Hub ID」を提供開始しました。ログイン画面を1つに統合し、「SNS・パスキー」と「SK Hub ID」の2つのタブからログインできます。", False, False),
     ("press-0f8-sk-hub-id.html", "press/0f8-sk-hub-id/index.html", "0F8 アカウントを「SK Hub ID」として統合 | 共同リリース | SK Hub・Search3958", "Search3958 の 0F8 アカウントを SK Hub Systems アカウントに統合し、名称を「SK Hub ID」に変更しました。ID とパスワードは、これまでどおりご利用いただけます。", False, False),
     ("press-artichoke-development-group.html", "press/artichoke-development-group/index.html", "共同開発組織「Artichoke Development Group」を設立 | 共同リリース | SK Hub・Sentaro", "SK Hub と Sentaro は、2026年12月14日付で業務提携契約を締結し、共同開発組織「Artichoke Development Group」を設立しました。あわせて、0F8 アカウントと SK Hub Systems アカウントを共通基盤「Artichoke Account（Artichoke ID）」へ統合します。", False, False),
@@ -85,7 +86,7 @@ pages = [
 # フッターを出さないページ（SK's Toolbox のホーム画面。下にドックがある）
 NO_FOOTER = {"toolbox.html"}
 # 訳さないページ（開発者だけが使う）
-NOT_TRANSLATED = {"artichoke-check.html", "privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
+NOT_TRANSLATED = {"artichoke-check.html", "privacy.html", "develop.html", "develop-docs.html", "newsroom.html", "press-new-year-2027.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html", "newsroom.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html"}  # お問い合わせの受信箱・記事エディターは、管理画面（admin.sk-hub.jp）に移った
 
 # ---- SK's Brand（作り直し）----------------------------------------------------------------
 # このページたちは、新しい見た目（assets/brand/）で出す。ヘッダーはそのまま、フッターは作り直したものに入れ替える。
@@ -97,7 +98,7 @@ BRAND_PAGES = {
     "plus.html", "products.html", "product-toolbox.html", "malu.html", "nagi.html", "office.html", "study.html", "y-filter.html", "sk-hub-systems.html",
     "hub-account.html", "updates.html", "waiting.html", "privacy.html", "policies.html", "develop.html", "develop-docs.html",
     "404.html", "invites.html", "brands.html", "group.html",
-    "newsroom.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html",
+    "newsroom.html", "press-new-year-2027.html", "press-sk-hub-id.html", "press-0f8-sk-hub-id.html", "press-artichoke-development-group.html", "press-brand-renewal.html", "press-group-labels.html",
     "id-about.html", "unavailable.html",
 }
 # ページの中身は今のまま（動きがあるので）、見た目だけ新しくするページ。ヘッダー・フッター・CSS だけ入れ替える。元の CSS・JS はそのまま読む
@@ -182,6 +183,10 @@ EXTRA = {
         "press-page",
     ),
     "press-brand-renewal.html": (
+        '  <link rel="stylesheet" href="/press/press.css">\n',
+        "press-page",
+    ),
+    "press-new-year-2027.html": (
         '  <link rel="stylesheet" href="/press/press.css">\n',
         "press-page",
     ),
