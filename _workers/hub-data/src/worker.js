@@ -22,7 +22,7 @@
 //   ── Phase 4-B（accounts 本体・notices） ──
 //   GET    /me/account                        … { account }（無ければ null）
 //   POST   /me/account                        … アカウント作成（規約同意の記録。{ termsVersion, region? }）→ 201
-//   PATCH  /me/account                        … 部分更新（{ termsVersion } 単独 | { profile?, settings?, region?, connect?, disconnect?, seen? }）
+//   PATCH  /me/account                        … 部分更新（{ termsVersion } 単独 | { profile?, settings?, region?, connect?, disconnect?, services?, seen? }）
 //   DELETE /me/account                        … アカウント削除（accounts と notices を 1 batch で消す）
 //   GET    /me/notices?limit=30               … { notices, unread, noticesSeenAt }（自分のお知らせ）
 //   POST   /me/notices/seen                   … お知らせを開いた印（noticesSeenAt = サーバ時刻）

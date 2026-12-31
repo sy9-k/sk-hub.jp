@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-roulette-v18';
+const CACHE_NAME = 'sk-roulette-v19';
 const ASSETS = [
   '/toolbox/roulette/',
   '/toolbox/roulette/index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   '/toolbox/shared/sync-merge.js',
   '/toolbox/shared/sync-crypto.js',
   '/toolbox/shared/sync-core.js',
+  '/toolbox/shared/sync-core-api.js',
   '/toolbox/shared/titlebar.js',
   '/toolbox/shared/tbcenter.js',
   '/toolbox/shared/badges/toolbox.png',

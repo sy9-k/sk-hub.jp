@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-todo-v29';
+const CACHE_NAME = 'sk-todo-v30';
 const ASSETS = [
   '/toolbox/todo/',
   '/toolbox/todo/index.html',
@@ -19,6 +19,7 @@ const ASSETS = [
   '/toolbox/shared/sync.js',
   '/toolbox/shared/sync-merge.js',
   '/toolbox/shared/sync-core.js',
+  '/toolbox/shared/sync-core-api.js',
   '/toolbox/shared/titlebar.js',
   '/toolbox/shared/tbcenter.js',
   '/toolbox/shared/badges/toolbox.png',

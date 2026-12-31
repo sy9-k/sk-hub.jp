@@ -30,7 +30,7 @@ import {
 import { artichokeSignOut } from "./artichoke-sso.js";
 // Phase 5-B: data.sk-hub.jp の API と auth.sk-hub.jp のセッション（DATA_API_ENABLED が true のときだけ使う。OFF のあいだは Firebase のまま）
 //   auth: true の呼び出しは、新 Auth のアクセストークン（あれば）→ Firebase の ID トークンの順で自動でトークンを付ける（data-api.js）
-import { setFirebaseTokenProvider, authLogout, dataRequest, DATA_API_ENABLED } from "./data-api.js";
+import { setFirebaseTokenProvider, authLogout, dataRequest, DATA_API_ENABLED, APPS_DATA_API_ENABLED } from "./data-api.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -1112,8 +1112,10 @@ export async function signInWithGrant(token) {
 }
 
 // 自分の accounts の行を読む（DATA_API_ENABLED: GET /me/account。未作成は null）
-async function readMyAccount(uid) {
-  if (DATA_API_ENABLED) {
+//   Phase 5-D-1: Toolbox 同期（toolbox/shared/sync-core.js）・LINE のアカウントセンター・MALU・Nagi からも使う。
+//   APPS_DATA_API_ENABLED（5-D-1）だけ ON のときも新 API から読む（アプリ側の書き込み先と読み先をそろえるため）
+export async function readMyAccount(uid) {
+  if (DATA_API_ENABLED || APPS_DATA_API_ENABLED) {
     const res = await dataRequest("/me/account", { auth: true });
     return (res && res.account) || null;
   }

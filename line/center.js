@@ -4,10 +4,13 @@
 //   ・アカウントの作成（規約への同意）がまだなら /account/ で行い、ここに戻る
 //   ・お知らせ（accounts/{UID}/notices）を読む・LINE で受け取るかを切りかえる・公式 LINE を友だちに追加する
 //   公式 LINE のボタン（お知らせを見る・アカウントセンター）と、画面の下のメニューから開く。?view=notices（#notices）でお知らせから
+// Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは /me/account・/me/notices（apps-api.js）を使う。false は Firestore のまま
 import {
-  ACCOUNT_TERMS_VERSION, accountPageUrl, currentUser, db, lineStatus, markNoticesSeen, profileOf, rememberAccount, setLineNotify, signInWithLiff
+  ACCOUNT_TERMS_VERSION, accountPageUrl, currentUser, db, lineStatus, markNoticesSeen, profileOf, readMyAccount, rememberAccount, setLineNotify, signInWithLiff
 } from "/assets/hub/account.js";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { APPS_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
 
 const LIFF_ID = "2012009401-6XZgXLIL";
 const SDK = "https://static.line-scdn.net/liff/edge/2/sdk.js";
@@ -135,8 +138,13 @@ async function start() {
       return;
     }
   }
-  const snap = await getDoc(doc(db, "accounts", user.uid));
-  const account = snap.exists() ? snap.data() : null;
+  let account;
+  if (APPS_DATA_API_ENABLED) {
+    account = await readMyAccount(user.uid);
+  } else {
+    const snap = await getDoc(doc(db, "accounts", user.uid));
+    account = snap.exists() ? snap.data() : null;
+  }
   if (!account || account.termsVersion !== ACCOUNT_TERMS_VERSION) {
     screen("verified_user", account ? "規約が新しくなりました" : "アカウントを作成",
       account ? "引き続き使うには、新しい規約を確認して同意してください。" : "SK Hub Account の規約を確認して、同意するとアカウントができます。",
@@ -200,24 +208,30 @@ function renderMain(user, account) {
 }
 
 const fmt = new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const toDate = (v) => (v && typeof v.toDate === "function" ? v.toDate() : null);
+// Timestamp（Firestore）とミリ秒の数値（新 API）の両方を受ける
+const toDate = (v) => (v && typeof v.toDate === "function" ? v.toDate() : typeof v === "number" ? new Date(v) : null);
 
 async function loadNotices(user, account, list, count) {
-  let docs;
+  let entries;
   try {
-    docs = (await getDocs(query(collection(db, "accounts", user.uid, "notices"), orderBy("createdAt", "desc"), limit(30)))).docs;
+    if (APPS_DATA_API_ENABLED) {
+      // GET /me/notices?limit=30 → { notices: [{ id, kind, title, body, createdAt(ms) }], unread, noticesSeenAt }
+      const res = await appsApi.listNotices(30);
+      entries = (res.notices || []).map((n) => ({ n, at: toDate(n.createdAt) }));
+    } else {
+      entries = (await getDocs(query(collection(db, "accounts", user.uid, "notices"), orderBy("createdAt", "desc"), limit(30)))).docs
+        .map((d) => ({ n: d.data(), at: toDate(d.data().createdAt) }));
+    }
   } catch (e) {
     list.textContent = "";
     list.appendChild(el("p", "empty", "お知らせを読み込めませんでした。"));
     return;
   }
   list.textContent = "";
-  if (!docs.length) { list.appendChild(el("p", "empty", "お知らせはありません。")); return; }
+  if (!entries.length) { list.appendChild(el("p", "empty", "お知らせはありません。")); return; }
   const seen = toDate(account.noticesSeenAt);
   let unread = 0;
-  docs.forEach((d) => {
-    const n = d.data();
-    const at = toDate(n.createdAt);
+  entries.forEach(({ n, at }) => {
     const isNew = !seen || (at && at > seen);
     if (isNew) unread += 1;
     const item = el("div", "nt");

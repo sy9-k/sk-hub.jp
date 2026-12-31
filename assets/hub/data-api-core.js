@@ -3,7 +3,7 @@
 //    true にすると、公開系（メンテナンス・SK Share・アクセスチェック・待ちリスト・招待判定）とアカウント基盤（accounts・notices・settings）が
 //    data.sk-hub.jp（sk-hub-data）の API を使う。ログインそのものは当面 Firebase のままで、トークンは新 Auth のアクセストークン
 //    （auth.sk-hub.jp のセッション）があればそれを、無ければ Firebase の ID トークンを使う（data Worker は dual verify で両方を受け付ける）
-//  ・設計: work/sk-hub-phase5b/DESIGN.md
+//  ・設計: work/sk-hub-phase5b/DESIGN.md・work/sk-hub-phase5c/DESIGN.md・work/sk-hub-phase5d/DESIGN.md
 
 export const DATA_ORIGIN = "https://data.sk-hub.jp";
 export const AUTH_ORIGIN = "https://auth.sk-hub.jp";
@@ -15,6 +15,11 @@ export const DATA_API_ENABLED = false;
 //   false のあいだは、これまでどおり Cloud Firestore を使う。true で SK Study が data.sk-hub.jp の /me/study/*・/study/* を使う。
 //   5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
 export const STUDY_DATA_API_ENABLED = false;
+
+// Phase 5-D-1 の切替フラグ（SK's Toolbox 同期・MALU・Nagi・LINE のアカウントセンター・時間割の配信・アカウント画面の残り）。
+//   false のあいだは、これまでどおり Cloud Firestore を使う。true で data.sk-hub.jp の /me/toolbox/*・/me/malu/*・/me/nagi・/me/timetables・/timetables/* などを使う。
+//   管理画面（admin/*）と y-filter コンソールは 5-D-2 の別フラグ。5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
+export const APPS_DATA_API_ENABLED = false;
 
 export function dataUrl(path) {
   return DATA_ORIGIN + (String(path).startsWith("/") ? path : "/" + path);

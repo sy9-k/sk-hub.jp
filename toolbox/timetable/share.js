@@ -9,10 +9,14 @@
 //   ・timetables/{ID}/joins/{UID}      … { email（ない人は ""）, name, photo, color, code, joinedAt }。参加している人（一覧は管理者だけ）
 //                                       招待コードで参加したとき、またはメールアドレスの配信先の人が時間割を開いたとき（code は ""）に、本人が作る
 //   権限は y-filter リポジトリの systems/firestore.rules（「SK's Toolbox の時間割の配信」）
+//   Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは data.sk-hub.jp の時間割 API（apps-api.js）を使う。
+//   false のあいだは、これまでどおり Firestore（下の各関数の先頭で振り分ける）
 import { ACCOUNT_TERMS_VERSION, accountUsable, currentUser, db, profileOf } from "/assets/hub/account.js";
 import {
   arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { APPS_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
 
 function fail(code) { const e = new Error(code); e.code = code; return e; }
 function newTid() {
@@ -30,6 +34,7 @@ const tidsOf = (snap) => (snap && snap.exists() && Array.isArray(snap.data().tid
 
 // 管理者か（config/developers は、登録された本人だけが読める）
 export async function isAdmin() {
+  if (APPS_DATA_API_ENABLED) return appsApi.isDeveloper();
   const user = await currentUser();
   if (!user) return false;
   try { await getDoc(doc(db, "config", "developers")); return true; } catch (e) { return false; }
@@ -38,6 +43,18 @@ export async function isAdmin() {
 // 自分に配信された時間割
 // 戻り値: { status: "signed-out" | "unregistered" | "ready", items: [{ tid, title, json, updatedAt }] }
 export async function receive() {
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user) return { status: "signed-out", items: [] };
+    const acc = await appsApi.getAccount();
+    if (!acc || !accountUsable(acc)) return { status: "unregistered", items: [] };
+    // メールあての配信と、招待コードで参加したぶん（GET /me/timetables が両方をまとめて返す）
+    const list = await appsApi.listMyTimetables();
+    return {
+      status: "ready",
+      items: list.map((t) => ({ tid: t.tid, title: String(t.title || ""), json: String(t.json || ""), updatedAt: Number(t.updatedAt) || 0 }))
+    };
+  }
   const user = await currentUser();
   if (!user) return { status: "signed-out", items: [] };
   const acc = await getDoc(doc(db, "accounts", user.uid));
@@ -62,6 +79,10 @@ export async function receive() {
 
 // 管理者: 配信先のメールアドレス
 export async function loadMembers(tid) {
+  if (APPS_DATA_API_ENABLED) {
+    const res = await appsApi.adminGetTimetable(tid);
+    return Array.isArray(res.members) ? res.members : [];
+  }
   const snap = await getDoc(membersRef(tid));
   return snap.exists() && Array.isArray(snap.data().emails) ? snap.data().emails : [];
 }
@@ -69,6 +90,14 @@ export async function loadMembers(tid) {
 // 管理者: 配信する（tid があれば更新）。配信先から外した人の受け取り箱からは、この時間割を消す
 // 戻り値: 時間割の ID
 export async function publish({ tid, title, json, emails }) {
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user) throw fail("signed-out");
+    const id = tid || newTid();
+    // PUT /admin/timetables/:tid が、配信先（private/members）と各メールの受け取り箱の tids を 1 回で合わせる
+    await appsApi.adminPutTimetable(id, { title, json, emails });
+    return id;
+  }
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   const id = tid || newTid();
@@ -85,6 +114,11 @@ export async function publish({ tid, title, json, emails }) {
 
 // 管理者: 配信をやめる（受け取り箱から消し、時間割と配信先を削除する）
 export async function unpublish(tid) {
+  if (APPS_DATA_API_ENABLED) {
+    // 受け取り箱の tids・配信先・joins・招待コード・本体をサーバが 1 batch で消す
+    await appsApi.adminDeleteTimetable(tid);
+    return;
+  }
   const emails = await loadMembers(tid).catch(() => []);
   await inChunks(emails, 20, (email) => setDoc(inbox(email), { tids: arrayRemove(tid), updatedAt: serverTimestamp() }, { merge: true }));
   // 招待コードで参加した人（アカウントあての受け取り箱）
@@ -111,6 +145,12 @@ const ms = (ts) => (ts && ts.toMillis ? ts.toMillis() : 0);
 
 // 管理者: 招待コードを作る（days 日で使えなくなる）
 export async function createInvite({ tid, title, days }) {
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user) throw fail("signed-out");
+    const inv = await appsApi.adminCreateTimetableInvite({ tid, title: title || "", days });
+    return inv.code;
+  }
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   const code = newCode();
@@ -119,20 +159,38 @@ export async function createInvite({ tid, title, days }) {
 }
 // 管理者: その時間割の招待コード（期限切れも含む）
 export async function listInvites(tid) {
+  if (APPS_DATA_API_ENABLED) {
+    return (await appsApi.adminListTimetableInvites(tid))
+      .map((x) => ({ code: x.code, title: String(x.title || ""), expiresAt: Number(x.expiresAt) || 0, createdAt: Number(x.createdAt) || 0 }))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
   const snap = await getDocs(query(collection(db, "timetableInvites"), where("tid", "==", tid)));
   return snap.docs.map((d) => ({ code: d.id, title: String(d.data().title || ""), expiresAt: ms(d.data().expiresAt), createdAt: ms(d.data().createdAt) }))
     .sort((a, b) => b.createdAt - a.createdAt);
 }
-export async function deleteInvite(code) { await deleteDoc(invite(code)); }
+export async function deleteInvite(code) {
+  if (APPS_DATA_API_ENABLED) { await appsApi.adminDeleteTimetableInvite(code); return; }
+  await deleteDoc(invite(code));
+}
 
 // 管理者: 招待コードで参加した人
 export async function listJoins(tid) {
+  if (APPS_DATA_API_ENABLED) {
+    return (await appsApi.adminListTimetableJoins(tid))
+      .map((x) => ({ uid: x.uid, email: String(x.email || ""), name: String(x.name || ""), photo: String(x.photo || ""), color: String(x.color || ""), code: String(x.code || ""), joinedAt: Number(x.joinedAt) || 0 }))
+      .sort((a, b) => b.joinedAt - a.joinedAt);
+  }
   const snap = await getDocs(joinsCol(tid));
   return snap.docs.map((d) => ({ uid: d.id, email: String(d.data().email || ""), name: String(d.data().name || ""), photo: String(d.data().photo || ""), color: String(d.data().color || ""), code: String(d.data().code || ""), joinedAt: ms(d.data().joinedAt) }))
     .sort((a, b) => b.joinedAt - a.joinedAt);
 }
 // 管理者: 参加した人を外す（受け取り箱からも消す）
 export async function removeJoin(tid, person) {
+  if (APPS_DATA_API_ENABLED) {
+    // 招待コードで参加した人（uid のある人）を外す。メールの配信先は publish（emails を更新）が受け取り箱からも除く
+    if (person.uid) await appsApi.adminRemoveTimetableJoin(tid, person.uid);
+    return;
+  }
   if (person.uid) await deleteDoc(doc(db, "timetables", tid, "joins", person.uid));
   if (person.email) await setDoc(inbox(person.email), { tids: arrayRemove(tid), updatedAt: serverTimestamp() }, { merge: true });
   if (person.uid && person.code) await setDoc(userInbox(person.uid), { tids: arrayRemove(tid), updatedAt: serverTimestamp() }, { merge: true });
@@ -142,6 +200,20 @@ function safePhoto(url) { const u = String(url || ""); return /^https:\/\//.test
 // 受け取る人: 時間割を開いたとき、管理者の「参加している人」に名前とアイコンを出す（メールアドレスの配信先の人。招待コードの人は名前・アイコンを新しく）
 //   known … { tid: 前に書いた名前・アイコン } を返し、同じなら書かない
 export async function registerSelf(tids, known) {
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user || !user.email || !user.emailVerified) return known || {};
+    const acc = await appsApi.getAccount();
+    if (!acc) return known || {};
+    const prof = profileOf(user, acc);
+    const fields = { name: prof.name.slice(0, 60), photo: safePhoto(prof.photo), color: String(prof.colorValue || "").slice(0, 20) };
+    const sig = JSON.stringify(fields), out = Object.assign({}, known || {});
+    for (const tid of tids) {
+      if (out[tid] === sig) continue;
+      try { await appsApi.joinTimetableByEmail(tid, fields); out[tid] = sig; } catch (e) { /* 配信先から外れているなど。次に開いたときにまた試す */ }
+    }
+    return out;
+  }
   const user = await currentUser();
   if (!user || !user.email || !user.emailVerified) return known || {};
   const acc = await getDoc(doc(db, "accounts", user.uid));
@@ -166,6 +238,23 @@ export async function registerSelf(tids, known) {
 // 戻り値: { status: "signed-out" | "unregistered" | "not-found" | "expired" | "ready", code, title, tid, joined }
 export async function checkInvite(text) {
   const code = normalizeCode(text);
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user) return { status: "signed-out", code };
+    const acc = await appsApi.getAccount();
+    if (!acc || !accountUsable(acc)) return { status: "unregistered", code };
+    if (code.length < 8) return { status: "not-found", code };
+    // GET /timetable-invites/:code で、参加する前に見本（どの時間割か・期限）を確かめる
+    let inv;
+    try { inv = await appsApi.getTimetableInvite(code); } catch (e) { return { status: "not-found", code }; }
+    if (!inv) return { status: "not-found", code };
+    if (Number(inv.expiresAt) <= Date.now()) return { status: "expired", code, title: String(inv.title || "") };
+    const email = user.email && user.emailVerified ? user.email.toLowerCase() : "";
+    const inbox = await appsApi.getMyTimetableInbox().catch(() => null);
+    const joined = !!(inbox && Array.isArray(inbox.tids) && inbox.tids.includes(inv.tid));
+    const prof = profileOf(user, acc);
+    return { status: "ready", code, tid: inv.tid, title: String(inv.title || ""), joined, email, name: prof.name, photo: prof.photo, color: prof.colorValue };
+  }
   const user = await currentUser();
   if (!user) return { status: "signed-out", code };
   const acc = await getDoc(doc(db, "accounts", user.uid));
@@ -188,6 +277,25 @@ export async function checkInvite(text) {
 // 参加する人: 参加する（管理者に、名前と（あれば）メールアドレスが伝わる）
 //   受け取り箱はアカウントあて（timetableUserInbox/{UID}）。LINE などメールアドレスのないアカウントでも参加できる
 export async function joinWithCode(info) {
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user) throw fail("signed-out");
+    // POST /me/timetable-inbox/join（joins を作り、メールあての受け取り箱の tids に 1 つ足す）
+    try {
+      await appsApi.joinTimetableByCode({
+        code: info.code,
+        name: String(info.name || "").slice(0, 60),
+        photo: safePhoto(info.photo),
+        color: String(info.color || "").slice(0, 20)
+      });
+    } catch (e) {
+      if (appsApi.isDataError(e, "too-many")) throw fail("too-many");
+      if (appsApi.isDataError(e, "not-found")) throw fail("not-found");
+      if (appsApi.isDataError(e, "invite-expired")) throw fail("expired");
+      throw e;
+    }
+    return;
+  }
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   const email = user.email && user.emailVerified ? user.email.toLowerCase() : "";

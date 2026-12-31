@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-calc-v31';
+const CACHE_NAME = 'sk-calc-v32';
 const ASSETS = [
   '/toolbox/calc/',
   '/toolbox/calc/index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   '/toolbox/shared/sync-merge.js',
   '/toolbox/shared/sync-crypto.js',
   '/toolbox/shared/sync-core.js',
+  '/toolbox/shared/sync-core-api.js',
   '/toolbox/shared/titlebar.js',
   '/toolbox/shared/tbcenter.js',
   '/toolbox/shared/badges/toolbox.png',

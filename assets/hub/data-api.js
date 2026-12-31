@@ -14,7 +14,7 @@ import {
   DATA_API_ENABLED, dataUrl, authUrl, requestInit, isFresh, sessionFromTokenResponse, sameUser, dataError, networkError
 } from "./data-api-core.js";
 // 呼ぶ側が 1 つの import で済むように、定数もここから出しておく
-export { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, DATA_ORIGIN, AUTH_ORIGIN } from "./data-api-core.js";
+export { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, APPS_DATA_API_ENABLED, DATA_ORIGIN, AUTH_ORIGIN } from "./data-api-core.js";
 
 let fetchImpl = null;
 let nowImpl = () => Date.now();

@@ -641,6 +641,21 @@ const INT = { "X-Internal-Key": "test-internal-key" };
   statusIs("admin invite delete 200", await call("DELETE", `/admin/timetable-invites/${icode}`, { token: ES_DEV }), 200);
   statusIs("admin invite delete again 404", await call("DELETE", `/admin/timetable-invites/${icode}`, { token: ES_DEV }), 404);
 
+  // Phase 5-D-1: 招待コードの見本（GET /timetable-invites/:code。ログイン済みなら誰でも、tid・title・expiresAt だけ）
+  const pv = await call("GET", "/timetable-invites/INVITE01", { token: ES_USER2 });
+  statusIs("invite preview 200", pv, 200);
+  ok("invite preview fields only (code,tid,title,expiresAt)", pv.data.invite && pv.data.invite.tid === "tt1" && typeof pv.data.invite.title === "string" && typeof pv.data.invite.expiresAt === "number" && Object.keys(pv.data.invite).sort().join(",") === "code,expiresAt,tid,title", pv.data);
+  ok("invite preview no ownerUid", !("ownerUid" in pv.data.invite));
+  const pvNorm = await call("GET", "/timetable-invites/invite-01", { token: ES_USER2 });
+  ok("invite preview normalizes code", pvNorm.status === 200 && pvNorm.data.invite && pvNorm.data.invite.code === "INVITE01", pvNorm.data);
+  const pvNone = await call("GET", "/timetable-invites/NOSUCH99", { token: ES_USER2 });
+  ok("invite preview unknown → null", pvNone.status === 200 && pvNone.data.invite === null, pvNone.data);
+  statusIs("invite preview invalid code 400", await call("GET", "/timetable-invites/ab", { token: ES_USER2 }), 400);
+  statusIs("invite preview no token 401", await call("GET", "/timetable-invites/INVITE01"), 401);
+  statusIs("invite preview post 405", await call("POST", "/timetable-invites/INVITE01", { token: ES_USER2, body: {} }), 405);
+  const pvNoDb = await call("GET", "/timetable-invites/INVITE01", { token: ES_USER2, e: makeEnv({ DB: null }) });
+  statusIs("invite preview no DB 503", pvNoDb, 503);
+
   // joins 一覧・削除
   const jl = await call("GET", "/admin/timetables/tt1/joins", { token: ES_DEV });
   ok("admin joins list", jl.data.joins.some((j) => j.uid === "user-uid-2") && jl.data.joins.some((j) => j.uid === "user-uid-1"), jl.data);
