@@ -9,28 +9,28 @@ export const DATA_ORIGIN = "https://data.sk-hub.jp";
 export const AUTH_ORIGIN = "https://auth.sk-hub.jp";
 
 // Phase 5-B の切替フラグ（5-E の最終スイッチまでは false のまま。true で並行稼働の確認をする）
-export const DATA_API_ENABLED = false;
+export const DATA_API_ENABLED = true;
 
 // Phase 5-C の切替フラグ（SK Study フロント。study/cloud.js・study/org.js・study/org-migrate.js・account/account-page.js の Study 部分）。
 //   false のあいだは、これまでどおり Cloud Firestore を使う。true で SK Study が data.sk-hub.jp の /me/study/*・/study/* を使う。
 //   5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
-export const STUDY_DATA_API_ENABLED = false;
+export const STUDY_DATA_API_ENABLED = true;
 
 // Phase 5-D-1 の切替フラグ（SK's Toolbox 同期・MALU・Nagi・LINE のアカウントセンター・時間割の配信・アカウント画面の残り）。
 //   false のあいだは、これまでどおり Cloud Firestore を使う。true で data.sk-hub.jp の /me/toolbox/*・/me/malu/*・/me/nagi・/me/timetables・/timetables/* などを使う。
 //   管理画面（admin/*）と y-filter コンソールは 5-D-2 の別フラグ。5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
-export const APPS_DATA_API_ENABLED = false;
+export const APPS_DATA_API_ENABLED = true;
 
 // Phase 5-D-2 の切替フラグ（管理画面 admin/*。ダッシュボード・お問い合わせ・アカウント・招待・プラン・SK Share・設定・掃除）。
 //   false のあいだは、これまでどおり Cloud Firestore を使う。true で admin/* が data.sk-hub.jp の /admin/*・/accounts・/study/* などを使う。
 //   5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
-export const ADMIN_DATA_API_ENABLED = false;
+export const ADMIN_DATA_API_ENABLED = true;
 
 // Phase 5-D-2 の切替フラグ（Y-FILTER. の管理コンソール y-filter/console.js）。
 //   false のあいだは、これまでどおり Cloud Firestore のリアルタイム購読を使う。true で data.sk-hub.jp の /teams・/devices・/requests・
 //   /pairing-codes・/team-invites などを使う（購読の代わりに開いたとき・操作のたび・一定間隔での読み直し）。
 //   5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
-export const YFILTER_DATA_API_ENABLED = false;
+export const YFILTER_DATA_API_ENABLED = true;
 
 export function dataUrl(path) {
   return DATA_ORIGIN + (String(path).startsWith("/") ? path : "/" + path);

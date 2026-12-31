@@ -10,7 +10,7 @@
   const HUB = { projectId: "y-filter-systems", apiKey: "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI" }; // frameworks/check.js と同じ
   const URL_ = `https://firestore.googleapis.com/v1/projects/${HUB.projectId}/databases/(default)/documents/contacts?key=${HUB.apiKey}`;
   // Phase 5-B: true にすると data.sk-hub.jp の公開 API（POST /contacts）へ送る（OFF のあいだは、これまでどおり Firestore の REST）
-  const DATA_API = false;
+  const DATA_API = true;
   const DATA_URL = "https://data.sk-hub.jp/contacts";
   const MAX = 2000;
   const COOLDOWN_MS = 60 * 1000; // 続けて送れるのは 1 分に 1 回まで

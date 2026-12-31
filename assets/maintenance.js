@@ -23,7 +23,7 @@
   // Phase 5-B: true にすると data.sk-hub.jp（sk-hub-data）の公開 API から読む（OFF のあいだは、これまでどおり Firestore の REST）。
   //   data.sk-hub.jp は KV の値をそのまま JSON で返す（updatedAt・startsAt などはミリ秒の数値。fromRest は要らない）。
   //   切り替えるときは、各ページの CSP connect-src に https://data.sk-hub.jp を足す（Phase 5-E）。
-  var DATA_API = false;
+  var DATA_API = true;
   var DATA_URL = "https://data.sk-hub.jp/config/maintenance";
   var parseResponse = DATA_API ? function (d) { return d; } : fromRest;
   var CACHE_KEY = "sk_maintenance";
