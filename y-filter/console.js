@@ -19,6 +19,9 @@ import { hashAccessCode, validateNewAccessCode } from "./shared/access-code.js";
 import "./shared/time-rules.js"; // globalThis.YFilterTime（ルールの説明文に使う）
 // SK Hub Systems アカウント（未作成・規約が新しくなったときは /account/ で同意してから戻ってくる）
 import { ACCOUNT_TERMS_VERSION, accountPageUrl, disconnectService, isConnected, profileOf, rememberAccount, signOutAccount } from "/assets/hub/account.js";
+// Phase 5-D-2: YFILTER_DATA_API_ENABLED が true のときは data.sk-hub.jp の API を使う（onSnapshot の代わりに読み直し。）
+import { YFILTER_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
 
 const ONLINE_WINDOW_MS = 15 * 60 * 1000; // 端末は最長 10 分ごとに報告する
 const PAIRING_TTL_MS = 30 * 60 * 1000;
@@ -131,6 +134,7 @@ const isPersonal = (d) => d?.mode === "personal";
 // 種類（mode）のない以前の端末に mode: managed を付ける（共同管理者の一覧は mode == managed で取るため）。持ち主が開いたときに 1 回
 const backfilledTeams = new Set();
 async function backfillDeviceModes(teamId) {
+  if (YFILTER_DATA_API_ENABLED) return; // D1 の端末はみな mode を持つ（schema の NOT NULL DEFAULT 'managed'）ので不要
   if (backfilledTeams.has(teamId) || teamId !== state.teamId) return;
   backfilledTeams.add(teamId);
   const legacy = state.devices.filter((d) => !d.mode);
@@ -198,6 +202,8 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) return;
   if (!(await hasAccount(user))) return;
   showConsoleMenus(true);
+  // Phase 5-D-2: ON は data.sk-hub.jp の API（apiStart）。OFF はこれまでどおり Firestore の購読
+  if (YFILTER_DATA_API_ENABLED) { await apiStart(user); return; }
   await ensureOwnTeam();
   // まず自分のグループを開き、前回ほかのグループを表示していたら一覧が届いてから切り替える
   const saved = savedTeamId();
@@ -224,11 +230,21 @@ async function hasAccount(user) {
     return false;
   }
   try {
-    const snap = await getDoc(doc(db, "accounts", user.uid));
-    if (snap.exists() && snap.data().termsVersion === ACCOUNT_TERMS_VERSION && isConnected(snap.data(), "yfilter")) {
-      state.account = snap.data();
-      rememberAccount(user, state.account);
-      return true;
+    if (YFILTER_DATA_API_ENABLED) {
+      // GET /me/account（無ければ null）
+      const acc = await appsApi.getAccount();
+      if (acc && acc.termsVersion === ACCOUNT_TERMS_VERSION && isConnected(acc, "yfilter")) {
+        state.account = acc;
+        rememberAccount(user, state.account);
+        return true;
+      }
+    } else {
+      const snap = await getDoc(doc(db, "accounts", user.uid));
+      if (snap.exists() && snap.data().termsVersion === ACCOUNT_TERMS_VERSION && isConnected(snap.data(), "yfilter")) {
+        state.account = snap.data();
+        rememberAccount(user, state.account);
+        return true;
+      }
     }
   } catch (err) {
     toast(`アカウントを確認できませんでした: ${errText(err)}`, true);
@@ -264,6 +280,147 @@ async function ensureOwnTeam() {
     }
   } catch (err) {
     toast(`管理グループを準備できませんでした: ${errText(err)}`, true);
+  }
+}
+
+// ---------- Phase 5-D-2: data.sk-hub.jp の API モード（YFILTER_DATA_API_ENABLED） ----------
+// Firestore の onSnapshot の代わりに、開いたとき・操作のたび・30 秒ごとに読み直す（API にリアルタイムの購読は無い）
+const API_POLL_MS = 30 * 1000;
+
+async function apiStart(user) {
+  await ensureOwnTeamApi(user);
+  const saved = savedTeamId();
+  state.pendingTeamId = saved && saved !== user.uid ? saved : "";
+  await apiReloadTeams();
+  await apiSelectTeam(state.teamId || user.uid);
+  await loadCategories();
+  const timer = setInterval(() => {
+    apiReloadTeams().then(() => apiReloadTeam()).catch(() => {});
+  }, API_POLL_MS);
+  state.userUnsubs.push(() => clearInterval(timer));
+}
+
+// 自分のグループ（ID = 自分の UID）がなければ PUT /teams/:uid で作り、名前・メールが変わっていれば PATCH で直す
+async function ensureOwnTeamApi(user) {
+  const uid = user.uid;
+  try {
+    let team = null;
+    try { team = await appsApi.getTeam(uid); } catch (e) { if (e && e.status === 404) team = null; else throw e; }
+    if (!team) {
+      await appsApi.createMyTeam(uid, { name: myName(), email: state.user.email || "" });
+      return;
+    }
+    const info = (team.memberInfo && team.memberInfo[uid]) || {};
+    if (info.email !== (state.user.email || "") || info.name !== myName()) {
+      await appsApi.patchTeamMember(uid, uid, { name: myName(), email: state.user.email || "" });
+    }
+  } catch (err) {
+    toast(`管理グループを準備できませんでした: ${errText(err)}`, true);
+  }
+}
+
+// 自分が入っている管理グループの一覧（GET /teams）。開きたいグループ（前回・参加したばかり）が入っていたら切り替える
+async function apiReloadTeams() {
+  if (!state.user) return;
+  let list;
+  try { list = await appsApi.listMyTeams(); } catch (err) { toast(`管理グループを読み込めません: ${errText(err)}`, true); return; }
+  state.teams = list;
+  if (state.pendingTeamId && state.teams.some((t) => t.id === state.pendingTeamId)) {
+    const id = state.pendingTeamId;
+    state.pendingTeamId = "";
+    await apiSelectTeam(id);
+  }
+  // 外された・抜けたグループを表示していたら、自分のグループに戻す
+  if (state.teamId && state.teamId !== state.user.uid && !state.teams.some((t) => t.id === state.teamId)) {
+    toast("このグループの管理者ではなくなりました");
+    await apiSelectTeam(state.user.uid);
+  }
+  renderTeamSelect();
+  if ($("dlg-team").open) renderTeamDialog();
+}
+
+async function apiSelectTeam(teamId) {
+  const uid = state.user.uid;
+  // 参加していないグループ（保存していた ID が古い等）は開かない
+  const id = teamId === uid || state.teams.some((t) => t.id === teamId) ? teamId : uid;
+  state.teamId = id;
+  try { localStorage.setItem(TEAM_STORAGE_KEY, id); } catch (e) { /* 保存できなくてもよい */ }
+  state.devices = [];
+  state.requests = [];
+  state.allRequests = [];
+  state.pairingCodes = [];
+  state.invites = [];
+  state.backups = [];
+  state.selected.clear();
+  renderDevices();
+  renderBackups();
+  renderRequests();
+  renderTeamSelect();
+  await apiReloadTeam();
+}
+
+// 表示中の管理グループの端末・リクエスト・ペアリングコード・招待・バックアップを読み直す
+async function apiReloadTeam() {
+  const teamId = state.teamId;
+  if (!teamId || !state.user) return;
+  const isOwner = teamId === state.user.uid;
+  try {
+    const [devices, codes, requests, invites, backups] = await Promise.all([
+      appsApi.listDevices(teamId),
+      appsApi.listPairingCodes(teamId).catch(() => []),
+      appsApi.listRequests({ teamId, limit: 500 }),
+      isOwner ? appsApi.listTeamInvites(teamId).catch(() => []) : Promise.resolve([]),
+      isOwner ? appsApi.listTeamBackups(teamId).catch(() => []) : Promise.resolve([])
+    ]);
+    if (state.teamId !== teamId) return; // 読み込んでいるあいだに別のグループへ切り替わった
+    // reported.lastSeenAt が reported の中に無い端末は、列の reportedLastSeenAt（ミリ秒）で補う
+    const norm = (d) => (d.reported && d.reported.lastSeenAt != null ? d : { ...d, reported: { ...(d.reported || {}), lastSeenAt: d.reportedLastSeenAt } });
+    state.devices = devices.map(norm)
+      .sort((a, b) => (isPersonal(b) - isPersonal(a)) || String(a.name || "").localeCompare(String(b.name || ""), "ja"));
+    state.pairingCodes = codes.map((p) => ({ ...p, id: p.code }));
+    state.allRequests = requests;
+    state.requests = state.allRequests.filter((r) => r.status === "pending")
+      .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+    if (isOwner) {
+      state.invites = invites;
+      state.backups = backups.map((b) => ({ ...b, id: b.deviceId })).sort((a, b) => toMillis(b.savedAt) - toMillis(a.savedAt));
+    } else {
+      state.invites = [];
+      state.backups = [];
+    }
+    for (const id of [...state.selected]) if (!state.devices.some((d) => d.id === id)) state.selected.delete(id);
+    renderDevices();
+    renderRequests();
+    renderBackups();
+    renderPairingList();
+    if ($("dlg-team").open) renderInviteList();
+    apiCleanupStale(teamId).catch(() => {});
+  } catch (err) {
+    toast(`読み込めません: ${errText(err)}`, true);
+  }
+}
+
+// 古いデータの片付け（API 版）。1 件ずつ消す（まとめての削除 API は無い）
+async function apiCleanupStale(teamId) {
+  const now = Date.now();
+  if (teamId !== state.teamId || now - (lastCleanupAt.get(teamId) || 0) < CLEANUP_INTERVAL_MS) return;
+  lastCleanupAt.set(teamId, now);
+  const deviceIds = new Set(state.devices.map((d) => d.id));
+  for (const b of state.backups.filter((x) => !deviceIds.has(x.id) && toMillis(x.savedAt) < now - 365 * DAY_MS)) {
+    await appsApi.deleteTeamBackup(teamId, b.id).catch(() => {});
+  }
+  for (const p of state.pairingCodes.filter((x) => toMillis(x.expiresAt) < now - 60 * 60 * 1000)) {
+    await appsApi.deletePairingCode(p.code).catch(() => {});
+  }
+  for (const i of state.invites.filter((x) => toMillis(x.expiresAt) < now - 60 * 60 * 1000)) {
+    await appsApi.deleteTeamInvite(i.code).catch(() => {});
+  }
+  for (const r of (state.allRequests || []).filter((x) => {
+    const created = toMillis(x.createdAt);
+    if (x.status !== "pending") return toMillis(x.decidedAt || x.createdAt) < now - 7 * DAY_MS;
+    return created < now - 30 * DAY_MS || (!deviceIds.has(x.deviceId) && created < now - DAY_MS);
+  })) {
+    await appsApi.deleteRequest(r.id).catch(() => {});
   }
 }
 
@@ -317,7 +474,10 @@ function renderTeamSelect() {
     : "このグループに接続している端末です。選んだ端末の設定をまとめて変更できます。";
 }
 
-$("team-select").addEventListener("change", (e) => selectTeam(e.target.value));
+$("team-select").addEventListener("change", (e) => {
+  if (YFILTER_DATA_API_ENABLED) apiSelectTeam(e.target.value).catch(() => {});
+  else selectTeam(e.target.value);
+});
 
 function clearTeamSubscriptions() {
   state.teamUnsubs.forEach((fn) => fn());
@@ -505,7 +665,8 @@ function renderInviteList() {
     row.innerHTML = `<b>${escapeHtml(formatCode(i.code))}</b><span class="hint">${escapeHtml(new Date(toMillis(i.expiresAt)).toLocaleString())} まで</span><button class="link-btn" type="button">無効にする</button>`;
     row.querySelector("button").addEventListener("click", async () => {
       try {
-        await deleteDoc(doc(db, "teamInvites", i.code));
+        if (YFILTER_DATA_API_ENABLED) { await appsApi.deleteTeamInvite(i.code); await apiReloadTeam(); }
+        else await deleteDoc(doc(db, "teamInvites", i.code));
       } catch (err) {
         toast(`無効にできませんでした: ${errText(err)}`, true);
       }
@@ -523,8 +684,15 @@ $("team-btn").addEventListener("click", () => {
 });
 
 $("team-invite-new").addEventListener("click", async () => {
-  const code = generateCode();
   try {
+    if (YFILTER_DATA_API_ENABLED) {
+      // POST /team-invites { hours: 24 }（コードはサーバが作る）
+      const inv = await appsApi.createTeamInvite(Math.round(INVITE_TTL_MS / 3600000));
+      $("team-invite-code").textContent = formatCode(inv.code);
+      apiReloadTeam().catch(() => {});
+      return;
+    }
+    const code = generateCode();
     await setDoc(doc(db, "teamInvites", code), {
       teamId: state.user.uid,
       createdAt: serverTimestamp(),
@@ -539,10 +707,15 @@ $("team-invite-new").addEventListener("click", async () => {
 async function removeMember(memberUid, info) {
   if (!confirm(`${info.name || info.email || "この人"} をこのグループの管理者から外します。よろしいですか？`)) return;
   try {
-    await updateDoc(doc(db, "teams", state.user.uid), {
-      members: arrayRemove(memberUid),
-      [`memberInfo.${memberUid}`]: deleteField()
-    });
+    if (YFILTER_DATA_API_ENABLED) {
+      await appsApi.removeTeamMember(state.user.uid, memberUid);
+      await apiReloadTeams();
+    } else {
+      await updateDoc(doc(db, "teams", state.user.uid), {
+        members: arrayRemove(memberUid),
+        [`memberInfo.${memberUid}`]: deleteField()
+      });
+    }
     toast("管理者から外しました");
   } catch (err) {
     toast(`外せませんでした: ${errText(err)}`, true);
@@ -554,12 +727,18 @@ $("team-leave").addEventListener("click", async () => {
   if (!team || !confirm(`${teamLabel(team)}から抜けます。このグループの端末は管理できなくなります。よろしいですか？`)) return;
   const uid = state.user.uid;
   try {
-    await updateDoc(doc(db, "teams", team.id), {
-      members: arrayRemove(uid),
-      [`memberInfo.${uid}`]: deleteField()
-    });
-    $("dlg-team").close();
-    selectTeam(uid);
+    if (YFILTER_DATA_API_ENABLED) {
+      await appsApi.leaveTeam(team.id);
+      $("dlg-team").close();
+      await apiSelectTeam(uid);
+    } else {
+      await updateDoc(doc(db, "teams", team.id), {
+        members: arrayRemove(uid),
+        [`memberInfo.${uid}`]: deleteField()
+      });
+      $("dlg-team").close();
+      selectTeam(uid);
+    }
     toast("グループから抜けました");
   } catch (err) {
     $("team-msg").textContent = `抜けられませんでした（${errText(err)}）`;
@@ -572,6 +751,26 @@ $("team-join").addEventListener("click", async () => {
   $("team-msg").textContent = "";
   if (code.length !== 8) {
     $("team-msg").textContent = "招待コードは 8 文字です。";
+    return;
+  }
+  if (YFILTER_DATA_API_ENABLED) {
+    // POST /team-invites/:code/join（1 回きり。期限内に使えなかったときは 409 invite-used）
+    try {
+      const res = await appsApi.joinTeamByInvite(code, { name: myName(), email: state.user.email || "" });
+      $("team-join-code").value = "";
+      $("dlg-team").close();
+      toast("グループに参加しました");
+      state.pendingTeamId = res.teamId;
+      await apiReloadTeams();
+    } catch (err) {
+      const r = err && err.dataError;
+      $("team-msg").textContent = r === "not-found" ? "招待コードが見つかりません。"
+        : r === "invite-expired" ? "招待コードの有効期限が切れています。"
+          : r === "own-team" ? "自分のグループの招待コードです。"
+            : r === "already-member" ? "すでにこのグループの管理者です。"
+              : r === "invite-used" ? "この招待コードは、ほかの人が使いました。"
+                : `参加できませんでした（${errText(err)}）`;
+    }
     return;
   }
   try {
@@ -622,6 +821,11 @@ function parseCategoryData(text) {
 
 async function loadCategories() {
   try {
+    if (YFILTER_DATA_API_ENABLED) {
+      const c = await appsApi.getCategoriesConfig(); // GET /config/categories（公開）
+      state.categories = c ? parseCategoryData(c.json) : {};
+      return;
+    }
     const snap = await getDoc(doc(db, "config", "categories"));
     state.categories = snap.exists() ? parseCategoryData(snap.data().json) : {};
   } catch (e) {
@@ -717,7 +921,8 @@ function renderBackups() {
     row.querySelector("button").addEventListener("click", async () => {
       if (!confirm(`「${b.deviceName || "名前なし"}」のバックアップを削除します。よろしいですか？`)) return;
       try {
-        await deleteDoc(doc(db, "teams", state.teamId, "backups", b.id));
+        if (YFILTER_DATA_API_ENABLED) { await appsApi.deleteTeamBackup(state.teamId, b.id); await apiReloadTeam(); }
+        else await deleteDoc(doc(db, "teams", state.teamId, "backups", b.id));
         toast("バックアップを削除しました");
       } catch (err) {
         toast(`削除できませんでした: ${errText(err)}`, true);
@@ -740,6 +945,19 @@ function addDeliveries(batch, devices, makeSettings) {
 }
 
 async function deliver(devices, makeSettings) {
+  if (YFILTER_DATA_API_ENABLED) {
+    // Phase 5-D-2: PATCH /devices/:id を 1 台ずつ（設定・配信番号を +1・最後に配信した人）。済んだ台から順に反映される
+    const updatedBy = state.user.email || state.user.uid;
+    for (const d of devices) {
+      await appsApi.patchDevice(d.id, {
+        settings: normalizeSettings(makeSettings(d)),
+        settingsRev: Number(d.settingsRev || 0) + 1,
+        settingsUpdatedBy: updatedBy
+      });
+    }
+    await apiReloadTeam();
+    return;
+  }
   const batch = writeBatch(db);
   addDeliveries(batch, devices, makeSettings);
   await batch.commit();
@@ -802,6 +1020,49 @@ function withExtraMinutes(settings, date, minutes) {
 
 async function decideRequest(r, action) {
   const approve = action !== "reject";
+  if (YFILTER_DATA_API_ENABLED) {
+    // Phase 5-D-2: 先に端末へ設定を配信（PATCH /devices/:id）→ そのあとリクエストを決める（PATCH /requests/:id。DESIGN §7-8）
+    const decidedBy = state.user.email || state.user.uid;
+    if (r.kind === "extend") {
+      const device = state.devices.find((d) => d.id === r.deviceId);
+      try {
+        if (approve && device) {
+          await appsApi.patchDevice(device.id, {
+            settings: normalizeSettings(withExtraMinutes(device.settings, r.date, Number(r.minutes || 0))),
+            settingsRev: Number(device.settingsRev || 0) + 1,
+            settingsUpdatedBy: decidedBy
+          });
+        }
+        await appsApi.patchRequest(r.id, { status: approve ? "approved" : "rejected", decidedBy });
+        await apiReloadTeam();
+        toast(approve ? `${device?.name || "端末"} の今日の利用時間を ${r.minutes} 分延長しました` : "延長のリクエストを許可しませんでした");
+      } catch (err) {
+        toast(`処理できませんでした: ${errText(err)}`, true);
+      }
+      return;
+    }
+    const targets = action === "all" ? state.devices : state.devices.filter((d) => d.id === r.deviceId);
+    if (action === "all" && !confirm(`${r.domain} を、このグループのすべての端末（${targets.length} 台）の許可リストに追加します。よろしいですか？`)) return;
+    try {
+      if (approve) {
+        const needs = targets.filter((d) => !normalizeSettings(d.settings || {}).allowList.includes(r.domain));
+        for (const d of needs) {
+          const s = normalizeSettings(d.settings || {});
+          await appsApi.patchDevice(d.id, {
+            settings: normalizeSettings({ ...s, allowList: [...s.allowList, r.domain] }),
+            settingsRev: Number(d.settingsRev || 0) + 1,
+            settingsUpdatedBy: decidedBy
+          });
+        }
+      }
+      await appsApi.patchRequest(r.id, { status: approve ? "approved" : "rejected", decidedBy });
+      await apiReloadTeam();
+      toast(approve ? `${r.domain} を許可しました（${targets.length} 台）` : `${r.domain} のリクエストを許可しませんでした`);
+    } catch (err) {
+      toast(`処理できませんでした: ${errText(err)}`, true);
+    }
+    return;
+  }
   if (r.kind === "extend") {
     const device = state.devices.find((d) => d.id === r.deviceId);
     try {
@@ -945,9 +1206,14 @@ $("bulk-remove").addEventListener("click", async () => {
   const targets = selectedDevices();
   if (!confirm(`${targets.length} 台の接続を解除します。解除した端末は管理できなくなります（端末の設定はそのまま残ります）。よろしいですか？`)) return;
   try {
-    const batch = writeBatch(db);
-    targets.forEach((d) => batch.delete(doc(db, "devices", d.id)));
-    await batch.commit();
+    if (YFILTER_DATA_API_ENABLED) {
+      for (const d of targets) await appsApi.deleteDevice(d.id);
+      await apiReloadTeam();
+    } else {
+      const batch = writeBatch(db);
+      targets.forEach((d) => batch.delete(doc(db, "devices", d.id)));
+      await batch.commit();
+    }
     state.selected.clear();
     toast(`${targets.length} 台の接続を解除しました`);
   } catch (err) {
@@ -1319,7 +1585,8 @@ $("detail-rename").addEventListener("click", async () => {
   const name = $("detail-name").value.trim().slice(0, 60);
   if (!name) return;
   try {
-    await updateDoc(doc(db, "devices", detailId), { name });
+    if (YFILTER_DATA_API_ENABLED) { await appsApi.patchDevice(detailId, { name }); await apiReloadTeam(); }
+    else await updateDoc(doc(db, "devices", detailId), { name });
     toast("端末名を変更しました");
   } catch (err) {
     toast(`変更に失敗しました: ${errText(err)}`, true);
@@ -1348,6 +1615,14 @@ async function issueCode() {
   const code = generateCode();
   const expiresAt = Date.now() + PAIRING_TTL_MS;
   try {
+    if (YFILTER_DATA_API_ENABLED) {
+      // POST /pairing-codes（コードはサーバが作る。有効期限は ttlMinutes）
+      const pc = await appsApi.createPairingCode({ teamId: state.teamId, ttlMinutes: Math.round(PAIRING_TTL_MS / 60000) });
+      shownCode = { code: pc.code, expiresAt: Number(pc.expiresAt) || expiresAt, teamId: state.teamId };
+      renderShownCode();
+      apiReloadTeam().catch(() => {});
+      return;
+    }
     await setDoc(doc(db, "pairingCodes", code), {
       ownerUid: state.teamId,
       createdBy: state.user.uid,
@@ -1383,7 +1658,8 @@ function renderPairingList() {
     row.innerHTML = `<b>${escapeHtml(formatCode(p.code))}</b><span class="hint">${escapeHtml(new Date(toMillis(p.expiresAt)).toLocaleTimeString())} まで</span><button class="link-btn" type="button">無効にする</button>`;
     row.querySelector("button").addEventListener("click", async () => {
       try {
-        await deleteDoc(doc(db, "pairingCodes", p.code));
+        if (YFILTER_DATA_API_ENABLED) { await appsApi.deletePairingCode(p.code); await apiReloadTeam(); }
+        else await deleteDoc(doc(db, "pairingCodes", p.code));
         if (shownCode?.code === p.code) shownCode = { ...shownCode, expiresAt: 0 };
         renderShownCode();
       } catch (err) {

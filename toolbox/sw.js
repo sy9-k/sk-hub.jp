@@ -1,6 +1,6 @@
 // SK's Toolbox のホーム画面（/toolbox/）の Service Worker。スコープは /toolbox/ 全体
 // 各アプリは自分のフォルダに自分の sw.js を持つ（スコープがせまいほうが使われる）。まだ開いたことのないアプリは、ここで開ける
-const CACHE_NAME = 'sk-toolbox-v32';
+const CACHE_NAME = 'sk-toolbox-v33';
 const ASSETS = [
   // ホーム画面と、4 つのアプリ（ホーム画面から開いたことがなくても、オフラインで開けるように）
   '/toolbox/',
@@ -80,6 +80,7 @@ const ASSETS = [
   '/toolbox/roulette/manifest.json',
   '/toolbox/roulette/icon-192.png',
   '/toolbox/timetable/share.js',
+  '/toolbox/timetable/join-targets.js',
   '/toolbox/todo/manifest.json',
   '/toolbox/todo/icon.svg',
   '/toolbox/todo/icon-192.png',

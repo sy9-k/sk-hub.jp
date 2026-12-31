@@ -6,7 +6,7 @@ import {
   collection, doc, getDocs, limit, orderBy, query, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, LOG_LABEL, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtAgo, listItem, logAction, note, num, startAdmin, toast
+  $, ADMIN_DATA_API_ENABLED, LOG_LABEL, adminApi, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtAgo, listItem, logAction, note, num, startAdmin, toast
 } from "/shared/admin.js";
 
 const TITLE_MAX = 120;
@@ -77,6 +77,11 @@ async function recipients() {
   if (target === "uids") {
     return [...new Set(uidInput.value.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))];
   }
+  if (ADMIN_DATA_API_ENABLED) {
+    // Phase 5-D-2: GET /accounts?limit=200 をたどって全員を読む（ブラウザで絞り込む）
+    const accounts = await adminApi.listAllAccounts();
+    return accounts.filter((a) => target === "all" || ((a.services || {})[target])).map((a) => a.uid);
+  }
   const snap = await getDocs(collection(db, "accounts"));
   return snap.docs.filter((d) => target === "all" || ((d.data().services || {})[target])).map((d) => d.id);
 }
@@ -109,20 +114,30 @@ form.addEventListener("submit", (e) => {
     if (!ok) return;
     let sent = 0;
     const failed = [];
-    // 1 回の書き込みは 400 件まで。アカウントがない UID はルールで断られるので、その組だけ 1 件ずつ送り直す
-    for (let i = 0; i < list.length; i += 400) {
-      const chunk = list.slice(i, i + 400);
-      const write = async (uids) => {
-        const batch = writeBatch(db);
-        uids.forEach((uid) => batch.set(doc(collection(db, "accounts", uid, "notices")), { kind: "info", title, body, createdAt: serverTimestamp() }));
-        await batch.commit();
-      };
-      try {
-        await write(chunk);
-        sent += chunk.length;
-      } catch (err) {
-        for (const uid of chunk) {
-          try { await write([uid]); sent += 1; } catch (e) { failed.push(uid); }
+    if (ADMIN_DATA_API_ENABLED) {
+      // Phase 5-D-2: まとめて送る API は無いので POST /accounts/:uid/notices を 1 人ずつ（5 人ずつ並べる）。
+      //   アカウントが無い UID は 404 no-account で断られる → failed に入れる（Firestore 版と同じ結果）
+      for (let i = 0; i < list.length; i += 5) {
+        const chunk = list.slice(i, i + 5);
+        const results = await Promise.all(chunk.map((uid) => adminApi.createNotice(uid, { kind: "info", title, body }).then(() => true, () => false)));
+        results.forEach((done, j) => { if (done) sent += 1; else failed.push(chunk[j]); });
+      }
+    } else {
+      // 1 回の書き込みは 400 件まで。アカウントがない UID はルールで断られるので、その組だけ 1 件ずつ送り直す
+      for (let i = 0; i < list.length; i += 400) {
+        const chunk = list.slice(i, i + 400);
+        const write = async (uids) => {
+          const batch = writeBatch(db);
+          uids.forEach((uid) => batch.set(doc(collection(db, "accounts", uid, "notices")), { kind: "info", title, body, createdAt: serverTimestamp() }));
+          await batch.commit();
+        };
+        try {
+          await write(chunk);
+          sent += chunk.length;
+        } catch (err) {
+          for (const uid of chunk) {
+            try { await write([uid]); sent += 1; } catch (e) { failed.push(uid); }
+          }
         }
       }
     }
@@ -136,8 +151,10 @@ form.addEventListener("submit", (e) => {
 
 async function loadHistory() {
   try {
-    const snap = await getDocs(query(collection(db, "adminLogs"), orderBy("createdAt", "desc"), limit(200)));
-    const rows = snap.docs.map((d) => d.data()).filter((x) => x.action === "notice.send" || x.action === "notice.broadcast" || x.action === "contact.reply").slice(0, 15);
+    const logs = ADMIN_DATA_API_ENABLED
+      ? await adminApi.listLogs(200)
+      : (await getDocs(query(collection(db, "adminLogs"), orderBy("createdAt", "desc"), limit(200)))).docs.map((d) => d.data());
+    const rows = logs.filter((x) => x.action === "notice.send" || x.action === "notice.broadcast" || x.action === "contact.reply").slice(0, 15);
     if (!rows.length) { history.replaceChildren(empty("まだ送っていません。", "campaign")); return; }
     history.replaceChildren(...rows.map((x) => listItem({ iconName: x.action === "contact.reply" ? "reply" : "campaign", title: x.detail || LOG_LABEL[x.action], sub: `${LOG_LABEL[x.action]}・${fmtAgo(x.createdAt)}` })));
   } catch (err) {

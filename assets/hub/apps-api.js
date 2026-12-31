@@ -206,3 +206,84 @@ export async function leaveTeam(teamId) {
 export async function deleteTeam(teamId) {
   return await auth(`/teams/${enc(teamId)}`, { method: "DELETE" });
 }
+
+// ---------- Y-FILTER. の管理コンソール（Phase 5-D-2。YFILTER_DATA_API_ENABLED のとき y-filter/console.js が使う） ----------
+//   管理グループ・端末・リクエスト・ペアリングコード・共同管理者の招待・自分の端末のバックアップ
+export async function getTeam(teamId) {
+  const res = await auth(`/teams/${enc(teamId)}`);
+  return (res && res.team) || null;
+}
+export async function createMyTeam(teamId, body = {}) {
+  const res = await auth(`/teams/${enc(teamId)}`, { method: "PUT", body });
+  return (res && res.team) || null;
+}
+export async function patchTeamMember(teamId, uid, body) {
+  const res = await auth(`/teams/${enc(teamId)}/members/${enc(uid)}`, { method: "PATCH", body });
+  return (res && res.member) || null;
+}
+export async function removeTeamMember(teamId, uid) {
+  return await auth(`/teams/${enc(teamId)}/members/${enc(uid)}`, { method: "DELETE" });
+}
+export async function createTeamInvite(hours = 24) {
+  const res = await auth("/team-invites", { method: "POST", body: { hours } });
+  return (res && res.invite) || null;
+}
+export async function listTeamInvites(teamId) {
+  const res = await auth("/team-invites" + qs({ teamId }));
+  return (res && res.invites) || [];
+}
+export async function getTeamInvite(code) {
+  const res = await auth(`/team-invites/${enc(code)}`);
+  return (res && res.invite) || null;
+}
+export async function joinTeamByInvite(code, body = {}) {
+  return await auth(`/team-invites/${enc(code)}/join`, { method: "POST", body });
+}
+export async function deleteTeamInvite(code) {
+  return await auth(`/team-invites/${enc(code)}`, { method: "DELETE" });
+}
+export async function deleteTeamBackup(teamId, deviceId) {
+  return await auth(`/teams/${enc(teamId)}/backups/${enc(deviceId)}`, { method: "DELETE" });
+}
+export async function listPairingCodes(teamId) {
+  const res = await auth("/pairing-codes" + qs({ teamId }));
+  return (res && res.pairingCodes) || [];
+}
+export async function createPairingCode(body = {}) {
+  const res = await auth("/pairing-codes", { method: "POST", body });
+  return (res && res.pairingCode) || null;
+}
+export async function deletePairingCode(code) {
+  return await auth(`/pairing-codes/${enc(code)}`, { method: "DELETE" });
+}
+export async function listDevices(teamId) {
+  const res = await auth("/devices" + qs({ teamId }));
+  return (res && res.devices) || [];
+}
+export async function patchDevice(deviceId, body) {
+  const res = await auth(`/devices/${enc(deviceId)}`, { method: "PATCH", body });
+  return (res && res.device) || null;
+}
+export async function deleteDevice(deviceId) {
+  return await auth(`/devices/${enc(deviceId)}`, { method: "DELETE" });
+}
+export async function listRequests({ teamId, status, limit } = {}) {
+  const res = await auth("/requests" + qs({ teamId, status, limit }));
+  return (res && res.requests) || [];
+}
+export async function patchRequest(requestId, body) {
+  const res = await auth(`/requests/${enc(requestId)}`, { method: "PATCH", body });
+  return (res && res.request) || null;
+}
+export async function deleteRequest(requestId) {
+  return await auth(`/requests/${enc(requestId)}`, { method: "DELETE" });
+}
+// ブロックリスト（カテゴリ）の読み取り（公開。ログイン不要）
+export async function getCategoriesConfig() {
+  try {
+    return await dataRequest("/config/categories");
+  } catch (e) {
+    if (e && e.status === 404) return null;
+    throw e;
+  }
+}

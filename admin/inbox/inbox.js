@@ -6,7 +6,7 @@ import {
   Timestamp, addDoc, collection, deleteDoc, deleteField, doc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  YEAR_MS, $, $$, badge, button, confirmDialog, copyText, db, el, empty, errorNote, explain, fmtDate, fmtDateTime, icon, logAction, me, num,
+  YEAR_MS, $, $$, ADMIN_DATA_API_ENABLED, adminApi, badge, button, confirmDialog, copyText, db, el, empty, errorNote, explain, fmtDate, fmtDateTime, icon, logAction, me, num,
   setBadge, startAdmin, toast
 } from "/shared/admin.js";
 import { autoCleanup } from "/shared/housekeeping.js";
@@ -25,6 +25,18 @@ const fromLine = (item) => item.via === "line" || item.via === "line-chat";
 const drafts = {}; // 書きかけの返事（一覧は届くたびに描き直すので、ここに取っておく）
 
 const receipt = (id) => id.slice(0, 8).toUpperCase();
+
+// Phase 5-D-2: ADMIN_DATA_API_ENABLED のときは GET /admin/contacts?limit=300 を読む（onSnapshot は無い）
+//   開いたとき・操作のたびに読み直し、開いているあいだは 60 秒ごとにも読み直す
+async function loadContacts() {
+  try {
+    const list = await adminApi.listContacts({ limit: 300 });
+    items = list.map((x) => ({ ...x }));
+    render();
+  } catch (err) {
+    listEl.replaceChildren(errorNote(err));
+  }
+}
 
 function render() {
   const counts = { new: items.filter((i) => i.status !== "done").length, done: items.filter((i) => i.status === "done").length };
@@ -107,7 +119,8 @@ function itemCard(item) {
     const ok = await confirmDialog({ title: "削除しますか？", text: `受付番号 ${receipt(item.id)} を削除します。元に戻せません。`, ok: "削除", danger: true, icon: "delete" });
     if (!ok) return;
     try {
-      await deleteDoc(doc(db, "contacts", item.id));
+      if (ADMIN_DATA_API_ENABLED) { await adminApi.deleteContact(item.id); await loadContacts(); }
+      else await deleteDoc(doc(db, "contacts", item.id));
       logAction("contact.delete", item.id, `受付番号 ${receipt(item.id)}`);
       toast("削除しました");
     } catch (err) { toast(explain(err)); }
@@ -163,9 +176,18 @@ function lineReplyForm(item) {
       if (!res.ok) throw Object.assign(new Error(data.error || "line-error"), { reason: data.error });
       delete drafts[`line:${item.id}`];
       lineOpen.delete(item.id);
-      await updateDoc(doc(db, "contacts", item.id), item.via === "line-chat"
-        ? { repliedAt: serverTimestamp() }
-        : { repliedAt: serverTimestamp(), status: "done", handledAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + YEAR_MS) });
+      if (ADMIN_DATA_API_ENABLED) {
+        // PATCH /admin/contacts/:id（repliedAt・status・handledAt・expireAt はミリ秒の数値）
+        const now = Date.now();
+        await adminApi.patchContact(item.id, item.via === "line-chat"
+          ? { repliedAt: now }
+          : { repliedAt: now, status: "done", handledAt: now, expireAt: now + YEAR_MS });
+        await loadContacts();
+      } else {
+        await updateDoc(doc(db, "contacts", item.id), item.via === "line-chat"
+          ? { repliedAt: serverTimestamp() }
+          : { repliedAt: serverTimestamp(), status: "done", handledAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + YEAR_MS) });
+      }
       logAction("contact.reply", item.id, `受付番号 ${receipt(item.id)}（LINE）`);
       toast("LINE で返事を送りました");
     } catch (err) {
@@ -202,25 +224,40 @@ function replyForm(item) {
     send.disabled = true;
     send.classList.add("is-busy");
     try {
-      await addDoc(collection(db, "accounts", item.uid, "notices"), {
-        kind: "reply",
-        title: `お問い合わせ（受付番号 ${receipt(item.id)}）への返事`,
-        body: bodyText,
-        contactId: item.id,
-        createdAt: serverTimestamp()
-      });
-      delete drafts[item.id];
-      replyOpen.delete(item.id);
-      await updateDoc(doc(db, "contacts", item.id), {
-        repliedAt: serverTimestamp(),
-        status: "done",
-        handledAt: serverTimestamp(),
-        expireAt: Timestamp.fromMillis(Date.now() + YEAR_MS)
-      });
+      if (ADMIN_DATA_API_ENABLED) {
+        // POST /accounts/:uid/notices（お知らせ）→ PATCH /admin/contacts/:id。2 回に分かれる（原子的ではない）
+        await adminApi.createNotice(item.uid, {
+          kind: "reply",
+          title: `お問い合わせ（受付番号 ${receipt(item.id)}）への返事`,
+          body: bodyText,
+          contactId: item.id
+        });
+        delete drafts[item.id];
+        replyOpen.delete(item.id);
+        const now = Date.now();
+        await adminApi.patchContact(item.id, { repliedAt: now, status: "done", handledAt: now, expireAt: now + YEAR_MS });
+        await loadContacts();
+      } else {
+        await addDoc(collection(db, "accounts", item.uid, "notices"), {
+          kind: "reply",
+          title: `お問い合わせ（受付番号 ${receipt(item.id)}）への返事`,
+          body: bodyText,
+          contactId: item.id,
+          createdAt: serverTimestamp()
+        });
+        delete drafts[item.id];
+        replyOpen.delete(item.id);
+        await updateDoc(doc(db, "contacts", item.id), {
+          repliedAt: serverTimestamp(),
+          status: "done",
+          handledAt: serverTimestamp(),
+          expireAt: Timestamp.fromMillis(Date.now() + YEAR_MS)
+        });
+      }
       logAction("contact.reply", item.id, `受付番号 ${receipt(item.id)}`);
       toast("返事を送りました");
     } catch (err) {
-      toast(err.code === "permission-denied" ? "送れませんでした。相手のアカウントが削除されている可能性があります。" : explain(err));
+      toast(err.code === "permission-denied" || err.dataError === "no-account" ? "送れませんでした。相手のアカウントが削除されている可能性があります。" : explain(err));
       send.disabled = false;
       send.classList.remove("is-busy");
     }
@@ -231,9 +268,18 @@ function replyForm(item) {
 async function setDone(item, isDone, btn) {
   btn.disabled = true;
   try {
-    await updateDoc(doc(db, "contacts", item.id), isDone
-      ? { status: "done", handledAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + YEAR_MS) }
-      : { status: "new", handledAt: deleteField(), expireAt: deleteField() });
+    if (ADMIN_DATA_API_ENABLED) {
+      // PATCH /admin/contacts/:id（未対応に戻すときは handledAt・expireAt を null で消す）
+      const now = Date.now();
+      await adminApi.patchContact(item.id, isDone
+        ? { status: "done", handledAt: now, expireAt: now + YEAR_MS }
+        : { status: "new", handledAt: null, expireAt: null });
+      await loadContacts();
+    } else {
+      await updateDoc(doc(db, "contacts", item.id), isDone
+        ? { status: "done", handledAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + YEAR_MS) }
+        : { status: "new", handledAt: deleteField(), expireAt: deleteField() });
+    }
     logAction(isDone ? "contact.done" : "contact.reopen", item.id, `受付番号 ${receipt(item.id)}`);
   } catch (err) {
     toast(explain(err));
@@ -252,6 +298,11 @@ startAdmin({
       hint.replaceChildren(icon("cleaning_services"), el("span", null, `保存期間を過ぎたものを ${num(done.total)} 件削除しました。`));
       hint.hidden = false;
     }, () => {});
+    if (ADMIN_DATA_API_ENABLED) {
+      loadContacts();
+      const timer = setInterval(loadContacts, 60 * 1000);
+      return () => clearInterval(timer);
+    }
     return onSnapshot(
       query(collection(db, "contacts"), orderBy("createdAt", "desc"), limit(300)),
       (snap) => { items = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); },

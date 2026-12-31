@@ -188,13 +188,23 @@ export async function listJoins(tid) {
 export async function removeJoin(tid, person) {
   if (APPS_DATA_API_ENABLED) {
     // 招待コードで参加した人（uid のある人）を外す。メールの配信先は publish（emails を更新）が受け取り箱からも除く
-    if (person.uid) await appsApi.adminRemoveTimetableJoin(tid, person.uid);
+    if (person.uid) {
+      try {
+        await appsApi.adminRemoveTimetableJoin(tid, person.uid);
+      } catch (e) {
+        // もう居ない（すでに外れている）なら成功として扱う（外したくて外れているので）
+        if (!(e && e.status === 404)) throw e;
+      }
+    }
     return;
   }
   if (person.uid) await deleteDoc(doc(db, "timetables", tid, "joins", person.uid));
   if (person.email) await setDoc(inbox(person.email), { tids: arrayRemove(tid), updatedAt: serverTimestamp() }, { merge: true });
   if (person.uid && person.code) await setDoc(userInbox(person.uid), { tids: arrayRemove(tid), updatedAt: serverTimestamp() }, { merge: true });
 }
+
+// 管理者: 「外す」で joins から外す対象（本人＋同じメールの joins）。実体は join-targets.js（純粋な関数。テストから直接読む）
+export { joinTargetsForRemoval } from "./join-targets.js";
 function safePhoto(url) { const u = String(url || ""); return /^https:\/\//.test(u) && u.length <= 500 ? u : ""; }
 
 // 受け取る人: 時間割を開いたとき、管理者の「参加している人」に名前とアイコンを出す（メールアドレスの配信先の人。招待コードの人は名前・アイコンを新しく）

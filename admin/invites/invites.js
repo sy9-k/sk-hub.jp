@@ -7,7 +7,7 @@ import {
   collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDateTime, logAction, me, num, startAdmin, toMillis, toast
+  $, ADMIN_DATA_API_ENABLED, adminApi, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDateTime, logAction, me, num, startAdmin, toMillis, toast
 } from "/shared/admin.js";
 import { INVITE_PRODUCTS, emailKey, validEmail } from "/assets/hub/invite.js";
 
@@ -19,7 +19,8 @@ const MAIL_ERRORS = {
   "signed-out": "ログインし直してください。",
   "not-invited": "招待が見つかりませんでした。",
   "mail-not-configured": "メールを送るしくみの設定（Resend の API キー）がまだです。_workers/admin/README.md の手順で設定してください。",
-  "mail-failed": "メールを送れませんでした（Resend が断りました。送信元のドメインの確認・送れる数を確かめてください）。"
+  "mail-failed": "メールを送れませんでした（Resend が断りました。送信元のドメインの確認・送れる数を確かめてください）。",
+  "data": "データのしくみに届きませんでした。少し待ってからもう一度お試しください。"
 };
 async function sendMail(email) {
   const user = me();
@@ -36,7 +37,8 @@ async function sendMail(email) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || `http-${res.status}`), { reason: data.error });
-  await updateDoc(doc(db, "hub_invites", email), { mailedAt: serverTimestamp() });
+  if (ADMIN_DATA_API_ENABLED) await adminApi.markInviteMailed(email);
+  else await updateDoc(doc(db, "hub_invites", email), { mailedAt: serverTimestamp() });
   logAction("invite.mail", email);
 }
 const mailError = (err) => MAIL_ERRORS[err.reason] || (err.reason === "network" ? "admin.sk-hub.jp に届きませんでした。インターネットの接続を確認してください。" : explain(err));
@@ -44,7 +46,8 @@ const mailError = (err) => MAIL_ERRORS[err.reason] || (err.reason === "network" 
 // 招待して、メールを送る。招待はできたのにメールが送れなかったときも、招待はそのまま（あとで「メールを送る」で送り直せる）
 async function inviteAndMail(email, products) {
   const key = emailKey(email);
-  await setDoc(doc(db, "hub_invites", key), { products, createdAt: serverTimestamp(), createdBy: me().uid });
+  if (ADMIN_DATA_API_ENABLED) await adminApi.putInvite(key, products); // 作る 201 / 招待し直す 200（mailedAt は消える）
+  else await setDoc(doc(db, "hub_invites", key), { products, createdAt: serverTimestamp(), createdBy: me().uid });
   logAction("invite.add", key, productNames(products));
   try {
     await sendMail(key);
@@ -129,13 +132,25 @@ function nodeCell(...nodes) {
 // ---------- 招待している人 ----------
 const inviteBox = el("div");
 let inviteDocs = [];
+// 1 件の削除（OFF: Firestore のドキュメント、ON: DELETE /admin/invites/:email）
+async function removeInviteDoc(d) {
+  if (ADMIN_DATA_API_ENABLED) await adminApi.deleteInvite(d.id);
+  else await deleteDoc(d.ref);
+}
+async function removeWaitlistDoc(d) {
+  if (ADMIN_DATA_API_ENABLED) await adminApi.deleteWaitlistEntry(d.id);
+  else await deleteDoc(d.ref);
+}
 async function loadInvites() {
   try {
-    const snap = await getDocs(query(collection(db, "hub_invites"), limit(500)));
-    inviteDocs = snap.docs;
-    if (snap.empty) { inviteBox.replaceChildren(empty("招待している人はいません。", "mail_lock")); return; }
-    const unsent = snap.docs.filter((d) => !d.data().mailedAt).length;
-    const rows = snap.docs
+    // OFF: Firestore の hub_invites、ON: GET /admin/invites?limit=500（新しい順）
+    const docs = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listInvites(500)).map((x) => ({ id: x.email, ref: null, data: () => x }))
+      : (await getDocs(query(collection(db, "hub_invites"), limit(500)))).docs;
+    inviteDocs = docs;
+    if (!docs.length) { inviteBox.replaceChildren(empty("招待している人はいません。", "mail_lock")); return; }
+    const unsent = docs.filter((d) => !d.data().mailedAt).length;
+    const rows = docs
       .slice()
       .sort((a, b) => (toMillis(b.data().createdAt) || 0) - (toMillis(a.data().createdAt) || 0))
       .map((d) => {
@@ -155,13 +170,13 @@ async function loadInvites() {
             } }),
             button("取り消す", { kind: "text-btn", iconName: "person_remove", onClick: async () => {
               if (!(await confirmDialog({ title: "招待を取り消しますか？", text: `${d.id}。取り消すと、すぐに SK Study・SK Office を開けなくなります（クラスのデータも読めなくなります）。お知らせのメールは送りません。`, ok: "取り消す", icon: "person_remove" }))) return;
-              try { await deleteDoc(d.ref); logAction("invite.remove", d.id, productNames(x.products)); toast("取り消しました"); loadInvites(); } catch (err) { toast(explain(err)); }
+              try { await removeInviteDoc(d); logAction("invite.remove", d.id, productNames(x.products)); toast("取り消しました"); loadInvites(); } catch (err) { toast(explain(err)); }
             } })
           )
         ];
       });
     inviteBox.replaceChildren(
-      el("p", "ad-hint", `${num(snap.size)} 人${unsent ? `（メールをまだ送っていない人 ${num(unsent)} 人）` : ""}`),
+      el("p", "ad-hint", `${num(docs.length)} 人${unsent ? `（メールをまだ送っていない人 ${num(unsent)} 人）` : ""}`),
       table(["メールアドレス", "プロダクト", "招待した日", "メール", ""], rows)
     );
   } catch (err) {
@@ -173,9 +188,12 @@ async function loadInvites() {
 const waitBox = el("div");
 async function loadWaitlist() {
   try {
-    const snap = await getDocs(query(collection(db, "hub_waitlist"), limit(500)));
-    if (snap.empty) { waitBox.replaceChildren(empty("早期アクセスの人はいません。", "hourglass_empty")); return; }
-    const rows = snap.docs
+    // OFF: Firestore の hub_waitlist、ON: GET /admin/waitlist?limit=500（登録の早い順）
+    const docs = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listWaitlist(500)).map((x) => ({ id: x.id, ref: null, data: () => x }))
+      : (await getDocs(query(collection(db, "hub_waitlist"), limit(500)))).docs;
+    if (!docs.length) { waitBox.replaceChildren(empty("早期アクセスの人はいません。", "hourglass_empty")); return; }
+    const rows = docs
       .slice()
       .sort((a, b) => (toMillis(a.data().createdAt) || 0) - (toMillis(b.data().createdAt) || 0))
       .map((d, i) => {
@@ -197,7 +215,7 @@ async function loadWaitlist() {
                   const cur = inviteDocs.find((v) => v.id === key);
                   const products = Array.from(new Set([...(cur ? cur.data().products || [] : []), x.product]));
                   await inviteAndMail(x.email, products);
-                  await deleteDoc(d.ref);
+                  await removeWaitlistDoc(d);
                   loadInvites();
                   loadWaitlist();
                 } catch (err) { toast(explain(err)); }
@@ -205,12 +223,12 @@ async function loadWaitlist() {
             } }),
             button("削除", { kind: "text-btn", iconName: "delete", onClick: async () => {
               if (!(await confirmDialog({ title: "早期アクセスから消しますか？", text: x.email, ok: "消す", icon: "delete" }))) return;
-              try { await deleteDoc(d.ref); logAction("waitlist.remove", x.email, name); toast("消しました"); loadWaitlist(); } catch (err) { toast(explain(err)); }
+              try { await removeWaitlistDoc(d); logAction("waitlist.remove", x.email, name); toast("消しました"); loadWaitlist(); } catch (err) { toast(explain(err)); }
             } })
           )
         ];
       });
-    waitBox.replaceChildren(el("p", "ad-hint", `${num(snap.size)} 人（登録の早い順）`), table(["順", "メールアドレス", "プロダクト", "登録した日", ""], rows));
+    waitBox.replaceChildren(el("p", "ad-hint", `${num(docs.length)} 人（登録の早い順）`), table(["順", "メールアドレス", "プロダクト", "登録した日", ""], rows));
   } catch (err) {
     waitBox.replaceChildren(errorNote(err));
   }

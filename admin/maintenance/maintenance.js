@@ -9,7 +9,7 @@ import {
   Timestamp, doc, getDoc, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, NEW_ORIGIN, badge, busy, button, card, confirmDialog, db, el, errorNote, explain, fmtDateTime, logAction, me, note, startAdmin, toMillis, toast
+  $, ADMIN_DATA_API_ENABLED, NEW_ORIGIN, adminApi, badge, busy, button, card, confirmDialog, db, el, errorNote, explain, fmtDateTime, logAction, me, note, startAdmin, toMillis, toast
 } from "/shared/admin.js";
 
 const MESSAGE_MAX = 500;
@@ -196,6 +196,22 @@ function showForm() {
 async function writeAll(next, logLabel) {
   const now = Date.now();
   const lead = next.find((x) => isLive(x, now)) || next.find((x) => x.active) || next[0] || null;
+  if (ADMIN_DATA_API_ENABLED) {
+    // Phase 5-D-2: PUT /admin/config/maintenance（KV config/maintenance を書く。updatedAt・updatedBy はサーバが入れる）
+    //   日時はミリ秒の数値（null は「なし」）。古い読み手用の先頭 1 件の写しもサーバがこの形のまま保存する
+    await adminApi.putMaintenanceConfig({
+      items: next.map((x) => ({ id: x.id, active: !!x.active, close: !!x.close, level: x.level, message: x.message, services: x.services, startsAt: itemMs(x.startsAt), endsAt: itemMs(x.endsAt) })),
+      active: lead ? !!lead.active : false,
+      close: lead ? !!lead.close : false,
+      level: lead ? lead.level : "maintenance",
+      message: lead ? lead.message : "",
+      services: lead ? lead.services : [],
+      startsAt: lead ? itemMs(lead.startsAt) : null,
+      endsAt: lead ? itemMs(lead.endsAt) : null
+    });
+    logAction("maintenance.save", lead ? lead.level : "maintenance", logLabel);
+    return;
+  }
   const ts = (v) => (v ? Timestamp.fromMillis(v) : null);
   const data = {
     items: next.map((x) => ({ id: x.id, active: !!x.active, close: !!x.close, level: x.level, message: x.message, services: x.services, startsAt: ts(itemMs(x.startsAt)), endsAt: ts(itemMs(x.endsAt)) })),
@@ -228,15 +244,17 @@ async function removeItem(it) {
 
 async function load() {
   try {
-    const snap = await getDoc(doc(db, "config", "maintenance"));
-    const m = snap.exists() ? snap.data() : null;
+    // OFF: Firestore の config/maintenance、ON: GET /config/maintenance（公開。無ければ null。Phase 5-D-2）
+    const m = ADMIN_DATA_API_ENABLED
+      ? await adminApi.getMaintenanceConfig()
+      : await getDoc(doc(db, "config", "maintenance")).then((snap) => (snap.exists() ? snap.data() : null));
     docMeta = m;
     if (m && Array.isArray(m.items)) items = m.items.map((x, i) => ({ ...x, id: x.id || String(i) }));
     else if (m && (m.message || m.active)) items = [{ ...m, id: "0" }]; // 古い形（1 件だけ）
     else items = [];
     renderCurrent();
   } catch (err) {
-    current.replaceChildren(err.code === "permission-denied" ? note("まだ一度も出していないか、Firestore のルールが反映されていません。") : errorNote(err));
+    current.replaceChildren(err.code === "permission-denied" || err.dataError === "not-configured" ? note("まだ一度も出していないか、Firestore のルールが反映されていません。") : errorNote(err));
   }
   if (editing == null) formCard.style.display = "none";
   else showForm();

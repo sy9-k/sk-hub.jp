@@ -7,7 +7,7 @@ import {
   collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, busy, button, card, confirmDialog, db, el, empty, errorNote, fmtDateTime, listItem, logAction, note, promptDialog, startAdmin, toast
+  $, ADMIN_DATA_API_ENABLED, adminApi, busy, button, card, confirmDialog, db, el, empty, errorNote, fmtDateTime, listItem, logAction, note, promptDialog, startAdmin, toMillis, toast
 } from "/shared/admin.js";
 
 const root = $("[data-page]");
@@ -43,21 +43,30 @@ root.replaceChildren(
 async function grant(uid) {
   let acct;
   try {
-    const s = await getDoc(doc(db, "accounts", uid));
-    acct = s.exists() ? s.data() : null;
+    if (ADMIN_DATA_API_ENABLED) acct = await adminApi.getAccountOrNull(uid);
+    else { const s = await getDoc(doc(db, "accounts", uid)); acct = s.exists() ? s.data() : null; }
   } catch (err) { root.prepend(errorNote(err)); return; }
   if (!acct) { toast("この UID のアカウントはありません。UID が合っているか確かめてください"); return; }
   const name = String((acct.profile && acct.profile.name) || "").trim().slice(0, 40) || "（名前なし）";
   const ok = await confirmDialog({ title: `${name} さんに編集者の権限を付けますか？`, text: "SK認定コンテンツを、作る・直す・消す「申請」を出せるようになります（公開は、ここで確かめてからです）。", ok: "付ける" });
   if (!ok) return;
   try {
-    const b = writeBatch(db);
-    b.set(doc(db, "studyContentEditors", uid), { name, grantedAt: serverTimestamp(), grantedBy: currentUid });
-    b.set(doc(collection(db, "accounts", uid, "notices")), {
-      kind: "info", title: "SK認定コンテンツの編集者になりました",
-      body: "SK Study（https://sk-hub.jp/study/）の「SK認定コンテンツ」で、単語帳や講座を作ったり直したりして、公開の申請を出せるようになりました。SK が確かめると公開されます。", createdAt: serverTimestamp()
-    });
-    await b.commit();
+    if (ADMIN_DATA_API_ENABLED) {
+      // PUT /study/content-editors/:uid → POST /accounts/:uid/notices（2 回に分かれる。先に権限、そのあとお知らせ）
+      await adminApi.putContentEditor(uid, { name });
+      await adminApi.createNotice(uid, {
+        kind: "info", title: "SK認定コンテンツの編集者になりました",
+        body: "SK Study（https://sk-hub.jp/study/）の「SK認定コンテンツ」で、単語帳や講座を作ったり直したりして、公開の申請を出せるようになりました。SK が確かめると公開されます。"
+      });
+    } else {
+      const b = writeBatch(db);
+      b.set(doc(db, "studyContentEditors", uid), { name, grantedAt: serverTimestamp(), grantedBy: currentUid });
+      b.set(doc(collection(db, "accounts", uid, "notices")), {
+        kind: "info", title: "SK認定コンテンツの編集者になりました",
+        body: "SK Study（https://sk-hub.jp/study/）の「SK認定コンテンツ」で、単語帳や講座を作ったり直したりして、公開の申請を出せるようになりました。SK が確かめると公開されます。", createdAt: serverTimestamp()
+      });
+      await b.commit();
+    }
     await logAction("editor.grant", uid, name);
     input.value = "";
     toast("権限を付けました");
@@ -69,7 +78,8 @@ async function revoke(uid, e) {
   const ok = await confirmDialog({ title: `${e.name} さんの編集者の権限を外しますか？`, text: "SK認定コンテンツを直せなくなります。この人が作ったコンテンツは残ります。", ok: "外す" });
   if (!ok) return;
   try {
-    await deleteDoc(doc(db, "studyContentEditors", uid));
+    if (ADMIN_DATA_API_ENABLED) await adminApi.deleteContentEditor(uid);
+    else await deleteDoc(doc(db, "studyContentEditors", uid));
     await logAction("editor.revoke", uid, e.name);
     toast("外しました");
   } catch (err) { root.prepend(errorNote(err)); }
@@ -96,11 +106,18 @@ async function publish(id, d) {
   });
   if (!ok) return;
   try {
-    const b = writeBatch(db);
-    b.set(doc(db, "studySkContent", id), { kind: d.kind, ref: d.ref, deleted: !!d.deleted, json: d.deleted ? "" : d.json, title: d.deleted ? "" : d.title || "", updatedAt: serverTimestamp(), updatedBy: currentUid });
-    b.delete(doc(db, "studySkDrafts", id));
-    if (d.author) b.set(doc(collection(db, "accounts", d.author, "notices")), { kind: "info", title: d.deleted ? "SK認定コンテンツの消す申請を承認しました" : "SK認定コンテンツの申請を公開しました", body: `${what}の申請を承認しました。`, createdAt: serverTimestamp() });
-    await b.commit();
+    if (ADMIN_DATA_API_ENABLED) {
+      // PUT /study/sk-content/:id → DELETE /study/sk-drafts/:id → POST /accounts/:author/notices（先に公開してから申請を消す）
+      await adminApi.putSkContent(id, { kind: d.kind, ref: d.ref, deleted: !!d.deleted, json: d.deleted ? "" : d.json, title: d.deleted ? "" : d.title || "" });
+      await adminApi.deleteSkDraft(id);
+      if (d.author) await adminApi.createNotice(d.author, { kind: "info", title: d.deleted ? "SK認定コンテンツの消す申請を承認しました" : "SK認定コンテンツの申請を公開しました", body: `${what}の申請を承認しました。` });
+    } else {
+      const b = writeBatch(db);
+      b.set(doc(db, "studySkContent", id), { kind: d.kind, ref: d.ref, deleted: !!d.deleted, json: d.deleted ? "" : d.json, title: d.deleted ? "" : d.title || "", updatedAt: serverTimestamp(), updatedBy: currentUid });
+      b.delete(doc(db, "studySkDrafts", id));
+      if (d.author) b.set(doc(collection(db, "accounts", d.author, "notices")), { kind: "info", title: d.deleted ? "SK認定コンテンツの消す申請を承認しました" : "SK認定コンテンツの申請を公開しました", body: `${what}の申請を承認しました。`, createdAt: serverTimestamp() });
+      await b.commit();
+    }
     await logAction("content.publish", d.ref, `${d.kind}${d.deleted ? "（消す）" : ""}`);
     toast("反映しました");
   } catch (err) { root.prepend(errorNote(err)); }
@@ -111,10 +128,15 @@ async function sendBack(id, d) {
   const reason = await promptDialog({ title: `「${d.title || d.ref}」を差し戻します`, label: "本人に伝える理由（空でもよい）", placeholder: "例: 日本語の訳を直してください", ok: "差し戻す", maxLength: 300 });
   if (reason === null) return;
   try {
-    const b = writeBatch(db);
-    b.delete(doc(db, "studySkDrafts", id));
-    if (d.author) b.set(doc(collection(db, "accounts", d.author, "notices")), { kind: "info", title: "SK認定コンテンツの申請について", body: `「${d.title || d.ref}」の申請は、公開されませんでした。${reason ? `理由: ${reason}` : ""}直して、もう一度申請できます。`, createdAt: serverTimestamp() });
-    await b.commit();
+    if (ADMIN_DATA_API_ENABLED) {
+      await adminApi.deleteSkDraft(id);
+      if (d.author) await adminApi.createNotice(d.author, { kind: "info", title: "SK認定コンテンツの申請について", body: `「${d.title || d.ref}」の申請は、公開されませんでした。${reason ? `理由: ${reason}` : ""}直して、もう一度申請できます。` });
+    } else {
+      const b = writeBatch(db);
+      b.delete(doc(db, "studySkDrafts", id));
+      if (d.author) b.set(doc(collection(db, "accounts", d.author, "notices")), { kind: "info", title: "SK認定コンテンツの申請について", body: `「${d.title || d.ref}」の申請は、公開されませんでした。${reason ? `理由: ${reason}` : ""}直して、もう一度申請できます。`, createdAt: serverTimestamp() });
+      await b.commit();
+    }
     await logAction("content.reject", d.ref, reason);
     toast("差し戻しました");
   } catch (err) { root.prepend(errorNote(err)); }
@@ -122,9 +144,14 @@ async function sendBack(id, d) {
 }
 
 async function loadDrafts() {
-  let snap;
-  try { snap = await getDocs(collection(db, "studySkDrafts")); } catch (err) { draftBox.replaceChildren(errorNote(err)); return; }
-  const docs = snap.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+  let docs;
+  try {
+    // OFF: Firestore の studySkDrafts、ON: GET /study/sk-drafts（新しい順・Phase 5-D-2）
+    docs = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listSkDrafts()).map((x) => ({ ...x }))
+      : (await getDocs(collection(db, "studySkDrafts"))).docs.map((x) => ({ id: x.id, ...x.data() }));
+  } catch (err) { draftBox.replaceChildren(errorNote(err)); return; }
+  docs.sort((a, b) => (toMillis(b.updatedAt) || 0) - (toMillis(a.updatedAt) || 0));
   const list = el("ul", "ad-list");
   if (!docs.length) list.append(empty("確認待ちの申請はありません。", "task_alt"));
   for (const d of docs) {
@@ -152,17 +179,21 @@ async function loadDrafts() {
 async function load() {
   loadDrafts();
   listBox.replaceChildren(note("読み込み中…"));
-  let snap;
-  try { snap = await getDocs(collection(db, "studyContentEditors")); } catch (err) { listBox.replaceChildren(errorNote(err)); return; }
+  let rows;
+  try {
+    rows = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listContentEditors()).map((e) => ({ id: e.uid, e }))
+      : (await getDocs(collection(db, "studyContentEditors"))).docs.map((d) => ({ id: d.id, e: d.data() }));
+  } catch (err) { listBox.replaceChildren(errorNote(err)); return; }
   const list = el("ul", "ad-list");
-  if (snap.empty) list.append(empty("まだ編集者はいません。", "edit_note"));
-  for (const d of snap.docs) {
-    const e = d.data();
+  if (!rows.length) list.append(empty("まだ編集者はいません。", "edit_note"));
+  for (const d of rows) {
+    const e = d.e;
     const rm = button("外す", { kind: "text-btn", iconName: "person_remove", small: true });
     rm.addEventListener("click", () => busy(rm, () => revoke(d.id, e)));
     list.append(listItem({ iconName: "edit_note", title: e.name || "（名前なし）", sub: `${fmtDateTime(e.grantedAt)} に付与 ・ UID ${d.id}`, end: [rm] }));
   }
-  listBox.replaceChildren(card("groups", `編集者（${snap.size}）`, list));
+  listBox.replaceChildren(card("groups", `編集者（${rows.length}）`, list));
 }
 
 startAdmin({

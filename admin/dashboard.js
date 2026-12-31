@@ -7,9 +7,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "/y-filter/firebase-config.js";
 import {
-  DAY_MS, LOG_LABEL, NEW_ORIGIN, $, ago, badge, card, countWhere, db, el, empty, errorNote, fmtAgo, fmtDateTime, icon, listItem, me, num,
+  DAY_MS, LOG_LABEL, NEW_ORIGIN, $, ADMIN_DATA_API_ENABLED, adminApi, ago, badge, card, countWhere, db, el, empty, errorNote, fmtAgo, fmtDateTime, icon, listItem, me, num,
   setBadge, startAdmin, toMillis
 } from "/shared/admin.js";
+import * as appsApi from "/assets/hub/apps-api.js";
 import { autoCleanup } from "/shared/housekeeping.js";
 
 const KIND = { bug: "不具合", question: "質問", request: "要望", data: "データ", other: "その他" };
@@ -56,11 +57,15 @@ function statCard({ iconName, title, href, load }) {
 
 function renderStats() {
   const minutesAgo = (m) => ago(m * 60 * 1000);
+  // Phase 5-D-2: ADMIN_DATA_API_ENABLED のとき、数は data.sk-hub.jp の一覧から数える（Firestore の count クエリは無い）
+  const devicesOnlineSince = (d, since) => (d.reportedLastSeenAt != null ? d.reportedLastSeenAt : toMillis(d.reported && d.reported.lastSeenAt)) >= since;
   $("[data-dash-stats]").replaceChildren(
     statCard({
       iconName: "inbox", title: "未対応のお問い合わせ", href: "/inbox/",
       load: async () => {
-        const n = await countWhere(query(collection(db, "contacts"), where("status", "==", "new")));
+        const n = ADMIN_DATA_API_ENABLED
+          ? (await adminApi.listContacts({ status: "new", limit: 500 })).length
+          : await countWhere(query(collection(db, "contacts"), where("status", "==", "new")));
         setBadge("inbox", n);
         return { value: n, unit: "件", alert: n > 0, sub: n ? "返事をするか、対応済みにしましょう" : "すべて対応済みです" };
       }
@@ -68,33 +73,62 @@ function renderStats() {
     statCard({
       iconName: "rule", title: "Y-FILTER. の未処理のリクエスト",
       load: async () => {
-        const n = await countWhere(query(collection(db, "requests"), where("status", "==", "pending")));
+        let n;
+        if (ADMIN_DATA_API_ENABLED) {
+          // 自分が入っている管理グループの分を数える（開発者でも、グループに入っていないグループの分は見えない）
+          n = 0;
+          for (const t of await appsApi.listMyTeams().catch(() => [])) {
+            n += (await appsApi.listRequests({ teamId: t.id, status: "pending", limit: 500 }).catch(() => [])).length;
+          }
+        } else n = await countWhere(query(collection(db, "requests"), where("status", "==", "pending")));
         return { value: n, unit: "件", sub: "返事は各管理グループの管理コンソールで行います" };
       }
     }),
     statCard({
       iconName: "group", title: "アカウント", href: "/accounts/",
       load: async () => {
-        const [total, week] = await Promise.all([
-          countWhere(collection(db, "accounts")),
-          countWhere(query(collection(db, "accounts"), where("createdAt", ">=", ago(7 * DAY_MS))))
-        ]);
+        let total, week;
+        if (ADMIN_DATA_API_ENABLED) {
+          const list = await adminApi.listAllAccounts();
+          total = list.length;
+          week = list.filter((a) => a.createdAt >= Date.now() - 7 * DAY_MS).length;
+        } else {
+          [total, week] = await Promise.all([
+            countWhere(collection(db, "accounts")),
+            countWhere(query(collection(db, "accounts"), where("createdAt", ">=", ago(7 * DAY_MS))))
+          ]);
+        }
         return { value: total, unit: "人", sub: `この 7 日間で ${num(week)} 人増えました` };
       }
     }),
     statCard({
       iconName: "devices", title: "Y-FILTER. の端末",
       load: async () => {
-        const [total, online] = await Promise.all([
-          countWhere(collection(db, "devices")),
-          countWhere(query(collection(db, "devices"), where("reported.lastSeenAt", ">=", minutesAgo(15))))
-        ]);
+        let total, online;
+        if (ADMIN_DATA_API_ENABLED) {
+          total = 0;
+          online = 0;
+          const since = Date.now() - 15 * 60 * 1000;
+          for (const t of await appsApi.listMyTeams().catch(() => [])) {
+            const ds = await appsApi.listDevices(t.id).catch(() => []);
+            total += ds.length;
+            online += ds.filter((d) => devicesOnlineSince(d, since)).length;
+          }
+        } else {
+          [total, online] = await Promise.all([
+            countWhere(collection(db, "devices")),
+            countWhere(query(collection(db, "devices"), where("reported.lastSeenAt", ">=", minutesAgo(15))))
+          ]);
+        }
         return { value: total, unit: "台", sub: `いまオンライン ${num(online)} 台（15 分以内に報告）` };
       }
     }),
     statCard({
       iconName: "lock_open", title: "SK Share のページ", href: "/share/",
-      load: async () => ({ value: await countWhere(collection(db, "viewPages")), unit: "件" })
+      load: async () => ({
+        value: ADMIN_DATA_API_ENABLED ? (await adminApi.listViewPages(500)).length : await countWhere(collection(db, "viewPages")),
+        unit: "件"
+      })
     }),
     statCard({
       iconName: "edit_note", title: "公開中の記事", href: "/articles/",
@@ -128,7 +162,9 @@ const CHECKS = [
   { label: "sk-hub.jp（サイト）", run: (signal) => fetch(`${NEW_ORIGIN}/`, { mode: "no-cors", cache: "no-store", signal }) },
   { label: "sy9-k.github.io（旧ドメイン）", run: (signal) => fetch("https://sy9-k.github.io/", { mode: "no-cors", cache: "no-store", signal }) },
   { label: "admin.sk-hub.jp（管理画面）", run: (signal) => fetch("/shared/admin.css", { cache: "no-store", signal }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); }) },
-  { label: "データベース（Firestore）", run: () => getDocFromServer(doc(db, "config", "categories")) },
+  ADMIN_DATA_API_ENABLED
+    ? { label: "データベース（D1）", run: () => adminApi.getCategoriesConfig() }
+    : { label: "データベース（Firestore）", run: () => getDocFromServer(doc(db, "config", "categories")) },
   {
     label: "ログイン（Firebase Authentication）",
     run: (signal) => fetch(`https://www.googleapis.com/identitytoolkit/v3/relyingparty/getProjectConfig?key=${firebaseConfig.apiKey}`, { cache: "no-store", signal })
@@ -165,7 +201,11 @@ function maintenancePanel() {
   const more = el("a", "ad-card__more", "変える ›");
   more.href = "/maintenance/";
   c.querySelector(".ad-card__title").append(more);
-  getDocFromServer(doc(db, "config", "maintenance")).then((snap) => {
+  // OFF は Firestore の getDocFromServer、ON は GET /config/maintenance（公開。無ければ null）
+  const maintenanceSource = ADMIN_DATA_API_ENABLED
+    ? adminApi.getMaintenanceConfig().then((m) => ({ exists: () => m != null, data: () => m }))
+    : getDocFromServer(doc(db, "config", "maintenance"));
+  maintenanceSource.then((snap) => {
     const m = snap.exists() ? snap.data() : null;
     const now = Date.now();
     const live = m && m.active && (!m.startsAt || toMillis(m.startsAt) <= now) && (!m.endsAt || toMillis(m.endsAt) > now);
@@ -175,7 +215,7 @@ function maintenancePanel() {
     if (m && m.active && m.endsAt) row.append(el("span", "ad-hint", `${fmtDateTime(m.endsAt)} まで`));
     body.replaceChildren(row);
     if (m && m.active && m.message) body.append(el("p", "ad-msg", m.message));
-  }, (err) => body.replaceChildren(err.code === "permission-denied" ? el("p", "ad-hint", "まだ一度も告知を出していないか、ルールが反映されていません。") : errorNote(err)));
+  }, (err) => body.replaceChildren(err.code === "permission-denied" || err.dataError === "not-configured" ? el("p", "ad-hint", "まだ一度も告知を出していないか、ルールが反映されていません。") : errorNote(err)));
   return c;
 }
 
@@ -187,13 +227,17 @@ function migrationPanel() {
   const more = el("a", "ad-card__more", "くわしく ›");
   more.href = "/migration/";
   c.querySelector(".ad-card__title").append(more);
-  getDocs(query(collection(db, "hub_access_logs"), where("createdAt", ">=", ago(DAY_MS)), limit(2000))).then((snap) => {
+  // 直近 24 時間の記録だけ。OFF は Firestore のクエリ、ON は一覧（新しい 500 件）を読んでブラウザで絞る
+  (ADMIN_DATA_API_ENABLED
+    ? adminApi.listAccessLogs({ limit: 500 }).then((logs) => ({ docs: logs.filter((x) => x.createdAt >= Date.now() - DAY_MS), capped: logs.length >= 500 }))
+    : getDocs(query(collection(db, "hub_access_logs"), where("createdAt", ">=", ago(DAY_MS)), limit(2000))).then((snap) => ({ docs: snap.docs.map((d) => d.data()), capped: snap.size >= 2000 }))
+  ).then((res) => {
     let oldN = 0;
     let newN = 0;
     const oldIds = new Set();
     const newIds = new Set();
-    snap.docs.forEach((d) => {
-      const { page = "", uuid = "" } = d.data();
+    res.docs.forEach((x) => {
+      const { page = "", uuid = "" } = x;
       if (page.startsWith("https://sy9-k.github.io")) { oldN += 1; oldIds.add(uuid); } else if (page.startsWith(NEW_ORIGIN)) { newN += 1; newIds.add(uuid); }
     });
     const total = oldN + newN;
@@ -207,7 +251,7 @@ function migrationPanel() {
     segOld.style.width = `${total ? 100 - pct : 0}%`;
     track.append(segNew, segOld);
     body.replaceChildren(stat, track, el("p", "ad-hint",
-      `sk-hub.jp ${num(newN)} 件（${num(newIds.size)} 人）・sy9-k.github.io ${num(oldN)} 件（${num(oldIds.size)} 人）${snap.size >= 2000 ? "（最新 2000 件から）" : ""}`));
+      `sk-hub.jp ${num(newN)} 件（${num(newIds.size)} 人）・sy9-k.github.io ${num(oldN)} 件（${num(oldIds.size)} 人）${res.capped ? "（新しい分から）" : ""}`));
   }, (err) => body.replaceChildren(errorNote(err)));
   return c;
 }
@@ -219,10 +263,12 @@ function contactsPanel() {
   const more = el("a", "ad-card__more", "すべて ›");
   more.href = "/inbox/";
   c.querySelector(".ad-card__title").append(more);
-  getDocs(query(collection(db, "contacts"), orderBy("createdAt", "desc"), limit(5))).then((snap) => {
-    if (snap.empty) { list.replaceWith(empty("お問い合わせはありません。")); return; }
-    list.replaceChildren(...snap.docs.map((d) => {
-      const x = d.data();
+  const contactSource = ADMIN_DATA_API_ENABLED
+    ? adminApi.listContacts({ limit: 5 })
+    : getDocs(query(collection(db, "contacts"), orderBy("createdAt", "desc"), limit(5))).then((snap) => snap.docs.map((d) => d.data()));
+  contactSource.then((rows) => {
+    if (!rows.length) { list.replaceWith(empty("お問い合わせはありません。")); return; }
+    list.replaceChildren(...rows.map((x) => {
       return listItem({
         iconName: x.status === "done" ? "drafts" : "mark_email_unread",
         title: (x.message || "").slice(0, 60) + ((x.message || "").length > 60 ? "…" : ""),
@@ -242,10 +288,12 @@ function logsPanel() {
   const more = el("a", "ad-card__more", "すべて ›");
   more.href = "/logs/";
   c.querySelector(".ad-card__title").append(more);
-  getDocs(query(collection(db, "adminLogs"), orderBy("createdAt", "desc"), limit(6))).then((snap) => {
-    if (snap.empty) { list.replaceWith(empty("まだ操作の記録はありません。", "history")); return; }
-    list.replaceChildren(...snap.docs.map((d) => {
-      const x = d.data();
+  const logSource = ADMIN_DATA_API_ENABLED
+    ? adminApi.listLogs(6)
+    : getDocs(query(collection(db, "adminLogs"), orderBy("createdAt", "desc"), limit(6))).then((snap) => snap.docs.map((d) => d.data()));
+  logSource.then((rows) => {
+    if (!rows.length) { list.replaceWith(empty("まだ操作の記録はありません。", "history")); return; }
+    list.replaceChildren(...rows.map((x) => {
       return listItem({ iconName: "history", title: LOG_LABEL[x.action] || x.action, sub: [x.detail || x.target, fmtAgo(x.createdAt)].filter(Boolean).join("・") });
     }));
   }, (err) => list.replaceWith(errorNote(err)));
@@ -260,7 +308,10 @@ function accessPanel() {
   const more = el("a", "ad-card__more", "開く ›");
   more.href = "/access/";
   c.querySelector(".ad-card__title").append(more);
-  countWhere(collection(db, "hub_blocklist")).then((n) => {
+  (ADMIN_DATA_API_ENABLED
+    ? adminApi.listBlocklist(500).then((rows) => rows.length)
+    : countWhere(collection(db, "hub_blocklist"))
+  ).then((n) => {
     const stat = el("p", "ad-stat", num(n));
     stat.append(el("small", null, "件のサポート ID を制限中"));
     body.replaceChildren(stat);
