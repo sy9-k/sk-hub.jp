@@ -11,7 +11,8 @@ import {
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
 import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
 // Phase 5-B: DATA_API_ENABLED が true のときは、accounts・notices の読み書きを data.sk-hub.jp の API へ替える
-import { DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
+// Phase 5-C: STUDY_DATA_API_ENABLED が true のときは、SK Study の件数・削除も data.sk-hub.jp の /me/study/* へ替える
+import { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
   writeBatch
@@ -1410,8 +1411,9 @@ function renderServices(user, account) {
 async function renderStudy(user) {
   const elStudy = $("[data-acct-study]");
   try {
-    const classes = await getCountFromServer(collection(db, "accounts", user.uid, "studyClasses"));
-    const n = classes.data().count;
+    const n = STUDY_DATA_API_ENABLED
+      ? ((await dataRequest("/me/study/classes", { auth: true })).classes || []).length
+      : (await getCountFromServer(collection(db, "accounts", user.uid, "studyClasses"))).data().count;
     elStudy.textContent = n ? t("{n} クラスに参加", { n }) : t("まだクラスに参加していません");
   } catch (e) {
     elStudy.textContent = t("クラスを確認できませんでした");
@@ -1913,6 +1915,12 @@ async function deleteToolboxData(uid) {
 // SK Study のデータ: 参加しているクラスから抜けて（クラスの名簿から自分を消す）、クラスの一覧を消す
 //   クラスが消されている・外されているときは、名簿はもうないので気にしない。提出した答えは先生のクラスに残る
 async function deleteStudyData(uid) {
+  if (STUDY_DATA_API_ENABLED) {
+    // Phase 5-C: /me/study/classes/:cid の DELETE が、プロファイルの結びつけ解除・名簿から外れる・目印の削除を 1 回で行う
+    const classes = ((await dataRequest("/me/study/classes", { auth: true })).classes || []);
+    for (const c of classes) await dataRequest(`/me/study/classes/${encodeURIComponent(c.id)}`, { method: "DELETE", auth: true }).catch(() => {});
+    return;
+  }
   const classes = await getDocs(collection(db, "accounts", uid, "studyClasses"));
   for (const c of classes.docs) await deleteRefs([doc(db, "studyClasses", c.id, "members", uid)]).catch(() => {});
   await deleteRefs(classes.docs.map((d) => d.ref));
