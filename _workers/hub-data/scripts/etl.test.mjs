@@ -43,8 +43,8 @@ const map = (fields) => ({ mapValue: { fields } });
     if (t === "team_members") { eq(n, null, "team_members は派生なので期待値なし"); continue; }
     sum += n;
   }
-  eq(sum, 7431, "期待件数の合計（team_members を除く） = 7,431");
-  eq(EXPECTED_D1_TOTAL, 7431, "EXPECTED_D1_TOTAL = 7,431");
+  eq(sum, 7444, "期待件数の合計（team_members を除く） = 7,444");
+  eq(EXPECTED_D1_TOTAL, 7444, "EXPECTED_D1_TOTAL = 7,444");
 
   // schema.sql の列と COLUMNS の並びが一致
   const db = new DatabaseSync(":memory:");
