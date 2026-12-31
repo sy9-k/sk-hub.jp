@@ -1695,6 +1695,10 @@
     }
   }
 
+  // お正月（2027-01-01 00:00 〜 2027-01-03 23:59 JST）のあいさつの帯と、トップの新年のあいさつ（assets/newyear.js・newyear.css）
+  //   期間の外・?newyear=0 のときは、何も読み込まず、何も出さない（assets/newyear.js が時刻で決める）
+  import("/assets/newyear.js").catch(function () { /* 読めなければ出さない */ });
+
   // ログイン引き継ぎ（account.sk-hub.jp）: Firebase を読み込まないページでも、ヘッダーのログイン表示を account のログイン・ログアウトにそろえる
   //   （assets/hub/sso-client.js。SSO_ENABLED が false、または SSO_RP_ORIGINS にないサイト（sk-hub.jp・yeorm・obang 以外）では何もしない）
   import("/assets/hub/sso-client.js").then(function (m) { m.ssoHeaderWatch(); }).catch(function () { /* 読めなければ今までどおり */ });

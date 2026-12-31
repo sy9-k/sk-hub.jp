@@ -1,0 +1,119 @@
+/* SK Hub お正月（2027-01-01 00:00 〜 2027-01-03 23:59 JST）のあいさつの見た目。
+   assets/newyear.js が期間の中だけ読む（期間の外は、このファイルも要素も読み込まない）。
+   色は Sky Gureum（白・SK Navy #051766・Mute #52618f・Line #d5deee）に、正月の朱 #b5382a を細い線と小さい文字にだけ使う。
+   影・グラデーションは使わない。角は丸めず、1px の線と余白で見せる。 */
+
+/* ---------- 画面の上・ヘッダーのすぐ下のスリムな帯 ---------- */
+.sk-ny-bar {
+  --ny-bg: #fbfaf5;       /* 生成り */
+  --ny-ink: #051766;      /* SK Navy */
+  --ny-mute: #52618f;
+  --ny-line: #e8e1d4;
+  --ny-shu: #b5382a;      /* 朱 */
+  position: relative;
+  z-index: 1;
+  background: var(--ny-bg);
+  color: var(--ny-ink);
+  border-bottom: 1px solid var(--ny-line);
+  font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 300;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  text-align: left;
+}
+.sk-ny-bar * { box-sizing: border-box; }
+.sk-ny-bar-in {
+  max-width: 1180px;
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 0 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* 左の細い朱線 */
+.sk-ny-bar-mark { flex: none; width: 18px; height: 1px; border-radius: 0; background: var(--ny-shu); }
+.sk-ny-bar-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.75;
+  letter-spacing: .02em;
+  overflow-wrap: anywhere;
+}
+/* 文の切れ目で折り返すための改行（狭い画面のときだけ <br> を出す） */
+.sk-ny-bar-br { display: none; }
+/* 右端の閉じる（× は 2 本の線） */
+.sk-ny-bar-close {
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  margin: 0 -12px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ny-mute);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+.sk-ny-bar-close::before, .sk-ny-bar-close::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 1px;
+  background: currentColor;
+}
+.sk-ny-bar-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.sk-ny-bar-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.sk-ny-bar-close:hover { background: color-mix(in srgb, var(--ny-ink) 7%, transparent); color: var(--ny-ink); }
+.sk-ny-bar-close:focus-visible { outline: 2px solid #3a9fe0; outline-offset: -2px; }
+
+/* ダークモード（site.css と同じ 2 通りの書き方。選んでいなければ端末の設定、選んでいれば data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sk-ny-bar { --ny-bg: #101625; --ny-ink: #e9eef8; --ny-mute: #9aa7c2; --ny-line: #232b3d; --ny-shu: #d9796c; }
+}
+:root[data-theme="dark"] .sk-ny-bar { --ny-bg: #101625; --ny-ink: #e9eef8; --ny-mute: #9aa7c2; --ny-line: #232b3d; --ny-shu: #d9796c; }
+
+@media (max-width: 680px) {
+  .sk-ny-bar-in { min-height: 0; padding: 0 10px 0 22px; gap: 12px; }
+  .sk-ny-bar-msg { padding: 9px 0; font-size: 12px; line-height: 1.7; letter-spacing: .01em; }
+  .sk-ny-bar-br { display: inline; }
+  .sk-ny-bar-close { margin-right: -6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-ny-bar-close { transition: none; }
+}
+
+/* ---------- トップのヒーロー（h1 の上に置く、小さい新年のあいさつ） ---------- */
+.sk-ny-hero { margin: 0 0 clamp(28px, 4.2vh, 48px); }
+.sk-ny-hero-rule { display: block; width: 32px; height: 1px; margin: 0 0 16px; background: #b5382a; }
+.sk-ny-hero-date {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: .24em;
+  color: #b5382a;
+}
+.sk-ny-hero-greet {
+  margin: 10px 0 0;
+  font-size: clamp(21px, 2.6vw, 32px);
+  font-weight: 300;
+  line-height: 1.45;
+  letter-spacing: .05em;
+  color: #051766;
+  word-break: auto-phrase;
+}
+@media (max-width: 900px) {
+  .sk-ny-hero { margin-bottom: 28px; }
+  .sk-ny-hero-rule { margin-bottom: 12px; }
+  .sk-ny-hero-date { font-size: 12px; letter-spacing: .2em; }
+  .sk-ny-hero-greet { margin-top: 8px; }
+}
