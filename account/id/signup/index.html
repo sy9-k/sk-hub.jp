@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="/assets/icons.css">
   <link rel="stylesheet" href="/assets/brand/notice-panel.css">
   <!-- このページで動いてよいスクリプト・通信先を決める（ログイン情報を扱うため）。インラインのスクリプトを変えたら、sha256 も変える（この meta を更新するとき、インラインのスクリプトを変えたら hash も計算し直す）。
-       api.sk-hub.jp（LINE・Kakao・パスキー）・sso.sk-hub.jp・Firebase・Google の通信先を含む。hub-id.sk-hub.jp は SK Hub ID の broker（仮・未デプロイ）。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理。
+       data.sk-hub.jp（sk-hub-data。Phase 5-E で本番切替済み）・auth.sk-hub.jp（sk-hub-auth。Phase 2 の新しい認証基盤）・api.sk-hub.jp（LINE・Kakao・パスキー）・sso.sk-hub.jp・Firebase・Google の通信先を含む。hub-id.sk-hub.jp は SK Hub ID の broker（仮・未デプロイ）。billing.sk-hub.jp は SK+ の申し込み（Stripe Checkout）と支払いの管理。
        artichoke.sk-hub.jp は Artichoke SK 系列アダプタ（POST /v1/shadow/from-firebase だけ。2026-12-20 の Phase 2 フロント統合）。
        artichoke-account.artichoke-dg.workers.dev は Artichoke 中央（Cookie SSO の /v1/sso/*・/v1/data・ログアウト同期。2026-12-21）。
        form-action に同じ中央 Worker と Artichoke のアカウント画面（https://artichoke-d-g.github.io）を足しているのは、Safari / iOS ITP で Cookie が保存されないときに、Artichoke の接続でトップレベルフォーム版 bootstrap（POST /v1/sso/bootstrap-form）へ移るため（grant は本文にだけ載せる。2026-12-21）。
