@@ -8,7 +8,11 @@ import { SKY_WEBP_BYTES } from "./src/sky.js";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 const MAINT_URL = "https://data.sk-hub.jp/config/maintenance";
+const CATEGORIES_URL = "https://data.sk-hub.jp/config/categories";
 const isMaint = (url) => String(url) === MAINT_URL;
+const isCategories = (url) => String(url) === CATEGORIES_URL;
+// KV の config/categories の形（data.sk-hub.jp が KV の値をそのまま JSON で返す）
+const categoriesData = (version = 7) => ({ json: "{}", version, updatedAt: 1797692564591, updatedBy: "uid" });
 // 監視対象の呼び出しだけ（メンテナンス告知の読み取りを除く）
 const targetCalls = (calls) => calls.filter((c) => !isMaint(c.url));
 const maintData = (over = {}) => ({
@@ -19,9 +23,7 @@ const maintData = (over = {}) => ({
 function okFetch(calls = []) {
   return async (url, init = {}) => {
     calls.push({ url, init });
-    if (String(url).includes("/documents/config/categories")) {
-      return json({ fields: { version: { integerValue: "7" } } });
-    }
+    if (isCategories(url)) return json(categoriesData(7));
     if (isMaint(url)) return json(maintData());
     return new Response("ok", { status: 200 });
   };
@@ -44,6 +46,20 @@ for (const t of TARGETS) {
 for (const g of GROUPS) assert.ok(g.nameEn, "グループの英語名: " + g.name);
 assert.deepEqual(GROUPS.map((g) => g.name), ["サイト", "アプリ", "SK Hub Systems", "外部サービス"]);
 assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "toolbox", "lab", "view", "console", "database", "blocklist", "accesscheck", "login", "articles", "contact", "line", "newtab"]);
+// 監視先は Cloudflare の新しい基盤（data.sk-hub.jp / auth.sk-hub.jp）へ
+const byId = Object.fromEntries(TARGETS.map((t) => [t.id, t]));
+assert.equal(byId.database.url, "https://data.sk-hub.jp/health", "データベースは data.sk-hub.jp/health");
+assert.equal(byId.database.okStatus, undefined, "database は 200 系だけ正常（401/403 を許さない）");
+assert.equal(byId.blocklist.url, "https://data.sk-hub.jp/config/categories", "ブロックリストは data.sk-hub.jp の公開設定");
+assert.equal(byId.login.url, "https://auth.sk-hub.jp/health", "ログインは auth.sk-hub.jp/health");
+assert.equal(byId.login.link, "https://account.sk-hub.jp/", "ログインのリンク先はアカウント画面のまま");
+for (const id of ["database", "blocklist", "login"]) {
+  assert.ok(!/firebase|firestore/i.test(byId[id].name + byId[id].desc + byId[id].nameEn + byId[id].descEn), "Firebase の表記なし: " + id);
+  assert.ok(!/firebase|firestore/i.test(byId[id].url), "Firebase の URL なし: " + id);
+}
+assert.ok(byId.database.desc.includes("Cloudflare") && byId.database.descEn.includes("Cloudflare"), "database の説明は Cloudflare");
+assert.ok(byId.login.desc.includes("Cloudflare") && byId.login.descEn.includes("Cloudflare"), "login の説明は Cloudflare");
+assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（Search3958）は 6-4 まで触らない");
 
 // ---- 正常 ----
 {
@@ -125,12 +141,12 @@ assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "tool
   assert.equal(data.summary.down, 0);
 }
 
-// ---- HTTP 500 は停止、許可した 403 は正常 ----
+// ---- HTTP 500 は停止、403 も停止（ヘルスチェックは 200 系だけ正常） ----
 {
   const fetchImpl = async (url) => {
     if (String(url).includes("/lab/")) return new Response("error", { status: 503 });
-    if (String(url).includes("/documents/config/categories")) return json({ fields: { version: { integerValue: "1" } } });
-    if (String(url).includes("/databases/(default)")) return new Response("no auth", { status: 403 });
+    if (isCategories(url)) return json(categoriesData(1));
+    if (String(url) === "https://data.sk-hub.jp/health") return new Response("no auth", { status: 403 });
     return new Response("ok", { status: 200 });
   };
   const w = createWorker({ fetchImpl });
@@ -141,10 +157,10 @@ assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "tool
   assert.equal(lab.state, "down");
   assert.equal(lab.status, 503);
   assert.equal(lab.error, "HTTP 503");
-  assert.equal(db.state, "ok", "Firestore の 403 は正常扱い");
+  assert.equal(db.state, "down", "data.sk-hub.jp/health の 403 は停止扱い");
   assert.equal(db.status, 403);
   assert.equal(data.summary.state, "down");
-  assert.equal(data.summary.down, 1);
+  assert.equal(data.summary.down, 2);
 }
 
 // ---- タイムアウト ----
@@ -169,7 +185,7 @@ assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "tool
 {
   const fetchImpl = async (url) => {
     if (String(url).includes("/view/")) throw new TypeError("network down");
-    if (String(url).includes("/documents/config/categories")) return json({ fields: { version: { integerValue: "1" } } });
+    if (isCategories(url)) return json(categoriesData(1));
     return new Response("ok", { status: 200 });
   };
   const w = createWorker({ fetchImpl });
@@ -466,8 +482,7 @@ assert.equal(MIN_REFRESH_MS, 10000);
       if (typeof maint === "function") return maint(url, init);
       return json(maint);
     }
-    if (String(url).includes("/documents/config/categories")) return json({ fields: { version: { integerValue: "7" } } });
-    if (String(url).includes("/databases/(default)")) return new Response("no auth", { status: 403 });
+    if (isCategories(url)) return json(categoriesData(7));
     return new Response("ok", { status: 200 });
   };
   // シナリオごとに新しい Worker（キャッシュを持たない）で 1 回だけ確認する
@@ -600,7 +615,7 @@ assert.equal(MIN_REFRESH_MS, 10000);
       fetchImpl: async (url) => {
         if (isMaint(url)) return json(doc([item()]));
         if (String(url).includes("/lab/")) return new Response("error", { status: 503 });
-        if (String(url).includes("/documents/config/categories")) return json({ fields: { version: { integerValue: "1" } } });
+        if (isCategories(url)) return json(categoriesData(1));
         return new Response("ok", { status: 200 });
       },
       now: () => NOW

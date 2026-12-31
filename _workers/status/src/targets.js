@@ -71,18 +71,16 @@ export const GROUPS = [
     items: [
       {
         id: "database", name: "データベース", nameEn: "Database",
-        desc: "Google Firebase（Cloud Firestore・東京リージョン）", descEn: "Google Firebase (Cloud Firestore, Tokyo region)",
-        // 認証なしでは 401 が返る（API が応答していれば正常）
-        url: "https://firestore.googleapis.com/v1/projects/y-filter-systems/databases/(default)",
-        okStatus: [200, 401, 403],
+        desc: "Cloudflare（D1・KV）", descEn: "Cloudflare (D1, KV)",
+        url: "https://data.sk-hub.jp/health",
         link: "https://sk-hub.jp/sk-hub-systems/",
         linkLabel: "SK Hub Systems を見る", linkLabelEn: "See SK Hub Systems"
       },
       {
         id: "blocklist", name: "ブロックリストの配信", nameEn: "Blocklist delivery",
         desc: "Y-FILTER. が約 30 分ごとに取得", descEn: "Fetched by Y-FILTER. about every 30 minutes",
-        // 誰でも読める公開ドキュメント（config/categories）。版番号を note に出す
-        url: "https://firestore.googleapis.com/v1/projects/y-filter-systems/databases/(default)/documents/config/categories?key=AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
+        // 誰でも読める公開設定（KV の config/categories）。版番号を note に出す
+        url: "https://data.sk-hub.jp/config/categories",
         link: "https://sk-hub.jp/sk-hub-systems/",
         linkLabel: "SK Hub Systems を見る", linkLabelEn: "See SK Hub Systems"
       },
@@ -95,8 +93,8 @@ export const GROUPS = [
       },
       {
         id: "login", name: "アカウントのログイン", nameEn: "Account sign-in",
-        desc: "SK Hub Systems アカウント（Firebase Authentication）", descEn: "SK Hub Systems account (Firebase Authentication)",
-        url: "https://account.sk-hub.jp/", link: "https://account.sk-hub.jp/",
+        desc: "SK Hub Systems アカウント（Cloudflare・SK Hub Auth）", descEn: "SK Hub Systems account (Cloudflare, SK Hub Auth)",
+        url: "https://auth.sk-hub.jp/health", link: "https://account.sk-hub.jp/",
         linkLabel: "SK Hub Account を開く", linkLabelEn: "Open SK Hub Account"
       },
       {

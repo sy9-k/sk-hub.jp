@@ -35,10 +35,10 @@
 | アプリ | lab | SK's Lab | `https://sk-hub.jp/lab/` | https://sk-hub.jp/lab/ |
 | アプリ | view | SK Share | `https://sk-hub.jp/view/` | https://sk-hub.jp/view/ |
 | アプリ | console | 管理コンソール | `https://sk-hub.jp/y-filter/` | https://sk-hub.jp/y-filter/ |
-| SK Hub Systems | database | データベース | Firestore REST `…/databases/(default)`（401 でも正常） | https://sk-hub.jp/sk-hub-systems/ |
-| SK Hub Systems | blocklist | ブロックリストの配信 | Firestore の公開ドキュメント `config/categories`（版番号を note に表示） | https://sk-hub.jp/sk-hub-systems/ |
+| SK Hub Systems | database | データベース | `https://data.sk-hub.jp/health`（200 系だけ正常） | https://sk-hub.jp/sk-hub-systems/ |
+| SK Hub Systems | blocklist | ブロックリストの配信 | `https://data.sk-hub.jp/config/categories`（KV の公開設定。版番号を note に表示） | https://sk-hub.jp/sk-hub-systems/ |
 | SK Hub Systems | accesscheck | アクセスチェック | `https://sk-hub.jp/frameworks/check.js` | https://sk-hub.jp/sk-hub-systems/ |
-| SK Hub Systems | login | アカウントのログイン | `https://account.sk-hub.jp/` | https://account.sk-hub.jp/ |
+| SK Hub Systems | login | アカウントのログイン | `https://auth.sk-hub.jp/health` | https://account.sk-hub.jp/ |
 | SK Hub Systems | articles | お知らせ・サポート記事の配信 | `https://support.sk-hub.jp/articles.json` | https://support.sk-hub.jp/ |
 | SK Hub Systems | contact | お問い合わせ | `https://support.sk-hub.jp/contact/` | https://support.sk-hub.jp/contact/ |
 | 外部サービス | line | LINE ミニアプリ | `https://liff.line.me/2012009401-6XZgXLIL` | https://sk-hub.jp/line/ |
