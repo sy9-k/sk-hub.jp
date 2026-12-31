@@ -7,7 +7,7 @@ import {
   collection, getDocs, limit, orderBy, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, DAY_MS, NEW_ORIGIN, ago, badge, button, card, db, el, empty, errorNote, num, startAdmin
+  $, ADMIN_DATA_API_ENABLED, DAY_MS, NEW_ORIGIN, adminApi, ago, badge, button, card, db, el, empty, errorNote, num, startAdmin, toMillis
 } from "/shared/admin.js";
 
 const OLD_ORIGIN = "https://sy9-k.github.io";
@@ -35,17 +35,21 @@ async function load() {
   daily.replaceChildren();
   pages.replaceChildren();
   try {
-    const snap = await getDocs(query(collection(db, "hub_access_logs"), where("createdAt", ">=", ago(30 * DAY_MS)), orderBy("createdAt", "desc"), limit(MAX)));
+    // OFF: Firestore のクエリ（直近 30 日・新しい順に最大 5000 件）
+    // ON: GET /admin/access-logs?limit=500（新しい 500 件）を読んでブラウザで直近 30 日に絞る（500 件を超えると古い日は少なく出る・DESIGN §5-3）
+    const cappedAt = ADMIN_DATA_API_ENABLED ? 500 : MAX;
+    const docs = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listAccessLogs({ limit: 500 })).filter((x) => x.createdAt >= Date.now() - 30 * DAY_MS)
+      : (await getDocs(query(collection(db, "hub_access_logs"), where("createdAt", ">=", ago(30 * DAY_MS)), orderBy("createdAt", "desc"), limit(MAX)))).docs.map((d) => d.data());
     const days = new Map();
     const oldPages = new Map();
     const week = { old: 0, new: 0, oldIds: new Set(), newIds: new Set() };
     const weekAgo = Date.now() - 7 * DAY_MS;
-    snap.docs.forEach((d) => {
-      const x = d.data();
+    docs.forEach((x) => {
       const page = x.page || "";
       const side = page.startsWith(NEW_ORIGIN) ? "new" : page.startsWith(OLD_ORIGIN) ? "old" : null;
       if (!side) return;
-      const ms = x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0;
+      const ms = toMillis(x.createdAt) || 0;
       const key = dayKey(ms);
       if (!days.has(key)) days.set(key, { old: 0, new: 0 });
       days.get(key)[side] += 1;
@@ -96,7 +100,7 @@ async function load() {
       });
       daily.replaceChildren(legend, bars);
     }
-    if (snap.size >= MAX) daily.append(el("p", "ad-hint", `新しい ${num(MAX)} 件から数えています（古い日は少なく出ます）。`));
+    if (docs.length >= cappedAt) daily.append(el("p", "ad-hint", `新しい ${num(cappedAt)} 件から数えています（古い日は少なく出ます）。`));
 
     // 旧ドメインでよく開かれているページ
     const top = [...oldPages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);

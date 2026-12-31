@@ -4,7 +4,7 @@ import {
   collection, getDocs, limit, orderBy, query
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, LOG_LABEL, badge, button, card, db, el, empty, errorNote, fmtDateTime, me, num, startAdmin
+  $, ADMIN_DATA_API_ENABLED, LOG_LABEL, adminApi, badge, button, card, db, el, empty, errorNote, fmtDateTime, me, num, startAdmin
 } from "/shared/admin.js";
 
 const GROUPS = [
@@ -70,8 +70,10 @@ function render() {
 async function load() {
   box.replaceChildren(el("p", "ad-hint", "読み込み中…"));
   try {
-    const snap = await getDocs(query(collection(db, "adminLogs"), orderBy("createdAt", "desc"), limit(300)));
-    rows = snap.docs.map((d) => d.data());
+    // OFF: Firestore の adminLogs、ON: GET /admin/logs?limit=300（Phase 5-D-2）
+    rows = ADMIN_DATA_API_ENABLED
+      ? await adminApi.listLogs(300)
+      : (await getDocs(query(collection(db, "adminLogs"), orderBy("createdAt", "desc"), limit(300)))).docs.map((d) => d.data());
     render();
   } catch (err) {
     box.replaceChildren(errorNote(err));

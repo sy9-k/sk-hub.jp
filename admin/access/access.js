@@ -5,7 +5,7 @@ import {
   collection, getDocs, limit, orderBy, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDateTime, me, num, startAdmin, toMillis, toast
+  $, ADMIN_DATA_API_ENABLED, adminApi, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDateTime, me, num, startAdmin, toMillis, toast
 } from "/shared/admin.js";
 import { REASON_MAX, SUPPORT_ID, block, unblock } from "/shared/blocklist.js";
 
@@ -49,8 +49,11 @@ addForm.addEventListener("submit", (e) => {
 
 async function loadBlocks() {
   try {
-    const snap = await getDocs(collection(db, "hub_blocklist"));
-    if (snap.empty) { blockList.replaceChildren(empty("制限しているサポート ID はありません。", "verified_user")); return; }
+    // OFF: Firestore の hub_blocklist、ON: GET /admin/blocklist（Phase 5-D-2）
+    const rows = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listBlocklist(500)).map((b) => ({ id: b.supportId, x: b }))
+      : (await getDocs(collection(db, "hub_blocklist"))).docs.map((d) => ({ id: d.id, x: d.data() }));
+    if (!rows.length) { blockList.replaceChildren(empty("制限しているサポート ID はありません。", "verified_user")); return; }
     const wrap = el("div", "ad-table-wrap");
     const table = el("table", "ad-table ad-table--stack");
     const thead = el("thead");
@@ -58,15 +61,14 @@ async function loadBlocks() {
     ["サポート ID", "理由", "制限した日", "", ""].forEach((h) => hr.append(el("th", null, h)));
     thead.append(hr);
     const tbody = el("tbody");
-    snap.docs
-      .sort((a, b) => (toMillis(b.data().createdAt) || 0) - (toMillis(a.data().createdAt) || 0))
-      .forEach((d) => {
-        const x = d.data();
+    rows
+      .sort((a, b) => (toMillis(b.x.createdAt) || 0) - (toMillis(a.x.createdAt) || 0))
+      .forEach(({ id, x }) => {
         const tr = el("tr");
         const idCell = el("td");
         idCell.dataset.label = "サポート ID";
-        const a = el("a", "ad-mono", d.id);
-        a.href = `/accounts/?sid=${encodeURIComponent(d.id)}`;
+        const a = el("a", "ad-mono", id);
+        a.href = `/accounts/?sid=${encodeURIComponent(id)}`;
         idCell.append(a);
         const reason = el("td", null, x.reason || "（理由なし・Firebase コンソールで作成）");
         reason.dataset.label = "理由";
@@ -76,15 +78,15 @@ async function loadBlocks() {
         by.dataset.label = "制限した人";
         const act = el("td");
         act.append(button("解除", { kind: "text-btn", iconName: "lock_open", onClick: async () => {
-          if (!(await confirmDialog({ title: "制限を解除しますか？", text: d.id, ok: "解除", icon: "lock_open" }))) return;
-          try { await unblock(d.id); toast("解除しました"); loadBlocks(); } catch (err) { toast(explain(err)); }
+          if (!(await confirmDialog({ title: "制限を解除しますか？", text: id, ok: "解除", icon: "lock_open" }))) return;
+          try { await unblock(id); toast("解除しました"); loadBlocks(); } catch (err) { toast(explain(err)); }
         } }));
         tr.append(idCell, reason, date, by, act);
         tbody.append(tr);
       });
     table.append(thead, tbody);
     wrap.append(table);
-    blockList.replaceChildren(el("p", "ad-hint", `${num(snap.size)} 件`), wrap);
+    blockList.replaceChildren(el("p", "ad-hint", `${num(rows.length)} 件`), wrap);
   } catch (err) {
     blockList.replaceChildren(errorNote(err));
   }
@@ -118,16 +120,27 @@ async function loadLogs() {
   logBox.replaceChildren(el("p", "ad-hint", "読み込み中…"));
   const sid = sidFilterInput.value.trim().toLowerCase();
   try {
-    // 並べかえと絞り込みを両方 Firestore でするとインデックスが要るので、絞り込むときは多めに読んでブラウザで並べる
-    const col = collection(db, "hub_access_logs");
-    let q;
-    if (sid) q = query(col, where("uuid", "==", sid), limit(500));
-    else if (logFilter === "blocked") q = query(col, where("status", "==", "blocked"), limit(500));
-    else if (logFilter === "old") q = query(col, where("page", ">=", "https://sy9-k.github.io"), where("page", "<", "https://sy9-k.github.io"), limit(500));
-    else if (logFilter === "new") q = query(col, where("page", ">=", "https://sk-hub.jp"), where("page", "<", "https://sk-hub.jp"), limit(500));
-    else q = query(col, orderBy("createdAt", "desc"), limit(100));
-    const snap = await getDocs(q);
-    let rows = snap.docs.map((d) => d.data());
+    let rows;
+    if (ADMIN_DATA_API_ENABLED) {
+      // Phase 5-D-2: GET /admin/access-logs（uuid・status・site の絞り込みはサーバで。並びは新しい順）
+      const opt = sid ? { uuid: sid, limit: 500 }
+        : logFilter === "blocked" ? { status: "blocked", limit: 500 }
+          : logFilter === "old" ? { site: "old", limit: 500 }
+            : logFilter === "new" ? { site: "new", limit: 500 }
+              : { limit: 100 };
+      rows = await adminApi.listAccessLogs(opt);
+    } else {
+      // 並べかえと絞り込みを両方 Firestore でするとインデックスが要るので、絞り込むときは多めに読んでブラウザで並べる
+      const col = collection(db, "hub_access_logs");
+      let q;
+      if (sid) q = query(col, where("uuid", "==", sid), limit(500));
+      else if (logFilter === "blocked") q = query(col, where("status", "==", "blocked"), limit(500));
+      else if (logFilter === "old") q = query(col, where("page", ">=", "https://sy9-k.github.io"), where("page", "<", "https://sy9-k.github.io"), limit(500));
+      else if (logFilter === "new") q = query(col, where("page", ">=", "https://sk-hub.jp"), where("page", "<", "https://sk-hub.jp"), limit(500));
+      else q = query(col, orderBy("createdAt", "desc"), limit(100));
+      const snap = await getDocs(q);
+      rows = snap.docs.map((d) => d.data());
+    }
     if (sid && logFilter === "blocked") rows = rows.filter((r) => r.status === "blocked");
     rows.sort((a, b) => (toMillis(b.createdAt) || 0) - (toMillis(a.createdAt) || 0));
     rows = rows.slice(0, 100);

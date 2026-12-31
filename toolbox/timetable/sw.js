@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-timetable-v20';
+const CACHE_NAME = 'sk-timetable-v21';
 const ASSETS = [
   '/toolbox/timetable/',
   '/toolbox/timetable/index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   '/toolbox/timetable/icon-192.png',
   '/toolbox/timetable/icon-512.png',
   '/toolbox/timetable/share.js',
+  '/toolbox/timetable/join-targets.js',
   '/toolbox/shared/pwa.js',
   '/toolbox/shared/m3.css',
   '/toolbox/shared/m3.js',

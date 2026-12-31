@@ -7,7 +7,7 @@ import {
   collection, doc, getDoc, getDocs, limit, orderBy, query
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  $, NEW_ORIGIN, badge, card, db, el, errorNote, fmtDateTime, listItem, me, num, startAdmin
+  $, ADMIN_DATA_API_ENABLED, NEW_ORIGIN, adminApi, badge, card, db, el, errorNote, fmtDateTime, listItem, me, num, startAdmin
 } from "/shared/admin.js";
 
 const root = $("[data-page]");
@@ -16,12 +16,21 @@ const developers = el("div", "ad-stack");
 
 async function loadBlocklist() {
   try {
-    const [snap, hist] = await Promise.all([
-      getDoc(doc(db, "config", "categories")),
-      getDocs(query(collection(db, "categoryHistory"), orderBy("savedAt", "desc"), limit(10))).catch(() => null)
-    ]);
-    if (!snap.exists()) { blocklist.replaceChildren(el("p", "ad-hint", "config/categories がありません。")); return; }
-    const c = snap.data();
+    // OFF: Firestore の config/categories と categoryHistory、ON: GET /config/categories（公開）と GET /admin/category-history?limit=10（Phase 5-D-2）
+    let c, histRows;
+    if (ADMIN_DATA_API_ENABLED) {
+      const [cc, hh] = await Promise.all([adminApi.getCategoriesConfig(), adminApi.listCategoryHistory(10).catch(() => [])]);
+      c = cc;
+      histRows = hh;
+    } else {
+      const [snap, hist] = await Promise.all([
+        getDoc(doc(db, "config", "categories")),
+        getDocs(query(collection(db, "categoryHistory"), orderBy("savedAt", "desc"), limit(10))).catch(() => null)
+      ]);
+      c = snap.exists() ? snap.data() : null;
+      histRows = hist && !hist.empty ? hist.docs.map((d) => d.data()) : [];
+    }
+    if (!c) { blocklist.replaceChildren(el("p", "ad-hint", "config/categories がありません。")); return; }
     let data = {};
     try { data = JSON.parse(c.json || "{}"); } catch (e) { /* 読めないときは数だけ出さない */ }
     const names = Object.keys(data);
@@ -50,10 +59,9 @@ async function loadBlocklist() {
     const details = el("details");
     details.append(el("summary", "ad-hint", "カテゴリごとの数"), wrap);
     blocklist.replaceChildren(stat, sizeRow, details);
-    if (hist && !hist.empty) {
+    if (histRows.length) {
       const list = el("ul", "ad-list");
-      hist.docs.forEach((d) => {
-        const h = d.data();
+      histRows.forEach((h) => {
         list.append(listItem({ iconName: "history", title: `v${num(h.version)}`, sub: `${fmtDateTime(h.savedAt)}・${h.savedBy || ""}` }));
       });
       const hd = el("details");
@@ -68,8 +76,10 @@ async function loadBlocklist() {
 
 async function loadDevelopers() {
   try {
-    const snap = await getDoc(doc(db, "config", "developers"));
-    const uids = (snap.exists() && snap.data().uids) || [];
+    // OFF: config/developers（読めたら開発者）、ON: GET /config/developers → { uids }（開発者だけ・Phase 5-D-2）
+    const uids = ADMIN_DATA_API_ENABLED
+      ? await adminApi.getDevelopers()
+      : ((await getDoc(doc(db, "config", "developers"))).data().uids || []);
     const list = el("ul", "ad-list");
     uids.forEach((uid) => {
       const li = listItem({ iconName: "admin_panel_settings", title: uid, end: me() && uid === me().uid ? badge("自分", "info") : null, href: `/accounts/?uid=${encodeURIComponent(uid)}` });

@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ACCOUNT_TERMS_VERSION } from "/assets/hub/account.js";
 import {
-  $, badge, busy, button, card, confirmDialog, copyText, db, el, empty, errorNote, explain, fmtAgo, fmtDate, fmtDateTime,
+  $, ADMIN_DATA_API_ENABLED, adminApi, badge, busy, button, card, confirmDialog, copyText, db, el, empty, errorNote, explain, fmtAgo, fmtDate, fmtDateTime,
   listItem, logAction, note, num, promptDialog, startAdmin, toMillis, toast
 } from "/shared/admin.js";
 import { SUPPORT_ID, block, isBlocked, unblock } from "/shared/blocklist.js";
@@ -85,11 +85,13 @@ async function showAccount(uid) {
   const acctBody = el("div", "ad-stack");
   let seen = null;
   try {
-    const snap = await getDoc(doc(db, "accounts", uid));
-    if (!snap.exists()) {
+    // OFF: Firestore の accounts/{uid}、ON: GET /accounts/:uid（404 は null。Phase 5-D-2）
+    let a;
+    if (ADMIN_DATA_API_ENABLED) a = await adminApi.getAccountOrNull(uid);
+    else { const snap = await getDoc(doc(db, "accounts", uid)); a = snap.exists() ? snap.data() : null; }
+    if (!a) {
       acctBody.append(note("この UID のアカウントはありません（作っていないか、削除されています）。"));
     } else {
-      const a = snap.data();
       seen = a.seen || null;
       const services = Object.keys(a.services || {}).filter((k) => SERVICE_LABEL[k]);
       const terms = el("span", "ad-row");
@@ -139,10 +141,11 @@ async function showAccount(uid) {
   // お問い合わせ
   const contacts = el("ul", "ad-list");
   try {
-    const snap = await getDocs(query(collection(db, "contacts"), where("uid", "==", uid), limit(20)));
-    if (snap.empty) contacts.append(empty("このアカウントからのお問い合わせはありません。", "mail"));
-    snap.docs.sort((a, b) => (toMillis(b.data().createdAt) || 0) - (toMillis(a.data().createdAt) || 0)).forEach((d) => {
-      const x = d.data();
+    const rows = ADMIN_DATA_API_ENABLED
+      ? await adminApi.listContacts({ uid, limit: 20 })
+      : (await getDocs(query(collection(db, "contacts"), where("uid", "==", uid), limit(20)))).docs.map((d) => d.data());
+    if (!rows.length) contacts.append(empty("このアカウントからのお問い合わせはありません。", "mail"));
+    rows.sort((a, b) => (toMillis(b.createdAt) || 0) - (toMillis(a.createdAt) || 0)).forEach((x) => {
       contacts.append(listItem({ iconName: "mail", title: (x.message || "").slice(0, 80), sub: `${KIND[x.kind] || x.kind}・${fmtDateTime(x.createdAt)}`, end: x.status === "done" ? badge("対応済み") : badge("未対応", "error"), href: "/inbox/" }));
     });
   } catch (err) {
@@ -187,8 +190,10 @@ async function showSupportId(sid) {
   // アクセスチェックの記録
   const logs = el("div");
   try {
-    const snap = await getDocs(query(collection(db, "hub_access_logs"), where("uuid", "==", sid), limit(300)));
-    const rows = snap.docs.map((d) => d.data()).sort((a, b) => (toMillis(b.createdAt) || 0) - (toMillis(a.createdAt) || 0));
+    const rows = (ADMIN_DATA_API_ENABLED
+      ? await adminApi.listAccessLogs({ uuid: sid, limit: 300 })
+      : (await getDocs(query(collection(db, "hub_access_logs"), where("uuid", "==", sid), limit(300)))).docs.map((d) => d.data())
+    ).sort((a, b) => (toMillis(b.createdAt) || 0) - (toMillis(a.createdAt) || 0));
     if (!rows.length) logs.append(empty("記録はありません（1 年より前のものは消えています）。", "receipt_long"));
     else {
       const first = rows[rows.length - 1];
@@ -210,10 +215,11 @@ async function showSupportId(sid) {
   // お問い合わせ
   const contacts = el("ul", "ad-list");
   try {
-    const snap = await getDocs(query(collection(db, "contacts"), where("supportId", "==", sid), limit(20)));
-    if (snap.empty) contacts.append(empty("このサポート ID からのお問い合わせはありません。", "mail"));
-    snap.docs.forEach((d) => {
-      const x = d.data();
+    const rows = ADMIN_DATA_API_ENABLED
+      ? await adminApi.listContacts({ supportId: sid, limit: 20 })
+      : (await getDocs(query(collection(db, "contacts"), where("supportId", "==", sid), limit(20)))).docs.map((d) => d.data());
+    if (!rows.length) contacts.append(empty("このサポート ID からのお問い合わせはありません。", "mail"));
+    rows.forEach((x) => {
       const end = [x.status === "done" ? badge("対応済み") : badge("未対応", "error")];
       contacts.append(listItem({ iconName: "mail", title: (x.message || "").slice(0, 80), sub: `${KIND[x.kind] || x.kind}・${fmtDateTime(x.createdAt)}${x.uid ? "・アカウントあり" : ""}`, end, href: x.uid ? `/accounts/?uid=${encodeURIComponent(x.uid)}` : "/inbox/" }));
     });
@@ -227,21 +233,24 @@ async function showSupportId(sid) {
 // ---------- 最近できたアカウント（UID と日付だけ） ----------
 async function loadRecent() {
   try {
-    const snap = await getDocs(query(collection(db, "accounts"), orderBy("createdAt", "desc"), limit(20)));
-    if (snap.empty) { recent.replaceChildren(empty("まだアカウントはありません。", "group")); return; }
+    // 新しい順に 20 件（OFF: Firestore クエリ、ON: GET /accounts?limit=20）
+    const rows = ADMIN_DATA_API_ENABLED
+      ? (await adminApi.listAccounts(20)).accounts
+      : (await getDocs(query(collection(db, "accounts"), orderBy("createdAt", "desc"), limit(20)))).docs.map((d) => ({ uid: d.id, ...d.data() }));
+    if (!rows.length) { recent.replaceChildren(empty("まだアカウントはありません。", "group")); return; }
     const list = el("ul", "ad-list");
-    snap.docs.forEach((d) => {
-      const a = d.data();
+    rows.forEach((a) => {
+      const uid = a.uid;
       const services = Object.keys(a.services || {}).filter((k) => SERVICE_LABEL[k]).map((k) => SERVICE_LABEL[k]);
       const li = listItem({
         iconName: "person",
-        title: d.id,
+        title: uid,
         sub: `${fmtDateTime(a.createdAt)}${services.length ? `・${services.join("・")}` : ""}`,
         end: a.termsVersion === ACCOUNT_TERMS_VERSION ? null : badge("規約が古い", "warn"),
-        href: `?uid=${encodeURIComponent(d.id)}`
+        href: `?uid=${encodeURIComponent(uid)}`
       });
       li.querySelector(".ad-li__title").classList.add("ad-mono");
-      li.addEventListener("click", (e) => { e.preventDefault(); input.value = d.id; form.requestSubmit(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      li.addEventListener("click", (e) => { e.preventDefault(); input.value = uid; form.requestSubmit(); window.scrollTo({ top: 0, behavior: "smooth" }); });
       list.append(li);
     });
     recent.replaceChildren(list, el("p", "ad-hint", "一覧は UID と日付だけです。中身は、調べたいアカウントを選んだときだけ読みます。"));

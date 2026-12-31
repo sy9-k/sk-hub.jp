@@ -7,6 +7,11 @@ import { db, signIn, signOutAccount, watchAccount } from "/assets/hub/account.js
 import {
   Timestamp, addDoc, collection, doc, getCountFromServer, getDoc, getDocs, query, serverTimestamp, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// Phase 5-D-2: ADMIN_DATA_API_ENABLED が true のときは、管理画面の読み書きを data.sk-hub.jp の API へ切り替える
+//   （OFF のあいだは、これまでどおり Firestore。下の各関数の先頭で振り分ける）
+import { ADMIN_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as adminApi from "/assets/hub/admin-api.js";
+export { ADMIN_DATA_API_ENABLED, adminApi };
 
 export { db };
 export const NEW_ORIGIN = "https://sk-hub.jp";
@@ -143,11 +148,26 @@ export const num = (n) => (n == null ? "-" : Number(n).toLocaleString("ja-JP"));
 
 // エラーの説明。permission-denied は、たいてい Firestore のルールがまだ反映されていないとき
 export function explain(err) {
+  if (err && err.name === "DataApiError") return explainDataApi(err);
   const code = (err && err.code) || "";
   if (code === "permission-denied") return "読み書きする権限がありません。Firestore のルール（y-filter リポジトリの systems/firestore.rules）が反映されているか確かめてください。";
   if (code === "failed-precondition") return `インデックスが必要です（${err.message || code}）。Firebase コンソールのエラーのリンクから作れます。`;
   if (code === "unavailable") return "SK Hub Account に接続できませんでした。ネットワークを確かめてください。";
   return `うまくいきませんでした（${code || (err && err.message) || err}）`;
+}
+// data.sk-hub.jp（sk-hub-data）のエラーの説明
+function explainDataApi(err) {
+  const data = err.dataError || "";
+  if (err.status === 0 || data === "network") return "データのしくみ（data.sk-hub.jp）に届きませんでした。インターネットの接続を確かめてください。";
+  if (err.status === 401) return "ログインの有効期限が切れました。ログインし直してください。";
+  if (data === "not-developer" || data === "forbidden" || err.status === 403) return "この操作をする権限がありません（開発者のアカウントでログインしてください）。";
+  if (data === "rate-limited") return "回数が多すぎます。少し待ってから、もう一度お試しください。";
+  if (data === "not-configured") return "データのしくみ（data.sk-hub.jp）の設定がまだです。";
+  if (data === "too-large") return "大きすぎて保存できません。";
+  if (data === "already-exists") return "すでにあります（ほかの人が先に登録しました）。";
+  if (data === "not-found") return "見つかりませんでした（先にほかの人が消したかもしれません）。";
+  if (data === "conflict") return "ほかの変更と重なりました。もう一度お試しください。";
+  return `うまくいきませんでした（${data || err.status || err.message}）`;
 }
 export function errorNote(err) {
   const p = el("p", "ad-note ad-note--error");
@@ -247,6 +267,14 @@ let currentUser = null;
 let logWarned = false;
 export async function logAction(action, target = "", detail = "") {
   if (!currentUser) return;
+  if (ADMIN_DATA_API_ENABLED) {
+    try {
+      await adminApi.createLog({ action, target: String(target).slice(0, 200), detail: String(detail).slice(0, 500) });
+    } catch (err) {
+      if (!logWarned) { logWarned = true; console.warn("[admin] 操作の記録を残せませんでした", err); }
+    }
+    return;
+  }
   try {
     await addDoc(collection(db, "adminLogs"), {
       action,
@@ -416,7 +444,12 @@ export function startAdmin({ page, onReady }) {
     if (status === "signed-out" || !user) { $("[data-ad-who]").textContent = ""; showView(shell, "signed-out"); return; }
     showView(shell, "loading");
     try {
-      await getDoc(doc(db, "config", "developers"));
+      // 管理者 = 開発者（OFF: config/developers が読めること＝登録された本人だけが読める。ON: GET /authz/developer）
+      if (ADMIN_DATA_API_ENABLED) {
+        if (!(await adminApi.isDeveloper())) throw Object.assign(new Error("not-developer"), { code: "not-developer" });
+      } else {
+        await getDoc(doc(db, "config", "developers"));
+      }
     } catch (err) {
       if (gen !== generation) return;
       $('[data-ad-lead="denied"]').textContent = `ログインしているアカウント（${user.email || user.uid}）には、管理画面を使う権限がありません。SK のサービスは sk-hub.jp でお使いください。`;
@@ -428,7 +461,11 @@ export function startAdmin({ page, onReady }) {
     $("[data-ad-who]").textContent = user.email || "";
     showView(shell, "ready");
     // 未対応のお問い合わせの数（ナビゲーションのバッジ）
-    countWhere(query(collection(db, "contacts"), where("status", "==", "new"))).then((n) => setBadge("inbox", n), () => {});
+    if (ADMIN_DATA_API_ENABLED) {
+      adminApi.listContacts({ status: "new", limit: 500 }).then((list) => setBadge("inbox", list.length), () => {});
+    } else {
+      countWhere(query(collection(db, "contacts"), where("status", "==", "new"))).then((n) => setBadge("inbox", n), () => {});
+    }
     try {
       cleanup = await onReady({ user });
     } catch (err) {

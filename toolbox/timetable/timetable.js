@@ -1606,7 +1606,11 @@
           var next = emails.filter(function (e) { return e !== p.email; });
           return m.publish({ tid: tb.share.tid, title: tb.share.title || tb.name, json: payloadOf(tb, tb.share.title || tb.name), emails: next }).then(function () { tb.share.publishedAt = Date.now(); save(); });
         });
-        return job.then(function () { return m.removeJoin(tb.share.tid, p); });
+        return job.then(function () {
+          // メールが一致する joins も一緒に外す（メールの配信先を外しても joins が残ると届け続ける。Phase 5-D-2）
+          var targets = m.joinTargetsForRemoval ? m.joinTargetsForRemoval(p, adminCache.joins) : [p];
+          return targets.reduce(function (pr, person) { return pr.then(function () { return m.removeJoin(tb.share.tid, person); }); }, Promise.resolve());
+        });
       }).then(function () { say(t("外しました")); loadAdminData(true); }, function () { say(t("外せませんでした")); });
     });
   }

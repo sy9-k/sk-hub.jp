@@ -6,7 +6,7 @@
 import {
   Timestamp, collection, deleteField, doc, getDoc, onSnapshot, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { NEW_ORIGIN, confirmDialog, db, explain, logAction, startAdmin, toast } from "/shared/admin.js";
+import { ADMIN_DATA_API_ENABLED, NEW_ORIGIN, adminApi, confirmDialog, db, explain, logAction, startAdmin, toast } from "/shared/admin.js";
 import {
   HTML_MAX, ITEMS_MAX, NOTE_MAX, PAGES, PASSWORD_MAX, PASSWORD_MIN, TITLE_MAX,
   DRIVE_KINDS, driveOf, driveOpenUrl, generatePassword, makeHtmlFrame, normalizePassword, pageIdOf, randomId, youtubeIdOf
@@ -43,6 +43,18 @@ let current = null;    // 編集中 { id, createdAt, items: [...], oldDocIds: [.
 let dirty = false;
 let saving = false;
 let fileTarget = null; // HTML ファイルを選んでいる中身
+
+// Phase 5-D-2: ADMIN_DATA_API_ENABLED のときは data.sk-hub.jp の SK Share の管理 API を使う。
+//   画面のコードは Timestamp（toMillis・toDate）を前提にしているので、API のミリ秒の数値を同じ形に包む
+const asTs = (v) => (v == null ? null : typeof v === "number" ? { toMillis: () => v, toDate: () => new Date(v) } : v);
+const pageFromApi = (p) => ({
+  id: p.pageId, title: p.title, note: p.note, items: Array.isArray(p.items) ? p.items : [], enabled: !!p.enabled,
+  expiresAt: asTs(p.expiresAt), createdAt: asTs(p.createdAt), updatedAt: asTs(p.updatedAt)
+});
+async function loadPages() {
+  pages = (await adminApi.listViewPages(500)).map(pageFromApi);
+  renderList();
+}
 
 async function okToLeave() {
   if (!dirty) return true;
@@ -122,13 +134,21 @@ async function openPage(id) {
   $("[data-ve-mode]").textContent = "読み込み中…";
   renderList();
   try {
-    const [priv, ...docs] = await Promise.all([
-      getDoc(doc(db, PAGES, id, "private", "admin")),
-      ...(p.items || []).filter((it) => it.type === "html").map((it) => getDoc(doc(db, PAGES, id, "docs", it.docId)))
-    ]);
+    let html, admin;
+    if (ADMIN_DATA_API_ENABLED) {
+      // GET /admin/view-pages/:pageId（docs と private を一度に返す）。private には memo だけ（password はサーバに無い）
+      const res = await adminApi.getViewPage(id);
+      html = Object.fromEntries((res.docs || []).map((d) => [d.docId, d.html || ""]));
+      admin = res.private || {};
+    } else {
+      const [priv, ...docs] = await Promise.all([
+        getDoc(doc(db, PAGES, id, "private", "admin")),
+        ...(p.items || []).filter((it) => it.type === "html").map((it) => getDoc(doc(db, PAGES, id, "docs", it.docId)))
+      ]);
+      html = Object.fromEntries(docs.map((d) => [d.id, d.exists() ? d.data().html : ""]));
+      admin = priv.exists() ? priv.data() : {};
+    }
     if (!current || current.id !== id) return; // 読み込み中にほかのページを選んだ
-    const html = Object.fromEntries(docs.map((d) => [d.id, d.exists() ? d.data().html : ""]));
-    const admin = priv.exists() ? priv.data() : {};
     // 旧形式（private/admin に平文の password がある）のページは、読めるようにして旧形式の印を付ける
     const legacyPassword = typeof admin.password === "string" ? admin.password : "";
     current.password = legacyPassword;
@@ -421,48 +441,74 @@ form.addEventListener("submit", async (e) => {
     if (!oldId || rawPassword) newId = await pageIdOf(rawPassword);
     const moving = !!oldId && newId !== oldId;
     if (newId !== oldId) {
-      const taken = await getDoc(doc(db, PAGES, newId));
-      if (taken.exists()) { toast("このパスワードは、ほかのページで使われています"); f.password.focus(); return; }
+      // OFF: Firestore の viewPages/{id} が取れるか。ON: GET /admin/view-pages/:id の page が null でないか
+      const taken = ADMIN_DATA_API_ENABLED ? !!(await adminApi.getViewPage(newId)).page : (await getDoc(doc(db, PAGES, newId))).exists();
+      if (taken) { toast("このパスワードは、ほかのページで使われています"); f.password.focus(); return; }
     }
     if (moving && !(await confirmDialog({
       title: "パスワードを変えますか？", text: "前のパスワードと、配った QR コードでは見られなくなります。", ok: "変える", icon: "key"
     }))) return;
 
-    const batch = writeBatch(db);
-    const pageRef = doc(db, PAGES, newId);
     const keepDocIds = new Set();
-    batch.set(pageRef, {
-      title: f.title.value.trim(),
-      note: f.note.value.trim(),
-      items: current.items.map((it) => {
-        if (it.type === "youtube") return { type: "youtube", title: it.title.trim(), videoId: it.videoId };
-        if (it.type === "drive") return { type: "drive", title: it.title.trim(), kind: it.kind, driveId: it.driveId };
-        return { type: "html", title: it.title.trim(), docId: it.docId };
-      }),
-      enabled: f.enabled.checked,
-      expiresAt: f.expires.value ? endOfDay(f.expires.value) : null,
-      createdAt: current.createdAt || serverTimestamp(),
-      updatedAt: serverTimestamp()
+    const itemsPayload = current.items.map((it) => {
+      if (it.type === "youtube") return { type: "youtube", title: it.title.trim(), videoId: it.videoId };
+      if (it.type === "drive") return { type: "drive", title: it.title.trim(), kind: it.kind, driveId: it.driveId };
+      return { type: "html", title: it.title.trim(), docId: it.docId };
     });
-    for (const it of current.items) {
-      if (it.type !== "html") continue;
-      keepDocIds.add(it.docId);
-      if (it.changed || newId !== oldId) batch.set(doc(db, PAGES, newId, "docs", it.docId), { html: it.html, updatedAt: serverTimestamp() });
-    }
-    // private/admin にパスワードは書かない（平文パスワード保存の廃止）。
-    // 旧形式の password が残っているページは、同じ ID への保存時に password フィールドを削除する
-    const adminData = { memo: f.memo.value.trim(), updatedAt: serverTimestamp() };
-    if (!moving && current.legacyPassword) adminData.password = deleteField();
-    batch.set(doc(db, PAGES, newId, "private", "admin"), adminData, { merge: true });
-    if (moving) {
-      // 前の ID は中身ごと消す
-      current.oldDocIds.forEach((docId) => batch.delete(doc(db, PAGES, oldId, "docs", docId)));
-      batch.delete(doc(db, PAGES, oldId, "private", "admin"));
-      batch.delete(doc(db, PAGES, oldId));
+    if (ADMIN_DATA_API_ENABLED) {
+      // Phase 5-D-2: 新しいページ（または新しい ID）を先に保存する。1 回ずつで原子的ではない（DESIGN §5-6）
+      await adminApi.putViewPage(newId, {
+        title: f.title.value.trim(),
+        note: f.note.value.trim(),
+        items: itemsPayload,
+        enabled: f.enabled.checked,
+        expiresAt: f.expires.value ? endOfDay(f.expires.value).toMillis() : null
+      });
+      for (const it of current.items) {
+        if (it.type !== "html") continue;
+        keepDocIds.add(it.docId);
+        if (it.changed || newId !== oldId) await adminApi.putViewDoc(newId, it.docId, it.html);
+      }
+      // private/admin にパスワードは書かない（API の private はメモだけ）。旧形式の password は API に無いので残らない
+      await adminApi.putViewPrivate(newId, f.memo.value.trim());
+      if (moving) {
+        // 前の ID は中身ごと消す（ページ・docs・private をまとめて消す）
+        await adminApi.deleteViewPage(oldId);
+      } else {
+        for (const docId of current.oldDocIds) if (!keepDocIds.has(docId)) await adminApi.deleteViewDoc(newId, docId);
+      }
     } else {
-      current.oldDocIds.filter((docId) => !keepDocIds.has(docId)).forEach((docId) => batch.delete(doc(db, PAGES, newId, "docs", docId)));
+      const batch = writeBatch(db);
+      const pageRef = doc(db, PAGES, newId);
+      batch.set(pageRef, {
+        title: f.title.value.trim(),
+        note: f.note.value.trim(),
+        items: itemsPayload,
+        enabled: f.enabled.checked,
+        expiresAt: f.expires.value ? endOfDay(f.expires.value) : null,
+        createdAt: current.createdAt || serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      for (const it of current.items) {
+        if (it.type !== "html") continue;
+        keepDocIds.add(it.docId);
+        if (it.changed || newId !== oldId) batch.set(doc(db, PAGES, newId, "docs", it.docId), { html: it.html, updatedAt: serverTimestamp() });
+      }
+      // private/admin にパスワードは書かない（平文パスワード保存の廃止）。
+      // 旧形式の password が残っているページは、同じ ID への保存時に password フィールドを削除する
+      const adminData = { memo: f.memo.value.trim(), updatedAt: serverTimestamp() };
+      if (!moving && current.legacyPassword) adminData.password = deleteField();
+      batch.set(doc(db, PAGES, newId, "private", "admin"), adminData, { merge: true });
+      if (moving) {
+        // 前の ID は中身ごと消す
+        current.oldDocIds.forEach((docId) => batch.delete(doc(db, PAGES, oldId, "docs", docId)));
+        batch.delete(doc(db, PAGES, oldId, "private", "admin"));
+        batch.delete(doc(db, PAGES, oldId));
+      } else {
+        current.oldDocIds.filter((docId) => !keepDocIds.has(docId)).forEach((docId) => batch.delete(doc(db, PAGES, newId, "docs", docId)));
+      }
+      await batch.commit();
     }
-    await batch.commit();
 
     const hadLegacyPassword = current.legacyPassword;
     current.id = newId;
@@ -478,6 +524,7 @@ form.addEventListener("submit", async (e) => {
     renderItems();
     renderShare();
     logAction("share.save", newId, `「${f.title.value.trim()}」${moving ? "（パスワードを変えた）" : ""}`);
+    if (ADMIN_DATA_API_ENABLED) loadPages().catch(() => {});
     const savedNote = rawPassword || hadLegacyPassword ? "。パスワードは保存しないので、今のうちにコピーしてください" : "";
     toast(moving ? `保存しました（パスワードを変えました）${savedNote}` : `保存しました${savedNote}`);
   } catch (err) {
@@ -499,15 +546,20 @@ $("[data-ve-delete]").addEventListener("click", async () => {
   try {
     const id = current.id;
     const title = form.elements.title.value.trim();
-    const batch = writeBatch(db);
-    current.oldDocIds.forEach((docId) => batch.delete(doc(db, PAGES, id, "docs", docId)));
-    batch.delete(doc(db, PAGES, id, "private", "admin"));
-    batch.delete(doc(db, PAGES, id));
-    await batch.commit();
+    if (ADMIN_DATA_API_ENABLED) {
+      await adminApi.deleteViewPage(id); // ページ・HTML 文書・管理メモを 1 batch で消す
+    } else {
+      const batch = writeBatch(db);
+      current.oldDocIds.forEach((docId) => batch.delete(doc(db, PAGES, id, "docs", docId)));
+      batch.delete(doc(db, PAGES, id, "private", "admin"));
+      batch.delete(doc(db, PAGES, id));
+      await batch.commit();
+    }
     current = null;
     dirty = false;
     setEditing(false);
     renderList();
+    if (ADMIN_DATA_API_ENABLED) loadPages().catch(() => {});
     logAction("share.delete", id, `「${title}」`);
     toast("削除しました");
   } catch (err) {
@@ -543,6 +595,11 @@ startAdmin({
   onReady: () => {
     document.body.classList.add("ve-ready");
     setEditing(false);
+    if (ADMIN_DATA_API_ENABLED) {
+      // Phase 5-D-2: 一覧は GET /admin/view-pages（onSnapshot は無いので、開いたとき・保存や削除のあとに読み直す）
+      loadPages().catch((err) => toast(explain(err)));
+      return () => { document.body.classList.remove("ve-ready"); };
+    }
     const unsubscribe = onSnapshot(collection(db, PAGES), (snap) => {
       pages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderList();

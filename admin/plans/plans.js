@@ -9,7 +9,7 @@ import {
 import { REGIONS } from "/assets/hub/account.js";
 import { FLAGS, PLANS, SOURCES, summarize } from "/assets/hub/plan-core.js";
 import {
-  $, DAY_MS, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDate, fmtDateTime, listItem, logAction, me, note, startAdmin, toast
+  $, ADMIN_DATA_API_ENABLED, DAY_MS, adminApi, badge, busy, button, card, confirmDialog, db, el, empty, errorNote, explain, fmtDate, fmtDateTime, listItem, logAction, me, note, startAdmin, toast
 } from "/shared/admin.js";
 
 const root = $("[data-page]");
@@ -58,8 +58,10 @@ function renderBilling() {
 
 async function loadBilling() {
   try {
-    const snap = await getDoc(doc(db, "config", "billing"));
-    const d = snap.exists() ? snap.data() : null;
+    // OFF: Firestore の config/billing、ON: GET /config/billing（404 は null。Phase 5-D-2）
+    const d = ADMIN_DATA_API_ENABLED
+      ? await adminApi.getBillingConfig()
+      : await getDoc(doc(db, "config", "billing")).then((snap) => (snap.exists() ? snap.data() : null));
     billingState = {
       loaded: true,
       publicOpen: !!(d && d.publicOpen === true),
@@ -68,7 +70,7 @@ async function loadBilling() {
     };
   } catch (err) {
     billingState = { loaded: true, publicOpen: false, updatedAt: null, updatedBy: "" };
-    if (err && err.code === "permission-denied") {
+    if (err && (err.code === "permission-denied" || err.dataError === "not-configured")) {
       publishBox.replaceChildren(errorNote(err));
       return;
     }
@@ -88,7 +90,8 @@ async function toggleBilling(open) {
   });
   if (!ok) return;
   try {
-    await setDoc(doc(db, "config", "billing"), { publicOpen: open, updatedAt: serverTimestamp(), updatedBy: me().uid });
+    if (ADMIN_DATA_API_ENABLED) await adminApi.putBillingConfig({ publicOpen: open }); // PUT /admin/config/billing
+    else await setDoc(doc(db, "config", "billing"), { publicOpen: open, updatedAt: serverTimestamp(), updatedBy: me().uid });
     logAction("billing.public", open ? "open" : "close", open ? "Stripe 決済を一般公開した" : "Stripe 決済の一般公開を止めた");
     toast(open ? "一般公開にしました。すぐに購入ボタンが出ます" : "止めました。すぐに購入ボタンが消えます");
     loadBilling();
@@ -113,9 +116,16 @@ async function show(uid) {
   result.replaceChildren(el("p", "ad-hint", "読み込んでいます…"));
   let acct = null, ent = null;
   try {
-    const [a, e] = await Promise.all([getDoc(doc(db, "accounts", uid)), getDoc(doc(db, "hub_entitlements", uid))]);
-    acct = a.exists() ? a.data() : null;
-    ent = e.exists() ? e.data() : null;
+    if (ADMIN_DATA_API_ENABLED) {
+      // GET /accounts/:uid（404 は null）と GET /entitlements/:uid（無ければ null）
+      const [a, e] = await Promise.all([adminApi.getAccountOrNull(uid), adminApi.getEntitlement(uid)]);
+      acct = a;
+      ent = e;
+    } else {
+      const [a, e] = await Promise.all([getDoc(doc(db, "accounts", uid)), getDoc(doc(db, "hub_entitlements", uid))]);
+      acct = a.exists() ? a.data() : null;
+      ent = e.exists() ? e.data() : null;
+    }
   } catch (err) { result.replaceChildren(errorNote(err)); return; }
   const parts = [];
 
@@ -159,7 +169,15 @@ async function show(uid) {
     box.checked = on;
     box.addEventListener("change", async () => {
       try {
-        await setDoc(doc(db, "hub_entitlements", uid), { flags: box.checked ? arrayUnion(key) : arrayRemove(key), updatedAt: serverTimestamp() }, { merge: true });
+        if (ADMIN_DATA_API_ENABLED) {
+          // PATCH /admin/entitlements/:uid の flags は置き換え（Firestore の arrayUnion / arrayRemove を配列の計算で行う）
+          const cur = ent && Array.isArray(ent.flags) ? ent.flags : [];
+          const next = box.checked ? Array.from(new Set([...cur, key])) : cur.filter((f) => f !== key);
+          await adminApi.patchEntitlement(uid, { flags: next });
+          if (ent) ent.flags = next;
+        } else {
+          await setDoc(doc(db, "hub_entitlements", uid), { flags: box.checked ? arrayUnion(key) : arrayRemove(key), updatedAt: serverTimestamp() }, { merge: true });
+        }
         logAction("plan.flag", uid, `${key}: ${box.checked ? "付けた" : "外した"}`);
         toast(box.checked ? "招待しました" : "外しました");
         loadList();
@@ -220,10 +238,16 @@ function grantForm(uid) {
       const plan = planSel.value;
       if (!(await confirmDialog({ title: `${PLANS[plan].name} を付けますか？`, text: `${uid}・${until ? `${fmtDate(until)} まで` : "期限なし"}`, ok: "付ける", icon: "workspace_premium" }))) return;
       try {
-        await setDoc(doc(db, "hub_entitlements", uid), {
-          plans: { [plan]: { ...(PLANS[plan].tiers ? { tier: tierSel.value } : {}), until: until == null ? null : Timestamp.fromMillis(until), source: "manual", canceled: false, note: noteIn.value.trim(), grantedAt: serverTimestamp(), grantedBy: me().uid } },
-          updatedAt: serverTimestamp()
-        }, { merge: true });
+        const entry = { ...(PLANS[plan].tiers ? { tier: tierSel.value } : {}), until: until == null ? null : until, source: "manual", canceled: false, note: noteIn.value.trim(), grantedAt: Date.now(), grantedBy: me().uid };
+        if (ADMIN_DATA_API_ENABLED) {
+          // PATCH /admin/entitlements/:uid（そのプランだけ足す。ほかのプランは残る）
+          await adminApi.patchEntitlement(uid, { plans: { [plan]: entry } });
+        } else {
+          await setDoc(doc(db, "hub_entitlements", uid), {
+            plans: { [plan]: { ...entry, until: until == null ? null : Timestamp.fromMillis(until), grantedAt: serverTimestamp() } },
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        }
         logAction("plan.grant", uid, `${plan}・${until ? fmtDate(until) : "期限なし"}`);
         toast("付けました");
         show(uid);
@@ -237,7 +261,8 @@ function grantForm(uid) {
 async function revoke(uid, plan, name) {
   if (!(await confirmDialog({ title: `${name} を外しますか？`, text: `${uid}。外すと、すぐにそのプランの機能が使えなくなります。`, ok: "外す", icon: "remove_circle" }))) return;
   try {
-    await updateDoc(doc(db, "hub_entitlements", uid), { [`plans.${plan}`]: deleteField(), updatedAt: serverTimestamp() });
+    if (ADMIN_DATA_API_ENABLED) await adminApi.patchEntitlement(uid, { plans: { [plan]: null } }); // そのプランだけ外す
+    else await updateDoc(doc(db, "hub_entitlements", uid), { [`plans.${plan}`]: deleteField(), updatedAt: serverTimestamp() });
     logAction("plan.revoke", uid, plan);
     toast("外しました");
     show(uid);
@@ -248,8 +273,11 @@ async function revoke(uid, plan, name) {
 // ---------- プランのあるアカウント ----------
 async function loadList() {
   try {
-    const snap = await getDocs(query500());
-    const rows = snap.docs.map((d) => ({ id: d.id, sum: summarize(d.data()), x: d.data() }))
+    // OFF: Firestore の hub_entitlements、ON: GET /admin/entitlements?limit=500（Phase 5-D-2）
+    const all = ADMIN_DATA_API_ENABLED
+      ? await adminApi.listEntitlements(500)
+      : (await getDocs(query500())).docs.map((d) => ({ ...d.data(), uid: d.id }));
+    const rows = all.map((x) => ({ id: x.uid, sum: summarize(x), x }))
       .filter((r) => Object.values(r.sum.plans).some((p) => p.status !== "none") || r.sum.flags.length);
     if (!rows.length) { listBox.replaceChildren(empty("プランや招待の旗が付いているアカウントはありません。", "workspace_premium")); return; }
     const ul = el("ul", "ad-list");
