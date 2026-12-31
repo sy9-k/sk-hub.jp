@@ -35,8 +35,8 @@ const read = (rel) => readFileSync(join(repo, rel), "utf8");
 // ---------- 1. 切替フラグ・入り口（既定は OFF・Firestore の経路も残っている） ----------
 {
   const core = read("assets/hub/data-api-core.js");
-  ok("ADMIN_DATA_API_ENABLED の既定は false", /export const ADMIN_DATA_API_ENABLED = false;/.test(core));
-  ok("YFILTER_DATA_API_ENABLED の既定は false", /export const YFILTER_DATA_API_ENABLED = false;/.test(core));
+  ok("ADMIN_DATA_API_ENABLED は 5-E で ON（true）", /export const ADMIN_DATA_API_ENABLED = true;/.test(core));
+  ok("YFILTER_DATA_API_ENABLED は 5-E で ON（true）", /export const YFILTER_DATA_API_ENABLED = true;/.test(core));
   const dapiSrc = read("assets/hub/data-api.js");
   ok("data-api.js は ADMIN_DATA_API_ENABLED と YFILTER_DATA_API_ENABLED を再輸出する", dapiSrc.includes("ADMIN_DATA_API_ENABLED") && dapiSrc.includes("YFILTER_DATA_API_ENABLED"));
   ok("data-api.js は auth:true の共通クライアントを持つ", dapiSrc.includes("export async function dataRequest"));
@@ -107,10 +107,10 @@ const coreFlags = await import("./data-api-core.js");
 const dapi = await import("./data-api.js");
 const adminApi = await import("./admin-api.js");
 const appsApi = await import("./apps-api.js");
-eq(coreFlags.ADMIN_DATA_API_ENABLED, false, "ADMIN_DATA_API_ENABLED（読んだ値）は false");
-eq(coreFlags.YFILTER_DATA_API_ENABLED, false, "YFILTER_DATA_API_ENABLED（読んだ値）は false");
-eq(dapi.ADMIN_DATA_API_ENABLED, false, "data-api.js から見た ADMIN_DATA_API_ENABLED も false");
-eq(dapi.YFILTER_DATA_API_ENABLED, false, "data-api.js から見た YFILTER_DATA_API_ENABLED も false");
+eq(coreFlags.ADMIN_DATA_API_ENABLED, true, "ADMIN_DATA_API_ENABLED（読んだ値）は true");
+eq(coreFlags.YFILTER_DATA_API_ENABLED, true, "YFILTER_DATA_API_ENABLED（読んだ値）は true");
+eq(dapi.ADMIN_DATA_API_ENABLED, true, "data-api.js から見た ADMIN_DATA_API_ENABLED も true");
+eq(dapi.YFILTER_DATA_API_ENABLED, true, "data-api.js から見た YFILTER_DATA_API_ENABLED も true");
 
 // ---------- 2. 契約: admin-api.js・apps-api.js が呼ぶ経路が Worker に実在する ----------
 {
