@@ -77,13 +77,15 @@ for (const p of ["/about/", "/kr/products/", "/products/malu/", "/korea/", "/krx
 
 // ---------- ことば（5 言語） ----------
 assert.deepEqual(NY.LANGS, ["ja", "en", "ko", "zh-CN", "zh-TW"]);
+assert.equal(NY.YEAR, "2027", "大きく出す年は 2027");
 assert.equal(NY.TEXT.ja.bar, "2027年　明けましておめでとうございます。本年も SK Hub をよろしくお願いいたします。", "日本語の帯は決められた文（全角スペース入り）");
-assert.equal(NY.TEXT.ja.date, "2027 · 元日");
+assert.equal(NY.TEXT.ja.badge, "元日 · 1月1日〜3日", "日本語のバッジ");
 assert.equal(NY.TEXT.ja.greet, "明けましておめでとうございます");
+assert.equal(NY.TEXT.ja.seal, "賀正", "日本語の印は賀正");
 for (const lang of NY.LANGS) {
   const tx = NY.TEXT[lang];
   assert.ok(tx, `${lang} のことばがある`);
-  for (const k of ["label", "bar", "date", "greet", "msg", "close"]) {
+  for (const k of ["label", "bar", "badge", "greet", "msg", "close"]) {
     assert.equal(typeof tx[k], "string", `${lang}.${k} は文字`);
     assert.ok(tx[k].trim().length > 0, `${lang}.${k} は空でない`);
   }
@@ -92,8 +94,14 @@ for (const lang of NY.LANGS) {
   assert.ok(tx.msg.includes("SK Hub"), `${lang} のカードのひとことに SK Hub`);
   if (lang !== "ja") assert.notEqual(tx.msg, NY.TEXT.ja.msg, `${lang} のカードのひとことは日本語と違う`);
   assert.ok(tx.bar.includes(tx.msg), `${lang} の帯はカードのひとことを含む`);
-  assert.ok(tx.date.includes("2027"), `${lang} の日付に 2027`);
+  assert.ok(tx.badge.includes("1") && tx.badge.includes("3"), `${lang} のバッジは 1日〜3日を伝える`);
+  assert.ok(tx.badge.length <= 28, `${lang} のバッジは短い（狭い画面でも 1 行）`);
   if (lang !== "ja") assert.notEqual(tx.bar, NY.TEXT.ja.bar, `${lang} の帯は日本語と違う`);
+  if (lang !== "ja") assert.notEqual(tx.greet, NY.TEXT.ja.greet, `${lang} のあいさつは日本語と違う`);
+  if (tx.seal !== undefined) {
+    assert.equal(typeof tx.seal, "string", `${lang}.seal は文字`);
+    assert.ok(tx.seal.length >= 1 && tx.seal.length <= 2, `${lang}.seal は 1〜2 文字（印に収まる）`);
+  }
   if (tx.breakAfter !== undefined) {
     const i = tx.bar.indexOf(tx.breakAfter);
     assert.ok(i >= 0, `${lang}.breakAfter は帯の文の中にある`);
@@ -102,7 +110,11 @@ for (const lang of NY.LANGS) {
 }
 assert.equal(NY.TEXT.en.breakAfter, undefined, "英語は単語の切れ目で折り返すので breakAfter なし");
 assert.equal(NY.TEXT.ko.breakAfter, undefined, "韓国語は単語の切れ目で折り返すので breakAfter なし");
-assert.equal(NY.TEXT.ja.msg, "本年も SK Hub をよろしくお願いいたします。", "トップの賀正カードのひとこと");
+assert.equal(NY.TEXT.en.seal, undefined, "英語には印を付けない");
+assert.equal(NY.TEXT.ko.seal, "복", "韓国語の印は 복");
+assert.equal(NY.TEXT["zh-CN"].seal, "賀正");
+assert.equal(NY.TEXT["zh-TW"].seal, "賀正");
+assert.equal(NY.TEXT.ja.msg, "本年も SK Hub をよろしくお願いいたします。", "トップの賀正ヒーローのひとこと");
 console.log("ok: 時刻の境目・?newyear=1/0・言語・トップの判定・5 言語のことば");
 
 // ---------- 見た目と DOM が組み合っているか（ソースの照合） ----------
@@ -114,28 +126,67 @@ assert.ok(site.includes('import("/assets/newyear.js")'), "assets/site.js が ass
 assert.equal((site.match(/\/assets\/newyear\.js/g) || []).length, 1, "site.js の読み込みは 1 か所（import の 1 つだけ）");
 assert.ok(js.includes('"/assets/newyear.css"'), "newyear.js が newyear.css を読む");
 assert.ok(js.includes('sessionStorage.getItem(CLOSE_KEY) === "1"') && js.includes("sessionStorage.setItem(CLOSE_KEY"), "閉じた印は sessionStorage（同じタブのあいだだけ）");
-assert.ok(js.includes('document.createElement("button")') || js.includes('el("button", "sk-ny-bar-close")'), "閉じるは button");
+assert.ok(js.includes('el("button", "sk-ny-bar-close")') && js.includes('el("button", "sk-ny-hero-close")'), "閉じるは button（帯とヒーローの両方）");
 assert.ok(js.includes('btn.setAttribute("aria-label", tx.close)'), "閉じるに言語ごとの aria-label");
+assert.ok(js.includes("markClosed();") && js.includes("sec.remove();") && js.includes("bar.remove();"), "閉じると帯・ヒーローがそのまま消える");
 
-for (const cls of ["sk-ny-bar", "sk-ny-bar-in", "sk-ny-bar-mark", "sk-ny-bar-msg", "sk-ny-bar-br", "sk-ny-bar-close", "sk-ny-card", "sk-ny-card-in", "sk-ny-card-rule", "sk-ny-card-date", "sk-ny-card-greet", "sk-ny-card-msg", "sk-ny-card-close"]) {
+const classes = [
+  "sk-ny-bar", "sk-ny-bar-in", "sk-ny-bar-mark", "sk-ny-bar-msg", "sk-ny-bar-br", "sk-ny-bar-close",
+  "sk-ny-hero", "sk-ny-hero-in", "sk-ny-hero-copy", "sk-ny-hero-close",
+  "sk-ny-scene", "sk-ny-sun", "sk-ny-sun-svg", "sk-ny-horizon", "sk-ny-particles", "sk-ny-particle",
+  "sk-ny-badge", "sk-ny-badge-dot", "sk-ny-year", "sk-ny-greet", "sk-ny-msg", "sk-ny-seal", "sk-ny-seal-text"
+];
+for (const cls of classes) {
   assert.ok(js.includes(`"${cls}"`), `newyear.js が付けるクラス ${cls}`);
   assert.ok(css.includes("." + cls), `newyear.css に .${cls} の見た目`);
 }
-// トップは帯を出さず賀正カード 1 枚に一本化し、カードは .bx-hero の外（直前）に置く
-assert.ok(js.includes("hero.parentNode.insertBefore(card, hero)"), "賀正カードは .bx-hero の外側の直前に置く");
-assert.ok(!js.includes(".bx-hero .bx-wrap"), "賀正カードを .bx-hero の中には入れない");
-assert.ok(js.includes("if (top && renderCard(lang)) return;"), "トップでは賀正カードだけ出して帯は出さない");
-assert.ok(typeof NY.renderCard === "function" && typeof NY.renderBar === "function", "renderCard と renderBar");
+
+// トップは帯を出さず賀正ヒーロー 1 枚に一本化し、ヒーローは .bx-hero の外（直前）に置く
+assert.ok(js.includes("hero.parentNode.insertBefore(sec, hero)"), "賀正ヒーローは .bx-hero の外側の直前に置く");
+assert.ok(!js.includes(".bx-hero .bx-wrap"), "賀正ヒーローを .bx-hero の中には入れない");
+assert.ok(js.includes("if (top && renderHero(lang)) return;"), "トップでは賀正ヒーローだけ出して帯は出さない");
+assert.ok(typeof NY.renderHero === "function" && typeof NY.renderBar === "function", "renderHero と renderBar");
+
+// ビジュアルはインライン SVG だけ（外部画像なし）・lock.js のグラデーション文字の書き換えに当たらない
+assert.ok(js.includes('"http://www.w3.org/2000/svg"') && js.includes("createElementNS(SVG_NS"), "SVG はその場で組み立てる（インライン）");
+assert.ok(js.includes('viewBox: "0 0 600 600"') && js.includes('viewBox: "0 0 1440 240"'), "太陽（600×600）と地平線（1440×240）の SVG");
+assert.ok(!/url\(/.test(css), "CSS に外部画像（url()）なし");
+assert.ok(!/url\(\s*["']?https?:/.test(js) && !/\.(?:png|jpe?g|webp|gif)\b/i.test(js), "JS に外部画像なし（SVG のグラデーション参照 url(#…) だけ）");
+assert.ok(!/background-clip|text-fill-color/.test(css), "グラデーション文字（background-clip: text）は使わない（lock.js が main の中を書き換えるため）");
+assert.ok(/linear-gradient/.test(css) && /radial-gradient/.test(css), "紅の地と朝日はグラデーションで");
+assert.ok(js.includes("buildSun()") && js.includes("buildHorizon()"), "朝日の円と地平線を組み立てる");
+
+// 金の光の粒は 12〜18 個、すべてに位置・大きさ・間隔・遅れ・揺れ・濃さがある
+assert.ok(NY.PARTICLE_COUNT >= 12 && NY.PARTICLE_COUNT <= 18, "光の粒は 12〜18 個");
+assert.equal(NY.PARTICLES.length, NY.PARTICLE_COUNT, "PARTICLES の数は PARTICLE_COUNT と同じ");
+for (const p of NY.PARTICLES) {
+  for (const k of ["x", "y", "s", "d", "delay", "drift", "o"]) assert.equal(typeof p[k], "number", `粒の ${k} は数`);
+  assert.ok(p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100, "粒はヒーローの中");
+  assert.ok(p.s >= 1.5 && p.s <= 4, "粒は小さい（1.5〜4px）");
+  assert.ok(p.delay < 0, "遅れは負の値（読み込み時から途中の位置で舞っている）");
+}
+
+// 動き（ふわっと上がる・朝日が昇る・印・粒が舞う）と、動きを減らす設定では完全静止
+for (const name of ["sk-ny-rise", "sk-ny-sunrise", "sk-ny-stamp", "sk-ny-fall"]) {
+  assert.ok(css.includes(`@keyframes ${name}`), `@keyframes ${name}`);
+}
+assert.ok(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?animation: none !important/.test(css), "prefers-reduced-motion: reduce では animation: none（完全静止）");
+assert.ok(css.includes("animation: sk-ny-fall var(--d) linear var(--delay) infinite"), "粒はゆっくり無限に舞う");
+
+// 色（深い紅・金）と、ダークモードの帯（2 通りの書き方）
+assert.ok(css.includes("#8f1d1d") && css.includes("#b83227") && css.includes("#c94a33"), "紅 #8f1d1d → #b83227 → #c94a33");
+assert.ok(css.includes("#e8c98a") && css.includes("#d4af6a"), "金 #e8c98a / #d4af6a");
 assert.ok(/@media \(prefers-color-scheme: dark\)[\s\S]*:root:not\(\[data-theme="light"\]\) \.sk-ny-bar/.test(css), "端末がダークのときの帯の色（data-theme=\"light\" のとき以外）");
 assert.ok(css.includes(':root[data-theme="dark"] .sk-ny-bar'), "「ダーク」を選んだときの帯の色");
-assert.ok(/@media \(prefers-color-scheme: dark\)[\s\S]*:root:not\(\[data-theme="light"\]\) \.sk-ny-card\s*\{[^}]*#131a2c/.test(css), "端末がダークのときの賀正カードの地 #131a2c");
-assert.ok(/:root\[data-theme="dark"\] \.sk-ny-card\s*\{[^}]*#131a2c/.test(css), "「ダーク」を選んだときの賀正カードの地 #131a2c");
-assert.ok(css.includes("#d9796c"), "ダークの朱 #d9796c");
-assert.ok(css.includes("#fbfaf5"), "賀正カードの地は生成り #fbfaf5");
-assert.ok(!/gradient\(|box-shadow|text-shadow/.test(css), "影・グラデーションは使わない（Sky Gureum のきまり）");
-assert.ok(css.includes("#051766"), "文字は SK Navy");
+assert.ok(css.includes("#161219") && css.includes("#f2e9d9"), "ダークの帯の地と文字");
 assert.ok(css.includes("#b5382a"), "朱のアクセント");
-console.log("ok: site.js とのつなぎ・クラスと CSS・ダークモード・影とグラデーションなし");
+assert.ok(css.includes("#051766"), "帯の文字は SK Navy");
+
+// 狭い画面: ヒーローは 320〜380px の高さ、閉じるは右上の丸、印は隠す
+assert.ok(/@media \(max-width: 860px\)[\s\S]*\.sk-ny-hero \{ min-height: 340px;/.test(css), "スマホの賀正ヒーローは min-height: 340px");
+assert.ok(css.includes(".sk-ny-hero-close") && css.includes("border-radius: 50%"), "閉じるは丸ボタン");
+assert.ok(/@media \(max-width: 860px\)[\s\S]*\.sk-ny-seal \{ display: none; \}/.test(css), "狭い画面では印を隠す");
+console.log("ok: site.js とのつなぎ・クラスと CSS・インライン SVG・光の粒・動き・ダークモード");
 
 // ---------- 動的 import（ブラウザと同じ読み込み方）でも読み込める（ESM として構文が通る） ----------
 const mod = await import("./newyear.js");
