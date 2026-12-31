@@ -83,12 +83,15 @@ assert.equal(NY.TEXT.ja.greet, "明けましておめでとうございます");
 for (const lang of NY.LANGS) {
   const tx = NY.TEXT[lang];
   assert.ok(tx, `${lang} のことばがある`);
-  for (const k of ["label", "bar", "date", "greet", "close"]) {
+  for (const k of ["label", "bar", "date", "greet", "msg", "close"]) {
     assert.equal(typeof tx[k], "string", `${lang}.${k} は文字`);
     assert.ok(tx[k].trim().length > 0, `${lang}.${k} は空でない`);
   }
   assert.ok(tx.bar.includes("2027"), `${lang} の帯に 2027`);
   assert.ok(tx.bar.includes("SK Hub"), `${lang} の帯に SK Hub`);
+  assert.ok(tx.msg.includes("SK Hub"), `${lang} のカードのひとことに SK Hub`);
+  if (lang !== "ja") assert.notEqual(tx.msg, NY.TEXT.ja.msg, `${lang} のカードのひとことは日本語と違う`);
+  assert.ok(tx.bar.includes(tx.msg), `${lang} の帯はカードのひとことを含む`);
   assert.ok(tx.date.includes("2027"), `${lang} の日付に 2027`);
   if (lang !== "ja") assert.notEqual(tx.bar, NY.TEXT.ja.bar, `${lang} の帯は日本語と違う`);
   if (tx.breakAfter !== undefined) {
@@ -99,6 +102,7 @@ for (const lang of NY.LANGS) {
 }
 assert.equal(NY.TEXT.en.breakAfter, undefined, "英語は単語の切れ目で折り返すので breakAfter なし");
 assert.equal(NY.TEXT.ko.breakAfter, undefined, "韓国語は単語の切れ目で折り返すので breakAfter なし");
+assert.equal(NY.TEXT.ja.msg, "本年も SK Hub をよろしくお願いいたします。", "トップの賀正カードのひとこと");
 console.log("ok: 時刻の境目・?newyear=1/0・言語・トップの判定・5 言語のことば");
 
 // ---------- 見た目と DOM が組み合っているか（ソースの照合） ----------
@@ -113,12 +117,21 @@ assert.ok(js.includes('sessionStorage.getItem(CLOSE_KEY) === "1"') && js.include
 assert.ok(js.includes('document.createElement("button")') || js.includes('el("button", "sk-ny-bar-close")'), "閉じるは button");
 assert.ok(js.includes('btn.setAttribute("aria-label", tx.close)'), "閉じるに言語ごとの aria-label");
 
-for (const cls of ["sk-ny-bar", "sk-ny-bar-in", "sk-ny-bar-mark", "sk-ny-bar-msg", "sk-ny-bar-br", "sk-ny-bar-close", "sk-ny-hero", "sk-ny-hero-rule", "sk-ny-hero-date", "sk-ny-hero-greet"]) {
+for (const cls of ["sk-ny-bar", "sk-ny-bar-in", "sk-ny-bar-mark", "sk-ny-bar-msg", "sk-ny-bar-br", "sk-ny-bar-close", "sk-ny-card", "sk-ny-card-in", "sk-ny-card-rule", "sk-ny-card-date", "sk-ny-card-greet", "sk-ny-card-msg", "sk-ny-card-close"]) {
   assert.ok(js.includes(`"${cls}"`), `newyear.js が付けるクラス ${cls}`);
   assert.ok(css.includes("." + cls), `newyear.css に .${cls} の見た目`);
 }
-assert.ok(/@media \(prefers-color-scheme: dark\)[\s\S]*:root:not\(\[data-theme="light"\]\) \.sk-ny-bar/.test(css), "端末がダークのときの色（data-theme=\"light\" のとき以外）");
-assert.ok(css.includes(':root[data-theme="dark"] .sk-ny-bar'), "「ダーク」を選んだときの色");
+// トップは帯を出さず賀正カード 1 枚に一本化し、カードは .bx-hero の外（直前）に置く
+assert.ok(js.includes("hero.parentNode.insertBefore(card, hero)"), "賀正カードは .bx-hero の外側の直前に置く");
+assert.ok(!js.includes(".bx-hero .bx-wrap"), "賀正カードを .bx-hero の中には入れない");
+assert.ok(js.includes("if (top && renderCard(lang)) return;"), "トップでは賀正カードだけ出して帯は出さない");
+assert.ok(typeof NY.renderCard === "function" && typeof NY.renderBar === "function", "renderCard と renderBar");
+assert.ok(/@media \(prefers-color-scheme: dark\)[\s\S]*:root:not\(\[data-theme="light"\]\) \.sk-ny-bar/.test(css), "端末がダークのときの帯の色（data-theme=\"light\" のとき以外）");
+assert.ok(css.includes(':root[data-theme="dark"] .sk-ny-bar'), "「ダーク」を選んだときの帯の色");
+assert.ok(/@media \(prefers-color-scheme: dark\)[\s\S]*:root:not\(\[data-theme="light"\]\) \.sk-ny-card\s*\{[^}]*#131a2c/.test(css), "端末がダークのときの賀正カードの地 #131a2c");
+assert.ok(/:root\[data-theme="dark"\] \.sk-ny-card\s*\{[^}]*#131a2c/.test(css), "「ダーク」を選んだときの賀正カードの地 #131a2c");
+assert.ok(css.includes("#d9796c"), "ダークの朱 #d9796c");
+assert.ok(css.includes("#fbfaf5"), "賀正カードの地は生成り #fbfaf5");
 assert.ok(!/gradient\(|box-shadow|text-shadow/.test(css), "影・グラデーションは使わない（Sky Gureum のきまり）");
 assert.ok(css.includes("#051766"), "文字は SK Navy");
 assert.ok(css.includes("#b5382a"), "朱のアクセント");

@@ -1,7 +1,8 @@
 // SK Hub お正月（2027-01-01 00:00:00 JST 〜 2027-01-03 23:59:59 JST の 3 日間）のあいさつ
 //   assets/site.js の最後で import() され、期間の中だけ動く（見た目は assets/newyear.css。これも期間の中だけ読む）。
-//   ・全ページ共通のスリムな帯（ヘッダーのすぐ下）。右端の「閉じる」で、同じタブ（sessionStorage）のあいだだけ閉じる
-//   ・トップ（/ ・/kr/ ・/cn/ ・/tw/ ・/eu/ ・/global/。どれも同じ index.html）では、ヒーローの h1 の上に小さい新年のあいさつ
+//   ・トップ以外のページは、ヘッダーのすぐ下にスリムな帯。右端の「閉じる」で、同じタブ（sessionStorage）のあいだだけ閉じる
+//   ・トップ（/ ・/kr/ ・/cn/ ・/tw/ ・/eu/ ・/global/。どれも同じ index.html）では帯は出さず、ヒーロー（.bx-hero）の直前に
+//     独立した「賀正カード」を 1 枚置く（普段のヒーローには触らない）。閉じるはこのカードの ×
 //   ・ことばは 5 言語（ja / en / ko / zh-CN / zh-TW）。window.SKI18N.lang（assets/i18n.js）→ <html lang> の順に見る
 //   ・手元で見るとき: URL に ?newyear=1 を付けると期間の外でも出す（閉じた印は無視する）。?newyear=0 で期間の中でも出さない
 //   ・期間の外は <link> も要素も作らない（レイアウトに何も足さない）
@@ -22,6 +23,7 @@
       breakAfter: "明けましておめでとうございます。",
       date: "2027 · 元日",
       greet: "明けましておめでとうございます",
+      msg: "本年も SK Hub をよろしくお願いいたします。",
       close: "閉じる"
     },
     en: {
@@ -29,6 +31,7 @@
       bar: "Happy New Year 2027. Thank you for using SK Hub — we look forward to your continued support this year.",
       date: "2027 · New Year's Day",
       greet: "Happy New Year",
+      msg: "Thank you for using SK Hub — we look forward to your continued support this year.",
       close: "Close"
     },
     ko: {
@@ -36,6 +39,7 @@
       bar: "2027년 새해 복 많이 받으세요. 올해도 SK Hub를 잘 부탁드립니다.",
       date: "2027 · 새해 첫날",
       greet: "새해 복 많이 받으세요",
+      msg: "올해도 SK Hub를 잘 부탁드립니다.",
       close: "닫기"
     },
     "zh-CN": {
@@ -44,6 +48,7 @@
       breakAfter: "2027年新年快乐。",
       date: "2027 · 元旦",
       greet: "新年快乐",
+      msg: "感谢您使用 SK Hub，新的一年也请多多关照。",
       close: "关闭"
     },
     "zh-TW": {
@@ -52,6 +57,7 @@
       breakAfter: "2027年新年快樂。",
       date: "2027 · 元旦",
       greet: "新年快樂",
+      msg: "感謝您使用 SK Hub，新的一年也請多多指教。",
       close: "關閉"
     }
   };
@@ -169,40 +175,57 @@
     else document.body.insertBefore(bar, document.body.firstChild);
   }
 
-  // トップのヒーロー: 既存の h1 はそのまま、その上に小さい新年のあいさつを置く
-  function renderHero(lang) {
-    var wrap = document.querySelector(".bx-hero .bx-wrap") || document.querySelector(".bx-hero");
-    if (!wrap || wrap.querySelector(".sk-ny-hero")) return;
+  // トップの賀正カード: 普段のヒーロー（.bx-hero）には 1px も触らず、その直前に独立した 1 枚のカードを置く
+  //   中身は 3 つ（日付・あいさつ・ひとこと）と、右端の「閉じる」。置けたら true
+  function renderCard(lang) {
+    var hero = document.querySelector(".bx-hero");
+    if (!hero || !hero.parentNode) return false;
+    if (document.querySelector(".sk-ny-card")) return true;
     var tx = TEXT[lang];
-    var box = el("div", "sk-ny-hero");
-    box.setAttribute("lang", lang);
-    var rule = el("span", "sk-ny-hero-rule");
+    var card = el("aside", "sk-ny-card");
+    card.setAttribute("role", "note");
+    card.setAttribute("aria-label", tx.label);
+    card.setAttribute("lang", lang);
+    var inner = el("div", "sk-ny-card-in");
+    var rule = el("span", "sk-ny-card-rule");
     rule.setAttribute("aria-hidden", "true");
-    box.appendChild(rule);
-    box.appendChild(el("p", "sk-ny-hero-date", tx.date));
-    box.appendChild(el("p", "sk-ny-hero-greet", tx.greet));
-    wrap.insertBefore(box, wrap.firstChild);
+    inner.appendChild(rule);
+    inner.appendChild(el("p", "sk-ny-card-date", tx.date));
+    inner.appendChild(el("p", "sk-ny-card-greet", tx.greet));
+    inner.appendChild(el("p", "sk-ny-card-msg", tx.msg));
+    var btn = el("button", "sk-ny-card-close");
+    btn.type = "button";
+    btn.setAttribute("aria-label", tx.close);
+    btn.title = tx.close;
+    btn.addEventListener("click", function () {
+      markClosed();
+      card.remove();
+    });
+    inner.appendChild(btn);
+    card.appendChild(inner);
+    hero.parentNode.insertBefore(card, hero);
+    return true;
   }
 
   function start() {
     if (typeof document === "undefined" || typeof location === "undefined") return;
     var mode = resolveMode(Date.now(), location.search);
     if (!mode.show) return;
-    var closed = !mode.forced && isClosed();
-    var hero = isTopPath(location.pathname);
-    if (closed && !hero) return;
+    if (!mode.forced && isClosed()) return;
     var lang = currentLang();
+    var top = isTopPath(location.pathname);
     loadCss().then(function (ok) {
       if (!ok) return;
-      if (hero) renderHero(lang);
-      if (!closed) renderBar(lang);
+      // トップは賀正カードに一本化（帯は出さない）。カードを置ける場所が無ければ、帯に落とす
+      if (top && renderCard(lang)) return;
+      renderBar(lang);
     });
   }
 
   var api = {
     START: START, END: END, CLOSE_KEY: CLOSE_KEY, LANGS: LANGS, TEXT: TEXT,
     resolveMode: resolveMode, normalizeLang: normalizeLang, isTopPath: isTopPath,
-    renderBar: renderBar, renderHero: renderHero, start: start
+    renderBar: renderBar, renderCard: renderCard, start: start
   };
   g.SK_NEWYEAR = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
