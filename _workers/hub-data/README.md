@@ -311,7 +311,7 @@ node _workers/hub-data/worker.test.mjs   # Node 22.13 以上（node:sqlite）。
 | 本人（dual verify） | `GET /me/account` | `{ account }`（未作成は `account: null`） |
 | 本人 | `POST /me/account` | アカウント作成（規約同意の記録）。`{ termsVersion, region? }` → 201。既存は 409 `already-exists` |
 | 本人 | `PATCH /me/account` | `{ termsVersion }` 単独（同意し直し）｜`{ profile?, settings?, region?, connect?, disconnect?, seen? }`。時刻はサーバ時刻。JSON 列は CAS（最大 3 回）で更新 |
-| 本人 | `DELETE /me/account` | accounts と notices を 1 batch で削除（他のサブは各フェーズ） |
+| 本人 | `DELETE /me/account` | 本人に紐付く D1 の行を 1 batch で一括で消す・切り離す（§15「アカウント削除の範囲」） |
 | 本人 | `GET /me/notices?limit=30` | `{ notices, unread, noticesSeenAt }`（`created_at DESC`） |
 | 本人 | `POST /me/notices/seen` | `notices_seen_at` = サーバ時刻 → `{ ok: true, noticesSeenAt }` |
 | 本人 | `DELETE /me/notices/:noticeId` | 自分のお知らせを 1 件削除 |
@@ -381,3 +381,55 @@ node --experimental-sqlite --no-warnings _workers/hub-data/worker.test.mjs   # P
 - レート制限のキー: `toolbox-write:<uid>`・`app-write:<uid>`・`timetable-write:<uid>`・`timetable-join:<uid>`・`team-write:<uid>`・`team-join:<uid>`・`admin-write:<uid>`（既存の `RATE_LIMIT` を流用）。
 - `view_page_private` は `memo` だけ（`password` 列は無い。応答にも出ず、`password` を送ると 400）。Toolbox の暗号文は BLOB のまま base64 で往復（テストで無劣化を確認）。
 - テスト: `node --experimental-sqlite --no-warnings _workers/hub-data/phase4d.test.mjs` → **ALL PASSED (539 checks)**。既存の `worker.test.mjs`（576）・`study.test.mjs`（568）・`test.mjs`（172）・`scripts/etl.test.mjs`（225）・`security-headers.test.mjs` も通過。`wrangler deploy --dry-run` 成功（407.24 KiB / gzip 57.90 KiB、bindings は 4-A から変更なし）。
+
+## 15. レビュー High 残り 2 件（#6・#3）の修正（2026-12-31）
+
+スキーマ・ルート・bindings・フロントは変更なし（`src/study-core.js`・`src/study-org.js`・`src/study-class.js`・`src/accounts.js` とテスト・本文書だけ）。
+
+### High #6: 名簿（people）・クラスプロファイル（profiles）の一括作成を 1 トランザクションに
+
+- 以前: `handleCreatePeople`（`study-org.js`）と `handleCreateClassProfiles`（`study-class.js`）は **25 人ごとに別々の `env.DB.batch`**。途中のグループで失敗すると先のグループだけ残った（部分作成）。
+- いま: 全員分の INSERT を **1 回の `env.DB.batch`** で渡す。D1 の `batch()` は「順に実行して 1 つの SQLite トランザクションでコミット。途中の文が失敗するかコミットできなければ、変更は 1 つも反映されない」（Cloudflare D1 docs）。
+- D1 の上限に合わせ、1 文（1 クエリ）のバインドパラメータは **100 まで**（D1 limits）。`study-core.js` の `multiRowInsertStatements(db, table, columns, rows)`（`D1_MAX_BIND_PARAMS = 100`）が多行 INSERT を `floor(100 / 列数)` 行ずつに分ける（people 12 列→8 行/文、people_codes 4 列→25 行/文、join_codes 13 列→7 行/文、class_profiles 8 列→12 行/文）。100 人で 32 文、150 プロファイルで 35 文（以前は 300 文・4〜6 回の batch）。1 文の SQL 長も 100 KB に遠く届かない。
+- コード（6 けた）は先に全部決めてから書き込む。名簿は DB＋今回分の重複を除き、プロファイルも今回分の重複を除く（`pickCode` に `localUsed` を追加）。
+- UNIQUE 違反などの失敗は従来どおり `409 conflict`。1 トランザクションなので **1 行も残らない**（テストで、最後の文が失敗する D1 を渡して 0 件になることと、同じ内容で作り直せることを確認）。
+- テスト: `study.test.mjs` の 13（36 checks）。100 人・150 人を 1 batch で作成、記録した「1 文の最大バインド数 ≤ 100」、途中失敗で 0 件、`multiRowInsertStatements` の分割（70 行×3 列→99/99/12 パラメータ）。
+
+### High #3: `DELETE /me/account` の削除範囲（schema.sql 全表の精査）
+
+`handleDeleteMyAccount`（`accounts.js`）は、本人に紐付く行を **1 回の `env.DB.batch`（1 トランザクション）** で処理する。1 文が失敗すれば何も変わらない（500 `server`・アカウントも残る）。クライアントの `deleteServiceData`（各 API で順に消す）は従来どおり呼ばれるが、サーバ側だけで完結するようになった。
+
+**消す（本人だけのデータ）**:
+
+| 表 | 条件 |
+|---|---|
+| `accounts`・`notices` | `uid` |
+| `malu_words`・`malu_history`・`nagi_data` | `uid` |
+| `study_records`・`study_class_links`・`study_staff_links`・`study_org_links` | `uid` |
+| `toolbox_docs`・`toolbox_keys` | `uid` |
+| `study_teacher_apps`・`study_teachers`・`study_content_editors`・`study_admins` | `uid`（本人の申し込み・承認・役割の記録） |
+| `study_sk_drafts` | `author = uid`（本人の下書き申請） |
+| `study_class_members` | `uid`（従来クラスから抜ける。`leaveClass` と同じ） |
+| `study_school_staff` | `uid`（学校の先生名簿から外れる） |
+| `study_staff_codes` | `claimed_by = uid` と、`owner_uid = uid` かつ未使用（`claimed_by IS NULL`）のもの。ほかの人が使ったコード（`claimed_by` が他人）は残す |
+| `timetable_joins` | `uid`（参加している時間割から抜ける）・`timetable_invites` は `owner_uid` |
+| `timetable_inbox` | メールの受け取り箱。**`verifiedGoogle(principal)` の確認済みメールがあるときだけ**消す（`DELETE /me/timetable-inbox` と同じ条件） |
+| `teams`（`team_id = uid` の自分の管理グループ）と配下の `devices`・`requests`・`pairing_codes`・`team_invites`・`team_backups`・`team_members` | `DELETE /teams/:id` と同じ。`team_members` は `uid` の行も消す（ほかの人のグループから抜ける。グループ自体は残る） |
+| `windows_logons`（`uid`）・`hub_entitlements`（`uid`）・`contacts`（`uid`） | 10 分で消える使い捨ての承認記録・プランの権利の控え（請求記録は `hub_subscriptions` に残る）・本人が送ったお問い合わせ |
+
+**切り離す（共有の行は残し、本人への結びつきだけ外す。`leaveOrg` / `leaveClass` と同じ `claimed_by = NULL, claimed_at = NULL`）**:
+
+- `study_people.claimed_by`（学校の名簿の本人）
+- `study_class_profiles.claimed_by`（クラスの生徒プロファイル）
+
+**残す（共有データ・監査/請求の記録。誤って消さない）**:
+
+- 共有の Study: `study_schools`・`study_classes`・`study_join_codes`（クラス・学校の参加コード。ほかの人が使う）・`study_people`（行）・`study_people_codes`・`study_people_classes`・`study_class_teachers`・`study_class_enrollments`・`study_assignments`・`study_announcements`・`study_submissions`・`study_grades`（提出物は先生のクラスに残る＝クライアントの従来の説明どおり）・`study_sk_content`（共有コンテンツ。`updated_by` は最後の編集者）
+- ほかの人の `teams`・`team_members`・`team_backups`、`timetables`・`timetable_private`
+- 監査・請求・認証: `admin_logs`（監査ログ。`uid` は識別子だけなので改ざんせず残す）・`hub_access_logs`（`uid` に紐付かない端末 ID）・`hub_subscriptions` / `hub_billing_events`（Stripe の請求記録。書くのは billing Worker だけ）・`hub_identities`（SK Hub ID の対応表。hub-id 側の relink が扱う）・`hub_invites`（管理者の発行した招待）・`hub_waitlist`（メールの順番待ち）
+- 設定: `config_developers`・`category_history`（`saved_by`）・`hub_blocklist`・`view_pages` / `view_docs` / `view_page_private`
+
+注: 学校・クラスの持ち主がアカウントを消した場合、学校・クラス自体は共有データとして残るため `owner_uid` が削除済みの uid のまま残る（持ち主の移譲はこの修正の範囲外。別途の機能）。
+
+テスト: `worker.test.mjs` の 19（46 checks）。本人の行が消えること、名簿・プロファイルが切り離されて残ること、共有・別の人・監査・請求・ID が残ること、1 batch であること、途中失敗で 500 になり 1 つも消えないこと。
+

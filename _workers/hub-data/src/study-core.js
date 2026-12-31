@@ -158,6 +158,30 @@ export function toJson(value) {
   return JSON.stringify(value);
 }
 
+// ---------- 一括 INSERT（原子性・D1 の上限に合わせる） ----------
+// D1 の上限（Cloudflare D1 limits）: 1 文（1 クエリ）のバインドパラメータは 100 まで。
+//   db.batch() は「1 呼び出しの中で順に実行し、1 つの SQLite トランザクションでコミットする。
+//   途中の文が失敗するかコミットできなければ、バッチの変更は 1 つも反映されない」（D1 Database docs の batch()）。
+//   つまり、名簿などの一括作成を「1 つの batch」にまとめれば、途中で失敗しても部分作成は残らない。
+// そこで、多行 INSERT を 1 文あたり maxBindParams（100）個以内のパラメータに分けて 1 つの配列にし、
+//   呼び出し側が env.DB.batch(...) に 1 回で渡す（文数も 25 人ごとの 3 文 ×4 より少なくなる）。
+export const D1_MAX_BIND_PARAMS = 100;
+
+// columns と同じ長さの値の配列を rows に並べて、多行 INSERT の文（bind 済み）の配列を返す
+export function multiRowInsertStatements(db, table, columns, rows, maxBindParams = D1_MAX_BIND_PARAMS) {
+  const perRow = columns.length;
+  const rowsPerStmt = Math.max(1, Math.floor(maxBindParams / perRow));
+  const colList = columns.join(", ");
+  const tuple = `(${columns.map(() => "?").join(", ")})`;
+  const stmts = [];
+  for (let i = 0; i < rows.length; i += rowsPerStmt) {
+    const chunk = rows.slice(i, i + rowsPerStmt);
+    const sql = `INSERT INTO ${table} (${colList}) VALUES ${chunk.map(() => tuple).join(", ")}`;
+    stmts.push(db.prepare(sql).bind(...chunk.flat()));
+  }
+  return stmts;
+}
+
 // ---------- 行 → レスポンス（camelCase） ----------
 
 export function classLinkView(r) {

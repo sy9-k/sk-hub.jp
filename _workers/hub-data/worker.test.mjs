@@ -1264,5 +1264,189 @@ const ANON_ACCT = signFirebase(fbPayload("acct-uid-1", { firebase: { sign_in_pro
   statusIs("PATCH /me/account disallowed origin 403", await call("PATCH", "/me/account", { token: ES_ACCT2, body: { region: "jp" }, e: AENV, origin: "https://evil.example" }), 403);
 }
 
+// ---------- 19. レビュー High #3: DELETE /me/account の一括削除（本人のデータ・共有の切り離し・残すもの） ----------
+{
+  const run = (sql, ...p) => adb.raw.prepare(sql).run(...p.map(norm));
+  const n = (table, where, ...p) => adb.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get(...p.map(norm)).n;
+  const D = "acct-cascade-uid";
+  const OTHER = "keep-uid-1";
+  const t = now;
+
+  // 本人（D）と、残ることを確かめる別の人（OTHER）のアカウント
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at, services_json) VALUES (?,?,?,?,?)",
+    D, "2026-10-14", t - 5000, t - 9000, JSON.stringify({ malu: { connectedAt: t }, nagi: { connectedAt: t }, toolbox: { connectedAt: t }, study: { connectedAt: t } }));
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at) VALUES (?,?,?,?)", OTHER, "2026-10-14", t - 4000, t - 8000);
+
+  // 本人だけのデータ（削除されるはず）＋ 別の人・共有の対照（残るはず）
+  run("INSERT INTO notices (uid, notice_id, kind, title, body, contact_id, created_at) VALUES (?,?,?,?,?,?,?)", D, "casc-n1", "info", "削除されるお知らせ", "本文", null, t - 1000);
+  run("INSERT INTO malu_words (uid, word_id, word, dictionary, note, added_at) VALUES (?,?,?,?,?,?)", D, "w1", "単語1", "d", null, t);
+  run("INSERT INTO malu_words (uid, word_id, word, dictionary, note, added_at) VALUES (?,?,?,?,?,?)", D, "w2", "単語2", "d", "メモ", t);
+  run("INSERT INTO malu_words (uid, word_id, word, dictionary, note, added_at) VALUES (?,?,?,?,?,?)", OTHER, "w1", "残す単語", "d", null, t);
+  run("INSERT INTO malu_history (uid, items_json, cleared_at, updated_at) VALUES (?,?,?,?)", D, "[]", t, t);
+  run("INSERT INTO nagi_data (uid, sessions_json, goal, goal_updated_at, updated_at) VALUES (?,?,?,?,?)", D, "[]", 0, 0, t);
+  run("INSERT INTO study_records (uid, ctx, progress, days, tests, updated_at) VALUES (?,?,?,?,?,?)", D, "admin", "{}", "{}", "[]", t);
+  run("INSERT INTO study_records (uid, ctx, progress, days, tests, updated_at) VALUES (?,?,?,?,?,?)", D, "casc-cls", "{}", "{}", "[]", t);
+  run("INSERT INTO study_records (uid, ctx, progress, days, tests, updated_at) VALUES (?,?,?,?,?,?)", OTHER, "admin", "{}", "{}", "[]", t);
+  run("INSERT INTO study_class_links (uid, class_id, name, teacher_name, profile_id, profile_name, joined_at) VALUES (?,?,?,?,?,?,?)", D, "casc-cls", "C", "T", "casc-prof-1", "P", t);
+  run("INSERT INTO study_class_links (uid, class_id, name, teacher_name, joined_at) VALUES (?,?,?,?,?)", OTHER, "casc-cls", "C", "T", t);
+  run("INSERT INTO study_staff_links (uid, school_id, school_name, joined_at) VALUES (?,?,?,?)", D, "casc-school", "消す人の学校", t);
+  run("INSERT INTO study_staff_links (uid, school_id, school_name, joined_at) VALUES (?,?,?,?)", OTHER, "casc-school", "消す人の学校", t);
+  run("INSERT INTO study_org_links (uid, school_id, person_id, role, teacher_pid, student_pid, code, joined_at) VALUES (?,?,?,?,?,?,?,?)", D, "casc-school", "casc-person-1", "student", null, "casc-person-1", "ABC123", t);
+  run("INSERT INTO study_org_links (uid, school_id, person_id, role, teacher_pid, student_pid, code, joined_at) VALUES (?,?,?,?,?,?,?,?)", OTHER, "casc-school", "casc-person-2", "student", null, "casc-person-2", "ABC124", t);
+  run("INSERT INTO toolbox_docs (uid, doc_id, v, k, z, iv, data, updated_at) VALUES (?,?,?,?,?,?,?,?)", D, "memo", 1, "0123456789abcdef", 0, new Uint8Array([1, 2]), new Uint8Array([3, 4]), t);
+  run("INSERT INTO toolbox_docs (uid, doc_id, v, k, z, iv, data, updated_at) VALUES (?,?,?,?,?,?,?,?)", OTHER, "memo", 1, "0123456789abcdef", 0, new Uint8Array([1]), new Uint8Array([2]), t);
+  run("INSERT INTO toolbox_keys (uid, v, id, salt, iter, iv, check_hash, created_at) VALUES (?,?,?,?,?,?,?,?)", D, 1, "0123456789abcdef", new Uint8Array([1]), 1000, new Uint8Array([2]), new Uint8Array([3]), t);
+  run("INSERT INTO study_teacher_apps (uid, name, org, purpose, status, created_at) VALUES (?,?,?,?,?,?)", D, "消す先生", "", "", "pending", t);
+  run("INSERT INTO study_teachers (uid, name, org, approved_at, approved_by) VALUES (?,?,?,?,?)", D, "消す先生", "", t, "dev-uid-1");
+  run("INSERT INTO study_content_editors (uid, name, granted_at, granted_by) VALUES (?,?,?,?)", D, "消す編集者", t, "dev-uid-1");
+  run("INSERT INTO study_admins (uid, name, org, code, created_at) VALUES (?,?,?,?,?)", D, "消す管理者", "", null, t);
+  run("INSERT INTO study_sk_drafts (doc_id, kind, ref, deleted, json, title, author, author_name, status, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", "set__casc", "set", "casc", 0, "{}", "下書き", D, "消す編集者", "pending", t);
+  run("INSERT INTO study_staff_codes (code, role, school_id, school_name, name, owner_uid, claimed_by, claimed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)", "SC0001", "admin", null, null, "使ったコード", OTHER, D, t, t);
+  run("INSERT INTO study_staff_codes (code, role, school_id, school_name, name, owner_uid, claimed_by, claimed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)", "SC0002", "admin", null, null, "未使用のコード", D, null, null, t);
+  run("INSERT INTO study_staff_codes (code, role, school_id, school_name, name, owner_uid, claimed_by, claimed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)", "SC0003", "admin", null, null, "他人が使ったコード", D, OTHER, t, t);
+  run("INSERT INTO study_staff_codes (code, role, school_id, school_name, name, owner_uid, claimed_by, claimed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)", "SC0004", "admin", null, null, "他人のコード", OTHER, OTHER, t, t);
+  run("INSERT INTO windows_logons (code, pc_uid, pc_name, purpose, status, uid, created_at) VALUES (?,?,?,?,?,?,?)", "WXYZ2345", "pc-1", "PC1", "signin", "approved", D, t);
+  run("INSERT INTO windows_logons (code, pc_uid, pc_name, purpose, status, uid, created_at) VALUES (?,?,?,?,?,?,?)", "WXYZ2346", "pc-2", "PC2", "signin", "approved", OTHER, t);
+  run("INSERT INTO hub_entitlements (uid, plans_json, flags_json, updated_at) VALUES (?,?,?,?)", D, JSON.stringify({ plus: true }), null, t);
+  run("INSERT INTO hub_entitlements (uid, plans_json, flags_json, updated_at) VALUES (?,?,?,?)", OTHER, "{}", null, t);
+  run("INSERT INTO contacts (contact_id, kind, product, message, email, support_id, user_agent, language, status, uid, via, created_at, expire_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", "casc-contact", "bug", "hub", "消してほしいお問い合わせ", "cascade@example.com", "", "", "", "new", D, null, t, t + 86400000);
+  run("INSERT INTO contacts (contact_id, kind, product, message, email, support_id, user_agent, language, status, uid, via, created_at, expire_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", "keep-contact", "bug", "hub", "残すお問い合わせ", "other@example.com", "", "", "", "new", OTHER, null, t, t + 86400000);
+
+  // 共有データ（学校・クラス・参加コード・名簿・提出物）: 行は残し、名簿とプロファイルの結びつけだけ外す
+  run("INSERT INTO study_schools (school_id, owner_uid, name, created_at, updated_at) VALUES (?,?,?,?,?)", "casc-school", D, "消す人の学校", t, t);
+  run("INSERT INTO study_classes (class_id, owner_uid, name, teacher_name, school_id, school_name, org_model, join_code, open, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)", "casc-cls", D, "消す人のクラス", "T", "casc-school", "消す人の学校", 0, null, 1, t, t);
+  run("INSERT INTO study_join_codes (code, owner_uid, class_id, class_name, teacher_name, profile_id, profile_name, school_id, person_id, person_name, role, school_name, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", "CJ1234", D, "casc-cls", "消す人のクラス", "T", null, null, null, null, null, null, null, t);
+  run("INSERT INTO study_people (school_id, person_id, name, role, status, note, claimed_by, claimed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", "casc-school", "casc-person-1", "消す生徒", "student", "active", "", D, t, t, t);
+  run("INSERT INTO study_people (school_id, person_id, name, role, status, note, claimed_by, claimed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", "casc-school", "casc-person-2", "残す生徒", "student", "active", "", OTHER, t, t, t);
+  run("INSERT INTO study_people_codes (school_id, person_id, code, updated_at) VALUES (?,?,?,?)", "casc-school", "casc-person-1", "PC1234", t);
+  run("INSERT INTO study_school_staff (school_id, uid, name, code, joined_at) VALUES (?,?,?,?,?)", "casc-school", D, "消す先生", "", t);
+  run("INSERT INTO study_school_staff (school_id, uid, name, code, joined_at) VALUES (?,?,?,?,?)", "casc-school", OTHER, "残す先生", "", t);
+  run("INSERT INTO study_class_profiles (class_id, profile_id, name, code, claimed_by, claimed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", "casc-cls", "casc-prof-1", "消すプロファイル", "PF1234", D, t, t, t);
+  run("INSERT INTO study_class_profiles (class_id, profile_id, name, code, claimed_by, claimed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", "casc-cls", "casc-prof-2", "残すプロファイル", "PF5678", OTHER, t, t, t);
+  run("INSERT INTO study_class_members (class_id, uid, name, code, profile_id, joined_at) VALUES (?,?,?,?,?,?)", "casc-cls", D, "消すプロファイル", "PF1234", "casc-prof-1", t);
+  run("INSERT INTO study_class_members (class_id, uid, name, code, profile_id, joined_at) VALUES (?,?,?,?,?,?)", "casc-cls", OTHER, "残すプロファイル", "PF5678", "casc-prof-2", t);
+  run("INSERT INTO study_submissions (class_id, aid, sid, name, data, submitted_at, updated_at) VALUES (?,?,?,?,?,?,?)", "casc-cls", "aid-1", "casc-person-1", "消す生徒", "", t, t);
+
+  // 時間割・管理グループ（自分の管理グループだけ消し、ほかの人のグループは抜けるだけ）
+  run("INSERT INTO timetables (tid, title, json, owner_uid, updated_at) VALUES (?,?,?,?,?)", "tt-casc", "時間割", "{}", OTHER, t);
+  run("INSERT INTO timetable_joins (tid, uid, email, name, photo, color, code, joined_at) VALUES (?,?,?,?,?,?,?,?)", "tt-casc", D, "cascade@example.com", "消す人", "", "", "", t);
+  run("INSERT INTO timetable_joins (tid, uid, email, name, photo, color, code, joined_at) VALUES (?,?,?,?,?,?,?,?)", "tt-casc", OTHER, "other@example.com", "残す人", "", "", "", t);
+  run("INSERT INTO timetable_invites (code, tid, title, owner_uid, expires_at, created_at) VALUES (?,?,?,?,?,?)", "CASCINV1", "tt-casc", "時間割", D, t + 86400000, t);
+  run("INSERT INTO timetable_invites (code, tid, title, owner_uid, expires_at, created_at) VALUES (?,?,?,?,?,?)", "KEEPINV1", "tt-casc", "時間割", OTHER, t + 86400000, t);
+  run("INSERT INTO timetable_inbox (email, tids_json, join_code, updated_at) VALUES (?,?,?,?)", "cascade@example.com", JSON.stringify(["tt-casc"]), null, t);
+  run("INSERT INTO timetable_inbox (email, tids_json, join_code, updated_at) VALUES (?,?,?,?)", "other@example.com", "[]", null, t);
+  run("INSERT INTO teams (team_id, owner_uid, created_at) VALUES (?,?,?)", D, D, t);
+  run("INSERT INTO teams (team_id, owner_uid, created_at) VALUES (?,?,?)", "team-keep", OTHER, t);
+  run("INSERT INTO team_members (team_id, uid, email, name, joined_at) VALUES (?,?,?,?,?)", D, D, "cascade@example.com", "消す人", t);
+  run("INSERT INTO team_members (team_id, uid, email, name, joined_at) VALUES (?,?,?,?,?)", "team-keep", OTHER, "other@example.com", "残す人", t);
+  run("INSERT INTO team_members (team_id, uid, email, name, joined_at) VALUES (?,?,?,?,?)", "team-keep", D, "cascade@example.com", "消す人", t);
+  run("INSERT INTO team_backups (team_id, device_id, device_name, settings_json, saved_at) VALUES (?,?,?,?,?)", D, "dev-d", "端末D", "{}", t);
+  run("INSERT INTO team_backups (team_id, device_id, device_name, settings_json, saved_at) VALUES (?,?,?,?,?)", "team-keep", "dev-k", "端末K", "{}", t);
+  run("INSERT INTO team_invites (code, team_id, created_at, expires_at) VALUES (?,?,?,?)", "ABCDEFGH", D, t, t + 3600000);
+  run("INSERT INTO pairing_codes (code, owner_uid, created_by, mode, created_at, expires_at) VALUES (?,?,?,?,?,?)", "ABCDEFGJ", D, D, "managed", t, t + 3600000);
+  run("INSERT INTO devices (device_id, owner_uid, pairing_code, name, paired_at, mode, settings_json, settings_rev) VALUES (?,?,?,?,?,?,?,?)", "device-d", D, "ABCDEFGJ", "端末", t, "managed", "{}", 0);
+  run("INSERT INTO requests (request_id, owner_uid, device_id, device_name, url, domain, category, message, status, kind, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)", "req-d-1", D, "device-d", "端末", "", "", "", "リクエスト", "pending", null, t);
+
+  // 監査・請求・SK Hub ID の対応表・順番待ちは残す
+  run("INSERT INTO admin_logs (log_id, action, target, detail, uid, created_at, expire_at) VALUES (?,?,?,?,?,?,?)", "casc-log", "delete.test", "", "", D, t, t + 86400000);
+  run("INSERT INTO hub_subscriptions (subscription_id, owner_id, plan, status, updated_at) VALUES (?,?,?,?,?)", "casc-sub", D, "plus", "active", t);
+  run("INSERT INTO hub_billing_events (event_id, type, livemode, received_at, uid, subscription_id) VALUES (?,?,?,?,?,?)", "casc-evt", "invoice.paid", 1, t, D, "casc-sub");
+  run("INSERT INTO hub_identities (identity_uid, account_uid, kind, email, email_verified, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", "id-casc", D, "hub_id", "cascade@example.com", 1, "active", t, t);
+  run("INSERT INTO hub_waitlist (entry_id, product, email, created_at) VALUES (?,?,?,?)", "study__cascade@example.com", "study", "cascade@example.com", t);
+
+  // 1 回の batch で全部消す（D1 の batch は 1 トランザクション。文数・1 文のバインド数を記録）
+  const stat = { batches: 0, batchSizes: [], maxBind: 0 };
+  const wdb = {
+    raw: adb.raw,
+    prepare(sql) {
+      const st = adb.prepare(sql);
+      const origBind = st.bind.bind(st);
+      st.bind = (...params) => { stat.maxBind = Math.max(stat.maxBind, params.length); return origBind(...params); };
+      return st;
+    },
+    async batch(stmts) { stat.batches++; stat.batchSizes.push(stmts.length); return adb.batch(stmts); }
+  };
+  const ES_CASCADE = await esTok(D, { email: "cascade@example.com" });
+  const del = await call("DELETE", "/me/account", { token: ES_CASCADE, e: makeEnv({ DB: wdb }) });
+  statusIs("DELETE /me/account cascade 200", del, 200);
+  ok("cascade ok body", del.data.ok === true, del.data);
+  ok("cascade is one batch", stat.batches === 1 && stat.batchSizes[0] >= 30, stat);
+  ok("cascade max bind <= 100", stat.maxBind <= 100, stat.maxBind);
+
+  // 消えるもの（本人だけのデータ）
+  ok("cascade accounts gone", n("accounts", "uid = ?", D) === 0);
+  ok("cascade notices gone", n("notices", "uid = ?", D) === 0);
+  ok("cascade malu_words gone", n("malu_words", "uid = ?", D) === 0);
+  ok("cascade malu_history gone", n("malu_history", "uid = ?", D) === 0);
+  ok("cascade nagi_data gone", n("nagi_data", "uid = ?", D) === 0);
+  ok("cascade study_records gone", n("study_records", "uid = ?", D) === 0);
+  ok("cascade study_class_links gone", n("study_class_links", "uid = ?", D) === 0);
+  ok("cascade study_staff_links gone", n("study_staff_links", "uid = ?", D) === 0);
+  ok("cascade study_org_links gone", n("study_org_links", "uid = ?", D) === 0);
+  ok("cascade toolbox_docs gone", n("toolbox_docs", "uid = ?", D) === 0);
+  ok("cascade toolbox_keys gone", n("toolbox_keys", "uid = ?", D) === 0);
+  ok("cascade study_teacher_apps gone", n("study_teacher_apps", "uid = ?", D) === 0);
+  ok("cascade study_teachers gone", n("study_teachers", "uid = ?", D) === 0);
+  ok("cascade study_content_editors gone", n("study_content_editors", "uid = ?", D) === 0);
+  ok("cascade study_admins gone", n("study_admins", "uid = ?", D) === 0);
+  ok("cascade study_sk_drafts gone", n("study_sk_drafts", "author = ?", D) === 0);
+  ok("cascade study_class_members gone", n("study_class_members", "uid = ?", D) === 0);
+  ok("cascade study_school_staff gone", n("study_school_staff", "uid = ?", D) === 0);
+  ok("cascade staff codes: mine claimed + my unused gone, other-claimed kept", n("study_staff_codes", "code IN ('SC0001','SC0002')") === 0 && n("study_staff_codes", "code IN ('SC0003','SC0004')") === 2);
+  ok("cascade timetable_joins gone", n("timetable_joins", "uid = ?", D) === 0);
+  ok("cascade timetable_invites gone", n("timetable_invites", "owner_uid = ?", D) === 0);
+  ok("cascade timetable_inbox gone (verified email)", n("timetable_inbox", "email = ?", "cascade@example.com") === 0);
+  ok("cascade own team gone", n("teams", "team_id = ?", D) === 0 && n("team_members", "team_id = ?", D) === 0 && n("team_backups", "team_id = ?", D) === 0 && n("team_invites", "team_id = ?", D) === 0);
+  ok("cascade owned devices/requests/pairing gone", n("devices", "owner_uid = ?", D) === 0 && n("requests", "owner_uid = ?", D) === 0 && n("pairing_codes", "owner_uid = ?", D) === 0);
+  ok("cascade left other team", n("team_members", "uid = ?", D) === 0 && n("team_members", "team_id = 'team-keep' AND uid = ?", OTHER) === 1);
+  ok("cascade windows_logons gone", n("windows_logons", "uid = ?", D) === 0);
+  ok("cascade hub_entitlements gone", n("hub_entitlements", "uid = ?", D) === 0);
+  ok("cascade contacts gone", n("contacts", "uid = ?", D) === 0);
+
+  // 共有の行は残し、本人への結びつけだけ外す
+  const p1 = adb.raw.prepare("SELECT name, claimed_by, claimed_at FROM study_people WHERE school_id = 'casc-school' AND person_id = 'casc-person-1'").get();
+  ok("roster person kept and unlinked", p1 && p1.name === "消す生徒" && p1.claimed_by === null && p1.claimed_at === null, p1);
+  const pr1 = adb.raw.prepare("SELECT name, claimed_by, claimed_at FROM study_class_profiles WHERE class_id = 'casc-cls' AND profile_id = 'casc-prof-1'").get();
+  ok("class profile kept and unlinked", pr1 && pr1.name === "消すプロファイル" && pr1.claimed_by === null && pr1.claimed_at === null, pr1);
+  ok("shared school/class/join code/roster code/submission kept", n("study_schools", "school_id = 'casc-school'") === 1 && n("study_classes", "class_id = 'casc-cls'") === 1 && n("study_join_codes", "code = 'CJ1234'") === 1 && n("study_people_codes", "person_id = 'casc-person-1'") === 1 && n("study_submissions", "class_id = 'casc-cls'") === 1);
+
+  // 別の人・ほかの人だけのグループ・監査・請求・ID は残る
+  ok("other roster person still claimed", adb.raw.prepare("SELECT claimed_by FROM study_people WHERE school_id = 'casc-school' AND person_id = 'casc-person-2'").get().claimed_by === OTHER);
+  ok("other class profile still claimed", adb.raw.prepare("SELECT claimed_by FROM study_class_profiles WHERE class_id = 'casc-cls' AND profile_id = 'casc-prof-2'").get().claimed_by === OTHER);
+  ok("other class member kept", n("study_class_members", "class_id = 'casc-cls' AND uid = ?", OTHER) === 1);
+  ok("other school staff kept", n("study_school_staff", "uid = ?", OTHER) === 1);
+  ok("other team and its data kept", n("teams", "team_id = 'team-keep'") === 1 && n("team_members", "team_id = 'team-keep' AND uid = ?", OTHER) === 1 && n("team_backups", "team_id = 'team-keep'") === 1);
+  ok("timetable and other joins/invite/inbox kept", n("timetables", "tid = 'tt-casc'") === 1 && n("timetable_joins", "tid = 'tt-casc' AND uid = ?", OTHER) === 1 && n("timetable_invites", "code = 'KEEPINV1'") === 1 && n("timetable_inbox", "email = 'other@example.com'") === 1);
+  ok("other user's personal rows kept", n("accounts", "uid = ?", OTHER) === 1 && n("malu_words", "uid = ?", OTHER) === 1 && n("study_records", "uid = ?", OTHER) === 1 && n("study_org_links", "uid = ?", OTHER) === 1 && n("study_class_links", "uid = ?", OTHER) === 1 && n("study_staff_links", "uid = ?", OTHER) === 1 && n("toolbox_docs", "uid = ?", OTHER) === 1 && n("hub_entitlements", "uid = ?", OTHER) === 1 && n("contacts", "uid = ?", OTHER) === 1 && n("windows_logons", "uid = ?", OTHER) === 1);
+  ok("audit/billing/identity/waitlist rows kept", n("admin_logs", "log_id = 'casc-log'") === 1 && n("hub_subscriptions", "subscription_id = 'casc-sub'") === 1 && n("hub_billing_events", "event_id = 'casc-evt'") === 1 && n("hub_identities", "identity_uid = 'id-casc'") === 1 && n("hub_waitlist", "entry_id = 'study__cascade@example.com'") === 1);
+  statusIs("DELETE /me/account repeat 404", await call("DELETE", "/me/account", { token: ES_CASCADE, e: AENV }), 404);
+
+  // 途中で失敗したら 1 つも消えない（1 batch のロールバック。500 は既存のエラー処理と同じく server）
+  const F = "acct-cascade-fail-uid";
+  run("INSERT INTO accounts (uid, terms_version, terms_agreed_at, created_at) VALUES (?,?,?,?)", F, "2026-10-14", t, t);
+  run("INSERT INTO notices (uid, notice_id, kind, title, body, contact_id, created_at) VALUES (?,?,?,?,?,?,?)", F, "f-n1", "info", "残るお知らせ", "本文", null, t);
+  run("INSERT INTO study_records (uid, ctx, progress, days, tests, updated_at) VALUES (?,?,?,?,?,?)", F, "admin", "{}", "{}", "[]", t);
+  run("INSERT INTO malu_words (uid, word_id, word, dictionary, note, added_at) VALUES (?,?,?,?,?,?)", F, "w1", "残る単語", "d", null, t);
+  const fdb = {
+    raw: adb.raw,
+    prepare: (sql) => adb.prepare(sql),
+    batch(stmts) {
+      const boom = { run: async () => { throw new Error("database is locked (test)"); } };
+      return adb.batch([...stmts.slice(0, stmts.length - 1), boom]);
+    }
+  };
+  const ES_CASCADE_FAIL = await esTok(F, { email: "cascadefail@example.com" });
+  const origError = console.error;
+  console.error = () => {};
+  let failRes;
+  try {
+    failRes = await call("DELETE", "/me/account", { token: ES_CASCADE_FAIL, e: makeEnv({ DB: fdb }) });
+  } finally {
+    console.error = origError;
+  }
+  statusIs("DELETE /me/account mid-failure 500", failRes, 500);
+  ok("mid-failure keeps account and personal rows", n("accounts", "uid = ?", F) === 1 && n("notices", "uid = ?", F) === 1 && n("study_records", "uid = ?", F) === 1 && n("malu_words", "uid = ?", F) === 1);
+}
+
 globalThis.fetch = originalFetch;
 console.log(`\nALL PASSED (${passed} checks)`);

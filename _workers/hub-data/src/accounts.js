@@ -18,6 +18,7 @@ import {
   json, readJson, isValidUid, isBoundedString, byteLength, rateLimitKey
 } from "./http.js";
 import { isDeveloper, checkInternal } from "./auth.js";
+import { verifiedGoogle, myEmail, isValidEmailString } from "./phase4d-core.js";
 
 // Firestore ルールと対応する列挙（assets/hub/account.js の REGIONS・PROFILE_COLORS・SERVICES と同じ）
 export const REGIONS = ["jp", "kr", "cn", "tw", "eu", "global"];
@@ -294,9 +295,23 @@ export async function handleUpdateMyAccount({ request, env, origin, principal })
   return json(409, { error: "conflict" }, { origin });
 }
 
-// アカウントの削除: accounts の行と、このフェーズの account 内データ（notices）を 1 つの batch で消す。
-// malu_words・nagi_data・study_*・toolbox_* は各フェーズの API が消す（Firestore のサブコレクションと同じ考え方）。
-// hub_identities は現行どおり触らない（hub-id が relink として扱う）
+// アカウントの削除: 本人に紐付く D1 の行を 1 つの batch（D1 では 1 トランザクション。途中で失敗すれば 1 つも反映されない）で
+//   消す・切り離す。schema.sql の全表を精査した分類（詳細は README §15「High #3: DELETE /me/account の削除範囲」）:
+//   ■ 消す（本人だけのデータ）
+//     accounts・notices・malu_words・malu_history・nagi_data・study_records・study_class_links・study_staff_links・
+//     study_org_links・toolbox_docs・toolbox_keys・study_teacher_apps・study_teachers・study_content_editors・study_admins・
+//     study_sk_drafts（author）・study_class_members（uid）・study_school_staff（uid）・study_staff_codes（claimed_by = 本人、owner_uid = 本人で未使用）・
+//     timetable_joins（uid）・timetable_invites（owner_uid）・timetable_inbox（確認済みメールの箱）・
+//     teams（team_id = 本人の管理グループ）とその配下（devices・requests・pairing_codes・team_invites・team_backups・team_members）・
+//     team_members（ほかの人のグループから抜ける）・windows_logons（uid）・hub_entitlements・contacts（uid）
+//   ■ 切り離す（共有の行は残し、本人への結びつきだけ外す。leaveOrg / leaveClass と同じ）
+//     study_people.claimed_by・study_class_profiles.claimed_by
+//   ■ 残す（共有データ・監査/請求の記録。誤って消さない）
+//     study_schools・study_classes・study_join_codes（クラス・学校の参加コード）・study_people（行）・study_people_codes・study_people_classes・
+//     study_class_teachers・study_class_enrollments・study_assignments・study_announcements・study_submissions・study_grades（提出物は先生のクラスに残る）・
+//     study_sk_content・timetables・timetable_private・ほかの人の teams・hub_subscriptions・hub_billing_events（請求の記録）・
+//     admin_logs（監査ログ）・hub_access_logs（uid に紐付かない）・hub_identities（hub-id の relink が扱う）・
+//     hub_invites・hub_waitlist・config_developers・category_history・hub_blocklist・view_*
 export async function handleDeleteMyAccount({ env, origin, principal }) {
   if (!env.DB) return json(503, { error: "not-configured" }, { origin });
   const limited = await rateLimitKey(env, `${WRITE_RATE_PREFIX}:${principal.uid}`, origin);
@@ -304,10 +319,58 @@ export async function handleDeleteMyAccount({ env, origin, principal }) {
 
   const row = await env.DB.prepare("SELECT uid FROM accounts WHERE uid = ?").bind(principal.uid).first();
   if (!row) return json(404, { error: "no-account" }, { origin });
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM notices WHERE uid = ?").bind(principal.uid),
-    env.DB.prepare("DELETE FROM accounts WHERE uid = ?").bind(principal.uid)
-  ]);
+  const uid = principal.uid;
+  const now = Date.now();
+
+  const stmts = [
+    // ---- 共有の行から本人の結びつきを外す（行そのものは残す） ----
+    env.DB.prepare("UPDATE study_people SET claimed_by = NULL, claimed_at = NULL, updated_at = ? WHERE claimed_by = ?").bind(now, uid),
+    env.DB.prepare("UPDATE study_class_profiles SET claimed_by = NULL, claimed_at = NULL, updated_at = ? WHERE claimed_by = ?").bind(now, uid),
+    // ---- 本人だけのデータ ----
+    env.DB.prepare("DELETE FROM notices WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM malu_words WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM malu_history WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM nagi_data WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_records WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_class_links WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_staff_links WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_org_links WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM toolbox_docs WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM toolbox_keys WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_teacher_apps WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_teachers WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_content_editors WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_admins WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_sk_drafts WHERE author = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_class_members WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_school_staff WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_staff_codes WHERE claimed_by = ?").bind(uid),
+    env.DB.prepare("DELETE FROM study_staff_codes WHERE owner_uid = ? AND claimed_by IS NULL").bind(uid),
+    env.DB.prepare("DELETE FROM timetable_joins WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM timetable_invites WHERE owner_uid = ?").bind(uid),
+    // 自分の管理グループ（team_id = 本人の UID）と、その配下（DELETE /teams/:id と同じ）。ほかの人のグループは残す。
+    env.DB.prepare("DELETE FROM devices WHERE owner_uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM requests WHERE owner_uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM pairing_codes WHERE owner_uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM team_invites WHERE team_id = ?").bind(uid),
+    env.DB.prepare("DELETE FROM team_backups WHERE team_id = ?").bind(uid),
+    env.DB.prepare("DELETE FROM team_members WHERE team_id = ?").bind(uid),
+    env.DB.prepare("DELETE FROM teams WHERE team_id = ?").bind(uid),
+    // ほかの人のグループの共同管理者から抜ける（グループ自体は残る）
+    env.DB.prepare("DELETE FROM team_members WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM windows_logons WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM hub_entitlements WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM contacts WHERE uid = ?").bind(uid)
+  ];
+  // メールアドレスで紐付く受け取り箱（timetable_inbox）は、確認済みのメールがあるときだけ消す
+  //   （DELETE /me/timetable-inbox と同じ条件: verifiedGoogle）。確認していないメールの箱には触らない。
+  if (verifiedGoogle(principal)) {
+    const email = myEmail(principal);
+    if (isValidEmailString(email)) stmts.push(env.DB.prepare("DELETE FROM timetable_inbox WHERE email = ?").bind(email));
+  }
+  // 最後に accounts。これがあるので、2 回目の削除は 404 no-account になる。
+  stmts.push(env.DB.prepare("DELETE FROM accounts WHERE uid = ?").bind(uid));
+  await env.DB.batch(stmts);
   return json(200, { ok: true }, { origin });
 }
 

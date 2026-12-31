@@ -11,7 +11,7 @@
 import { json, readJson, rateLimitKey, isBoundedString, isValidUid, byteLength } from "./http.js";
 import {
   createStudyCtx, dbMissing, isDocId, isValidCode, normalizeCode, newCode, newId, isSkRef, isValidSkDocId, skDocId,
-  onlyKeys, changesOf, isUniqueError,
+  onlyKeys, changesOf, isUniqueError, multiRowInsertStatements,
   teacherAppView, teacherView, contentEditorView, adminView, staffCodeView, joinCodeView,
   skContentView, skDraftView, schoolView, personView, personCodeView, personClassView, schoolStaffView,
   STUDY_MAX, PEOPLE_ROLES, PERSON_STATUSES, TEACHER_APP_STATUSES, SK_CONTENT_KINDS, ROLE_STUDENT, ROLE_TEACHER
@@ -776,37 +776,35 @@ export async function handleCreatePeople({ request, env, origin, principal, sid 
       seen.add(name);
       names.push(name);
     }
-    const made = [];
+    // レビュー High #6: 以前は 25 人ごとに別々の env.DB.batch に分けていたため、途中のグループで失敗すると
+    //   先のグループだけが残った（部分作成）。全員分の INSERT を多行 INSERT（1 文 100 パラメータ以内）にまとめ、
+    //   1 つの env.DB.batch で渡す。D1 の batch は 1 トランザクションなので、失敗すれば 1 人も残らない。
+    //   コードは先に全部決めて（DB と今回の分の重複を除く）、それから 1 回だけ書き込む。
+    const items = [];
     const used = new Set();
-    for (let i = 0; i < names.length; i += 25) {
-      const group = names.slice(i, i + 25);
-      const items = [];
-      for (const name of group) {
-        const pid = newId();
-        const code = await pickUniqueCode(env.DB, "study_join_codes", "code", used);
-        used.add(code);
-        items.push({ id: pid, name, code });
-      }
-      const stmts = [];
-      for (const it of items) {
-        stmts.push(env.DB.prepare(
-          "INSERT INTO study_people (school_id, person_id, name, role, status, note, claimed_by, claimed_at, legacy_class_id, legacy_staff, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', '', NULL, NULL, NULL, NULL, ?, ?)"
-        ).bind(sid, it.id, it.name, body.role, now, now));
-        stmts.push(env.DB.prepare(
-          "INSERT INTO study_people_codes (school_id, person_id, code, updated_at) VALUES (?, ?, ?, ?)"
-        ).bind(sid, it.id, it.code, now));
-        stmts.push(env.DB.prepare(
-          "INSERT INTO study_join_codes (code, owner_uid, class_id, class_name, teacher_name, profile_id, profile_name, school_id, person_id, person_name, role, school_name, created_at) VALUES (?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?)"
-        ).bind(it.code, ctx.uid, sid, it.id, it.name, body.role, school.name, now));
-      }
-      try {
-        await env.DB.batch(stmts);
-      } catch (e) {
-        if (isUniqueError(e)) return json(409, { error: "conflict" }, { origin });
-        throw e;
-      }
-      made.push(...items);
+    for (const name of names) {
+      const pid = newId();
+      const code = await pickUniqueCode(env.DB, "study_join_codes", "code", used);
+      used.add(code);
+      items.push({ id: pid, name, code });
     }
+    const stmts = [
+      ...multiRowInsertStatements(env.DB, "study_people",
+        ["school_id", "person_id", "name", "role", "status", "note", "claimed_by", "claimed_at", "legacy_class_id", "legacy_staff", "created_at", "updated_at"],
+        items.map((it) => [sid, it.id, it.name, body.role, "active", "", null, null, null, null, now, now])),
+      ...multiRowInsertStatements(env.DB, "study_people_codes", ["school_id", "person_id", "code", "updated_at"],
+        items.map((it) => [sid, it.id, it.code, now])),
+      ...multiRowInsertStatements(env.DB, "study_join_codes",
+        ["code", "owner_uid", "class_id", "class_name", "teacher_name", "profile_id", "profile_name", "school_id", "person_id", "person_name", "role", "school_name", "created_at"],
+        items.map((it) => [it.code, ctx.uid, null, null, null, null, null, sid, it.id, it.name, body.role, school.name, now]))
+    ];
+    try {
+      await env.DB.batch(stmts);
+    } catch (e) {
+      if (isUniqueError(e)) return json(409, { error: "conflict" }, { origin });
+      throw e;
+    }
+    const made = items;
     return json(201, { people: made.map((x) => ({ id: x.id, name: x.name, code: x.code, role: body.role })) }, { origin });
   }
 

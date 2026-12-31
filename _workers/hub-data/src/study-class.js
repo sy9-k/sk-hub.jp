@@ -12,7 +12,7 @@
 
 import { json, readJson, rateLimitKey, isBoundedString } from "./http.js";
 import {
-  createStudyCtx, dbMissing, isDocId, newId, newCode, onlyKeys, changesOf, isUniqueError, isFiniteNumber,
+  createStudyCtx, dbMissing, isDocId, newId, newCode, onlyKeys, changesOf, isUniqueError, isFiniteNumber, multiRowInsertStatements,
   classView, classTeacherView, enrollmentView, memberView, profileView, announcementView,
   assignmentView, submissionView, gradeView,
   STUDY_MAX, ASSIGNMENT_KINDS, TEST_FORMATS, ROLE_TEACHER, ROLE_STUDENT
@@ -44,9 +44,10 @@ async function pickClassId(db) {
   }
   return newId();
 }
-async function pickCode(db, table, column) {
+async function pickCode(db, table, column, localUsed = null) {
   for (let i = 0; i < 12; i++) {
     const code = newCode();
+    if (localUsed && localUsed.has(code)) continue;
     const hit = await db.prepare(`SELECT 1 AS x FROM ${table} WHERE ${column} = ?`).bind(code).first();
     if (!hit) return code;
   }
@@ -410,32 +411,33 @@ export async function handleCreateClassProfiles({ request, env, origin, principa
     list.push(n);
   }
   const now = Date.now();
-  const made = [];
-  for (let i = 0; i < list.length; i += 25) {
-    const group = list.slice(i, i + 25);
-    const items = [];
-    for (const name of group) {
-      const pid = newId();
-      const code = await pickCode(env.DB, "study_join_codes", "code");
-      items.push({ id: pid, name, code });
-    }
-    const stmts = [];
-    for (const it of items) {
-      stmts.push(env.DB.prepare(
-        "INSERT INTO study_class_profiles (class_id, profile_id, name, code, claimed_by, claimed_at, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)"
-      ).bind(cid, it.id, it.name, it.code, now, now));
-      stmts.push(env.DB.prepare(
-        "INSERT INTO study_join_codes (code, owner_uid, class_id, class_name, teacher_name, profile_id, profile_name, school_id, person_id, person_name, role, school_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, ?)"
-      ).bind(it.code, ctx.uid, cid, cls.name, cls.teacher_name || "", it.id, it.name, now));
-    }
-    try {
-      await env.DB.batch(stmts);
-    } catch (e) {
-      if (isUniqueError(e)) return json(409, { error: "conflict" }, { origin });
-      throw e;
-    }
-    made.push(...items);
+  // レビュー High #6: 以前は 25 人ごとに別々の env.DB.batch に分けていたため、途中のグループで失敗すると
+  //   先のグループのプロファイルだけが残った（部分作成）。全員分の INSERT を多行 INSERT（1 文 100 パラメータ以内）に
+  //   まとめ、1 つの env.DB.batch で渡す。D1 の batch は 1 トランザクションなので、失敗すれば 1 人も残らない。
+  //   コードは先に全部決めて（DB と今回の分の重複を除く）、それから 1 回だけ書き込む。
+  const items = [];
+  const used = new Set();
+  for (const name of list) {
+    const pid = newId();
+    const code = await pickCode(env.DB, "study_join_codes", "code", used);
+    used.add(code);
+    items.push({ id: pid, name, code });
   }
+  const stmts = [
+    ...multiRowInsertStatements(env.DB, "study_class_profiles",
+      ["class_id", "profile_id", "name", "code", "claimed_by", "claimed_at", "created_at", "updated_at"],
+      items.map((it) => [cid, it.id, it.name, it.code, null, null, now, now])),
+    ...multiRowInsertStatements(env.DB, "study_join_codes",
+      ["code", "owner_uid", "class_id", "class_name", "teacher_name", "profile_id", "profile_name", "school_id", "person_id", "person_name", "role", "school_name", "created_at"],
+      items.map((it) => [it.code, ctx.uid, cid, cls.name, cls.teacher_name || "", it.id, it.name, null, null, null, null, null, now]))
+  ];
+  try {
+    await env.DB.batch(stmts);
+  } catch (e) {
+    if (isUniqueError(e)) return json(409, { error: "conflict" }, { origin });
+    throw e;
+  }
+  const made = items;
   return json(201, { profiles: made.map((x) => ({ id: x.id, name: x.name, code: x.code })) }, { origin });
 }
 
