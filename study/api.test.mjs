@@ -35,7 +35,7 @@ function eq(a, b, name) {
 // ---------- 1. 切替フラグ・入り口（既定は OFF・Firestore と新 API の両方を持つ） ----------
 {
   const core = readFileSync(join(repo, "assets/hub/data-api-core.js"), "utf8");
-  ok("STUDY_DATA_API_ENABLED の既定は false", /export const STUDY_DATA_API_ENABLED = false;/.test(core));
+  ok("STUDY_DATA_API_ENABLED は 5-E で ON（true）", /export const STUDY_DATA_API_ENABLED = true;/.test(core));
   const dapi = readFileSync(join(repo, "assets/hub/data-api.js"), "utf8");
   ok("data-api.js は STUDY_DATA_API_ENABLED を再輸出する", dapi.includes("STUDY_DATA_API_ENABLED"));
   ok("data-api.js は auth:true の共通クライアントを持つ", dapi.includes("export async function dataRequest"));
@@ -63,8 +63,8 @@ const dapi = await import("../assets/hub/data-api.js");
 const api = await import("./api.js");
 const { apiMigrate } = api;
 const cloud = await import("./cloud.js");
-eq(coreFlags.STUDY_DATA_API_ENABLED, false, "STUDY_DATA_API_ENABLED（読んだ値）は false");
-eq(dapi.STUDY_DATA_API_ENABLED, false, "data-api.js から見た値も false");
+eq(coreFlags.STUDY_DATA_API_ENABLED, true, "STUDY_DATA_API_ENABLED（読んだ値）は true");
+eq(dapi.STUDY_DATA_API_ENABLED, true, "data-api.js から見た値も true");
 ok("cloud.explain はデータ API のエラーを日本語にする", cloud.explain(Object.assign(new Error("x"), { code: "sk/data-rate-limited" })).includes("操作が続いた"));
 ok("cloud.explain は権限エラーを日本語にする", cloud.explain(Object.assign(new Error("x"), { code: "sk/data-forbidden" })) === "この操作をする権限がありません。");
 eq(cloud.toMillis(12345), 12345, "toMillis は数値（新 API のミリ秒）をそのまま返す");

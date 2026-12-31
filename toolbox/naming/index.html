@@ -226,7 +226,7 @@
 
       var HUB = { projectId: "y-filter-systems", apiKey: "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI" }; // frameworks/check.js と同じ
       // Phase 5-D-1: DATA_API を true にすると、お問い合わせは data.sk-hub.jp の POST /contacts へ送る（support/contact/contact.js と同じ切替。既定 false）
-      var DATA_API = false;
+      var DATA_API = true;
       var DATA_URL = "https://data.sk-hub.jp/contacts";
       var URL_ = "https://firestore.googleapis.com/v1/projects/" + HUB.projectId + "/databases/(default)/documents/contacts?key=" + HUB.apiKey;
       var COOLDOWN_MS = 60 * 1000; // 続けて送れるのは 1 分に 1 回まで（お問い合わせとは別に数える）

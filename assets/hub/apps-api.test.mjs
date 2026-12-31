@@ -33,7 +33,7 @@ function eq(a, b, name) {
 // ---------- 1. 切替フラグ・入り口（既定は OFF・Firestore と新 API の両方を持つ） ----------
 {
   const core = readFileSync(join(repo, "assets/hub/data-api-core.js"), "utf8");
-  ok("APPS_DATA_API_ENABLED の既定は false", /export const APPS_DATA_API_ENABLED = false;/.test(core));
+  ok("APPS_DATA_API_ENABLED は 5-E で ON（true）", /export const APPS_DATA_API_ENABLED = true;/.test(core));
   const dapiSrc = readFileSync(join(repo, "assets/hub/data-api.js"), "utf8");
   ok("data-api.js は APPS_DATA_API_ENABLED を再輸出する", dapiSrc.includes("APPS_DATA_API_ENABLED"));
   ok("data-api.js は auth:true の共通クライアントを持つ", dapiSrc.includes("export async function dataRequest"));
@@ -63,7 +63,7 @@ function eq(a, b, name) {
   ok("account.js は readMyAccount を輸出する", /export async function readMyAccount/.test(readFileSync(join(repo, "assets/hub/account.js"), "utf8")));
   ok("account.js の readMyAccount は APPS_DATA_API_ENABLED でも新 API を読む", readFileSync(join(repo, "assets/hub/account.js"), "utf8").includes("DATA_API_ENABLED || APPS_DATA_API_ENABLED"));
   const naming = readFileSync(join(repo, "toolbox/naming/index.html"), "utf8");
-  ok("naming/index.html に DATA_API の切替（既定 false）がある", naming.includes("var DATA_API = false;") && naming.includes("https://data.sk-hub.jp/contacts"));
+  ok("naming/index.html に DATA_API の切替（5-E で ON）がある", naming.includes("var DATA_API = true;") && naming.includes("https://data.sk-hub.jp/contacts"));
   // Toolbox の Service Worker は新モジュール sync-core-api.js を事前キャッシュに入れる（study/sw.js と同じ扱い）
   for (const sw of ["toolbox/sw.js", "toolbox/todo/sw.js", "toolbox/timetable/sw.js"]) {
     ok(sw + " は /toolbox/shared/sync-core-api.js をキャッシュ対象に入れている", readFileSync(join(repo, sw), "utf8").includes("'/toolbox/shared/sync-core-api.js'"));
@@ -75,8 +75,8 @@ const coreFlags = await import("./data-api-core.js");
 const dapi = await import("./data-api.js");
 const appsApi = await import("./apps-api.js");
 const { createSyncCoreApi } = await import("../../toolbox/shared/sync-core-api.js");
-eq(coreFlags.APPS_DATA_API_ENABLED, false, "APPS_DATA_API_ENABLED（読んだ値）は false");
-eq(dapi.APPS_DATA_API_ENABLED, false, "data-api.js から見た値も false");
+eq(coreFlags.APPS_DATA_API_ENABLED, true, "APPS_DATA_API_ENABLED（読んだ値）は true");
+eq(dapi.APPS_DATA_API_ENABLED, true, "data-api.js から見た値も true");
 
 // ---------- 2. 契約: apps-api.js が呼ぶ経路が Worker に実在する ----------
 {

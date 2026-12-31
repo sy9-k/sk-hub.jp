@@ -22,7 +22,7 @@ const eq = (a, b, name) => { assert.deepEqual(a, b, name); passed++; };
 // ---------- 1. 定数・URL ----------
 eq(DATA_ORIGIN, "https://data.sk-hub.jp", "DATA_ORIGIN");
 eq(AUTH_ORIGIN, "https://auth.sk-hub.jp", "AUTH_ORIGIN");
-eq(DATA_API_ENABLED, false, "切替フラグの既定は false（既存の Firestore のまま）");
+eq(DATA_API_ENABLED, true, "切替フラグは 5-E で ON（新 API）");
 eq(dataUrl("/me/account"), "https://data.sk-hub.jp/me/account", "dataUrl");
 eq(dataUrl("view-pages/abc"), "https://data.sk-hub.jp/view-pages/abc", "dataUrl は / を補う");
 eq(authUrl("/session/refresh"), "https://auth.sk-hub.jp/session/refresh", "authUrl");
@@ -327,17 +327,17 @@ function mockFetch(handler) {
   }
 }
 
-// ---------- 8. 既定は安全側（すべての切替フラグが OFF） ----------
+// ---------- 8. 5-E の最終スイッチ（すべての切替フラグが ON） ----------
 {
   const core = readFileSync(join(repo, "assets/hub/data-api-core.js"), "utf8");
-  ok("data-api-core の既定は OFF", /export const DATA_API_ENABLED = false;/.test(core));
+  ok("data-api-core は 5-E で ON", /export const DATA_API_ENABLED = true;/.test(core));
   const maint = readFileSync(join(repo, "assets/maintenance.js"), "utf8");
-  ok("maintenance.js の既定は OFF", /var DATA_API = false;/.test(maint));
+  ok("maintenance.js は 5-E で ON", /var DATA_API = true;/.test(maint));
   ok("maintenance.js は data.sk-hub.jp の /config/maintenance を読む", maint.includes("https://data.sk-hub.jp/config/maintenance"));
   const contact = readFileSync(join(repo, "support/contact/contact.js"), "utf8");
-  ok("contact.js の既定は OFF", /const DATA_API = false;/.test(contact));
+  ok("contact.js は 5-E で ON", /const DATA_API = true;/.test(contact));
   const check = readFileSync(join(repo, "frameworks/check.js"), "utf8");
-  ok("check.js の既定は OFF", /DATA_API: false,/.test(check));
+  ok("check.js は 5-E で ON", /DATA_API: true,/.test(check));
   // 切替のときは両方の行き先が残っている（ロールバックできる）
   const acc = readFileSync(join(repo, "assets/hub/account.js"), "utf8");
   ok("account.js は Firestore と新 API の両方を持つ", acc.includes("updateDoc(accountRef") && acc.includes("dataRequest(\"/me/account\""));
