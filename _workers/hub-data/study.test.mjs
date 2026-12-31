@@ -1136,5 +1136,116 @@ let wordsAid = null, printAid = null, testAid = null, hiddenAid = null;
   ok("firebase token GET teacher self 200", fb2.status === 200 && fb2.data.teacher && fb2.data.teacher.uid === U.teacher1, fb2.data);
 }
 
+// ---------- 13. レビュー High #6: 名簿・プロファイルの一括作成は 1 batch（原子性・D1 の 100 パラメータ上限） ----------
+{
+  // D1 の 1 文（1 クエリ）あたりのバインドパラメータは 100 まで（Cloudflare D1 limits）。
+  //   テストの SQLite シムはそれより多くても通してしまうので、env.DB を包んで
+  //   「1 文の最大バインド数」「batch の回数・文数」を記録し、上限に収まっていることと 1 回の batch で書いていることを見る。
+  function instrumentDb(inner) {
+    const stats = { batches: 0, batchSizes: [], maxBind: 0 };
+    const wrapped = {
+      raw: inner.raw,
+      prepare(sql) {
+        const st = inner.prepare(sql);
+        const origBind = st.bind.bind(st);
+        st.bind = (...params) => { stats.maxBind = Math.max(stats.maxBind, params.length); return origBind(...params); };
+        return st;
+      },
+      async batch(stmts) { stats.batches++; stats.batchSizes.push(stmts.length); return inner.batch(stmts); }
+    };
+    return { wrapped, stats };
+  }
+  // 最後の文が UNIQUE 制約で失敗する D1（batch の 1 トランザクションがロールバックされることの確認用）
+  function failOnLastStatement(inner) {
+    return {
+      raw: inner.raw,
+      prepare: (sql) => inner.prepare(sql),
+      batch(stmts) {
+        const boom = { run: async () => { throw new Error("UNIQUE constraint failed: study_join_codes.code"); } };
+        return inner.batch([...stmts.slice(0, stmts.length - 1), boom]);
+      }
+    };
+  }
+
+  // (1) 名簿 people: 上限の 100 人を一括作成 → 1 batch・全員分・1 文 100 パラメータ以内
+  const scBig = await call("POST", "/study/schools", { token: TOK.admin1, body: { name: "一括テスト校" } });
+  st("bulk people school 201", scBig, 201);
+  const bigSid = scBig.data.school.id;
+  const names100 = Array.from({ length: 100 }, (_, i) => `名簿${String(i + 1).padStart(3, "0")}`);
+  const { wrapped: wdb1, stats: s1 } = instrumentDb(db);
+  const bulk1 = await call("POST", "/study/schools/" + bigSid + "/people", { token: TOK.admin1, body: { role: "student", names: names100 }, e: makeEnv({ DB: wdb1 }) });
+  st("POST people 100 names 201", bulk1, 201);
+  ok("people 100 created with unique codes", bulk1.data.people.length === 100 && new Set(bulk1.data.people.map((p) => p.code)).size === 100, bulk1.data.people.length);
+  ok("people bulk is one batch", s1.batches === 1, s1);
+  ok("people bulk max bind <= 100", s1.maxBind > 0 && s1.maxBind <= 100, s1.maxBind);
+  ok("people bulk statements are fewer than per-person inserts", s1.batchSizes[0] < 40, s1.batchSizes);
+  ok("people rows 100", cnt("SELECT COUNT(*) AS n FROM study_people WHERE school_id = ?", bigSid) === 100);
+  ok("people codes rows 100", cnt("SELECT COUNT(*) AS n FROM study_people_codes WHERE school_id = ?", bigSid) === 100);
+  ok("people join codes 100", cnt("SELECT COUNT(*) AS n FROM study_join_codes WHERE school_id = ?", bigSid) === 100);
+  const pr0 = row("SELECT name, role, status, note, claimed_by, claimed_at FROM study_people WHERE school_id = ? AND person_id = ?", bigSid, bulk1.data.people[99].id);
+  ok("bulk person row fields", pr0.name === "名簿100" && pr0.role === "student" && pr0.status === "active" && pr0.note === "" && pr0.claimed_by === null && pr0.claimed_at === null, pr0);
+  const jc0 = row("SELECT owner_uid, class_id, class_name, school_id, person_id, person_name, role, school_name FROM study_join_codes WHERE code = ?", bulk1.data.people[0].code);
+  ok("bulk person join code fields", jc0.owner_uid === U.admin1 && jc0.class_id === null && jc0.school_id === bigSid && jc0.person_id === bulk1.data.people[0].id && jc0.person_name === "名簿001" && jc0.role === "student" && jc0.school_name === "一括テスト校", jc0);
+  const pc0 = row("SELECT code FROM study_people_codes WHERE school_id = ? AND person_id = ?", bigSid, bulk1.data.people[0].id);
+  ok("bulk person code row matches response", pc0.code === bulk1.data.people[0].code, pc0);
+
+  // (2) 途中で失敗（最後の文が UNIQUE 違反）したら 1 人も残らない
+  const scFail = await call("POST", "/study/schools", { token: TOK.admin1, body: { name: "失敗テスト校" } });
+  const failSid = scFail.data.school.id;
+  const namesFail = Array.from({ length: 40 }, (_, i) => `失敗${i + 1}`);
+  const bulkFail = await call("POST", "/study/schools/" + failSid + "/people", { token: TOK.admin1, body: { role: "student", names: namesFail }, e: makeEnv({ DB: failOnLastStatement(db) }) });
+  st("POST people mid-failure 409", bulkFail, 409);
+  code(bulkFail, "conflict");
+  ok("people mid-failure leaves 0 people", cnt("SELECT COUNT(*) AS n FROM study_people WHERE school_id = ?", failSid) === 0);
+  ok("people mid-failure leaves 0 person codes", cnt("SELECT COUNT(*) AS n FROM study_people_codes WHERE school_id = ?", failSid) === 0);
+  ok("people mid-failure leaves 0 join codes", cnt("SELECT COUNT(*) AS n FROM study_join_codes WHERE school_id = ?", failSid) === 0);
+  // 残骸がないので、同じ内容でもう一度作れる
+  const retry = await call("POST", "/study/schools/" + failSid + "/people", { token: TOK.admin1, body: { role: "student", names: namesFail } });
+  st("POST people retry 201", retry, 201);
+  ok("people retry created all 40", retry.data.people.length === 40 && cnt("SELECT COUNT(*) AS n FROM study_people WHERE school_id = ?", failSid) === 40);
+
+  // (3) クラスの生徒プロファイル profiles: 上限の 150 人を一括作成 → 1 batch・全員分・1 文 100 パラメータ以内
+  const scProf = await call("POST", "/study/schools", { token: TOK.admin1, body: { name: "一括プロファイル校" } });
+  const profSid = scProf.data.school.id;
+  db.raw.prepare("INSERT INTO study_school_staff (school_id, uid, name, code, joined_at) VALUES (?, ?, ?, ?, ?)").run(profSid, U.teacher1, "先生A", "", now);
+  const lcBulk = await call("POST", "/study/classes", { token: TOK.teacher1, body: { name: "一括プロファイル組", teacherName: "先生A", schoolId: profSid } });
+  st("bulk profiles class 201", lcBulk, 201);
+  const cidBulk = lcBulk.data.class.id;
+  const pnames150 = Array.from({ length: 150 }, (_, i) => `生徒${String(i + 1).padStart(3, "0")}`);
+  const { wrapped: wdb2, stats: s2 } = instrumentDb(db);
+  const bulk2 = await call("POST", "/study/classes/" + cidBulk + "/profiles", { token: TOK.teacher1, body: { names: pnames150 }, e: makeEnv({ DB: wdb2 }) });
+  st("POST profiles 150 names 201", bulk2, 201);
+  ok("profiles 150 created with unique codes", bulk2.data.profiles.length === 150 && new Set(bulk2.data.profiles.map((p) => p.code)).size === 150, bulk2.data.profiles.length);
+  ok("profiles bulk is one batch", s2.batches === 1, s2);
+  ok("profiles bulk max bind <= 100", s2.maxBind > 0 && s2.maxBind <= 100, s2.maxBind);
+  ok("profiles bulk statements are fewer than per-person inserts", s2.batchSizes[0] < 40, s2.batchSizes);
+  ok("profiles rows 150", cnt("SELECT COUNT(*) AS n FROM study_class_profiles WHERE class_id = ?", cidBulk) === 150);
+  ok("profiles join codes 150 (+1 class join code)", cnt("SELECT COUNT(*) AS n FROM study_join_codes WHERE class_id = ? AND profile_id IS NOT NULL", cidBulk) === 150 && cnt("SELECT COUNT(*) AS n FROM study_join_codes WHERE class_id = ?", cidBulk) === 151);
+  const pf0 = row("SELECT name, code, claimed_by FROM study_class_profiles WHERE class_id = ? AND profile_id = ?", cidBulk, bulk2.data.profiles[0].id);
+  ok("bulk profile row fields", pf0.name === "生徒001" && pf0.code === bulk2.data.profiles[0].code && pf0.claimed_by === null, pf0);
+  const pjc0 = row("SELECT owner_uid, class_name, teacher_name, profile_id, profile_name, school_id FROM study_join_codes WHERE code = ?", bulk2.data.profiles[0].code);
+  ok("bulk profile join code fields", pjc0.owner_uid === U.teacher1 && pjc0.class_name === "一括プロファイル組" && pjc0.teacher_name === "先生A" && pjc0.profile_id === bulk2.data.profiles[0].id && pjc0.profile_name === "生徒001" && pjc0.school_id === null, pjc0);
+
+  // (4) プロファイルでも途中失敗なら 0 件（ロールバック）
+  const lcFail = await call("POST", "/study/classes", { token: TOK.teacher1, body: { name: "失敗プロファイル組", teacherName: "先生A", schoolId: profSid } });
+  const cidFail = lcFail.data.class.id;
+  const pnamesFail = Array.from({ length: 30 }, (_, i) => `失敗生${i + 1}`);
+  const pfFail = await call("POST", "/study/classes/" + cidFail + "/profiles", { token: TOK.teacher1, body: { names: pnamesFail }, e: makeEnv({ DB: failOnLastStatement(db) }) });
+  st("POST profiles mid-failure 409", pfFail, 409);
+  code(pfFail, "conflict");
+  ok("profiles mid-failure leaves 0 profiles", cnt("SELECT COUNT(*) AS n FROM study_class_profiles WHERE class_id = ?", cidFail) === 0);
+  ok("profiles mid-failure leaves 0 join codes", cnt("SELECT COUNT(*) AS n FROM study_join_codes WHERE class_id = ? AND profile_id IS NOT NULL", cidFail) === 0);
+
+  // (5) 共通ヘルパー multiRowInsertStatements: 1 文 100 パラメータ以内に分ける（3 列なら 33 行ずつ）
+  const { multiRowInsertStatements, D1_MAX_BIND_PARAMS } = await import("./src/study-core.js");
+  const seenSql = [];
+  const seenParams = [];
+  const fakeDb = { prepare(sql) { return { bind: (...p) => { seenSql.push(sql); seenParams.push(p.length); return { sql, p }; } }; } };
+  const stmts70 = multiRowInsertStatements(fakeDb, "t", ["a", "b", "c"], Array.from({ length: 70 }, (_, i) => [i, i, i]));
+  ok("multiRow splits into floor(100/cols) rows per statement", D1_MAX_BIND_PARAMS === 100 && stmts70.length === 3 && seenParams.join(",") === "99,99,12", seenParams);
+  ok("multiRow sql shape", /^INSERT INTO t \(a, b, c\) VALUES \(\?, \?, \?\),/.test(seenSql[0]) && (seenSql[0].match(/\(\?, \?, \?\)/g) || []).length === 33, seenSql[0].slice(0, 120));
+  ok("multiRow no rows → no statements", multiRowInsertStatements(fakeDb, "t", ["a"], []).length === 0);
+}
+
 globalThis.fetch = originalFetch;
 console.log(`\nALL PASSED (${passed} checks)`);
