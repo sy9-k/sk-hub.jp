@@ -7,6 +7,7 @@
 //   verifyAnyToken で確かめる（verifyBearerToken）。Firebase の ID トークンは今までどおり accounts:lookup
 import { HttpError } from "./http.js";
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
+import { getAccount, getIdentity } from "../../hub-data/src/data-client.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -49,9 +50,9 @@ async function signJwt(env, claims) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-// サービスアカウントのアクセストークン（Firestore の読み取り + Identity Toolkit の管理操作）。
-// スコープ: datastore（Firestore REST）と identitytoolkit（accounts:update / projects/accounts:lookup）。寿命の半分くらいまで使い回す
-const SA_SCOPES = "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit";
+// サービスアカウントのアクセストークン（Identity Toolkit の管理操作のみ。Firestore 参照は Phase 5-A で廃止）。
+// スコープ: identitytoolkit（accounts:update / projects/accounts:lookup）。寿命の半分くらいまで使い回す
+const SA_SCOPES = "https://www.googleapis.com/auth/identitytoolkit";
 let accessCache = { token: "", exp: 0, cacheKey: "" };
 async function accessToken(env) {
   if (typeof env.SA_EMAIL !== "string" || !env.SA_EMAIL) throw new HttpError(503, "firebase_not_configured", "SA_EMAIL is not configured.");
@@ -238,29 +239,24 @@ export async function signInWithPassword(env, email, password) {
   return localId ? { ok: true, localId } : { ok: false };
 }
 
-// ---------- Firestore（REST・サービスアカウント） ----------
-
-function fsBase(env) {
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/databases/(default)/documents`;
-}
-
-export async function firestoreDocExists(env, docPath) {
-  const res = await fetch(`${fsBase(env)}/${docPath}`, {
-    headers: { Authorization: `Bearer ${await accessToken(env)}` },
-  });
-  if (res.status === 404) return false;
-  if (!res.ok) throw new HttpError(502, "firestore_unavailable", "Could not read Firestore.");
-  return true;
+// ---------- データ参照（Phase 5-A: data.sk-hub.jp の内部 API） ----------
+// 失敗時は従来どおり HttpError(502, "firestore_unavailable", ...) で閉じる（呼び出し側の扱いを変えない）
+export async function accountExists(env, uid) {
+  try {
+    return (await getAccount(env, uid)) != null;
+  } catch {
+    throw new HttpError(502, "firestore_unavailable", "Could not read Firestore.");
+  }
 }
 
 // hub_identities/{identity_uid}.accountUid（未連携・未作成なら null）
 export async function readHubIdentityAccountUid(env, identityUid) {
-  const res = await fetch(`${fsBase(env)}/hub_identities/${encodeURIComponent(identityUid)}`, {
-    headers: { Authorization: `Bearer ${await accessToken(env)}` },
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new HttpError(502, "firestore_unavailable", "Could not read Firestore.");
-  const doc = await res.json().catch(() => ({}));
-  const value = doc && doc.fields && doc.fields.accountUid && doc.fields.accountUid.stringValue;
-  return typeof value === "string" && value ? value : null;
+  let identity;
+  try {
+    identity = await getIdentity(env, identityUid);
+  } catch {
+    throw new HttpError(502, "firestore_unavailable", "Could not read Firestore.");
+  }
+  const value = identity && typeof identity.accountUid === "string" ? identity.accountUid : "";
+  return value || null;
 }

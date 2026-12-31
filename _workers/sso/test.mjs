@@ -9,7 +9,8 @@ const pem = privateKey.export({ type: "pkcs8", format: "pem" });
 const env = {
   FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT: "proj", SA_EMAIL: "sa@proj.iam.gserviceaccount.com",
   // シークレットに \n の文字のまま入っていた場合も読めること
-  SA_PRIVATE_KEY: pem.split("\n").join("\\n")
+  SA_PRIVATE_KEY: pem.split("\n").join("\\n"),
+  INTERNAL_KEY: "test-internal-key"
 };
 
 // 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵（dual verify のテスト用）
@@ -37,6 +38,8 @@ let users = {
 };
 let accounts = new Set(["uid-1", "uid-2"]);
 const calls = [];
+let firestoreCalls = 0;
+let internalKeyOk = true;
 globalThis.fetch = async (url, init) => {
   url = String(url);
   calls.push(url);
@@ -48,9 +51,13 @@ globalThis.fetch = async (url, init) => {
     return new Response(JSON.stringify({ users: [u] }));
   }
   if (url === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
-  if (url.startsWith("https://firestore.googleapis.com/")) {
-    const uid = decodeURIComponent(url.split("/accounts/")[1]);
-    return accounts.has(uid) ? new Response(JSON.stringify({ fields: { services: { mapValue: { fields: uid === "uid-1" ? { saetab: {} } : {} } } } })) : new Response("{}", { status: 404 });
+  if (url.startsWith("https://firestore.googleapis.com/")) { firestoreCalls++; throw new Error("firestore should not be called"); }
+  if (url.startsWith("https://data.sk-hub.jp/internal/accounts/")) {
+    const key = init && init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : null;
+    if (key !== "test-internal-key") { internalKeyOk = false; return new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }); }
+    const uid = decodeURIComponent(url.split("/internal/accounts/")[1].split("?")[0]);
+    const account = accounts.has(uid) ? { uid, services: uid === "uid-1" ? { saetab: {} } : {} } : null;
+    return new Response(JSON.stringify({ uid, account }));
   }
   throw new Error("unexpected fetch " + url);
 };
@@ -211,7 +218,9 @@ const limited = { ...env, RATE_LIMIT: { limit: async () => ({ success: false }) 
 r = await worker.fetch(new Request("https://sso.sk-hub.jp/exchange", { method: "POST", headers: { Origin: "https://sk-hub.jp", Authorization: "Bearer good" } }), limited);
 assert.equal(r.status, 429);
 
-// アクセストークンは使い回す（oauth の問い合わせが 1 回だけ）
-assert.equal(calls.filter((u) => u === "https://oauth2.googleapis.com/token").length, 1);
+// Phase 5-A: Firestore / oauth2 token は呼ばない（内部 API 経由）
+assert.equal(calls.filter((u) => u === "https://oauth2.googleapis.com/token").length, 0);
+assert.equal(firestoreCalls, 0);
+assert.equal(internalKeyOk, true);
 
 console.log("sso worker: all tests passed");

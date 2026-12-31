@@ -7,6 +7,7 @@
 //     verifyAnyToken で確かめる（verifyToken）。Firebase の ID トークンは今までどおり verifyIdToken
 
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
+import { isDeveloper as dataIsDeveloper } from "../../hub-data/src/data-client.js";
 
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const DEFAULT_PROJECT = "y-filter-systems";
@@ -149,22 +150,26 @@ export async function verifyToken(env, token) {
   return v ? { ...v, source: "firebase" } : null;
 }
 
-// 既存の管理者チェック。Firestore の config/developers を、その ID トークンで読めるかで決める。
-//   （ルールで登録された開発者の UID だけが読める。トークンが本物かも Firestore が確かめる）
-//   ※ 本人の Firebase ID トークンで Firestore を読む方式。新 Auth のトークン（source: "auth"）では読めないので、
-//     呼ぶ側（api.js）が Step 5 の config API ができるまで 403 にしている
-//   → { ok: true } | { ok: false, status: 401 | 403 | 502, error }
-export async function checkDeveloper(env, token) {
-  const project = projectId(env);
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(project)}/databases/(default)/documents/config/developers`;
-  let res;
+// 管理者（開発者）チェック（Phase 5-A: data.sk-hub.jp の内部 API）。
+//   verified は verifyToken の返り値 { uid, provider, source }。Firebase 表記（google.com 等）は login_provider へ写像する。
+//   → { ok: true } | { ok: false, status: 403 | 502, error }
+function toLoginProvider(verified) {
+  const raw = String((verified && verified.provider) || "");
+  if (verified && verified.source === "auth") return raw;
+  if (raw === "google.com") return "google";
+  if (raw === "github.com") return "github";
+  if (raw === "microsoft.com") return "microsoft";
+  if (raw === "password") return "hub_id";
+  return raw.endsWith(".com") ? raw.slice(0, -4) : raw;
+}
+export async function checkDeveloper(env, verified) {
+  const uid = verified && typeof verified.uid === "string" ? verified.uid : "";
+  if (!uid) return { ok: false, status: 403, error: "not-developer" };
+  let dev = false;
   try {
-    res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    dev = await dataIsDeveloper(env, uid, toLoginProvider(verified));
   } catch {
-    return { ok: false, status: 502, error: "firestore" };
+    return { ok: false, status: 502, error: "data" };
   }
-  if (res.status === 401) return { ok: false, status: 401, error: "signed-out" };
-  if (res.status === 403) return { ok: false, status: 403, error: "not-developer" };
-  if (!res.ok) return { ok: false, status: 502, error: "firestore" };
-  return { ok: true };
+  return dev ? { ok: true } : { ok: false, status: 403, error: "not-developer" };
 }

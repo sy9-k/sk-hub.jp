@@ -8,6 +8,10 @@
     { "pattern": "billing.sk-hub.jp", "custom_domain": true }
   ],
   "workers_dev": false,
+  // Phase 5-A: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key はシークレット）
+  "services": [
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
   "vars": {
     // ウェブ用の API キー（y-filter/firebase-config.js の apiKey。公開してよい値）
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
@@ -21,6 +25,7 @@
   //   FIREBASE_SERVICE_ACCOUNT_JSON・STRIPE_SECRET_KEY・STRIPE_WEBHOOK_SECRET
   //   STRIPE_PRICE_PLUS_MONTH・STRIPE_PRICE_PLUS_YEAR・STRIPE_PRICE_TEACHER_MONTH・STRIPE_PRICE_TEACHER_YEAR（円）
   //   STRIPE_PRICE_PLUS_MONTH_KRW・STRIPE_PRICE_PLUS_YEAR_KRW（ウォン。未設定なら円の価格で売る）
+  //   INTERNAL_KEY（Phase 5-A: data.sk-hub.jp の内部 API 用。sk-hub-data と同じ値を入れる）
   // IP ごとの回数制限（1 分に 30 回）
   "ratelimits": [
     { "name": "RATE_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } }

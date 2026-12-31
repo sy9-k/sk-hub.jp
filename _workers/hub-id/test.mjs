@@ -140,7 +140,7 @@ assert.equal(publicIdentityView(null), null);
 console.log("hub-id identity-core: all tests passed");
 
 // ---------- broker Worker（src/worker.js）のテスト ----------
-// 鍵を作り、Google の公開鍵（JWKS）・Firebase・Firestore への問い合わせを差し替えて確かめる（外部通信なし）
+// 鍵を作り、Google の公開鍵（JWKS）・Firebase・data.sk-hub.jp 内部 API への問い合わせを差し替えて確かめる（外部通信なし）
 {
   const saPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
   const saPem = saPair.privateKey.export({ type: "pkcs8", format: "pem" });
@@ -150,7 +150,8 @@ console.log("hub-id identity-core: all tests passed");
 
   const wEnv = {
     FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT: "proj", SA_EMAIL: "sa@proj.iam.gserviceaccount.com",
-    SA_PRIVATE_KEY: saPem.split("\n").join("\\n") // シークレットに \n の文字のまま入っていても読めること
+    SA_PRIVATE_KEY: saPem.split("\n").join("\\n"), // シークレットに \n の文字のまま入っていても読めること
+    INTERNAL_KEY: "test-internal-key"
   };
 
   // dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 トークンを模す署名鍵
@@ -185,22 +186,19 @@ console.log("hub-id identity-core: all tests passed");
   const hubTok = (uid, over = {}) => signJwtRS256(payloadOf({ uid, ...over }));
   const acctTok = (uid, over = {}) => signJwtRS256(payloadOf({ uid, email: "acct@example.com", provider: "google.com", ...over }));
 
-  // Firestore（hub_identities・accounts）と Firebase Auth の代わりのメモリ
-  const identities = new Map(); // identity_uid -> Firestore REST の fields
+  // data.sk-hub.jp 内部 API（hub_identities・accounts）と Firebase Auth の代わりのメモリ
+  const identities = new Map(); // identity_uid -> 素の identity（時刻は ms）
   const accounts = new Set();
   const fbUsers = new Map(); // uid -> { providers, disabled }
   let jwksFetches = 0;
+  let firestoreCalls = 0;
+  let internalKeyOk = true;
+  const SEED_MS = Date.parse("2026-12-20T00:00:00.000Z");
 
   function seedIdentity(uid, { accountUid = null, email = "sakuei@example.com", status = "active" } = {}) {
     identities.set(uid, {
-      kind: { stringValue: "hub_id" },
-      email: { stringValue: email },
-      emailVerified: { booleanValue: true },
-      accountUid: accountUid ? { stringValue: accountUid } : { nullValue: null },
-      status: { stringValue: status },
-      createdAt: { timestampValue: "2026-12-20T00:00:00.000Z" },
-      updatedAt: { timestampValue: "2026-12-20T00:00:00.000Z" },
-      lastSignInAt: { nullValue: null }
+      identityUid: uid, kind: "hub_id", email, emailVerified: true,
+      accountUid, status, createdAt: SEED_MS, updatedAt: SEED_MS, lastSignInAt: null
     });
   }
 
@@ -231,41 +229,46 @@ console.log("hub-id identity-core: all tests passed");
       }
       return new Response(JSON.stringify({ users }));
     }
-    if (url.startsWith("https://firestore.googleapis.com/")) {
+    if (url.startsWith("https://firestore.googleapis.com/")) { firestoreCalls++; throw new Error("firestore should not be called"); }
+    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
+      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
+      if (key !== "test-internal-key") { internalKeyOk = false; return new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }); }
       const u = new URL(url);
-      // runQuery（hub_identities を email で引く）
-      if (u.pathname.endsWith("/documents:runQuery")) {
-        const q = JSON.parse(init.body || "{}").structuredQuery || {};
-        const want = q.where && q.where.fieldFilter && q.where.fieldFilter.value ? q.where.fieldFilter.value.stringValue : "";
-        const rows = [];
-        for (const [id, fields] of identities) {
-          const mail = fields.email && fields.email.stringValue ? fields.email.stringValue : "";
-          if (want && mail === want) rows.push({ document: { name: `projects/proj/databases/(default)/documents/hub_identities/${id}`, fields } });
-        }
-        return new Response(JSON.stringify(rows));
+      const method = (init.method || "GET").toUpperCase();
+      let m;
+      if (u.pathname === "/internal/identities" && method === "GET") {
+        const email = (u.searchParams.get("email") || "").toLowerCase();
+        const list = [...identities.values()].filter((x) => x.email === email);
+        return new Response(JSON.stringify({ identities: list }));
       }
-      const docPath = decodeURIComponent(u.pathname.slice(u.pathname.indexOf("/documents/") + "/documents/".length));
-      const [collection, id] = docPath.split("/");
-      if (collection === "accounts") {
-        if (init.method !== "GET") return new Response("{}", { status: 405 });
-        return accounts.has(id) ? new Response(JSON.stringify({ name: docPath, fields: {} })) : new Response("{}", { status: 404 });
-      }
-      if (collection === "hub_identities") {
-        if (init.method === "GET") {
-          const fields = identities.get(id);
-          return fields ? new Response(JSON.stringify({ name: docPath, fields })) : new Response("{}", { status: 404 });
+      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(u.pathname))) {
+        const id = decodeURIComponent(m[1]);
+        if (method === "GET") {
+          const it = identities.get(id);
+          return it ? new Response(JSON.stringify({ identityUid: id, identity: it })) : new Response(JSON.stringify({ identityUid: id, identity: null }));
         }
-        if (init.method === "PATCH") {
-          const fields = JSON.parse(init.body).fields;
-          identities.set(id, fields);
-          return new Response(JSON.stringify({ name: docPath, fields }));
+        if (method === "PUT") {
+          const b = JSON.parse(init.body || "{}");
+          const cur = identities.get(id) || {};
+          const view = {
+            identityUid: id, kind: b.kind ?? cur.kind ?? "hub_id", email: b.email ?? cur.email ?? "",
+            emailVerified: b.emailVerified ?? cur.emailVerified ?? false, accountUid: ("accountUid" in b ? b.accountUid : (cur.accountUid ?? null)),
+            status: b.status ?? cur.status ?? "active", createdAt: b.createdAt ?? cur.createdAt ?? null,
+            updatedAt: Date.now(), lastSignInAt: b.lastSignInAt ?? cur.lastSignInAt ?? null
+          };
+          identities.set(id, view);
+          return new Response(JSON.stringify({ identityUid: id, identity: view }));
         }
-        if (init.method === "DELETE") {
-          const had = identities.delete(id);
-          return had ? new Response("{}") : new Response("{}", { status: 404 });
+        if (method === "DELETE") {
+          if (!identities.delete(id)) return new Response(JSON.stringify({ error: "not-found" }), { status: 404 });
+          return new Response(JSON.stringify({ ok: true, deleted: true }));
         }
       }
-      return new Response("{}", { status: 404 });
+      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(u.pathname))) {
+        const id = decodeURIComponent(m[1]);
+        return new Response(JSON.stringify({ uid: id, account: accounts.has(id) ? { uid: id } : null }));
+      }
+      throw new Error("unexpected data path " + method + " " + u.pathname);
     }
     throw new Error("unexpected fetch " + url);
   };
@@ -394,14 +397,14 @@ console.log("hub-id identity-core: all tests passed");
   assert.ok(identities.has(SAME), "対応表にも記録する");
   {
     const f = identities.get(SAME);
-    assert.equal(f.kind.stringValue, "hub_id");
-    assert.equal(f.email.stringValue, "same@example.com");
-    assert.equal(f.emailVerified.booleanValue, true);
-    assert.equal(f.accountUid.stringValue, SAME);
-    assert.equal(f.status.stringValue, "active");
-    assert.ok(f.createdAt.timestampValue);
-    assert.ok(f.updatedAt.timestampValue);
-    assert.ok(f.lastSignInAt.timestampValue);
+    assert.equal(f.kind, "hub_id");
+    assert.equal(f.email, "same@example.com");
+    assert.equal(f.emailVerified, true);
+    assert.equal(f.accountUid, SAME);
+    assert.equal(f.status, "active");
+    assert.ok(typeof f.createdAt === "number");
+    assert.ok(typeof f.updatedAt === "number");
+    assert.ok(typeof f.lastSignInAt === "number");
   }
   r = await call("/exchange", { token: sameTok });
   assert.equal(r.status, 200);
@@ -424,10 +427,10 @@ console.log("hub-id identity-core: all tests passed");
   assert.deepEqual(await r.json(), { ok: true, linked: true });
   {
     const f = identities.get(HUB2);
-    assert.equal(f.accountUid.stringValue, ACCT2);
-    assert.equal(f.email.stringValue, "new@example.com");
-    assert.equal(f.kind.stringValue, "hub_id");
-    assert.ok(f.createdAt.timestampValue && f.updatedAt.timestampValue);
+    assert.equal(f.accountUid, ACCT2);
+    assert.equal(f.email, "new@example.com");
+    assert.equal(f.kind, "hub_id");
+    assert.ok(typeof f.createdAt === "number" && typeof f.updatedAt === "number");
   }
   // 同じアカウントへは何度でも（冪等）
   r = await call("/link", { token: acct2Tok, body: { hubIdToken: hub2Tok } });
@@ -518,12 +521,12 @@ console.log("hub-id identity-core: all tests passed");
   {
     const f = identities.get(NEWHUB);
     assert.ok(f, "対応表を作る");
-    assert.equal(f.kind.stringValue, "hub_id");
-    assert.equal(f.email.stringValue, "fresh@example.com");
-    assert.equal(f.emailVerified.booleanValue, true);
-    assert.equal(f.accountUid.stringValue, NEWHUB);
-    assert.equal(f.status.stringValue, "active");
-    assert.ok(f.createdAt.timestampValue && f.updatedAt.timestampValue && f.lastSignInAt.timestampValue);
+    assert.equal(f.kind, "hub_id");
+    assert.equal(f.email, "fresh@example.com");
+    assert.equal(f.emailVerified, true);
+    assert.equal(f.accountUid, NEWHUB);
+    assert.equal(f.status, "active");
+    assert.ok(typeof f.createdAt === "number" && typeof f.updatedAt === "number" && typeof f.lastSignInAt === "number");
   }
   // 規約同意（accounts/{sk_uid} の作成）前の /exchange は create-account（作成の続きを案内）
   r = await call("/exchange", { token: newHubTok });
@@ -550,15 +553,15 @@ console.log("hub-id identity-core: all tests passed");
     assert.equal(body.destination, "account");
     assert.equal(JSON.parse(Buffer.from(body.token.split(".")[1], "base64url")).uid, "sk-1");
   }
-  assert.equal(identities.get(HUB1).accountUid.stringValue, "sk-1");
+  assert.equal(identities.get(HUB1).accountUid, "sk-1");
   // 同じ uid の SK Hub Account がすでに実在（既存アカウントにパスワードを足した人）: 重複作成せず対応表をそろえる
   const SAMEHUB = "acct-same-pw";
   accounts.add(SAMEHUB);
   r = await call("/create-account", { token: hubTok(SAMEHUB, { email: "samepw@example.com" }) });
   assert.equal(r.status, 200);
   assert.equal(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).uid, SAMEHUB);
-  assert.equal(identities.get(SAMEHUB).accountUid.stringValue, SAMEHUB);
-  assert.equal(identities.get(SAMEHUB).email.stringValue, "samepw@example.com");
+  assert.equal(identities.get(SAMEHUB).accountUid, SAMEHUB);
+  assert.equal(identities.get(SAMEHUB).email, "samepw@example.com");
 
   // 同じメールアドレスの別の SK Hub Account がある → 409 link-needed（重複作成しない）
   fbUsers.set("google-owner", { email: "taken@example.com", providers: ["google.com"] });
@@ -625,7 +628,7 @@ console.log("hub-id identity-core: all tests passed");
     assert.equal(c.uid, "es256-hub-1");
     assert.deepEqual(c.claims, { sso: true, hub_id: true, email: "es256@example.com", email_verified: true });
   }
-  assert.equal(identities.get("es256-hub-1").accountUid.stringValue, "es256-hub-1");
+  assert.equal(identities.get("es256-hub-1").accountUid, "es256-hub-1");
   // 新 Auth でも SK Hub ID 以外（Google・メール未確認・メールの形が不正）は /exchange で断る
   for (const [name, over] of Object.entries({
     google: { login_provider: "google", google: true },
@@ -660,7 +663,7 @@ console.log("hub-id identity-core: all tests passed");
   r = await call("/create-account", { origin: O2, token: await authTok({ sub: "es256-hub-new", email: "new-es256@example.com" }), env: authEnv });
   assert.equal(r.status, 200);
   assert.equal(JSON.parse(Buffer.from((await r.json()).token.split(".")[1], "base64url")).uid, "es256-hub-new");
-  assert.equal(identities.get("es256-hub-new").accountUid.stringValue, "es256-hub-new");
+  assert.equal(identities.get("es256-hub-new").accountUid, "es256-hub-new");
   // /link: 新 Auth の SK Hub Account トークン（Google）＋新 Auth の SK Hub ID トークンで紐付けられる
   accounts.add("es256-acct-1");
   r = await call("/link", {
@@ -671,7 +674,7 @@ console.log("hub-id identity-core: all tests passed");
   });
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true, linked: true });
-  assert.equal(identities.get("es256-hub-link").accountUid.stringValue, "es256-acct-1");
+  assert.equal(identities.get("es256-hub-link").accountUid, "es256-acct-1");
   // /unlink: 新 Auth のトークンでは Firebase の lookupUser が通らないため 401（紐付けは解除されない）
   r = await call("/unlink", {
     origin: O2,
@@ -680,7 +683,9 @@ console.log("hub-id identity-core: all tests passed");
     env: authEnv
   });
   assert.equal(r.status, 401);
-  assert.equal(identities.get("es256-hub-link").accountUid.stringValue, "es256-acct-1", "解除されない");
+  assert.equal(identities.get("es256-hub-link").accountUid, "es256-acct-1", "解除されない");
 
+  assert.equal(firestoreCalls, 0, "Firestore は呼ばない");
+  assert.equal(internalKeyOk, true, "X-Internal-Key が正しい");
   console.log("hub-id broker worker: all tests passed");
 }

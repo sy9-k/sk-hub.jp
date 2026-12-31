@@ -13,7 +13,7 @@
 //   PBKDF2 でハッシュ化して shadow_credentials に保存する（設計ドキュメント「SK系列」・誰も知らない・返さない）
 // - ID トークンは保存しない・ログに出さない
 import { HttpError, json, normalizeId } from "../http.js";
-import { firestoreDocExists, readHubIdentityAccountUid, verifyBearerToken } from "../firebase.js";
+import { accountExists, readHubIdentityAccountUid, verifyBearerToken } from "../firebase.js";
 import { ensureShadowCredential } from "../shadow-password.js";
 
 const NEXT = "sign_out_firebase_and_use_shadow_id";
@@ -47,12 +47,12 @@ export async function handleShadowFromFirebase(request, env) {
 export async function ensureShadowForFirebaseUser(env, user, signInProvider = "") {
   // (a) accounts/{uid} が実在 → その uid が sk_uid
   let skUid = "";
-  if (await firestoreDocExists(env, `accounts/${encodeURIComponent(user.uid)}`)) {
+  if (await accountExists(env, user.uid)) {
     skUid = user.uid;
   } else if (signInProvider === "password") {
     // (b) SK Hub ID（別 Firebase UID の identity_uid）→ hub_identities/{uid}.accountUid
     const accountUid = await readHubIdentityAccountUid(env, user.uid);
-    if (accountUid && await firestoreDocExists(env, `accounts/${encodeURIComponent(accountUid)}`)) skUid = accountUid;
+    if (accountUid && await accountExists(env, accountUid)) skUid = accountUid;
   }
   if (!skUid) throw new HttpError(409, "account_not_linked", "This account is not linked to an SK Hub Account.");
 

@@ -26,6 +26,7 @@
 //   accounts:lookup で確かめる（応答は完全に同じ）。
 
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
+import { getAccount } from "../../hub-data/src/data-client.js";
 
 const ALLOWED_ORIGINS = ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
 const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
@@ -71,26 +72,6 @@ async function signJwt(env, claims) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-// Firestore を読むための、サービスアカウントのアクセストークン（寿命の半分くらいまで使い回す）
-let accessCache = { token: "", exp: 0 };
-async function accessToken(env) {
-  const now = Math.floor(Date.now() / 1000);
-  if (accessCache.token && accessCache.exp - 300 > now) return accessCache.token;
-  const assertion = await signJwt(env, {
-    iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/datastore", iat: now, exp: now + 3600
-  });
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
-  });
-  if (!res.ok) throw new Error("oauth-" + res.status);
-  const data = await res.json();
-  accessCache = { token: data.access_token, exp: now + (data.expires_in || 3600) };
-  return accessCache.token;
-}
-
 // ID トークンを Firebase に確かめてもらう。ユーザー（localId・disabled・メールアドレス・Google かどうか）か、null（使えないトークン）
 async function lookup(env, idToken) {
   const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`, {
@@ -134,14 +115,12 @@ async function verifyUser(env, token) {
 }
 
 // accounts/{UID}（アカウントの登録）を読む。なければ null、あれば { services: 連携しているアプリのキーの一覧 }
+// Phase 5-A: data.sk-hub.jp の内部 API 経由（Firestore 参照は廃止）
 async function readAccount(env, uid) {
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/databases/(default)/documents/accounts/${encodeURIComponent(uid)}`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error("firestore-" + res.status);
-  const doc = await res.json().catch(() => ({}));
-  const map = doc && doc.fields && doc.fields.services && doc.fields.services.mapValue && doc.fields.services.mapValue.fields;
-  return { services: map ? Object.keys(map) : [] };
+  const account = await getAccount(env, uid).catch(() => null);
+  if (!account) return null;
+  const services = account.services && typeof account.services === "object" ? Object.keys(account.services) : [];
+  return { services };
 }
 
 async function customToken(env, uid, extraClaims) {

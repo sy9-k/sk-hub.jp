@@ -37,6 +37,9 @@ import {
   isHubIdCredential, newIdentityDoc, linkIdentityToAccount, unlinkIdentityFromAccount, hubIdGrantClaims
 } from "./identity-core.js";
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
+import {
+  getAccount, getIdentity, listIdentitiesByEmail, putIdentity, deleteIdentity as dataDeleteIdentity
+} from "../../hub-data/src/data-client.js";
 
 // account.js の HUB_ID_API を呼ぶサイト（完全一致だけ）。sk-hub.jp は /login/ の同一オリジン完結ログイン、
 // account.sk-hub.jp は統合ログイン画面と SK Hub ID の画面。yeorm・obang は sso と同じブランドサイト
@@ -96,9 +99,9 @@ async function signJwt(env, claims) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-// Firestore を読み書きするための、サービスアカウントのアクセストークン（寿命の半分くらいまで使い回す）
-//   スコープ: datastore（Firestore REST）と identitytoolkit（/create-account の重複チェックで projects/accounts:lookup を email 指定で呼ぶ）
-const SA_SCOPES = "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit";
+// サービスアカウントのアクセストークン（identitytoolkit の projects/accounts:lookup 用。Firestore 参照は Phase 5-A で廃止）
+//   スコープ: identitytoolkit のみ（datastore は不要になった）
+const SA_SCOPES = "https://www.googleapis.com/auth/identitytoolkit";
 let accessCache = { token: "", exp: 0 };
 async function accessToken(env) {
   const now = Math.floor(Date.now() / 1000);
@@ -212,92 +215,59 @@ async function verifyToken(env, token, { requirePassword = false } = {}) {
   return verifyIdToken(env, token, { requirePassword });
 }
 
-// ---------- Firestore（REST・サービスアカウント） ----------
-function fsBase(env) {
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/databases/(default)/documents`;
+// ---------- データ参照（Phase 5-A: data.sk-hub.jp の内部 API） ----------
+// identity-core.js は ISO 文字列の時刻を前提にしているため、境界で ms ⇔ ISO を変換する（hub-data 側は ms epoch）。
+function msToIso(v) {
+  return typeof v === "number" && Number.isFinite(v) ? new Date(v).toISOString() : null;
+}
+function isoToMs(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v !== "string" || !v) return null;
+  const n = Date.parse(v);
+  return Number.isFinite(n) ? n : null;
 }
 
-async function fsFetch(env, method, path, { body, query } = {}) {
-  const url = `${fsBase(env)}/${path}${query ? `?${query}` : ""}`;
-  const headers = { Authorization: `Bearer ${await accessToken(env)}` };
-  if (body) headers["Content-Type"] = "application/json";
-  return fetch(url, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
-}
-
-function fromFsValue(v) {
-  if (!v || typeof v !== "object") return null;
-  if ("stringValue" in v) return v.stringValue;
-  if ("booleanValue" in v) return v.booleanValue === true;
-  if ("integerValue" in v) return Number(v.integerValue);
-  if ("doubleValue" in v) return Number(v.doubleValue);
-  if ("timestampValue" in v) return v.timestampValue;
-  if ("nullValue" in v) return null;
-  return null;
-}
-
-function fromFsFields(fields) {
-  const out = {};
-  for (const [k, v] of Object.entries(fields || {})) out[k] = fromFsValue(v);
-  return out;
-}
-
-function parseIdentity(fields) {
-  const f = fromFsFields(fields);
-  return {
-    kind: typeof f.kind === "string" ? f.kind : "",
-    email: typeof f.email === "string" ? f.email : "",
-    emailVerified: f.emailVerified === true,
-    accountUid: typeof f.accountUid === "string" ? f.accountUid : null,
-    status: typeof f.status === "string" ? f.status : IDENTITY_STATUS.ACTIVE,
-    createdAt: f.createdAt || null,
-    updatedAt: f.updatedAt || null,
-    lastSignInAt: f.lastSignInAt || null
-  };
-}
-
-async function docExists(env, path) {
-  const res = await fsFetch(env, "GET", path);
-  if (res.status === 404) return false;
-  if (!res.ok) throw new Error("firestore-" + res.status);
-  return true;
+async function accountExists(env, uid) {
+  if (!isValidUid(uid)) return false;
+  return (await getAccount(env, uid).catch(() => null)) != null;
 }
 
 async function readIdentity(env, identityUid) {
   if (!isValidUid(identityUid)) return null;
-  const res = await fsFetch(env, "GET", `hub_identities/${encodeURIComponent(identityUid)}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error("firestore-" + res.status);
-  const doc = await res.json().catch(() => ({}));
-  return parseIdentity(doc && doc.fields);
-}
-
-function identityFields(doc) {
+  const r = await getIdentity(env, identityUid).catch(() => null);
+  if (!r) return null;
   return {
-    kind: { stringValue: String(doc.kind || HUB_ID_KIND) },
-    email: { stringValue: String(doc.email || "") },
-    emailVerified: { booleanValue: doc.emailVerified === true },
-    accountUid: doc.accountUid ? { stringValue: String(doc.accountUid) } : { nullValue: null },
-    status: { stringValue: String(doc.status || IDENTITY_STATUS.ACTIVE) },
-    createdAt: doc.createdAt ? { timestampValue: String(doc.createdAt) } : { nullValue: null },
-    updatedAt: doc.updatedAt ? { timestampValue: String(doc.updatedAt) } : { nullValue: null },
-    lastSignInAt: doc.lastSignInAt ? { timestampValue: String(doc.lastSignInAt) } : { nullValue: null }
+    kind: typeof r.kind === "string" ? r.kind : "",
+    email: typeof r.email === "string" ? r.email : "",
+    emailVerified: r.emailVerified === true,
+    accountUid: typeof r.accountUid === "string" ? r.accountUid : null,
+    status: typeof r.status === "string" ? r.status : IDENTITY_STATUS.ACTIVE,
+    createdAt: msToIso(r.createdAt),
+    updatedAt: msToIso(r.updatedAt),
+    lastSignInAt: msToIso(r.lastSignInAt)
   };
 }
 
-const IDENTITY_MASK = ["kind", "email", "emailVerified", "accountUid", "status", "createdAt", "updatedAt", "lastSignInAt"];
-
 async function writeIdentity(env, identityUid, doc) {
-  const query = IDENTITY_MASK.map((name) => `updateMask.fieldPaths=${encodeURIComponent(name)}`).join("&");
-  const res = await fsFetch(env, "PATCH", `hub_identities/${encodeURIComponent(identityUid)}`, {
-    body: { fields: identityFields(doc) }, query
+  await putIdentity(env, identityUid, {
+    kind: String(doc.kind || HUB_ID_KIND),
+    email: String(doc.email || ""),
+    emailVerified: doc.emailVerified === true,
+    accountUid: doc.accountUid ? String(doc.accountUid) : null,
+    status: String(doc.status || IDENTITY_STATUS.ACTIVE),
+    createdAt: isoToMs(doc.createdAt),
+    lastSignInAt: isoToMs(doc.lastSignInAt)
+    // updatedAt は送らない（サーバー側で付与される）
   });
-  if (!res.ok) throw new Error("firestore-" + res.status);
 }
 
 async function deleteIdentity(env, identityUid) {
-  const res = await fsFetch(env, "DELETE", `hub_identities/${encodeURIComponent(identityUid)}`);
-  if (res.status === 404) return;
-  if (!res.ok) throw new Error("firestore-" + res.status);
+  try {
+    await dataDeleteIdentity(env, identityUid);
+  } catch (e) {
+    if (e && e.status === 404) return;
+    throw e;
+  }
 }
 
 // Firebase（Identity Toolkit の accounts:lookup）で、アカウントのログイン方法（providerUserInfo）を数える（/unlink 用）
@@ -378,13 +348,13 @@ async function handleExchange(request, env, origin) {
   let reason = "";
   // ① hub_identities/{identity_uid}.accountUid（対応表）
   if (existing && existing.accountUid) {
-    if (await docExists(env, `accounts/${encodeURIComponent(existing.accountUid)}`)) accountUid = existing.accountUid;
+    if (await accountExists(env, existing.accountUid)) accountUid = existing.accountUid;
     // 同じ uid への連携（/create-account で作り始めた identity_uid == sk_uid）で本体がまだ無いときは、
     // 規約同意の前で作成が途中（または削除済み）なので、新規作成の案内（create-account）に戻す。別の uid への連携が切れているときは relink
     else reason = existing.accountUid === hub.uid ? "create-account" : "relink";
   }
   // ② accounts/{identity_uid} が実在（既存の SK Hub Account にパスワードを足した人。identity_uid == sk_uid）
-  if (!accountUid && !reason && await docExists(env, `accounts/${encodeURIComponent(hub.uid)}`)) {
+  if (!accountUid && !reason && await accountExists(env, hub.uid)) {
     accountUid = hub.uid;
     // 次回から対応表で解決できるよう、hub_identities にも記録する（書けなくてもログインは続ける）
     try {
@@ -425,29 +395,16 @@ async function findMatchingAccountUid(env, email, excludeUid) {
   for (const u of (data.users || [])) {
     const uid = u && typeof u.localId === "string" ? u.localId : "";
     if (!uid || uid === excludeUid) continue;
-    if (await docExists(env, `accounts/${encodeURIComponent(uid)}`)) return uid;
+    if (await accountExists(env, uid)) return uid;
   }
   // 対応表からも探す（SK Hub ID のメールアドレスを変えた・LINE など Firebase のメールとは別の uid の SK Hub Account に紐付いている場合）
-  const qRes = await fetch(`${fsBase(env)}:runQuery`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "hub_identities" }],
-        where: { fieldFilter: { field: { fieldPath: "email" }, op: "EQUAL", value: { stringValue: email } } }
-      }
-    })
-  });
-  if (!qRes.ok) throw new Error("firestore-" + qRes.status);
-  const rows = await qRes.json().catch(() => []);
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const name = row && row.document && typeof row.document.name === "string" ? row.document.name : "";
-    const docId = name.slice(name.lastIndexOf("/") + 1);
+  const identities = await listIdentitiesByEmail(env, email, 50).catch(() => []);
+  for (const item of identities) {
+    const docId = item && typeof item.identityUid === "string" ? item.identityUid : "";
     if (!docId || docId === excludeUid) continue;
-    const f = fromFsFields(row.document.fields);
-    const linked = typeof f.accountUid === "string" ? f.accountUid : "";
+    const linked = typeof item.accountUid === "string" ? item.accountUid : "";
     if (!linked || linked === excludeUid || !isValidUid(linked)) continue;
-    if (await docExists(env, `accounts/${encodeURIComponent(linked)}`)) return linked;
+    if (await accountExists(env, linked)) return linked;
   }
   return null;
 }
@@ -470,14 +427,14 @@ async function handleCreateAccount(request, env, origin) {
   const grant = async (accountUid) => json(200, { token: await customToken(env, accountUid, claims), destination: "account" }, origin);
 
   // ① すでに連携済み（対応表 → 本体が実在）→ 重複作成せず、その SK Hub Account のカスタムトークンを返す（/exchange と同じ。何度呼んでも同じ）
-  if (existing && existing.accountUid && await docExists(env, `accounts/${encodeURIComponent(existing.accountUid)}`)) {
+  if (existing && existing.accountUid && await accountExists(env, existing.accountUid)) {
     return grant(existing.accountUid);
   }
   // 対応表はあるが本体がない。別の uid への連携なら作り直さず relink（既存の方法で連携し直してもらう）。同じ uid なら作成の途中なので続ける
   if (existing && existing.accountUid && existing.accountUid !== hub.uid) return json(409, { error: "relink" }, origin);
 
   // ② accounts/{identity_uid} がすでに実在（同じ uid の SK Hub Account。既存 SK Hub Account にパスワードを足した人など）→ 重複作成しないで対応表をそろえる
-  if (await docExists(env, `accounts/${encodeURIComponent(hub.uid)}`)) {
+  if (await accountExists(env, hub.uid)) {
     const now = new Date().toISOString();
     const base = existing || newIdentityDoc({ identityUid: hub.uid, email: hub.email, emailVerified: true, now });
     const doc = linkIdentityToAccount({
@@ -516,7 +473,7 @@ async function handleLink(request, env, origin) {
   const hub = await verifyToken(env, hubToken, { requirePassword: true });
   if (!hub) return json(401, { error: "invalid-token" }, origin);
 
-  if (!(await docExists(env, `accounts/${encodeURIComponent(account.uid)}`))) {
+  if (!(await accountExists(env, account.uid))) {
     return json(404, { error: "no-account" }, origin);
   }
   const existing = await readIdentity(env, hub.uid);

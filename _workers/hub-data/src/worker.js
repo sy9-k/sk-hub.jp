@@ -57,6 +57,12 @@
 //   DELETE /internal/subscriptions/:subscriptionId              … 200 { ok, deleted }
 //   GET    /internal/billing-events/:eventId                    … { eventId, event | null }
 //   PUT    /internal/billing-events/:eventId                    … 冪等（201 created:true / 200 created:false）
+//   ── Phase 5-A（既存 Worker の切替用） ──
+//   GET    /internal/config/billing                             … { publicOpen, updatedAt, updatedBy }（KV、欠落時は既定値）
+//   GET    /internal/subscriptions?ownerId=&limit=              … { subscriptions }（updated_at DESC）
+//   GET    /internal/subscriptions/:subscriptionId              … { subscriptionId, subscription|null }
+//   PATCH  /internal/subscriptions/:subscriptionId              … { status?, updatedBy? }（無ければ 404）
+//   GET    /internal/invites/:email                             … { email, invite|null, products }
 //
 // ・Cron（scheduled）: 1 時間ごとに housekeeping.sql の 9 本を順に流し、消えた行数だけをログに残す（1 回 400 行まで）
 // ・秘密値（INTERNAL_KEY）・トークン・メールアドレス・本文の値はログにもレスポンスにも出さない
@@ -81,8 +87,10 @@ import { matchStudyRoute } from "./study-routes.js";
 import { matchPhase4dRoute } from "./routes4d.js";
 import {
   handleInternalEntitlementPut, handleInternalSubscriptionPut, handleInternalSubscriptionDelete,
+  handleInternalSubscriptionGet, handleInternalSubscriptionList, handleInternalSubscriptionPatch, handleInternalInviteGet,
   handleInternalBillingEventGet, handleInternalBillingEventPut
 } from "./admin.js";
+import { handleInternalConfigBillingGet } from "./config-kv.js";
 
 const INVITE_PRODUCTS = ["study", "office", "yfilter"];
 const CONTACT_KINDS = ["bug", "question", "request", "data", "other"];
@@ -494,12 +502,29 @@ async function handle(request, env) {
     return methodNotAllowed("GET, PUT", origin);
   }
   // Phase 4-D: 決済（billing Worker 用）
+  // Phase 5-A: billing 設定（KV）
+  if (path === "/internal/config/billing") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return handleInternalConfigBillingGet({ request, env, origin });
+  }
+  if (path === "/internal/subscriptions") {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    return handleInternalSubscriptionList({ request, env, origin, url });
+  }
+  m = /^\/internal\/invites\/([^/]+)$/.exec(path);
+  if (m) {
+    if (method !== "GET") return methodNotAllowed("GET", origin);
+    let email; try { email = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-email" }, { origin }); }
+    return handleInternalInviteGet({ request, env, origin, email });
+  }
   m = /^\/internal\/subscriptions\/([^/]+)$/.exec(path);
   if (m) {
     let subscriptionId; try { subscriptionId = decodeURIComponent(m[1]); } catch { return json(400, { error: "invalid-subscription-id" }, { origin }); }
+    if (method === "GET") return handleInternalSubscriptionGet({ request, env, origin, subscriptionId });
     if (method === "PUT") return handleInternalSubscriptionPut({ request, env, origin, subscriptionId });
+    if (method === "PATCH") return handleInternalSubscriptionPatch({ request, env, origin, subscriptionId });
     if (method === "DELETE") return handleInternalSubscriptionDelete({ request, env, origin, subscriptionId });
-    return methodNotAllowed("PUT, DELETE", origin);
+    return methodNotAllowed("GET, PUT, PATCH, DELETE", origin);
   }
   m = /^\/internal\/billing-events\/([^/]+)$/.exec(path);
   if (m) {

@@ -11,7 +11,7 @@
 // ・KV が無い（バインディングなし）ときは 503 not-configured。書き込みは RATE_LIMIT を uid ごとに 1 回（admin-write:<uid>）。
 
 import { json, readJson, rateLimitKey, isBoundedString, byteLength } from "./http.js";
-import { isDeveloper } from "./auth.js";
+import { isDeveloper, checkInternal } from "./auth.js";
 import { dbMissing, onlyKeys, isMs, P4D_MAX } from "./phase4d-core.js";
 
 const RATE_PREFIX = "admin-write";
@@ -49,6 +49,33 @@ export async function handlePutConfigBilling({ request, env, origin, principal }
   if (typeof b.publicOpen !== "boolean") return json(400, { error: "invalid-public-open" }, { origin });
   const value = { publicOpen: b.publicOpen, updatedAt: Date.now(), updatedBy: principal.uid };
   return putConfig(env, origin, "config/billing", value, principal);
+}
+
+// GET /internal/config/billing（billing Worker 用。Phase 5-A）
+//   KV config/billing を読む。欠落時は既定値 { publicOpen: false, updatedAt: null, updatedBy: "" } を返す
+//   （旧 billing の readBilling と同じ意味）。KV バインディングが無い・読めないときは 503（閉じる方向）
+export async function handleInternalConfigBillingGet({ request, env, origin }) {
+  const denied = checkInternal(request, env); if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (!env || !env.CONFIG || typeof env.CONFIG.get !== "function") return json(503, { error: "not-configured" }, { origin });
+  let raw = null;
+  try {
+    raw = await env.CONFIG.get("config/billing");
+  } catch {
+    return json(503, { error: "not-configured" }, { origin });
+  }
+  if (raw == null) return json(200, { publicOpen: false, updatedAt: null, updatedBy: "" }, { origin });
+  let value;
+  try {
+    value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("shape");
+  } catch {
+    return json(200, { publicOpen: false, updatedAt: null, updatedBy: "" }, { origin });
+  }
+  return json(200, {
+    publicOpen: value.publicOpen === true,
+    updatedAt: isMs(value.updatedAt) ? value.updatedAt : null,
+    updatedBy: typeof value.updatedBy === "string" ? value.updatedBy : ""
+  }, { origin });
 }
 
 // PUT /admin/config/maintenance → { active, close?, level, message, services, startsAt?, endsAt?, items? }

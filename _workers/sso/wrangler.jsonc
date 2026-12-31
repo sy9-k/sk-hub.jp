@@ -1,4 +1,5 @@
 // SK Hub Systems のログイン引き継ぎ（sso.sk-hub.jp）の Worker。手順は README.md
+// ・INTERNAL_KEY は data.sk-hub.jp の内部 API 用シークレット（sk-hub-data と同じ値を入れる。Phase 5-A）
 {
   "name": "sk-sso",
   "main": "src/worker.js",
@@ -8,6 +9,10 @@
     { "pattern": "sso.sk-hub.jp", "custom_domain": true }
   ],
   "workers_dev": false,
+  // Phase 5-A: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key はシークレット）
+  "services": [
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
   "vars": {
     // ウェブ用の API キー（y-filter/firebase-config.js の apiKey。公開してよい値）
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",

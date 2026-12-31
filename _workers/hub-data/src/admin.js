@@ -590,6 +590,63 @@ export async function handleInternalSubscriptionDelete({ request, env, origin, s
   return json(200, { ok: true, deleted: changesOf(res) > 0 }, { origin });
 }
 
+// GET /internal/subscriptions/:subscriptionId → { subscriptionId, subscription|null }（billing Worker の保存済み参照用）
+export async function handleInternalSubscriptionGet({ request, env, origin, subscriptionId }) {
+  const denied = checkInternal(request, env); if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });
+  if (!isDocId(subscriptionId, 128)) return json(400, { error: "invalid-subscription-id" }, { origin });
+  const row = await env.DB.prepare(`SELECT ${SUB_COLS} FROM hub_subscriptions WHERE subscription_id = ?`).bind(subscriptionId).first();
+  return json(200, { subscriptionId, subscription: row ? subscriptionView(row) : null }, { origin });
+}
+
+// GET /internal/subscriptions?ownerId=&limit= → { subscriptions: [subscriptionView] }（billing の findSubscriptions 用。updated_at DESC）
+export async function handleInternalSubscriptionList({ request, env, origin, url }) {
+  const denied = checkInternal(request, env); if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });
+  const ownerId = url.searchParams.get("ownerId") || "";
+  if (!ownerId || !isValidUid(ownerId)) return json(400, { error: "invalid-owner-id" }, { origin });
+  const limit = parseLimit(url, 5, 500);
+  if (limit === null) return json(400, { error: "invalid-limit" }, { origin });
+  const rows = (await env.DB.prepare(`SELECT ${SUB_COLS} FROM hub_subscriptions WHERE owner_id = ? ORDER BY updated_at DESC, subscription_id ASC LIMIT ?`).bind(ownerId, limit).all()).results || [];
+  return json(200, { subscriptions: rows.map(subscriptionView) }, { origin });
+}
+
+// PATCH /internal/subscriptions/:subscriptionId → { status?, updatedBy? } の部分更新（updated_at はサーバ時刻。無ければ 404）
+//   billing の invoice.payment_failed（status=past_due のパッチ）をそのまま移すためのもの。ほかの列は変えない
+export async function handleInternalSubscriptionPatch({ request, env, origin, subscriptionId }) {
+  const denied = checkInternal(request, env); if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });
+  if (!isDocId(subscriptionId, 128)) return json(400, { error: "invalid-subscription-id" }, { origin });
+  const parsed = await readJson(request, 2 * 1024);
+  if (parsed.response) return parsed.response;
+  const b = parsed.value;
+  if (!onlyKeys(b, ["status", "updatedBy"])) return json(400, { error: "invalid-field" }, { origin });
+  if (!Object.keys(b).length) return json(400, { error: "no-fields" }, { origin });
+  const str = (v, max) => typeof v === "string" && byteLength(v) <= max;
+  if ("status" in b && (!str(b.status, 40) || !b.status)) return json(400, { error: "invalid-status" }, { origin });
+  if ("updatedBy" in b && !str(b.updatedBy, 254)) return json(400, { error: "invalid-updated-by" }, { origin });
+  const existing = await env.DB.prepare("SELECT status, updated_by FROM hub_subscriptions WHERE subscription_id = ?").bind(subscriptionId).first();
+  if (!existing) return json(404, { error: "not-found" }, { origin });
+  const status = "status" in b ? b.status : existing.status;
+  const updatedBy = "updatedBy" in b ? b.updatedBy : existing.updated_by;
+  const now = Date.now();
+  await env.DB.prepare("UPDATE hub_subscriptions SET status = ?, updated_by = ?, updated_at = ? WHERE subscription_id = ?")
+    .bind(status, updatedBy, now, subscriptionId).run();
+  const row = await env.DB.prepare(`SELECT ${SUB_COLS} FROM hub_subscriptions WHERE subscription_id = ?`).bind(subscriptionId).first();
+  return json(200, { subscription: subscriptionView(row) }, { origin });
+}
+
+// GET /internal/invites/:email → { email, invite | null, products }（admin 招待メール用。無ければ invite: null・products: []）
+export async function handleInternalInviteGet({ request, env, origin, email }) {
+  const denied = checkInternal(request, env); if (denied) return json(denied.status, { error: denied.error }, { origin });
+  if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });
+  const e = normEmail(email);
+  if (!isValidEmailString(e)) return json(400, { error: "invalid-email" }, { origin });
+  const row = await env.DB.prepare(`SELECT ${INVITE_COLS} FROM hub_invites WHERE email = ?`).bind(e).first();
+  const invite = row ? inviteView(row) : null;
+  return json(200, { email: e, invite, products: invite ? invite.products : [] }, { origin });
+}
+
 export async function handleInternalBillingEventGet({ request, env, origin, eventId }) {
   const denied = checkInternal(request, env); if (denied) return json(denied.status, { error: denied.error }, { origin });
   if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });

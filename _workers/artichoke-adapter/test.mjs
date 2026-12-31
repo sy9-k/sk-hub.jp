@@ -129,6 +129,7 @@ function makeEnv(db, overrides = {}) {
     FIREBASE_PROJECT: TEST_FIREBASE_PROJECT,
     SA_EMAIL: TEST_SA_EMAIL,
     SA_PRIVATE_KEY: TEST_SA_PRIVATE_KEY,
+    INTERNAL_KEY: "test-internal-key",
     ...overrides,
   };
 }
@@ -1154,20 +1155,25 @@ function firebaseBackend({ tokens = {}, accounts = [], identities = {} } = {}) {
       if (!user) return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
       return { status: 200, body: { users: [user] } };
     }
-    if (url.startsWith("https://firestore.googleapis.com/v1/projects/")) {
+    if (url.startsWith("https://firestore.googleapis.com/")) { throw new Error("firestore should not be called"); }
+    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
       calls.firestore += 1;
-      const docPath = url.split("/documents/")[1] || "";
-      if (docPath.startsWith("accounts/")) {
-        const uid = decodeURIComponent(docPath.slice("accounts/".length));
-        return accounts.includes(uid) ? { status: 200, body: { name: docPath } } : { status: 404, body: {} };
+      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
+      if (key !== "test-internal-key") return { status: 403, body: { error: "forbidden" } };
+      const pathname = new URL(url).pathname;
+      let m;
+      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const has = (accounts).includes(uid);
+        return { status: 200, body: { uid, account: has ? { uid } : null } };
       }
-      if (docPath.startsWith("hub_identities/")) {
-        const uid = decodeURIComponent(docPath.slice("hub_identities/".length));
-        const accountUid = identities[uid];
-        if (!accountUid) return { status: 404, body: {} };
-        return { status: 200, body: { fields: { accountUid: { stringValue: accountUid } } } };
+      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const accountUid = (identities)[uid];
+        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
+        return { status: 200, body: { identityUid: uid, identity } };
       }
-      return { status: 404, body: {} };
+      return { status: 404, body: { error: "not-found" } };
     }
     throw new Error("unexpected fetch in test: " + url);
   };
@@ -1405,7 +1411,7 @@ await t("register: 登録した shadow は verify（passkey）・storage ガー�
 
 // Firebase Admin REST（projects/accounts:lookup・projects/accounts:update）と Identity Toolkit をまとめたモック
 function firebaseAdminBackend({ idTokens = {}, accounts = [], identities = {}, signIn = null, adminUsers = {}, updateFails = false } = {}) {
-  const calls = { oauth: 0, oauthScopes: [], idLookup: 0, signIn: [], adminLookup: [], adminUpdate: [] };
+  const calls = { oauth: 0, oauthScopes: [], idLookup: 0, signIn: [], adminLookup: [], adminUpdate: [], data: 0 };
   const handler = async (url, init = {}) => {
     if (url.startsWith("https://oauth2.googleapis.com/token")) {
       calls.oauth += 1;
@@ -1447,19 +1453,25 @@ function firebaseAdminBackend({ idTokens = {}, accounts = [], identities = {}, s
         return { status: 200, body: { localId: parsed.localId } };
       }
     }
-    if (url.startsWith("https://firestore.googleapis.com/v1/projects/")) {
-      const docPath = url.split("/documents/")[1] || "";
-      if (docPath.startsWith("accounts/")) {
-        const uid = decodeURIComponent(docPath.slice("accounts/".length));
-        return accounts.includes(uid) ? { status: 200, body: { name: docPath } } : { status: 404, body: {} };
+    if (url.startsWith("https://firestore.googleapis.com/")) { throw new Error("firestore should not be called"); }
+    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
+      calls.data += 1;
+      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
+      if (key !== "test-internal-key") return { status: 403, body: { error: "forbidden" } };
+      const pathname = new URL(url).pathname;
+      let m;
+      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const has = (accounts).includes(uid);
+        return { status: 200, body: { uid, account: has ? { uid } : null } };
       }
-      if (docPath.startsWith("hub_identities/")) {
-        const uid = decodeURIComponent(docPath.slice("hub_identities/".length));
-        const accountUid = identities[uid];
-        if (!accountUid) return { status: 404, body: {} };
-        return { status: 200, body: { fields: { accountUid: { stringValue: accountUid } } } };
+      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const accountUid = (identities)[uid];
+        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
+        return { status: 200, body: { identityUid: uid, identity } };
       }
-      return { status: 404, body: {} };
+      return { status: 404, body: { error: "not-found" } };
     }
     throw new Error("unexpected fetch in test: " + url);
   };
@@ -1736,7 +1748,7 @@ await t("account: OAuth スコープに identitytoolkit を含む（SA_PRIVATE_K
   assert.equal(res.status, 200);
   assert.ok(backend.calls.oauth >= 1, "OAuth トークンを取得した");
   assert.match(backend.calls.oauthScopes[0], /https:\/\/www\.googleapis\.com\/auth\/identitytoolkit/);
-  assert.match(backend.calls.oauthScopes[0], /https:\/\/www\.googleapis\.com\/auth\/datastore/);
+  assert.doesNotMatch(backend.calls.oauthScopes[0], /datastore/, "Firestore 用スコープは不要になった");
 });
 
 // ===========================================================================
@@ -2020,14 +2032,25 @@ function authBackend({ accounts = [] } = {}) {
       calls.lookup += 1;
       return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
     }
-    if (url.startsWith("https://firestore.googleapis.com/v1/projects/")) {
+    if (url.startsWith("https://firestore.googleapis.com/")) { throw new Error("firestore should not be called"); }
+    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
       calls.firestore += 1;
-      const docPath = url.split("/documents/")[1] || "";
-      if (docPath.startsWith("accounts/")) {
-        const uid = decodeURIComponent(docPath.slice("accounts/".length));
-        return accounts.includes(uid) ? { status: 200, body: { name: docPath } } : { status: 404, body: {} };
+      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
+      if (key !== "test-internal-key") return { status: 403, body: { error: "forbidden" } };
+      const pathname = new URL(url).pathname;
+      let m;
+      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const has = (accounts).includes(uid);
+        return { status: 200, body: { uid, account: has ? { uid } : null } };
       }
-      return { status: 404, body: {} };
+      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const accountUid = ({})[uid];
+        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
+        return { status: 200, body: { identityUid: uid, identity } };
+      }
+      return { status: 404, body: { error: "not-found" } };
     }
     throw new Error("unexpected fetch in test: " + url);
   };

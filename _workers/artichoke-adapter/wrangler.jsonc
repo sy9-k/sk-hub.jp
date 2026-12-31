@@ -19,6 +19,10 @@
       "database_id": "5ceb4a83-686b-495c-92cc-8fc49379fd5f"
     }
   ],
+  // Phase 5-A: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key はシークレット）
+  "services": [
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
   "vars": {
     // 系列 ID（固定）
     "ARTICHOKE_SERIES_ID": "sk",
@@ -37,6 +41,7 @@
   //   SERIES_AUTH_SECRET    -- 共有シークレット（SERIES_SECRET_SK が無いときのフォールバック）
   //   STORAGE_MASTER_KEY    -- ストレージ暗号化鍵（32 バイト base64url か 32 文字以上）
   //   SA_PRIVATE_KEY        -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso と同じ）
+  //   INTERNAL_KEY          -- data.sk-hub.jp の内部 API 用（sk-hub-data と同じ値を入れる。Phase 5-A）
   // IP ごとの回数制限（1 分に 30 回）
   "ratelimits": [
     { "name": "RATE_LIMIT", "namespace_id": "2005", "simple": { "limit": 30, "period": 60 } }
