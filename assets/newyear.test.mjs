@@ -79,13 +79,13 @@ for (const p of ["/about/", "/kr/products/", "/products/malu/", "/korea/", "/krx
 assert.deepEqual(NY.LANGS, ["ja", "en", "ko", "zh-CN", "zh-TW"]);
 assert.equal(NY.YEAR, "2027", "大きく出す年は 2027");
 assert.equal(NY.TEXT.ja.bar, "2027年　明けましておめでとうございます。本年も SK Hub をよろしくお願いいたします。", "日本語の帯は決められた文（全角スペース入り）");
-assert.equal(NY.TEXT.ja.badge, "元日 · 1月1日〜3日", "日本語のバッジ");
+assert.equal(NY.TEXT.ja.badge, undefined, "バッジ（元日 · 1月1日〜3日）は出さない");
 assert.equal(NY.TEXT.ja.greet, "明けましておめでとうございます");
 assert.equal(NY.TEXT.ja.seal, "賀正", "日本語の印は賀正");
 for (const lang of NY.LANGS) {
   const tx = NY.TEXT[lang];
   assert.ok(tx, `${lang} のことばがある`);
-  for (const k of ["label", "bar", "badge", "greet", "msg", "close"]) {
+  for (const k of ["label", "bar", "greet", "msg", "close"]) {
     assert.equal(typeof tx[k], "string", `${lang}.${k} は文字`);
     assert.ok(tx[k].trim().length > 0, `${lang}.${k} は空でない`);
   }
@@ -94,8 +94,7 @@ for (const lang of NY.LANGS) {
   assert.ok(tx.msg.includes("SK Hub"), `${lang} のカードのひとことに SK Hub`);
   if (lang !== "ja") assert.notEqual(tx.msg, NY.TEXT.ja.msg, `${lang} のカードのひとことは日本語と違う`);
   assert.ok(tx.bar.includes(tx.msg), `${lang} の帯はカードのひとことを含む`);
-  assert.ok(tx.badge.includes("1") && tx.badge.includes("3"), `${lang} のバッジは 1日〜3日を伝える`);
-  assert.ok(tx.badge.length <= 28, `${lang} のバッジは短い（狭い画面でも 1 行）`);
+  assert.equal(tx.badge, undefined, `${lang} にバッジのことばは無い`);
   if (lang !== "ja") assert.notEqual(tx.bar, NY.TEXT.ja.bar, `${lang} の帯は日本語と違う`);
   if (lang !== "ja") assert.notEqual(tx.greet, NY.TEXT.ja.greet, `${lang} のあいさつは日本語と違う`);
   if (tx.seal !== undefined) {
@@ -134,12 +133,16 @@ const classes = [
   "sk-ny-bar", "sk-ny-bar-in", "sk-ny-bar-mark", "sk-ny-bar-msg", "sk-ny-bar-br", "sk-ny-bar-close",
   "sk-ny-hero", "sk-ny-hero-in", "sk-ny-hero-copy", "sk-ny-hero-close",
   "sk-ny-scene", "sk-ny-sun", "sk-ny-sun-svg", "sk-ny-horizon", "sk-ny-particles", "sk-ny-particle",
-  "sk-ny-badge", "sk-ny-badge-dot", "sk-ny-year", "sk-ny-greet", "sk-ny-msg", "sk-ny-seal", "sk-ny-seal-text"
+  "sk-ny-year", "sk-ny-greet", "sk-ny-msg", "sk-ny-seal", "sk-ny-seal-text"
 ];
 for (const cls of classes) {
   assert.ok(js.includes(`"${cls}"`), `newyear.js が付けるクラス ${cls}`);
   assert.ok(css.includes("." + cls), `newyear.css に .${cls} の見た目`);
 }
+// 元日バッジ（.sk-ny-badge）は要素も見た目も残さない
+assert.ok(!js.includes("sk-ny-badge"), "newyear.js はバッジを組み立てない");
+assert.ok(!css.includes("sk-ny-badge"), "newyear.css にバッジの見た目は無い");
+assert.ok(!/元日|New Year's Day|새해 첫날|元旦/.test(js), "5 言語ともバッジの文言は残さない");
 
 // トップは帯を出さず賀正ヒーロー 1 枚に一本化し、ヒーローは .bx-hero の外（直前）に置く
 assert.ok(js.includes("hero.parentNode.insertBefore(sec, hero)"), "賀正ヒーローは .bx-hero の外側の直前に置く");
