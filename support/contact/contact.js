@@ -9,6 +9,9 @@
 
   const HUB = { projectId: "y-filter-systems", apiKey: "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI" }; // frameworks/check.js と同じ
   const URL_ = `https://firestore.googleapis.com/v1/projects/${HUB.projectId}/databases/(default)/documents/contacts?key=${HUB.apiKey}`;
+  // Phase 5-B: true にすると data.sk-hub.jp の公開 API（POST /contacts）へ送る（OFF のあいだは、これまでどおり Firestore の REST）
+  const DATA_API = false;
+  const DATA_URL = "https://data.sk-hub.jp/contacts";
   const MAX = 2000;
   const COOLDOWN_MS = 60 * 1000; // 続けて送れるのは 1 分に 1 回まで
   const COOLDOWN_KEY = "skhub_contact_sent";
@@ -97,21 +100,39 @@
     try {
       const headers = { "Content-Type": "application/json" };
       const account = await accountAuth();
-      if (account) {
-        fields.uid = { stringValue: account.uid };
-        headers.Authorization = `Bearer ${account.token}`;
+      if (account) headers.Authorization = `Bearer ${account.token}`;
+      let res;
+      if (DATA_API) {
+        // data.sk-hub.jp の POST /contacts（uid は Bearer のトークンからサーバーが付ける。status・createdAt は送らない）
+        res = await fetch(DATA_URL, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            kind: form.elements.kind.value,
+            product: form.elements.product.value,
+            message: text.slice(0, MAX),
+            email,
+            supportId: attach && UUID_PATTERN.test(id) ? id : "",
+            userAgent: attach ? navigator.userAgent.slice(0, 512) : "",
+            language: attach ? String(navigator.language || "").slice(0, 32) : ""
+          }),
+          credentials: "omit",
+          referrerPolicy: "no-referrer"
+        });
+      } else {
+        if (account) fields.uid = { stringValue: account.uid };
+        res = await fetch(URL_, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ fields }),
+          credentials: "omit",
+          referrerPolicy: "no-referrer"
+        });
       }
-      const res = await fetch(URL_, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ fields }),
-        credentials: "omit",
-        referrerPolicy: "no-referrer"
-      });
       if (!res.ok) throw new Error(String(res.status));
       const doc = await res.json();
       try { localStorage.setItem(COOLDOWN_KEY, String(Date.now())); } catch (err) { /* 保存できなくても送れる */ }
-      done.querySelector("[data-contact-receipt]").textContent = String(doc.name || "").split("/").pop().slice(0, 8).toUpperCase();
+      done.querySelector("[data-contact-receipt]").textContent = String(doc.receipt || doc.name || "").split("/").pop().slice(0, 8).toUpperCase();
       form.hidden = true;
       done.hidden = false;
       done.focus();

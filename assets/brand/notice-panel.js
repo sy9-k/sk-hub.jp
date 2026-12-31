@@ -284,28 +284,44 @@
 
   // ---------- データ（アカウントのページのお知らせと同じ並べ方） ----------
   async function fetchNotices() {
-    const [{ currentUser, markNoticesSeen, db }, fs] = await Promise.all([
-      import("/assets/hub/account.js"),
-      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
-    ]);
+    const { DATA_API_ENABLED } = await import("/assets/hub/data-api-core.js");
+    const { currentUser, markNoticesSeen, db } = await import("/assets/hub/account.js");
     const user = await currentUser();
     if (!user) return { signedOut: true, items: [], user: null, markNoticesSeen };
 
-    const [accountSnap, personalSnap] = await Promise.all([
-      fs.getDoc(fs.doc(db, "accounts", user.uid)).catch(() => ({ exists: () => false, data: () => ({}) })),
-      fs.getDocs(fs.query(fs.collection(db, "accounts", user.uid, "notices"), fs.orderBy("createdAt", "desc"), fs.limit(30))).catch(() => ({ docs: [] }))
-    ]);
-    const account = accountSnap.exists() ? accountSnap.data() : {};
+    let account;
+    let personal;
+    if (DATA_API_ENABLED) {
+      // Phase 5-B: data.sk-hub.jp（GET /me/account・GET /me/notices）から読む
+      const { dataRequest } = await import("/assets/hub/data-api.js");
+      const [a, n] = await Promise.all([
+        dataRequest("/me/account", { auth: true }).catch(() => ({ account: null })),
+        dataRequest("/me/notices?limit=30", { auth: true }).catch(() => ({ notices: [] }))
+      ]);
+      account = (a && a.account) || {};
+      const seenAt = toDate(account.noticesSeenAt);
+      personal = ((n && n.notices) || []).map((x) => {
+        const at = toDate(x.createdAt) || new Date();
+        return { source: "sk", id: x.id, at, unread: !seenAt || at > seenAt, ...x };
+      });
+    } else {
+      const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      const [accountSnap, personalSnap] = await Promise.all([
+        fs.getDoc(fs.doc(db, "accounts", user.uid)).catch(() => ({ exists: () => false, data: () => ({}) })),
+        fs.getDocs(fs.query(fs.collection(db, "accounts", user.uid, "notices"), fs.orderBy("createdAt", "desc"), fs.limit(30))).catch(() => ({ docs: [] }))
+      ]);
+      account = accountSnap.exists() ? accountSnap.data() : {};
+      const seenAt = toDate(account.noticesSeenAt);
+      personal = (personalSnap.docs || []).map((d) => {
+        const n = d.data();
+        const at = toDate(n.createdAt) || new Date();
+        return { source: "sk", id: d.id, at, unread: !seenAt || at > seenAt, ...n };
+      });
+    }
     const seen = toDate(account.noticesSeenAt);
     // サポートのお知らせ（日付だけ）は、前に開いた日（まだなら、アカウントを作った日）より後の日付のものを未読にする
     const since = seen || toDate(account.createdAt) || new Date();
     const newsSince = new Date(since.getFullYear(), since.getMonth(), since.getDate() + 1);
-
-    const personal = (personalSnap.docs || []).map((d) => {
-      const n = d.data();
-      const at = toDate(n.createdAt) || new Date();
-      return { source: "sk", id: d.id, at, unread: !seen || at > seen, ...n };
-    });
 
     let news = [];
     try {

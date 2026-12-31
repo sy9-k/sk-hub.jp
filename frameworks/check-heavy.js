@@ -26,6 +26,12 @@
             `/databases/(default)/documents/${path}?key=${encodeURIComponent(hub.FIREBASE_API_KEY)}`;
     }
 
+    // Phase 5-B: hub.DATA_API が true のときの data.sk-hub.jp（sk-hub-data）の URL
+    function dataUrl(hub, path) {
+        const base = String(hub.DATA_ORIGIN || "https://data.sk-hub.jp").replace(/\/+$/, "");
+        return base + path;
+    }
+
     async function request(url, options) {
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -40,6 +46,16 @@
     // verified は「サーバーに聞いて判定できたか」。通信エラーで通したときは false（画面で「確認できませんでした」と出すため）。
     async function isBlocked(uuid, hub) {
         try {
+            if (hub && hub.DATA_API) {
+                // data.sk-hub.jp: 200 { blocked: true | false }（読めなければ、これまでどおり通す・verified は false）
+                const res = await request(dataUrl(hub, `/hub/blocklist/${encodeURIComponent(uuid)}`), { method: "GET" });
+                if (res.status === 200) {
+                    const body = await res.json().catch(() => null);
+                    if (body && typeof body.blocked === "boolean") return { blocked: body.blocked, verified: true };
+                }
+                console.warn(`${LOG_PREFIX} ⚠️ blocklist check returned ${res.status}`);
+                return { blocked: false, verified: false };
+            }
             const res = await request(documentsUrl(hub, `${hub.BLOCKLIST_COLLECTION}/${encodeURIComponent(uuid)}`), { method: "GET" });
             if (res.status === 200) return { blocked: true, verified: true };
             if (res.status === 404) return { blocked: false, verified: true };
@@ -81,6 +97,28 @@
     async function writeLog(uuid, status, hub) {
         const page = clip(location.origin + location.pathname, 512);
         if (alreadySent(`${page}|${status}`)) return;
+        if (hub && hub.DATA_API) {
+            // data.sk-hub.jp: POST /hub/access-logs（サーバーが時刻と保存期限を入れる。回数制限つき）
+            try {
+                const res = await request(dataUrl(hub, "/hub/access-logs"), {
+                    method: "POST",
+                    keepalive: true,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        uuid,
+                        page,
+                        referrer: clip(referrerOrigin(), 512),
+                        userAgent: clip(navigator.userAgent, 512),
+                        language: clip(navigator.language, 32),
+                        status
+                    })
+                });
+                if (!res.ok) console.warn(`${LOG_PREFIX} ⚠️ access log returned ${res.status}`);
+            } catch (error) {
+                console.warn(`${LOG_PREFIX} ⚠️ access log failed:`, error);
+            }
+            return;
+        }
         const now = Date.now();
         const fields = {
             uuid: { stringValue: uuid },

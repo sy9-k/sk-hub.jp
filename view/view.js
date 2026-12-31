@@ -4,9 +4,26 @@
 // データの形は /view/view-core.js
 import { db } from "/assets/hub/account.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// Phase 5-B: DATA_API_ENABLED が true のときは data.sk-hub.jp の公開 API（GET /view-pages/:id・/view-pages/:id/docs/:docId）から読む
+import { DATA_API_ENABLED, dataRequest, viewPageFromApi } from "/assets/hub/data-api.js";
 import {
   DRIVE_KINDS, PAGES, driveEmbedUrl, driveOpenUrl, makeHtmlFrame, normalizePassword, pageIdOf, youtubeEmbedUrl
 } from "/view/view-core.js";
+
+// ページ本体と文書を読む（切替: Firestore の viewPages か、data.sk-hub.jp の view-pages）
+async function loadPage(pageId) {
+  if (DATA_API_ENABLED) return viewPageFromApi(await dataRequest(`/view-pages/${encodeURIComponent(pageId)}`));
+  const snap = await getDoc(doc(db, PAGES, pageId));
+  return snap.exists() ? snap.data() : null;
+}
+async function loadDoc(pageId, docId) {
+  if (DATA_API_ENABLED) {
+    const json = await dataRequest(`/view-pages/${encodeURIComponent(pageId)}/docs/${encodeURIComponent(docId)}`);
+    return json && typeof json.html === "string" ? json.html : "";
+  }
+  const snap = await getDoc(doc(db, PAGES, pageId, "docs", docId));
+  return snap.exists() ? snap.data().html : "";
+}
 
 const t = window.SKI18N ? window.SKI18N.t : (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)) : s);
 const $ = (sel) => document.querySelector(sel);
@@ -69,12 +86,12 @@ async function open(password) {
   setBusy(true);
   try {
     const id = await pageIdOf(normalized);
-    const snap = await getDoc(doc(db, PAGES, id));
-    if (!snap.exists()) throw Object.assign(new Error("not-found"), { code: "permission-denied" });
+    const page = await loadPage(id);
+    if (!page) throw Object.assign(new Error("not-found"), { code: "permission-denied" });
     failures = 0;
-    render(id, snap.data());
+    render(id, page);
   } catch (err) {
-    if (err && (err.code === "permission-denied" || err.code === "not-found")) {
+    if (err && (err.code === "permission-denied" || err.code === "not-found" || err.status === 404 || err.code === "sk/data-not-found")) {
       failures += 1;
       lockedUntil = Date.now() + (failures >= 3 ? Math.min(30, 2 ** (failures - 2)) * 1000 : 0);
       setError(t("パスワードが違うか、公開が終わっています。"));
@@ -89,8 +106,8 @@ async function open(password) {
 
 // ---------- 中身を出す ----------
 function formatDate(ts) {
-  const d = ts && ts.toDate ? ts.toDate() : null;
-  if (!d) return "";
+  const d = ts && ts.toDate ? ts.toDate() : ts ? new Date(ts) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString(window.SKI18N ? window.SKI18N.locale : "ja-JP", { year: "numeric", month: "long", day: "numeric" });
 }
 
@@ -162,8 +179,7 @@ function docItem(pageId, item) {
   body.append(el("span", "vw-spinner"));
   box.append(body);
 
-  getDoc(doc(db, PAGES, pageId, "docs", item.docId)).then((snap) => {
-    const html = snap.exists() ? snap.data().html : "";
+  loadDoc(pageId, item.docId).then((html) => {
     if (!html) throw new Error("empty");
     const wrap = el("div", "vw-doc");
     wrap.append(makeHtmlFrame(html, item.title));

@@ -82,7 +82,11 @@
                 FIREBASE_PROJECT_ID: "y-filter-systems",
                 FIREBASE_API_KEY: "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
                 LOG_COLLECTION: "hub_access_logs",
-                BLOCKLIST_COLLECTION: "hub_blocklist"
+                BLOCKLIST_COLLECTION: "hub_blocklist",
+                // Phase 5-B: true のときは data.sk-hub.jp の公開 API（GET /hub/blocklist/:uuid・POST /hub/access-logs）を使う
+                //   （OFF のあいだは、これまでどおり Firestore の REST）。切り替えるときは各ページの CSP connect-src に https://data.sk-hub.jp を足す（Phase 5-E）
+                DATA_API: false,
+                DATA_ORIGIN: "https://data.sk-hub.jp"
             },
             ENTRY_URL:
                 "/usercheck/entry.html",

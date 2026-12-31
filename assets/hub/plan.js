@@ -9,6 +9,8 @@
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db } from "/assets/hub/account.js";
 import { CATALOG, FEATURES, LIMITS, can, limitOf, summarize } from "/assets/hub/plan-core.js";
+// Phase 5-B: DATA_API_ENABLED が true のときは data.sk-hub.jp（GET /me/entitlements・GET /me/account）から読む
+import { DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
 
 export { CATALOG, FEATURES, LIMITS };
 
@@ -17,6 +19,14 @@ let cache = null;
 
 async function load(user) {
   if (cache && cache.uid === user.uid && Date.now() - cache.at < CACHE_MS) return cache;
+  if (DATA_API_ENABLED) {
+    const [e, a] = await Promise.all([
+      dataRequest("/me/entitlements", { auth: true }),
+      dataRequest("/me/account", { auth: true })
+    ]);
+    cache = { uid: user.uid, at: Date.now(), ent: (e && e.entitlement) || null, region: (a && a.account && a.account.region) || "" };
+    return cache;
+  }
   const [e, a] = await Promise.all([
     getDoc(doc(db, "hub_entitlements", user.uid)),
     getDoc(doc(db, "accounts", user.uid))

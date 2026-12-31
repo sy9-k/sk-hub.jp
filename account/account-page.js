@@ -10,6 +10,8 @@ import {
 } from "/assets/hub/account.js";
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
 import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
+// Phase 5-B: DATA_API_ENABLED が true のときは、accounts・notices の読み書きを data.sk-hub.jp の API へ替える
+import { DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
   writeBatch
@@ -516,7 +518,9 @@ function renderView(state) {
     $("[data-acct-email-tile]").textContent = user.email || t("なし（{name} でログイン）", { name: loginsOf(user).map((k) => LOGIN_PROVIDERS[k].name).join("・") || "-" });
   });
   // 開発者なら受信箱・記事エディターの項目を出す（config/developers は登録された本人だけが読める）
-  getDoc(doc(db, "config", "developers"))
+  (DATA_API_ENABLED
+    ? dataRequest("/authz/developer", { auth: true }).then((r) => { if (!r || r.isDeveloper !== true) throw new Error("not-developer"); })
+    : getDoc(doc(db, "config", "developers")))
     .then(() => {
       root.querySelectorAll("[data-acct-dev]").forEach((el) => { el.hidden = false; });
       if (location.hash === "#developer") showSection("developer");
@@ -751,12 +755,17 @@ async function renderNotices(user, account) {
   const newsSince = new Date(since.getFullYear(), since.getMonth(), since.getDate() + 1);
 
   const [personal, news] = await Promise.all([
-    getDocs(query(collection(db, "accounts", user.uid, "notices"), orderBy("createdAt", "desc"), limit(30)))
-      .then((snap) => snap.docs.map((d) => {
-        const n = d.data();
-        const at = toDate(n.createdAt) || new Date();
-        return { source: "sk", id: d.id, at, unread: !seen || at > seen, ...n };
-      }))
+    (DATA_API_ENABLED
+      ? dataRequest("/me/notices?limit=30", { auth: true }).then((r) => (r.notices || []).map((n) => {
+          const at = toDate(n.createdAt) || new Date();
+          return { source: "sk", id: n.id, at, unread: !seen || at > seen, ...n };
+        }))
+      : getDocs(query(collection(db, "accounts", user.uid, "notices"), orderBy("createdAt", "desc"), limit(30)))
+          .then((snap) => snap.docs.map((d) => {
+            const n = d.data();
+            const at = toDate(n.createdAt) || new Date();
+            return { source: "sk", id: d.id, at, unread: !seen || at > seen, ...n };
+          })))
       .catch(() => []),
     (window.SKArticles ? window.SKArticles.load() : Promise.resolve({ articles: [] }))
       .then(({ articles }) => articles.filter((a) => a.type === "news" && a.date).map((a) => {
@@ -853,7 +862,8 @@ function noticeItem(user, n) {
     if (!confirm(t("このお知らせを削除しますか？"))) return;
     del.disabled = true;
     try {
-      await deleteDoc(doc(db, "accounts", user.uid, "notices", n.id));
+      if (DATA_API_ENABLED) await dataRequest(`/me/notices/${encodeURIComponent(n.id)}`, { method: "DELETE", auth: true });
+      else await deleteDoc(doc(db, "accounts", user.uid, "notices", n.id));
       noticeItems = noticeItems.filter((x) => x.node !== li);
       paintNotices();
     } catch (err) {
@@ -1258,8 +1268,10 @@ $("[data-acct-sync]").addEventListener("click", async (e) => {
   if (busy || !current.user) return;
   setBusy(true, btn);
   try {
-    const snap = await getDoc(doc(db, "accounts", current.user.uid));
-    const result = await syncSettings(current.user, snap.data());
+    const account = DATA_API_ENABLED
+      ? (await dataRequest("/me/account", { auth: true })).account
+      : (await getDoc(doc(db, "accounts", current.user.uid))).data();
+    const result = await syncSettings(current.user, account);
     if (result.pulled.includes("lang") && (I18N.stored() || "ja") !== I18N.lang) { location.reload(); return; }
     renderSettings();
     message(result.pulled.length ? t("アカウントに保存された設定を、この端末に読み込みました。")
@@ -1740,8 +1752,10 @@ $("[data-acct-register]").addEventListener("click", async (e) => {
         catch (err) { artichoke = "error"; }
       }
     }
-    const snap = await getDoc(doc(db, "accounts", current.user.uid));
-    render({ status: "ready", user: current.user, account: snap.data() });
+    const account = DATA_API_ENABLED
+      ? (await dataRequest("/me/account", { auth: true })).account
+      : (await getDoc(doc(db, "accounts", current.user.uid))).data();
+    render({ status: "ready", user: current.user, account });
     if (artichoke === "done") message(t("SK Hub Account を作成し、Artichoke Account も用意しました。"));
     if (artichoke === "error") message(t("SK Hub Account は作成しましたが、Artichoke Account と接続できませんでした。あとから「サービス」から接続できます。"));
   } catch (err) {
@@ -1855,7 +1869,9 @@ dialog.addEventListener("close", async () => {
     // LINE・Kakao だけの人は、LINE・Kakao の画面に移動して、このページに戻ってくる（showReturned がもう一度この確認を出す）
     const confirmed = (await confirmIdentity(user, location.origin + location.pathname))?.user || user;
     await deleteServiceData(confirmed.uid);
-    await deleteDoc(doc(db, "accounts", confirmed.uid));
+    // accounts の行（新 API では notices も一緒に）を消す
+    if (DATA_API_ENABLED) await dataRequest("/me/account", { method: "DELETE", auth: true });
+    else await deleteDoc(doc(db, "accounts", confirmed.uid));
     await deleteLogin(confirmed);
     showView("signed-out");
     message(t("アカウントを削除しました。ご利用ありがとうございました。"));

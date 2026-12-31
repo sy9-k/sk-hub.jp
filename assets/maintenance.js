@@ -20,6 +20,12 @@
   var ORIGIN = (function () { try { return new URL(document.currentScript.src).origin; } catch (e) { return ""; } })();
   var HUB = { projectId: "y-filter-systems", apiKey: "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI" }; // frameworks/check.js と同じ
   var URL_ = "https://firestore.googleapis.com/v1/projects/" + HUB.projectId + "/databases/(default)/documents/config/maintenance?key=" + HUB.apiKey;
+  // Phase 5-B: true にすると data.sk-hub.jp（sk-hub-data）の公開 API から読む（OFF のあいだは、これまでどおり Firestore の REST）。
+  //   data.sk-hub.jp は KV の値をそのまま JSON で返す（updatedAt・startsAt などはミリ秒の数値。fromRest は要らない）。
+  //   切り替えるときは、各ページの CSP connect-src に https://data.sk-hub.jp を足す（Phase 5-E）。
+  var DATA_API = false;
+  var DATA_URL = "https://data.sk-hub.jp/config/maintenance";
+  var parseResponse = DATA_API ? function (d) { return d; } : fromRest;
   var CACHE_KEY = "sk_maintenance";
   var CLOSED_KEY = "sk_maintenance_closed";
   var SKIP_KEY = "sk_maintenance_skip";
@@ -243,8 +249,8 @@
         if (cached && Date.now() - cached.at < CACHE_MS) return Promise.resolve(cached.data);
       } catch (e) { /* 読み直す */ }
     }
-    return fetch(URL_, { cache: "no-store", credentials: "omit" })
-      .then(function (res) { return res.ok ? res.json().then(fromRest) : null; })
+    return fetch(DATA_API ? DATA_URL : URL_, { cache: "no-store", credentials: "omit" })
+      .then(function (res) { return res.ok ? res.json().then(parseResponse) : null; })
       .catch(function () { return undefined; }) // つながらないときは undefined（覚えている結果は書きかえない）
       .then(function (data) {
         if (data === undefined) return undefined;

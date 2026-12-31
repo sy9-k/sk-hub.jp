@@ -28,6 +28,9 @@ import {
 } from "./artichoke-core.js";
 // Artichoke Account の Cookie SSO のログアウト同期（端末の Artichoke 認証情報を消し、中央の SSO セッションも裏で失効させる）
 import { artichokeSignOut } from "./artichoke-sso.js";
+// Phase 5-B: data.sk-hub.jp の API と auth.sk-hub.jp のセッション（DATA_API_ENABLED が true のときだけ使う。OFF のあいだは Firebase のまま）
+//   auth: true の呼び出しは、新 Auth のアクセストークン（あれば）→ Firebase の ID トークンの順で自動でトークンを付ける（data-api.js）
+import { setFirebaseTokenProvider, authLogout, dataRequest, DATA_API_ENABLED } from "./data-api.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -36,6 +39,8 @@ export const ACCOUNT_TERMS_VERSION = "2026-10-14";
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+// Phase 5-B: data-api.js が「いまログインしている Firebase の ID トークン」を取り出せるようにする（新 Auth のセッションが無いときの交換・dual verify 用）
+setFirebaseTokenProvider(async () => (auth.currentUser ? { token: await auth.currentUser.getIdToken(), uid: auth.currentUser.uid } : ""));
 
 // Artichoke Account の Cookie SSO ブリッジ（assets/hub/artichoke-sso.js）が受け取ったカスタムトークンで SK にログインする
 export function signInWithSkCustomToken(token) {
@@ -67,13 +72,16 @@ export function profileOf(user, account) {
 }
 
 export async function saveProfile(user, profile) {
-  await updateDoc(accountRef(user.uid), {
-    profile: {
-      name: String(profile.name || "").trim().slice(0, PROFILE_NAME_MAX),
-      avatar: profile.avatar === "letter" ? "letter" : "google",
-      color: PROFILE_COLORS[profile.color] ? profile.color : "blue"
-    }
-  });
+  const next = {
+    name: String(profile.name || "").trim().slice(0, PROFILE_NAME_MAX),
+    avatar: profile.avatar === "letter" ? "letter" : "google",
+    color: PROFILE_COLORS[profile.color] ? profile.color : "blue"
+  };
+  if (DATA_API_ENABLED) {
+    await dataRequest("/me/account", { method: "PATCH", auth: true, body: { profile: next } });
+    return;
+  }
+  await updateDoc(accountRef(user.uid), { profile: next });
 }
 
 // ---------- 地域 ----------
@@ -113,6 +121,15 @@ function rememberRegion(region) { try { localStorage.setItem(REGION_LOCAL_KEY, r
 export async function saveRegion(user, region) {
   if (!REGIONS[region]) return false;
   rememberRegion(region);
+  if (DATA_API_ENABLED) {
+    try {
+      await dataRequest("/me/account", { method: "PATCH", auth: true, body: { region } });
+      return true;
+    } catch (e) {
+      if (e && e.code === "sk/data-invalid-region") return false;
+      throw e;
+    }
+  }
   try {
     await updateDoc(accountRef(user.uid), { region });
     return true;
@@ -191,6 +208,10 @@ export async function connectArtichoke(user) {
 export async function connectService(user, key) {
   if (!SERVICES[key]) return null;
   if (SERVICES[key].local) return await connectArtichoke(user);
+  if (DATA_API_ENABLED) {
+    await dataRequest("/me/account", { method: "PATCH", auth: true, body: { connect: [key] } });
+    return null;
+  }
   await updateDoc(accountRef(user.uid), { [`services.${key}`]: { connectedAt: serverTimestamp() } });
   return null;
 }
@@ -198,6 +219,10 @@ export async function connectService(user, key) {
 export async function disconnectService(user, key) {
   if (!SERVICES[key]) return;
   if (SERVICES[key].local) { clearArtichokeConnection(localStorage); return; }
+  if (DATA_API_ENABLED) {
+    await dataRequest("/me/account", { method: "PATCH", auth: true, body: { disconnect: [key] } });
+    return;
+  }
   await updateDoc(accountRef(user.uid), { [`services.${key}`]: deleteField() });
 }
 
@@ -795,6 +820,8 @@ export async function signOutAccount() {
   // Artichoke Account の Cookie SSO: この端末の Artichoke 認証情報を消し、中央の SSO セッション・Cookie も裏で失効させる
   //   （残すと、次にこのページを開いたときに自動ログインで戻ってしまう。失敗してもログアウトは止めない）
   artichokeSignOut().catch(() => {});
+  // Phase 5-B: 新 Auth のセッション（auth.sk-hub.jp の HttpOnly Cookie）も失効させる。届かなくても Firebase のログアウトは続ける
+  if (DATA_API_ENABLED) await authLogout().catch(() => {});
   await signOut(auth);
   // ログイン引き継ぎが有効なサイトでは、account.sk-hub.jp のログインも消してから戻ってくる（そうしないと、次に開いたときに引き継ぎで戻ってしまう）
   if (viaAccount) {
@@ -897,9 +924,13 @@ export async function syncSettings(user, account) {
 
   const pushed = Object.keys(push);
   if (pushed.length) {
-    const update = {};
-    pushed.forEach((k) => { update[`settings.${k}`] = push[k]; });
-    await updateDoc(accountRef(user.uid), update);
+    if (DATA_API_ENABLED) {
+      await dataRequest("/me/account", { method: "PATCH", auth: true, body: { settings: push } });
+    } else {
+      const update = {};
+      pushed.forEach((k) => { update[`settings.${k}`] = push[k]; });
+      await updateDoc(accountRef(user.uid), update);
+    }
   }
   try {
     localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ uid: user.uid, values }));
@@ -911,7 +942,8 @@ export async function syncSettings(user, account) {
 // アカウントのページで表示言語を選んだとき: この端末とアカウントの両方に保存する
 export async function saveLanguage(user, code) {
   if (!LANG_CODES.includes(code)) return;
-  await updateDoc(accountRef(user.uid), { "settings.lang": code });
+  if (DATA_API_ENABLED) await dataRequest("/me/account", { method: "PATCH", auth: true, body: { settings: { lang: code } } });
+  else await updateDoc(accountRef(user.uid), { "settings.lang": code });
   try {
     localStorage.setItem("sk_lang", code);
     const base = JSON.parse(localStorage.getItem(SYNC_BASE_KEY) || "{}");
@@ -935,6 +967,10 @@ function languageChanged(result) {
 // ---------- お知らせ ----------
 // 未読 = noticesSeenAt より新しい個別のお知らせ（accounts/{UID}/notices）
 export async function countUnread(user, account) {
+  if (DATA_API_ENABLED) {
+    const res = await dataRequest("/me/notices?limit=1", { auth: true });
+    return Number(res && res.unread) || 0;
+  }
   const seen = account && account.noticesSeenAt;
   const q = seen ? query(noticesOf(user.uid), where("createdAt", ">", seen)) : noticesOf(user.uid);
   const snap = await getCountFromServer(q);
@@ -942,7 +978,8 @@ export async function countUnread(user, account) {
 }
 
 export async function markNoticesSeen(user) {
-  await updateDoc(accountRef(user.uid), { noticesSeenAt: serverTimestamp() });
+  if (DATA_API_ENABLED) await dataRequest("/me/notices/seen", { method: "POST", auth: true });
+  else await updateDoc(accountRef(user.uid), { noticesSeenAt: serverTimestamp() });
   setUnreadHint(0);
 }
 
@@ -959,9 +996,14 @@ async function recordSeen(user, account) {
   try { id = localStorage.getItem("skhub_uuid") || ""; } catch (e) { /* 読めなければ入れない */ }
   const prev = account.seen || {};
   const ids = [SUPPORT_ID.test(id) ? id : "", ...(Array.isArray(prev.ids) ? prev.ids : []).filter((x) => x !== id)].filter(Boolean).slice(0, SEEN_IDS_MAX);
-  const at = prev.at && typeof prev.at.toMillis === "function" ? prev.at.toMillis() : 0;
+  const at = typeof prev.at === "number" ? prev.at : prev.at && typeof prev.at.toMillis === "function" ? prev.at.toMillis() : 0;
   const same = prev.tz === tz && JSON.stringify(prev.ids || []) === JSON.stringify(ids);
   if (same && Date.now() - at < 24 * 60 * 60 * 1000) return;
+  if (DATA_API_ENABLED) {
+    // 新 API はクライアントの at を受け付けない（サーバーが入れる）
+    await dataRequest("/me/account", { method: "PATCH", auth: true, body: { seen: { tz, ids } } });
+    return;
+  }
   await updateDoc(accountRef(user.uid), { seen: { tz, ids, at: serverTimestamp() } });
 }
 
@@ -1069,6 +1111,16 @@ export async function signInWithGrant(token) {
   return signInWithCustomToken(auth, token);
 }
 
+// 自分の accounts の行を読む（DATA_API_ENABLED: GET /me/account。未作成は null）
+async function readMyAccount(uid) {
+  if (DATA_API_ENABLED) {
+    const res = await dataRequest("/me/account", { auth: true });
+    return (res && res.account) || null;
+  }
+  const snap = await getDoc(accountRef(uid));
+  return snap.exists() ? snap.data() : null;
+}
+
 function watchAuth(callback) {
   return onAuthStateChanged(auth, async (user) => {
     if (!user) {
@@ -1077,12 +1129,11 @@ function watchAuth(callback) {
       return;
     }
     try {
-      const snap = await getDoc(accountRef(user.uid));
-      if (!snap.exists()) {
+      const account = await readMyAccount(user.uid);
+      if (!account) {
         callback({ status: "unregistered", user, account: null });
         return;
       }
-      const account = snap.data();
       // 提供していない地域のアカウントは、使えない（ログインしても「この地域ではまだ使えません」と出す）
       if (!regionProvided(account)) {
         clearHint();
@@ -1113,9 +1164,8 @@ export function backgroundSync() {
       stop();
       if (!user) { clearHint(); resolve(null); return; }
       try {
-        const snap = await getDoc(accountRef(user.uid));
-        if (!snap.exists() || !accountUsable(snap.data())) { clearHint(); resolve(null); return; }
-        const account = snap.data();
+        const account = await readMyAccount(user.uid);
+        if (!account || !accountUsable(account)) { clearHint(); resolve(null); return; }
         saveHint(user, account);
         const result = await syncSettings(user, account);
         countUnread(user, account).then(setUnreadHint, () => {});
@@ -1129,6 +1179,26 @@ export function backgroundSync() {
 
 // アカウントを作る（規約に同意する）
 export async function register(user, region = "") {
+  if (DATA_API_ENABLED) {
+    // POST /me/account（createdAt・termsAgreedAt はサーバーが入れる）。region が拒否されたら region なしで作り直す
+    const body = { termsVersion: ACCOUNT_TERMS_VERSION };
+    if (REGIONS[region]) {
+      rememberRegion(region);
+      body.region = region;
+    }
+    try {
+      await dataRequest("/me/account", { method: "POST", auth: true, body });
+    } catch (e) {
+      if (body.region && e && e.code === "sk/data-invalid-region") {
+        delete body.region;
+        await dataRequest("/me/account", { method: "POST", auth: true, body });
+      } else {
+        throw e;
+      }
+    }
+    saveHint(user, null);
+    return;
+  }
   const base = { createdAt: serverTimestamp(), termsVersion: ACCOUNT_TERMS_VERSION, termsAgreedAt: serverTimestamp() };
   if (REGIONS[region]) {
     rememberRegion(region);
@@ -1147,6 +1217,10 @@ export async function register(user, region = "") {
 
 // 新しいアカウント規約に同意し直す
 export async function agreeLatestTerms(user) {
+  if (DATA_API_ENABLED) {
+    await dataRequest("/me/account", { method: "PATCH", auth: true, body: { termsVersion: ACCOUNT_TERMS_VERSION } });
+    return;
+  }
   await updateDoc(accountRef(user.uid), { termsVersion: ACCOUNT_TERMS_VERSION, termsAgreedAt: serverTimestamp() });
 }
 
