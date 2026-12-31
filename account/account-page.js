@@ -5,7 +5,7 @@ import {
   LOGIN_PROVIDERS, PROFILE_COLORS, PROFILE_NAME_MAX, SERVICES, SYNC_AT_KEY, agreeLatestTerms, artichokeConnection, availableLogins, confirmIdentity,
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
-  RP_GRANT_ORIGINS, RP_SERVICE_KEYS, redirectResult, requestRpGrant, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
+  redirectResult, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
   signInWithHubId, currentUser, signInWithSkCustomToken
 } from "/assets/hub/account.js";
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
@@ -20,27 +20,8 @@ import {
   writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// account.sk-hub.jp は、SK のサイトの一部ではなく、アカウントだけのページ（Search3958 など、ほかのサイトからも開く）。
+// account.sk-hub.jp は、SK のサイトの一部ではなく、アカウントだけのページ。
 //   上のメニュー（私について・プロダクト・SK+・サポート・アカウント）と、フッターのプロダクトの列・SK の紹介文は出さない。
-// どのサイトから来たか（Search3958 など）。上のヘッダーは、どこから来ても SK のもの。来たサイトは、ヘッダーの下の細い帯で知らせる（下の FROM_SITES）
-//   ・ポップアップ（?rp=）　・ふつうに移ってきた（?next=https://search3958.github.io/…）
-//   ・Search3958 のページのメニュー（アカウント・お知らせなど）のリンクから来た（リンク元。document.referrer の origin）
-const hdQuery = new URLSearchParams(location.search);
-function fromSiteOrigin() {
-  const rp = hdQuery.get("rp") || "";
-  if (RP_GRANT_ORIGINS.includes(rp)) return rp;
-  try {
-    const o = new URL(hdQuery.get("next") || "", "https://sk-hub.jp").origin;
-    if (RP_GRANT_ORIGINS.includes(o)) return o;
-  } catch (e) { /* 読めなければ、来たサイトなし */ }
-  try {
-    if (document.referrer) {
-      const o = new URL(document.referrer).origin;
-      if (RP_GRANT_ORIGINS.includes(o)) return o;
-    }
-  } catch (e) { /* 読めなければ、来たサイトなし */ }
-  return "";
-}
 if (location.hostname === "account.sk-hub.jp") {
   document.documentElement.classList.add("acct-host");
   // 上のヘッダーは、どこから来ても SK のもの。リンクは、このホストにはないページなので、sk-hub.jp の絶対 URL にする
@@ -102,48 +83,9 @@ async function handoffToDesktop(user, account) {
   location.replace(`http://127.0.0.1:${desktopPort}/callback?state=${encodeURIComponent(desktopState)}&hint=${b64}${invite}`);
 }
 let connectKey = SERVICES[new URLSearchParams(location.search).get("connect")] ? new URLSearchParams(location.search).get("connect") : "";
-// 外部のサイト（Search3958 など）のログイン用のポップアップ（?rp=<サイトの origin>&state=<確認用の文字列>）:
-//   ログインして、そのアプリとの接続（services.<アプリ>。&connect=<アプリ> のとき）に同意できたら、カスタムトークンを window.opener に postMessage で渡して閉じる
-//   rp は許可した origin（RP_GRANT_ORIGINS）だけ。window.opener がないとき（ふつうに開いたとき）は、この動きはしない
-const rpQuery = new URLSearchParams(location.search);
-let rpOrigin = RP_GRANT_ORIGINS.includes(rpQuery.get("rp") || "") && /^[A-Za-z0-9_-]{8,80}$/.test(rpQuery.get("state") || "") && window.opener ? rpQuery.get("rp") : "";
-const rpState = rpOrigin ? rpQuery.get("state") : "";
-if (rpOrigin) connectKey = RP_SERVICE_KEYS.includes(rpQuery.get("connect") || "") ? rpQuery.get("connect") : "";
-async function finishRp(user) {
-  $("[data-acct-next]").textContent = t("ログインしました。Search3958 に戻ります…");
-  $("[data-acct-next]").hidden = false;
-  const token = await requestRpGrant(user, rpOrigin, connectKey);
-  window.opener.postMessage({ sk: "rp-grant", state: rpState, token }, rpOrigin);
-  setTimeout(() => window.close(), 150);
-}
-function cancelRp() {
-  try { window.opener.postMessage({ sk: "rp-cancel", state: rpState }, rpOrigin); } catch (e) { /* 渡せない */ }
-  rpOrigin = "";
-  window.close();
-}
 // 多言語（assets/i18n.js）
 const I18N = window.SKI18N;
 const t = I18N.t;
-
-// 来たサイトの帯: 「Search3958 からアクセスしています」。色は、そのサイトの色（Search3958 は緑 #2f9e63）
-const FROM_SITES = { "https://search3958.github.io": { name: "Search3958", color: "#2f9e63" } };
-{
-  const site = FROM_SITES[fromSiteOrigin()];
-  if (site) {
-    const bar = document.createElement("div");
-    bar.className = "acct-from";
-    bar.setAttribute("role", "note");
-    bar.style.setProperty("--from", site.color);
-    const dot = document.createElement("i");
-    dot.setAttribute("aria-hidden", "true");
-    const text = document.createElement("span");
-    text.textContent = t("{site} からアクセスしています", { site: site.name });
-    bar.append(dot, text);
-    root.before(bar);
-    // 別のウィンドウ（ポップアップ）で開かれたときは、フッターなどを出さず、ログインだけに集中できる画面にする
-    if (window.opener) document.documentElement.classList.add("acct-popup");
-  }
-}
 
 let current = { status: "loading", user: null, account: null };
 let busy = false;
@@ -166,8 +108,6 @@ const errText = (err) => {
   if (code === "sk/api-unreachable") return t("SK Hub のログインのサーバー（api.sk-hub.jp）に接続できませんでした。フィルタリングや広告ブロックのアプリ・設定が止めていないか確かめてください。");
   if (code === "sk/signed-out") return t("ログインが切れました。ページを開き直してから、もう一度お試しください。");
   if (code === "sk/unknown-provider") return t("このログインの方法は、まだ使えません。");
-  if (code === "sk/rp-failed") return t("Search3958 に、ログインの結果を渡せませんでした。もう一度お試しください。");
-  if (code === "sk/rp-invalid") return t("このサイトからのログインは、受け付けていません。");
   if (code === "sk/cancelled") return t("ログインをやめました。");
   if (code === "sk/passkey-exists") return t("この端末のパスキーは、もう登録されています。");
   if (code === "sk/unknown-passkey") return t("このパスキーは、SK Hub Account に登録されていません。ほかの方法でログインしてから、パスキーを登録してください。");
@@ -482,11 +422,6 @@ function renderView(state) {
     showView("connect");
     fillConnect(connectKey);
     $("[data-acct-connect-user]").replaceChildren(userChip(user));
-    return;
-  }
-  if (rpOrigin) {
-    showView("ready");
-    finishRp(user).catch((err) => { message(errText(err)); });
     return;
   }
   if (desktopPort && desktopState) handoffToDesktop(user, account);
@@ -1355,22 +1290,6 @@ const SERVICE_TEXT = {
     wipeNote: ""
   }
 };
-// Search3958 のアプリ（アプリごとに接続する）。文面は共通で、アプリの名前だけ入れる
-for (const key of RP_SERVICE_KEYS) {
-  if (SERVICE_TEXT[key]) continue; // Toolbox は、Toolbox の文面（記録メモも、Toolbox と連携してログインする）
-  const name = SERVICE_NAMES[key];
-  SERVICE_TEXT[key] = {
-    lead: t("このアカウントを {name} に接続すると、{name} に SK Hub Account でログインできるようになります。", { name }),
-    usesTitle: t("{name} が使う情報", { name }),
-    uses: [t("アカウントの ID と表示名（アプリの中でのあなたの名前として使います）"), t("アプリで保存する設定やデータを、このアカウントに結びつけます")],
-    note: t("Search3958 のアプリは、SK Hub Systems とは別の運営（Search3958）のサービスです。接続は、アカウントのページの「サービス」からいつでも解除できます。"),
-    termsName: t("Search3958 の利用規約・個人情報政策"),
-    disconnect: t("解除すると、{name} は、このアカウントでログインできなくなります。アカウントに保存したデータは、そのまま残ります。", { name }),
-    wipe: "",
-    wipeNote: ""
-  };
-}
-
 function fillConnect(key) {
   const s = SERVICES[key];
   const text = SERVICE_TEXT[key];
@@ -1503,8 +1422,7 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
   setBusy(true, btn);
   try {
     const key = connectKey;
-    const result = await connectService(user, key);
-    if (rpOrigin) { await finishRp(user); return; }
+    await connectService(user, key);
     // Artichoke Account（local）は、接続できたら Artichoke のアカウント画面へ移り、
     // そのままログイン済み（接続中）で着地させる（next があるときは、これまでどおりそこへ移る）。
     if (SERVICES[key].local) {
@@ -1531,7 +1449,6 @@ $("[data-acct-connect]").addEventListener("click", async (e) => {
 });
 
 $("[data-acct-connect-cancel]").addEventListener("click", () => {
-  if (rpOrigin) { cancelRp(); return; }
   connectKey = "";
   next = "";
   history.replaceState(null, "", `${I18N.path("/account/")}#services`);

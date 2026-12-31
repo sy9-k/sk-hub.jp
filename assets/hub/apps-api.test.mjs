@@ -42,7 +42,6 @@ function eq(a, b, name) {
     "toolbox/shared/sync-core.js": ["APPS_DATA_API_ENABLED", "apiAccountState", "createSyncCoreApi"],
     "toolbox/shared/sync-core-api.js": ["export function createSyncCoreApi", "export const LIMITS", "getToolboxDoc"],
     "toolbox/shared/line-account.js": ["readMyAccount"],
-    "assets/hub/sk-memo-sync.js": ["APPS_DATA_API_ENABLED", "dataApiBackend"],
     "dictionary/account.js": ["APPS_DATA_API_ENABLED", "listMaluWords", "setMaluHistorySync"],
     "nagi/account.js": ["APPS_DATA_API_ENABLED", "getNagi", "putNagi"],
     "line/center.js": ["APPS_DATA_API_ENABLED", "listNotices", "readMyAccount"],

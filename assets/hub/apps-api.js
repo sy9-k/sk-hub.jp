@@ -1,6 +1,6 @@
 // Phase 5-D-1: アプリ系（SK's Toolbox 同期・MALU・Nagi・LINE のアカウントセンター・時間割の配信・アカウント画面の残り）の
 //   data.sk-hub.jp（sk-hub-data）の API を呼ぶ薄い層。Firebase は読み込まない
-//   ・呼ぶ側（toolbox/shared/sync-core.js・assets/hub/sk-memo-sync.js・dictionary/account.js・nagi/account.js・
+//   ・呼ぶ側（toolbox/shared/sync-core.js・dictionary/account.js・nagi/account.js・
 //     line/center.js・toolbox/timetable/share.js・account/account-page.js）が APPS_DATA_API_ENABLED で振り分ける。
 //     OFF のあいだは呼ばれない（既存の Firestore のコードパスがそのまま通る）
 //   ・認証は assets/hub/data-api.js の dataRequest(path, { auth: true })（新 Auth のアクセストークン → refresh →
