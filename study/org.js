@@ -9,6 +9,9 @@
 //   どの関数も、第 1 引数 c = { fs, db, user }（cloud.js の ready() の結果。ブラウザの外（ルールの確かめ）でも動くように、ここでは Firebase を読み込まない）
 //   ルールの上限（1 回の書きこみで、確かめのためのアクセスが 20 回まで）があるので、まとめて書くときは BATCH 人ずつに分ける
 import { tx } from "./i18n.js";
+// Phase 5-C: STUDY_DATA_API_ENABLED が true のときは、Firestore の代わりに data.sk-hub.jp の SK Study API を使う（./api.js）
+import { STUDY_DATA_API_ENABLED } from "../assets/hub/data-api.js";
+import { apiOrg } from "./api.js";
 export const BATCH = 6;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 見まちがえやすい I・O・0・1 は使わない
 
@@ -42,6 +45,7 @@ export function linkRoles(link) {
 
 // 入っている学校の一覧 [{ id: 学校の ID, schoolName, personId, role, joinedAt }]
 export async function myOrgs(c) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.myOrgs(c);
   const { fs, db, user } = c;
   const snap = await fs.getDocs(fs.collection(db, "accounts", user.uid, "studyOrgs"));
   return snap.docs.map(withId).sort((a, b) => (ms(b.joinedAt) || 0) - (ms(a.joinedAt) || 0));
@@ -49,6 +53,7 @@ export async function myOrgs(c) {
 
 // 専用コードを調べる（学校のユーザー用のコードだけ）
 export async function lookupOrgCode(c, code) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.lookupOrgCode(c, code);
   const { fs, db } = c;
   const snap = await fs.getDoc(fs.doc(db, "studyJoinCodes", normCode(code)));
   if (!snap.exists()) throw fail("bad-code", tx("コードが見つかりません。"));
@@ -59,6 +64,7 @@ export async function lookupOrgCode(c, code) {
 
 // 専用コードで、学校の名簿のユーザーを自分のアカウントに結びつける
 export async function joinOrg(c, info) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.joinOrg(c, info);
   const { fs, db, user } = c;
   const b = fs.writeBatch(db);
   b.update(fs.doc(db, "studySchools", info.schoolId, "people", info.personId), { claimedBy: user.uid, claimedAt: fs.serverTimestamp(), updatedAt: fs.serverTimestamp() });
@@ -80,6 +86,7 @@ export async function joinOrg(c, info) {
 
 // 学校から抜ける（名簿のユーザーは残り、結びつけだけ外れる。総合管理者がまた新しいコードを出せる）
 export async function leaveOrg(c, sid) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.leaveOrg(c, sid);
   const { fs, db, user } = c;
   const link = await fs.getDoc(fs.doc(db, "accounts", user.uid, "studyOrgs", sid)).catch(() => null);
   const pid = link && link.exists() ? link.data().personId : null;
@@ -89,6 +96,7 @@ export async function leaveOrg(c, sid) {
 
 // 自分のユーザー（名簿の 1 件）。なければ null
 export async function myPerson(c, sid, pid) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.myPerson(c, sid, pid);
   const { fs, db } = c;
   const snap = await fs.getDoc(fs.doc(db, "studySchools", sid, "people", pid)).catch(() => null);
   return snap && snap.exists() ? withId(snap) : null;
@@ -96,6 +104,7 @@ export async function myPerson(c, sid, pid) {
 
 // ユーザーが入っているクラス [{ id: クラスの ID, className, role, addedAt }]
 export async function personClasses(c, sid, pid) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.personClasses(c, sid, pid);
   const { fs, db } = c;
   const snap = await fs.getDocs(fs.collection(db, "studySchools", sid, "people", pid, "classes"));
   return snap.docs.map(withId).sort((a, b) => String(a.className).localeCompare(String(b.className), "ja"));
@@ -105,6 +114,7 @@ export async function personClasses(c, sid, pid) {
 
 // 学校の名簿。role を渡すと、その役割だけ
 export async function schoolPeople(c, sid, role = "") {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.schoolPeople(c, sid, role);
   const { fs, db } = c;
   const snap = await fs.getDocs(fs.collection(db, "studySchools", sid, "people"));
   return snap.docs.map(withId).filter((p) => !role || p.role === role).sort(byName);
@@ -112,6 +122,7 @@ export async function schoolPeople(c, sid, role = "") {
 
 // まだ使われていないユーザーの専用コード Map(pid → コード)（総合管理者だけ）
 export async function peopleCodes(c, sid, people) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.peopleCodes(c, sid, people);
   const { fs, db } = c;
   const out = new Map();
   await Promise.all(people.filter((p) => !p.claimedBy).map(async (p) => {
@@ -129,6 +140,7 @@ export function setCodeOps(b, c, school, pid, role, name, code) {
 
 // 名前（複数）から、ユーザーと専用コードを作る。[{ id, name, code }] を返す（コードが重なったら作り直す）
 export async function createPeople(c, school, role, names) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.createPeople(c, school, role, names);
   const { fs, db } = c;
   if (!["student", "teacher"].includes(role)) throw fail("bad-role", tx("役割がまちがっています。"));
   const list = [...new Set(names.map((n) => trim(n, 40)).filter(Boolean))];
@@ -152,6 +164,7 @@ export async function createPeople(c, school, role, names) {
 
 // 名前を変える。まだ使われていないユーザーは、専用コードも新しくなる（コードに名前が入っているため）
 export async function renamePerson(c, school, person, name) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.renamePerson(c, school, person, name);
   const { fs, db } = c;
   const n = trim(name, 40);
   if (!n) throw fail("empty", tx("名前を入れてください。"));
@@ -164,6 +177,7 @@ export async function renamePerson(c, school, person, name) {
 
 // 専用コードを作り直す（前のコードは使えなくなる。まだ使われていないユーザーだけ）。新しいコードを返す
 export async function reissueCode(c, school, person, name = person.name) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.reissueCode(c, school, person, name);
   const { fs, db } = c;
   if (person.claimedBy) throw fail("claimed", tx("もう使われているユーザーのコードは作り直せません。先に結びつけを外してください。"));
   const old = await fs.getDoc(fs.doc(db, "studySchools", school.id, "people", person.id, "secret", "code")).catch(() => null);
@@ -180,6 +194,7 @@ export async function reissueCode(c, school, person, name = person.name) {
 
 // 停止する・戻す（停止すると、そのユーザーは使えなくなる。提出は残る）
 export async function setPersonStatus(c, sid, person, status) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.setPersonStatus(c, sid, person, status);
   const { fs, db } = c;
   if (!["active", "suspended"].includes(status)) throw fail("bad-status", tx("状態がまちがっています。"));
   await fs.updateDoc(fs.doc(db, "studySchools", sid, "people", person.id), { status, updatedAt: fs.serverTimestamp() });
@@ -187,6 +202,7 @@ export async function setPersonStatus(c, sid, person, status) {
 
 // 結びつけを外す（そのアカウントは、このユーザーを使えなくなる。名簿・クラスの在籍・提出は残る）。新しいコードを返す
 export async function releasePerson(c, school, person) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.releasePerson(c, school, person);
   const { fs, db } = c;
   const code = newCode();
   const b = fs.writeBatch(db);
@@ -207,6 +223,7 @@ async function deleteAll(c, refs) {
 
 // ユーザーを名簿から消す（入っているクラスの在籍・担任も外れる。提出は残る）
 export async function deletePerson(c, school, person) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.deletePerson(c, school, person);
   const { fs, db } = c;
   const classes = await personClasses(c, school.id, person.id);
   for (const k of classes) await unenroll(c, k.id, school.id, person.id, k.role);
@@ -220,6 +237,7 @@ export async function deletePerson(c, school, person) {
 
 // 学校を消すときのために、名簿を全部消す
 export async function deleteSchoolPeople(c, school) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.deleteSchoolPeople(c, school);
   const people = await schoolPeople(c, school.id);
   for (const p of people) await deletePerson(c, school, p);
 }
@@ -228,6 +246,7 @@ export async function deleteSchoolPeople(c, school) {
 
 // 学校の組織モデルのクラス
 export async function orgClasses(c, sid) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.orgClasses(c, sid);
   const { fs, db } = c;
   const snap = await fs.getDocs(fs.query(fs.collection(db, "studyClasses"), fs.where("schoolId", "==", sid)));
   return snap.docs.map(withId).filter((k) => k.orgModel === true).sort((a, b) => (ms(b.createdAt) || 0) - (ms(a.createdAt) || 0));
@@ -235,6 +254,7 @@ export async function orgClasses(c, sid) {
 
 // クラスを作る。総合管理者は、担任を決めずに作れる（あとで担任を足す）。先生は me = { id, name }（自分のユーザー）を渡し、自分が担任になる
 export async function createOrgClass(c, school, name, { me = null } = {}) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.createOrgClass(c, school, name, { me });
   const { fs, db, user } = c;
   const cid = newId();
   const n = trim(name, 60);
@@ -251,6 +271,7 @@ export async function createOrgClass(c, school, name, { me = null } = {}) {
 
 // クラスの名前を変える（本人の classes の className は作ったときの名前のまま。画面ではクラス本体の名前を使う）
 export async function renameOrgClass(c, cls, name) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.renameOrgClass(c, cls, name);
   const { fs, db } = c;
   const n = trim(name, 60);
   if (!n) throw fail("empty", tx("クラスの名前を入れてください。"));
@@ -259,6 +280,7 @@ export async function renameOrgClass(c, cls, name) {
 
 // クラスの担任と在籍 { teachers: [], students: [] }
 export async function classPeople(c, cid) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.classPeople(c, cid);
   const { fs, db } = c;
   const [t, s] = await Promise.all([
     fs.getDocs(fs.collection(db, "studyClasses", cid, "teachers")),
@@ -269,6 +291,7 @@ export async function classPeople(c, cid) {
 
 // 担任の名前を、クラスの teacherName（生徒の画面などに出る「〇〇 先生」）に反映する。複数なら「・」でつなぐ（40 字まで）。変わらなければ書かない
 export async function syncTeacherName(c, cid, teachers = null) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.syncTeacherName(c, cid, teachers);
   const { fs, db } = c;
   const list = teachers || (await classPeople(c, cid)).teachers;
   const name = trim(list.map((t) => t.name).join("・"), 40);
@@ -281,6 +304,7 @@ export async function syncTeacherName(c, cid, teachers = null) {
 // 名簿から、クラスに入れる（role: student = 在籍 / teacher = 担任）。すでに入っている人は飛ばす。入れた人の数を返す
 //   slots … Map(ユーザーの ID → 提出・採点の ID)。従来のプロファイルで提出していたクラスを移すときだけ使う（ふつうは要らない）
 export async function enrollPeople(c, cls, persons, role = "student", { slots = null } = {}) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.enrollPeople(c, cls, persons, role, { slots });
   const { fs, db, user } = c;
   const part = role === "teacher" ? "teachers" : "enrollments";
   const have = await fs.getDocs(fs.collection(db, "studyClasses", cls.id, part)).catch(() => ({ docs: [] }));
@@ -301,6 +325,7 @@ export async function enrollPeople(c, cls, persons, role = "student", { slots = 
 
 // クラスから外す（在籍・担任と、本人の classes の両方）
 export async function unenroll(c, cid, sid, pid, role = "student") {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.unenroll(c, cid, sid, pid, role);
   const { fs, db } = c;
   const b = fs.writeBatch(db);
   b.delete(fs.doc(db, "studyClasses", cid, role === "teacher" ? "teachers" : "enrollments", pid));
@@ -311,6 +336,7 @@ export async function unenroll(c, cid, sid, pid, role = "student") {
 
 // 先生が担任のクラス（本人の classes から）
 export async function teacherClassesOf(c, sid, pid) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.teacherClassesOf(c, sid, pid);
   const { fs, db } = c;
   const mine = (await personClasses(c, sid, pid)).filter((k) => k.role === "teacher");
   const snaps = await Promise.all(mine.map((k) => fs.getDoc(fs.doc(db, "studyClasses", k.id)).catch(() => null)));
@@ -319,6 +345,7 @@ export async function teacherClassesOf(c, sid, pid) {
 
 // クラスを消す。配信（提出・採点つき）・在籍・担任と、本人の classes を消してから、クラス本体を消す
 export async function deleteOrgClass(c, cls) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.deleteOrgClass(c, cls);
   const { fs, db } = c;
   const assigns = await fs.getDocs(fs.collection(db, "studyClasses", cls.id, "assignments"));
   for (const a of assigns.docs) {
@@ -338,6 +365,7 @@ export async function deleteOrgClass(c, cls) {
 
 // 自分が、このクラスの担任か（組織モデル。クラスの teachers に、自分のユーザーがいるか）
 export async function isTeacherOf(c, cls) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.isTeacherOf(c, cls);
   const { fs, db, user } = c;
   if (!cls || !cls.schoolId) return false;
   const link = await fs.getDoc(fs.doc(db, "accounts", user.uid, "studyOrgs", cls.schoolId)).catch(() => null);
@@ -349,6 +377,7 @@ export async function isTeacherOf(c, cls) {
 
 // クラスの名簿（組織モデル）。結果の画面などで使う形 [{ id: 提出・採点の ID, personId, name, claimed }]
 export async function orgRoster(c, cls) {
+  if (STUDY_DATA_API_ENABLED) return apiOrg.orgRoster(c, cls);
   const [cp, people] = await Promise.all([classPeople(c, cls.id), schoolPeople(c, cls.schoolId)]);
   const claimed = new Map(people.map((p) => [p.id, !!p.claimedBy]));
   return cp.students.map((e) => ({ id: e.slotId || e.id, personId: e.id, name: e.name, claimed: !!claimed.get(e.id), org: true }));

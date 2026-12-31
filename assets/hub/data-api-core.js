@@ -11,6 +11,11 @@ export const AUTH_ORIGIN = "https://auth.sk-hub.jp";
 // Phase 5-B の切替フラグ（5-E の最終スイッチまでは false のまま。true で並行稼働の確認をする）
 export const DATA_API_ENABLED = false;
 
+// Phase 5-C の切替フラグ（SK Study フロント。study/cloud.js・study/org.js・study/org-migrate.js・account/account-page.js の Study 部分）。
+//   false のあいだは、これまでどおり Cloud Firestore を使う。true で SK Study が data.sk-hub.jp の /me/study/*・/study/* を使う。
+//   5-E の最終スイッチまでは false。ロールバックはこの 1 行を false に戻すだけ
+export const STUDY_DATA_API_ENABLED = false;
+
 export function dataUrl(path) {
   return DATA_ORIGIN + (String(path).startsWith("/") ? path : "/" + path);
 }

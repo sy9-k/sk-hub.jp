@@ -11,6 +11,9 @@
 //     クラス … orgModel: true にして、従来の参加の受け付けを止める（joinCode・members・profiles は残す）。担任は、クラスを作った先生
 import { tx } from "./i18n.js";
 import * as org from "./org.js";
+// Phase 5-C: STUDY_DATA_API_ENABLED が true のときは、Firestore の代わりに data.sk-hub.jp の SK Study API を使う（./api.js）
+import { STUDY_DATA_API_ENABLED } from "../assets/hub/data-api.js";
+import { apiMigrate } from "./api.js";
 
 export const MIGRATE_BATCH = 4; // 結びつきずみのユーザーを作る書きこみは、確かめのアクセスが多いので少なめに
 
@@ -27,6 +30,7 @@ async function legacyClasses(c, sid) {
 // ---------- 確認一覧（読むだけ） ----------
 // 戻り値: { school, classes: [...], newStudents, newTeachers, pendingTeachers, conflicts, warnings, totals }
 export async function planMigration(c, school) {
+  if (STUDY_DATA_API_ENABLED) return apiMigrate.planMigration(c, school);
   const { fs, db } = c;
   const [classes, people, staffSnap, codesSnap] = await Promise.all([
     legacyClasses(c, school.id),
@@ -115,6 +119,7 @@ export async function planMigration(c, school) {
 
 // ---------- 実行（足すだけ） ----------
 export async function runMigration(c, school, plan, { onProgress = () => {} } = {}) {
+  if (STUDY_DATA_API_ENABLED) return apiMigrate.runMigration(c, school, plan, { onProgress });
   const { fs, db, user } = c;
   const stamp = () => fs.serverTimestamp();
   let step = 0;
@@ -192,6 +197,7 @@ async function commitWithRetry(batch, group, c, school) {
 
 // クラスを従来の方式に戻す（組織モデルの印を外し、従来の参加の受け付けを open にする）
 export async function rollbackClass(c, cls, { open = false } = {}) {
+  if (STUDY_DATA_API_ENABLED) return apiMigrate.rollbackClass(c, cls, { open });
   const { fs, db } = c;
   await fs.updateDoc(fs.doc(db, "studyClasses", cls.id), { orgModel: false, open: !!open, updatedAt: fs.serverTimestamp() });
 }
@@ -200,6 +206,7 @@ export async function rollbackClass(c, cls, { open = false } = {}) {
 //   従来のクラスに入っていた生徒・学校の先生は、移行のあと、最初にログインしたときに、自分のユーザーを探して accounts/{UID}/studyOrgs/{sid} を作る
 //   戻り値: 作った学校の ID の配列
 export async function adoptOrgLinks(c) {
+  if (STUDY_DATA_API_ENABLED) return apiMigrate.adoptOrgLinks(c);
   const { fs, db, user } = c;
   const [mine, classLinks, staffLinks] = await Promise.all([
     fs.getDocs(fs.collection(db, "accounts", user.uid, "studyOrgs")),
