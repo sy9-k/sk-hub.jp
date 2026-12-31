@@ -28,3 +28,30 @@ export async function updateAuthIdentityEmail(env, provider, subject, email, now
     "UPDATE auth_identities SET email = ?, updated_at = ? WHERE provider = ? AND subject = ?"
   ).bind(String(email || ""), Math.floor(now), provider, subject).run();
 }
+
+// ---------- Phase 6 PR 6-11（ログイン手段の一覧・解除） ----------
+
+// その SK Hub Account（account_uid = sk_uid）に繋がっている OAuth のログイン手段（古い順）
+//   → [{ provider, email, created_at, updated_at }]（subject は外に出さない）
+export async function listAuthIdentitiesByAccountUid(env, accountUid) {
+  const res = await env.DB.prepare(
+    "SELECT provider, email, created_at, updated_at FROM auth_identities WHERE account_uid = ? ORDER BY created_at ASC"
+  ).bind(accountUid).all();
+  return (res && Array.isArray(res.results)) ? res.results : [];
+}
+
+// provider と account_uid で 1 行（解除の前に「繋がっているか」を確かめる用）
+export async function findAuthIdentityByAccountAndProvider(env, provider, accountUid) {
+  const row = await env.DB.prepare(
+    "SELECT provider, subject, account_uid, email, created_at, updated_at FROM auth_identities WHERE provider = ? AND account_uid = ? LIMIT 1"
+  ).bind(provider, accountUid).first();
+  return row || null;
+}
+
+// その SK Hub Account に繋がっている OAuth のログイン手段の数
+export async function countAuthIdentitiesByAccountUid(env, accountUid) {
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM auth_identities WHERE account_uid = ?"
+  ).bind(accountUid).first();
+  return Number((row && row.n) || 0);
+}

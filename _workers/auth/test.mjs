@@ -14,8 +14,17 @@ import { verifyAuthToken, verifyFirebaseToken, verifyAnyToken, peekHeader, beare
 import { isRefreshTokenFormat, sha256Hex } from "./src/sessions.js";
 import {
   hashPassword, verifyPassword, timingSafeEqual,
-  PASSWORD_SCHEME, PASSWORD_ITERATIONS, PASSWORD_SALT_BYTES, PASSWORD_KEY_BYTES, PASSWORD_MAX_LENGTH
+  PASSWORD_SCHEME, PASSWORD_ITERATIONS, PASSWORD_SALT_BYTES, PASSWORD_KEY_BYTES, PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH, PASSWORD_POLICY_MAX_LENGTH, passwordPolicyProblem
 } from "./src/password.js";
+import {
+  isEmailTokenFormat, newEmailToken, EMAIL_TOKEN_PURPOSES, EMAIL_TOKEN_TTL, EMAIL_TOKEN_PURGE_GRACE
+} from "./src/email-tokens.js";
+import {
+  mailConfigured, mailFrom, linkBase, buildVerifyEmailMail, buildPasswordResetMail, buildChangeEmailMail, buildAccountExistsMail,
+  DEFAULT_MAIL_FROM, DEFAULT_LINK_BASE
+} from "./src/mail.js";
+import { REAUTH_WINDOW_SECONDS, METHOD_PROVIDERS, newIdentityUid, verifyLink, resetLink, changeEmailLink } from "./src/account-api.js";
 import { resolveSkUid } from "./src/identity.js";
 import { hasFirestoreAccess } from "./src/firestore.js";
 import {
@@ -336,7 +345,16 @@ console.log("auth claims: all tests passed");
     const history = new Map(); // refresh_hash → { refresh_hash, sid, rotated_at }
     const creds = new Map();
     const identities = new Map(); // "provider:subject" → { provider, subject, account_uid, email, created_at, updated_at }
-    const self = { rotateDelayMs: 0, forceRotateMiss: 0 }; // テスト用のフック（同時更新・CAS 失敗の再現）
+    const emailTokens = new Map(); // token_hash → { token_hash, uid, account_uid, purpose, email, created_at, expires_at, used_at }
+    const self = { rotateDelayMs: 0, forceRotateMiss: 0, batchCalls: 0, batchSizes: [] }; // テスト用のフック（同時更新・CAS 失敗の再現）
+    // D1 の batch()（1 つのトランザクションで順に実行）。ここでは文を順に run するだけ
+    async function batch(stmts) {
+      self.batchCalls++;
+      self.batchSizes.push(stmts.length);
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    }
     const norm = (s) => String(s).replace(/\s+/g, " ").trim();
     function prepare(sql) {
       const q = norm(sql);
@@ -401,9 +419,135 @@ console.log("auth claims: all tests passed");
             if (r) { r.email = email; r.updated_at = updatedAt; }
             return { success: true, meta: { changes: r ? 1 : 0 } };
           }
+          // ---------- Phase 6 PR 6-11（auth_email_tokens・セッション管理・アカウント削除） ----------
+          if (q.startsWith("UPDATE auth_email_tokens SET used_at = ? WHERE uid = ? AND purpose = ? AND used_at IS NULL")) {
+            const [at, uid, purpose] = args;
+            let n = 0;
+            for (const t of emailTokens.values()) if (t.uid === uid && t.purpose === purpose && t.used_at == null) { t.used_at = at; n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("INSERT INTO auth_email_tokens (token_hash, uid, account_uid, purpose, email, created_at, expires_at) VALUES")) {
+            const [tokenHash, uid, accountUid, purpose, email, createdAt, expiresAt] = args;
+            emailTokens.set(tokenHash, { token_hash: tokenHash, uid, account_uid: accountUid, purpose, email, created_at: createdAt, expires_at: expiresAt, used_at: null });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (q.startsWith("DELETE FROM auth_email_tokens WHERE expires_at < ?")) {
+            let n = 0;
+            for (const [h, t] of emailTokens) if (Number(t.expires_at) < Number(args[0])) { emailTokens.delete(h); n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("UPDATE auth_email_tokens SET used_at = ? WHERE token_hash = ? AND purpose = ? AND used_at IS NULL AND expires_at > ?")) {
+            const [at, tokenHash, purpose, nowSec] = args;
+            const t = emailTokens.get(tokenHash);
+            if (t && t.purpose === purpose && t.used_at == null && Number(t.expires_at) > Number(nowSec)) { t.used_at = at; return { success: true, meta: { changes: 1 } }; }
+            return { success: true, meta: { changes: 0 } };
+          }
+          if (q.startsWith("UPDATE auth_email_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL")) {
+            const [at, tokenHash] = args;
+            const t = emailTokens.get(tokenHash);
+            if (t && t.used_at == null) { t.used_at = at; return { success: true, meta: { changes: 1 } }; }
+            return { success: true, meta: { changes: 0 } };
+          }
+          if (q.startsWith("UPDATE auth_sessions SET auth_time = ? WHERE sid = ? AND revoked_at IS NULL")) {
+            const [authTime, sid] = args;
+            const r = rows.get(sid);
+            if (r && r.revoked_at == null) { r.auth_time = authTime; return { success: true, meta: { changes: 1 } }; }
+            return { success: true, meta: { changes: 0 } };
+          }
+          if (q.startsWith("UPDATE auth_sessions SET revoked_at = ? WHERE uid = ? AND sid <> ? AND revoked_at IS NULL")) {
+            const [now, uid, keepSid] = args;
+            let n = 0;
+            for (const r of rows.values()) if (r.uid === uid && r.sid !== keepSid && r.revoked_at == null) { r.revoked_at = now; n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("UPDATE auth_sessions SET revoked_at = ? WHERE uid = ? AND provider = ? AND revoked_at IS NULL")) {
+            const [now, uid, provider] = args;
+            let n = 0;
+            for (const r of rows.values()) if (r.uid === uid && r.provider === provider && r.revoked_at == null) { r.revoked_at = now; n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("UPDATE auth_sessions SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL")) {
+            const [now, uid] = args;
+            let n = 0;
+            for (const r of rows.values()) if (r.uid === uid && r.revoked_at == null) { r.revoked_at = now; n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("UPDATE auth_sessions SET email = ? WHERE uid = ? AND provider = ? AND revoked_at IS NULL")) {
+            const [email, uid, provider] = args;
+            let n = 0;
+            for (const r of rows.values()) if (r.uid === uid && r.provider === provider && r.revoked_at == null) { r.email = email; n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_refresh_history WHERE sid IN (SELECT sid FROM auth_sessions WHERE uid = ?)")) {
+            const uid = args[0];
+            const sids = new Set(Array.from(rows.values()).filter((r) => r.uid === uid).map((r) => r.sid));
+            let n = 0;
+            for (const [h, rec] of history) if (sids.has(rec.sid)) { history.delete(h); n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_sessions WHERE uid = ?")) {
+            const uid = args[0];
+            let n = 0;
+            for (const [sid, r] of rows) if (r.uid === uid) { rows.delete(sid); n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_email_tokens WHERE account_uid = ? OR uid IN (?, ?)")) {
+            const [accountUid, uidA, uidB] = args;
+            let n = 0;
+            for (const [h, t] of emailTokens) if (t.account_uid === accountUid || t.uid === uidA || t.uid === uidB) { emailTokens.delete(h); n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_email_tokens WHERE token_hash = ?")) {
+            const had = emailTokens.delete(args[0]);
+            return { success: true, meta: { changes: had ? 1 : 0 } };
+          }
+          if (q.startsWith("DELETE FROM auth_identities WHERE account_uid = ?")) {
+            const accountUid = args[0];
+            let n = 0;
+            for (const [k, r] of identities) if (r.account_uid === accountUid) { identities.delete(k); n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_identities WHERE provider = ? AND account_uid = ? AND ((SELECT COUNT(*) FROM auth_identities WHERE account_uid = ?) + ?) > 1")) {
+            const [provider, accountUid, accountUid2, hasPassword] = args;
+            const count = Array.from(identities.values()).filter((r) => r.account_uid === accountUid2).length;
+            if (!(count + Number(hasPassword) > 1)) return { success: true, meta: { changes: 0 } };
+            let n = 0;
+            for (const [k, r] of identities) if (r.provider === provider && r.account_uid === accountUid) { identities.delete(k); n++; }
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_credentials WHERE uid = ? AND (SELECT COUNT(*) FROM auth_identities WHERE account_uid = ?) > 0")) {
+            const [uid, accountUid] = args;
+            const count = Array.from(identities.values()).filter((r) => r.account_uid === accountUid).length;
+            if (!(count > 0)) return { success: true, meta: { changes: 0 } };
+            const had = creds.delete(uid);
+            return { success: true, meta: { changes: had ? 1 : 0 } };
+          }
+          if (q.startsWith("DELETE FROM auth_credentials WHERE uid IN (?, ?)")) {
+            const [a, b] = args;
+            let n = 0;
+            if (creds.delete(a)) n++;
+            if (b !== a && creds.delete(b)) n++;
+            return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("DELETE FROM auth_credentials WHERE uid = ?")) {
+            const had = creds.delete(args[0]);
+            return { success: true, meta: { changes: had ? 1 : 0 } };
+          }
           throw new Error("fake-d1: unsupported run: " + q.slice(0, 60));
         },
         async first() {
+          if (q.includes("FROM auth_email_tokens WHERE token_hash = ?")) {
+            const r = emailTokens.get(args[0]);
+            return r ? { ...r } : null;
+          }
+          if (q.includes("SELECT COUNT(*) AS n FROM auth_identities WHERE account_uid = ?")) {
+            const n = Array.from(identities.values()).filter((r) => r.account_uid === args[0]).length;
+            return { n };
+          }
+          if (q.includes("FROM auth_identities WHERE provider = ? AND account_uid = ?")) {
+            for (const r of identities.values()) if (r.provider === args[0] && r.account_uid === args[1]) return { ...r };
+            return null;
+          }
           if (q.includes("FROM auth_refresh_history WHERE refresh_hash = ?")) {
             const r = history.get(args[0]);
             return r ? { ...r } : null;
@@ -429,11 +573,29 @@ console.log("auth claims: all tests passed");
             return r ? { ...r } : null;
           }
           throw new Error("fake-d1: unsupported first: " + q.slice(0, 60));
+        },
+        async all() {
+          if (q.startsWith("SELECT sid, uid, provider, email, email_verified, auth_time, created_at, last_refreshed_at, expires_at FROM auth_sessions WHERE uid = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_refreshed_at DESC")) {
+            const [uid, nowSec] = args;
+            const out = Array.from(rows.values())
+              .filter((r) => r.uid === uid && r.revoked_at == null && Number(r.expires_at) > Number(nowSec))
+              .sort((a, b) => Number(b.last_refreshed_at) - Number(a.last_refreshed_at))
+              .map((r) => ({ ...r }));
+            return { success: true, results: out };
+          }
+          if (q.startsWith("SELECT provider, email, created_at, updated_at FROM auth_identities WHERE account_uid = ? ORDER BY created_at ASC")) {
+            const out = Array.from(identities.values())
+              .filter((r) => r.account_uid === args[0])
+              .sort((a, b) => Number(a.created_at) - Number(b.created_at))
+              .map((r) => ({ ...r }));
+            return { success: true, results: out };
+          }
+          throw new Error("fake-d1: unsupported all: " + q.slice(0, 60));
         }
       };
       return stmt;
     }
-    return Object.assign(self, { prepare, rows, history, creds, identities });
+    return Object.assign(self, { prepare, batch, rows, history, creds, identities, emailTokens });
   }
 
   const db = makeFakeD1();
@@ -454,6 +616,10 @@ console.log("auth claims: all tests passed");
     GITHUB_OAUTH_CLIENT_SECRET: "github-client-secret-FOR-TEST",
     MICROSOFT_OAUTH_CLIENT_ID: "",
     MICROSOFT_OAUTH_TENANT: "common",
+    // 認証メール（Phase 6 PR 6-11）。送信は fetch を差し替えて確かめる
+    RESEND_API_KEY: "re-test-secret-key-DO-NOT-LEAK",
+    AUTH_MAIL_FROM: "SK Hub Systems <noreply@sk-hub.jp>",
+    AUTH_LINK_BASE: "https://account.sk-hub.jp",
     DB: db
   };
 
@@ -464,7 +630,10 @@ console.log("auth claims: all tests passed");
   let fbSignInCalls = 0;
   // Firebase アカウントの無効化（disabled）確認（Identity Toolkit の accounts:lookup）の状態
   const fbDisabledUids = new Set(); // 無効化されたアカウントの uid
+  const fbUsersByEmail = new Map(); // email → uid（移行期間中の Firebase 側の重複確認用。サインアップ・メール変更のテストで使う）
   let fbLookupMode = "ok"; // "ok" | "http-500" | "empty" | "bad-key"
+  // 認証メール（Resend。Phase 6 PR 6-11）の記録
+  const mailMock = { calls: [], status: 200 };
   let fbLookupCalls = 0;
   let oauthCalls = 0;
   let fsDocs = new Map(); // パス -> Firestore の fields（無ければ 404）
@@ -569,14 +738,30 @@ console.log("auth claims: all tests passed");
       return new Response(JSON.stringify({ users: [{ localId: sub, disabled: fbDisabledUids.has(sub) }] }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     // Firebase アカウントの無効化確認（localId で引く: /session/refresh。サービスアカウントのアクセストークンが必要）
+    //   Phase 6 PR 6-11 からはメール（body.email）でも引く（サインアップ・メール変更の重複確認）
     if (url === `https://identitytoolkit.googleapis.com/v1/projects/${wEnv.FIREBASE_PROJECT}/accounts:lookup`) {
       fbLookupCalls++;
       if (!init.headers || init.headers.Authorization !== "Bearer sa-access-token-for-test") return new Response("{}", { status: 401 });
       if (fbLookupMode === "http-500") return new Response("{}", { status: 500 });
       if (fbLookupMode === "empty") return new Response(JSON.stringify({ users: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      let reqBody = {};
+      try { reqBody = JSON.parse(init.body) || {}; } catch (e) { reqBody = {}; }
+      if (Array.isArray(reqBody.email)) {
+        const users = reqBody.email.filter((e) => fbUsersByEmail.has(e)).map((e) => ({ localId: fbUsersByEmail.get(e), email: e, disabled: fbDisabledUids.has(fbUsersByEmail.get(e)) }));
+        return new Response(JSON.stringify({ users }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
       let ids = [];
-      try { ids = JSON.parse(init.body).localId || []; } catch (e) { ids = []; }
+      try { ids = reqBody.localId || []; } catch (e) { ids = []; }
       return new Response(JSON.stringify({ users: ids.map((id) => ({ localId: id, disabled: fbDisabledUids.has(id) })) }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+
+    // Resend（認証メール。Phase 6 PR 6-11）
+    if (url === "https://api.resend.com/emails") {
+      let parsed = null;
+      try { parsed = JSON.parse(String(init.body || "{}")); } catch (e) { parsed = null; }
+      mailMock.calls.push({ auth: (init.headers && init.headers.Authorization) || "", body: parsed });
+      if (mailMock.status !== 200) return new Response("{}", { status: mailMock.status });
+      return new Response(JSON.stringify({ id: "re_mock_" + mailMock.calls.length }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
 
     // サービスアカウントのアクセストークン（OAuth 2.0 の JWT ベアラ）／Google OAuth のトークン交換
@@ -1792,6 +1977,782 @@ console.log("auth claims: all tests passed");
       assert.equal(allLogged.includes(secret), false, "log leak: " + secret);
     }
     assert.equal(JSON.stringify(Array.from(db.rows.values())).includes("provider-access-token"), false, "D1 のセッションにプロバイダのトークンを保存しない");
+  }
+
+  // ---------- Phase 6 PR 6-11: アカウント管理 API（サインアップ・メール確認・再設定・変更・再認証・セッション・手段・削除） ----------
+  {
+    const nowS = () => Math.floor(Date.now() / 1000);
+    const setFsDocs = (docs) => { fsDocs = new Map(Object.entries(docs).map(([p, fields]) => [p, fsFields(fields)])); };
+    const lastMail = () => mailMock.calls[mailMock.calls.length - 1];
+    // メール本文のリンクから生のトークンを取り出す（?token=… か ?change_email_token=…）
+    const tokenFromMail = (mail) => {
+      const text = (mail && mail.body && mail.body.text) || "";
+      const m = /[?&](?:token|change_email_token)=([A-Za-z0-9_%-]+)/.exec(text);
+      return m ? decodeURIComponent(m[1]) : "";
+    };
+    const sha = (v) => sha256Hex(v);
+    const mailOf = (to) => mailMock.calls.filter((c) => c.body && Array.isArray(c.body.to) && c.body.to[0] === to);
+    const sidOf = (accessToken) => b64urlJson(accessToken.split(".")[1]).sid;
+    let r, jb, mail;
+
+    // ---- 新しい純粋関数の小道具（パスワード条件・トークン形式・メール設定と文面） ----
+    assert.equal(PASSWORD_MIN_LENGTH, 8);
+    assert.equal(PASSWORD_POLICY_MAX_LENGTH, 128);
+    assert.equal(passwordPolicyProblem("", "a@example.com"), "required");
+    assert.equal(passwordPolicyProblem("short", "a@example.com"), "too-short");
+    assert.equal(passwordPolicyProblem("x".repeat(129), "a@example.com"), "too-long");
+    assert.equal(passwordPolicyProblem(" A@Example.com ", "a@example.com"), "same-as-email");
+    assert.equal(passwordPolicyProblem("Good-Passw0rd", "a@example.com"), "");
+    assert.equal(isEmailTokenFormat(newEmailToken()), true);
+    assert.match(newEmailToken(), /^et_[A-Za-z0-9_-]{43}$/);
+    assert.equal(isEmailTokenFormat("et_short"), false);
+    assert.equal(isEmailTokenFormat(""), false);
+    assert.equal(newEmailToken() === newEmailToken(), false);
+    assert.equal(EMAIL_TOKEN_TTL.verify_email, 24 * 3600);
+    assert.equal(EMAIL_TOKEN_TTL.reset_password, 3600);
+    assert.equal(EMAIL_TOKEN_TTL.change_email, 24 * 3600);
+    assert.equal(EMAIL_TOKEN_PURGE_GRACE, 7 * 24 * 3600);
+    assert.equal(mailConfigured({}), false);
+    assert.equal(mailConfigured({ RESEND_API_KEY: "  " }), false);
+    assert.equal(mailConfigured({ RESEND_API_KEY: "re_x" }), true);
+    assert.equal(mailFrom({}), DEFAULT_MAIL_FROM);
+    assert.equal(linkBase({}), DEFAULT_LINK_BASE);
+    assert.equal(linkBase({ AUTH_LINK_BASE: "https://x.example/" }), "https://x.example");
+    assert.equal(REAUTH_WINDOW_SECONDS, 240);
+    assert.deepEqual(METHOD_PROVIDERS, ["password", "google", "github", "microsoft"]);
+    assert.match(newIdentityUid(), /^hubid_[A-Za-z0-9_-]{22}$/);
+    assert.notEqual(newIdentityUid(), newIdentityUid());
+    assert.equal(verifyLink({ AUTH_LINK_BASE: "https://account.sk-hub.jp" }, "et_x"), "https://account.sk-hub.jp/account/id/verify/?token=et_x");
+    assert.equal(resetLink({ AUTH_LINK_BASE: "https://account.sk-hub.jp" }, "et_x"), "https://account.sk-hub.jp/account/id/reset/?token=et_x");
+    assert.equal(changeEmailLink({ AUTH_LINK_BASE: "https://account.sk-hub.jp" }, "et_x"), "https://account.sk-hub.jp/account/id/settings/?change_email_token=et_x");
+    for (const m of [
+      buildVerifyEmailMail({ link: "https://account.sk-hub.jp/v?token=et_abc" }),
+      buildPasswordResetMail({ link: "https://account.sk-hub.jp/r?token=et_abc" }),
+      buildChangeEmailMail({ link: "https://account.sk-hub.jp/c?token=et_abc" }),
+      buildAccountExistsMail({ link: "https://account.sk-hub.jp/account/id/reset/" })
+    ]) {
+      assert.equal(typeof m.subject, "string");
+      assert.ok(m.subject.length > 0 && m.subject.includes("SK Hub"));
+      assert.ok(m.text.includes("SK Hub Systems"));
+      assert.ok(m.html.includes("<!doctype html>"));
+    }
+
+    // ---- ルーティング・CORS（DELETE を含む）・トークンなし・設定不足 ----
+    r = await call("/session/abc", { method: "OPTIONS", origin: O1 });
+    assert.equal(r.status, 204);
+    assert.equal(r.headers.get("access-control-allow-origin"), O1);
+    assert.match(r.headers.get("access-control-allow-methods"), /DELETE/);
+    r = await call("/auth/methods/google", { method: "OPTIONS", origin: O1 });
+    assert.equal(r.status, 204);
+    assert.equal(r.headers.get("access-control-allow-origin"), O1);
+    r = await call("/auth/password/signup", { method: "GET", origin: O1 });
+    assert.equal(r.status, 405);
+    r = await call("/session/list", { origin: O1 });
+    assert.equal(r.status, 405);
+    r = await call("/session/list", { method: "GET", origin: O1 });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "no-token");
+    r = await call("/session/list", { method: "GET", origin: O1, token: "garbage" });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-token");
+    r = await call("/session/list", { method: "GET", origin: "https://evil.example", token: "garbage" });
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "origin");
+    assert.equal(r.headers.get("access-control-allow-origin"), null);
+    r = await call("/auth/methods/google", { method: "DELETE", origin: O1, token: "garbage" });
+    assert.equal(r.status, 401);
+    r = await call("/auth/account", { method: "DELETE", origin: O1 });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "no-token");
+    r = await call("/session/list", { method: "GET", origin: O1, token: "garbage", env: { ...wEnv, DB: null } });
+    assert.equal(r.status, 503); assert.equal((await r.json()).error, "not-configured");
+    r = await call("/session/list", { method: "GET", origin: O1, token: "garbage", env: { ...wEnv, AUTH_SIGNING_JWK: "" } });
+    assert.equal(r.status, 503); assert.equal((await r.json()).error, "not-configured");
+    r = await call("/auth/password/signup", { origin: O1, body: { email: "x@example.com", password: "Good-Passw0rd" }, env: { ...wEnv, DB: null } });
+    assert.equal(r.status, 503); assert.equal((await r.json()).error, "not-configured");
+
+    // ---- メール未設定（RESEND_API_KEY なし）は fail-closed: 503 mail-not-configured ----
+    const noMailEnv = { ...wEnv, RESEND_API_KEY: "" };
+    mailMock.calls.length = 0;
+    for (const [p, body] of [
+      ["/auth/password/signup", { email: "nomail@example.com", password: "Good-Passw0rd-1" }],
+      ["/auth/email/resend", { email: "nomail@example.com" }],
+      ["/auth/password/reset/request", { email: "nomail@example.com" }]
+    ]) {
+      r = await call(p, { origin: O1, body, env: noMailEnv });
+      assert.equal(r.status, 503, p);
+      const txt = await r.text();
+      assert.ok(txt.includes("mail-not-configured"), p);
+      assert.equal(txt.includes("RESEND"), false, p);
+    }
+    assert.equal(mailMock.calls.length, 0);
+    assert.equal(Array.from(db.creds.values()).some((c) => c.email === "nomail@example.com"), false);
+
+    // ===== サインアップ → メール確認 → ログイン =====
+    const SU_EMAIL = "signup1@example.com";
+    const SU_PASSWORD = "Signup-Passw0rd-1!";
+    mailMock.calls.length = 0;
+    // 入力の不備（メール形式・弱いパスワード）
+    r = await call("/auth/password/signup", { origin: O1, body: { email: "not-an-email", password: SU_PASSWORD } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-request");
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU_EMAIL, password: "short" } });
+    assert.equal(r.status, 400); jb = await r.json(); assert.equal(jb.error, "invalid-password"); assert.equal(jb.reason, "too-short");
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU_EMAIL, password: SU_EMAIL } });
+    assert.equal((await r.json()).reason, "same-as-email");
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU_EMAIL, password: "x".repeat(129) } });
+    assert.equal((await r.json()).reason, "too-long");
+    r = await call("/auth/password/signup", { origin: O1, env: wEnv, body: "{not json" });
+    assert.equal(r.status, 400);
+    assert.equal(mailMock.calls.length, 0);
+
+    // 正常: 200 { ok: true }・確認メール 1 通・資格情報は signup_pending・D1 にはハッシュだけ
+    r = await call("/auth/password/signup", { origin: O1, body: { email: " Signup1@Example.COM ", password: SU_PASSWORD } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    assert.equal(r.headers.get("access-control-allow-origin"), O1);
+    assert.equal(r.headers.get("strict-transport-security"), HSTS);
+    assert.equal(mailMock.calls.length, 1);
+    mail = lastMail();
+    assert.equal(mail.auth, "Bearer " + wEnv.RESEND_API_KEY);
+    assert.equal(mail.body.from, wEnv.AUTH_MAIL_FROM);
+    assert.deepEqual(mail.body.to, [SU_EMAIL]);
+    assert.match(mail.body.subject, /メールアドレスの確認/);
+    assert.ok(mail.body.text.includes("https://account.sk-hub.jp/account/id/verify/?token="));
+    const verifyToken1 = tokenFromMail(mail);
+    assert.equal(isEmailTokenFormat(verifyToken1), true);
+    const suCred = Array.from(db.creds.values()).find((c) => c.email === SU_EMAIL);
+    assert.ok(suCred);
+    assert.match(suCred.uid, /^hubid_[A-Za-z0-9_-]{22}$/);
+    assert.equal(suCred.source, "signup_pending");
+    assert.equal(await verifyPassword(SU_PASSWORD, suCred), true);
+    assert.equal(JSON.stringify(suCred).includes(SU_PASSWORD), false, "D1 に平文のパスワードを保存しない");
+    const et1Hash = await sha(verifyToken1);
+    assert.equal(db.emailTokens.has(verifyToken1), false, "D1 に生のトークンを保存しない");
+    const et1 = db.emailTokens.get(et1Hash);
+    assert.ok(et1);
+    assert.equal(et1.purpose, "verify_email"); assert.equal(et1.uid, suCred.uid); assert.equal(et1.email, SU_EMAIL); assert.equal(et1.used_at, null);
+    assert.equal(et1.expires_at - et1.created_at, 24 * 3600);
+    assert.equal(JSON.stringify(Array.from(db.emailTokens.values())).includes(verifyToken1), false);
+    assert.equal(JSON.stringify(mail.body).includes(wEnv.RESEND_API_KEY), false);
+
+    // 未確認のあいだはログインできない（正しいパスワードなら 403 email-not-verified、誤りは 401 invalid-credentials）
+    setFsDocs({ ["accounts/" + suCred.uid]: { region: "jp" } });
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "email-not-verified");
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: "wrong-password-1" } });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-credentials");
+    assert.equal(Array.from(db.rows.values()).some((row) => row.uid === suCred.uid), false, "未確認ではセッションを作らない");
+
+    // メール確認: 形式違い・存在しないトークン・期限切れ → 400、正常 → 200、2 回目 → token-used
+    r = await call("/auth/email/verify", { origin: O1, body: { token: "garbage" } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-token");
+    r = await call("/auth/email/verify", { origin: O1, body: { token: "et_" + "a".repeat(43) } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-token");
+    const savedEt1Exp = db.emailTokens.get(et1Hash).expires_at;
+    db.emailTokens.get(et1Hash).expires_at = nowS() - 1;
+    r = await call("/auth/email/verify", { origin: O1, body: { token: verifyToken1 } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-expired");
+    db.emailTokens.get(et1Hash).expires_at = savedEt1Exp;
+    r = await call("/auth/email/verify", { origin: O1, body: { token: verifyToken1 } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, verified: true });
+    assert.equal(db.creds.get(suCred.uid).source, "signup");
+    assert.ok(db.emailTokens.get(et1Hash).used_at != null);
+    r = await call("/auth/email/verify", { origin: O1, body: { token: verifyToken1 } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-used");
+    // 確認後は既存の /auth/password/login でそのままログインできる
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 200);
+    jb = await r.json();
+    assert.equal(jb.uid, suCred.uid); assert.equal(jb.login_provider, "hub_id"); assert.equal(jb.migrated, false);
+
+    // ===== 確認メールの再送 =====
+    mailMock.calls.length = 0;
+    const SU2_EMAIL = "signup2@example.com";
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU2_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 200);
+    const verifyTokenA = tokenFromMail(lastMail());
+    mailMock.calls.length = 0;
+    r = await call("/auth/email/resend", { origin: O1, body: { email: SU2_EMAIL } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(mailMock.calls.length, 1);
+    const verifyTokenB = tokenFromMail(lastMail());
+    assert.notEqual(verifyTokenA, verifyTokenB);
+    // 前のトークンは新しい発行で無効になった（単回消費の前でも使えない）
+    r = await call("/auth/email/verify", { origin: O1, body: { token: verifyTokenA } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-used");
+    // 存在しないメール・確認済みのメールには送らないが、応答は同じ 200
+    mailMock.calls.length = 0;
+    r = await call("/auth/email/resend", { origin: O1, body: { email: "nobody@example.com" } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    r = await call("/auth/email/resend", { origin: O1, body: { email: SU_EMAIL } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(mailMock.calls.length, 0);
+    r = await call("/auth/email/resend", { origin: O1, body: { email: "not-an-email" } });
+    assert.equal(r.status, 400);
+    // 新しいトークンで確認できる
+    r = await call("/auth/email/verify", { origin: O1, body: { token: verifyTokenB } });
+    assert.equal(r.status, 200);
+
+    // ===== サインアップの列挙防止（既存メールでも同じ 200） =====
+    mailMock.calls.length = 0;
+    const credsBefore = db.creds.size;
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU_EMAIL, password: "Another-Passw0rd-9!" } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(db.creds.size, credsBefore, "既存メールで資格情報を作り直さない");
+    assert.equal(mailMock.calls.length, 1);
+    assert.deepEqual(lastMail().body.to, [SU_EMAIL]);
+    assert.match(lastMail().body.subject, /登録について/);
+    assert.equal(await verifyPassword(SU_PASSWORD, db.creds.get(suCred.uid)), true, "既存のパスワードは変わらない");
+    // 未確認のサインアップが残っているメール → 同じ 200 で確認メールを送り直す
+    mailMock.calls.length = 0;
+    const SU3_EMAIL = "signup3@example.com";
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU3_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 200);
+    const v3a = tokenFromMail(lastMail());
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/signup", { origin: O1, body: { email: SU3_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(mailMock.calls.length, 1);
+    assert.match(lastMail().body.subject, /メールアドレスの確認/);
+    assert.notEqual(tokenFromMail(lastMail()), v3a);
+    // Firebase Auth にだけ居るメール（移行途中）→ 作らず 200（本人に知らせ）
+    fbUsersByEmail.set("fbonly@example.com", "uid-fbonly");
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/signup", { origin: O1, body: { email: "fbonly@example.com", password: SU_PASSWORD } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(Array.from(db.creds.values()).some((c) => c.email === "fbonly@example.com"), false);
+    assert.equal(mailMock.calls.length, 1);
+    fbUsersByEmail.delete("fbonly@example.com");
+    // メールが送れなかったとき（Resend 500）→ 502 mail-failed で、作った資格情報とトークンは取り消す
+    mailMock.status = 500;
+    mailMock.calls.length = 0;
+    const SU4_EMAIL = "signup4@example.com";
+    const loggedSignupFail = [];
+    const origErrorSignup = console.error;
+    console.error = (...a) => { loggedSignupFail.push(a.map(String).join(" ")); };
+    try {
+      r = await call("/auth/password/signup", { origin: O1, body: { email: SU4_EMAIL, password: SU_PASSWORD } });
+    } finally { console.error = origErrorSignup; }
+    assert.equal(r.status, 502); assert.equal((await r.json()).error, "mail-failed");
+    assert.equal(loggedSignupFail.join("\n").includes(wEnv.RESEND_API_KEY), false, "API キーをログに出さない");
+    assert.equal(loggedSignupFail.join("\n").includes(SU_PASSWORD), false, "パスワードをログに出さない");
+    assert.equal(Array.from(db.creds.values()).some((c) => c.email === SU4_EMAIL), false);
+    assert.equal(Array.from(db.emailTokens.values()).some((t) => t.email === SU4_EMAIL), false);
+    mailMock.status = 200;
+
+    // ===== パスワード再設定 =====
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/reset/request", { origin: O1, body: { email: "ghost@example.com" } });
+    assert.equal(r.status, 200);
+    const ghostBody = await r.json();
+    assert.deepEqual(ghostBody, { ok: true });
+    assert.equal(mailMock.calls.length, 0, "存在しないメールには送らない");
+    // セッションを 1 本作っておく（confirm で失効することを確かめる）
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 200);
+    const suLogin1 = await r.json();
+    const suSid1 = sidOf(suLogin1.access_token);
+    const suRt1 = cookieValueOf(r);
+    // 存在するメール → 同じ 200 の形で、メールが 1 通届く
+    r = await call("/auth/password/reset/request", { origin: O1, body: { email: " Signup1@Example.com " } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), ghostBody);
+    assert.equal(mailMock.calls.length, 1);
+    mail = lastMail();
+    assert.deepEqual(mail.body.to, [SU_EMAIL]);
+    assert.match(mail.body.subject, /パスワードの再設定/);
+    assert.ok(mail.body.text.includes("https://account.sk-hub.jp/account/id/reset/?token="));
+    const resetToken1 = tokenFromMail(mail);
+    assert.equal(isEmailTokenFormat(resetToken1), true);
+    assert.equal(db.emailTokens.has(resetToken1), false);
+    const rth1 = await sha(resetToken1);
+    let rtRow = db.emailTokens.get(rth1);
+    assert.equal(rtRow.purpose, "reset_password");
+    assert.equal(rtRow.uid, suCred.uid);
+    assert.equal(rtRow.account_uid, suCred.uid);
+    assert.equal(rtRow.expires_at - rtRow.created_at, 3600);
+
+    // メール送信の障害（Resend 500）: 応答は 200 のまま（列挙防止）で、送れなかったトークンは無効にする
+    mailMock.status = 500;
+    mailMock.calls.length = 0;
+    const loggedMailFail = [];
+    const origError3 = console.error;
+    console.error = (...a) => { loggedMailFail.push(a.map(String).join(" ")); };
+    try {
+      r = await call("/auth/password/reset/request", { origin: O1, body: { email: SU_EMAIL } });
+    } finally { console.error = origError3; }
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(mailMock.calls.length, 1);
+    const failedResetToken = tokenFromMail(lastMail());
+    assert.ok(db.emailTokens.get(await sha(failedResetToken)).used_at != null, "送れなかったトークンは無効にする");
+    r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: failedResetToken, new_password: "Nope-Nope-Nope-1!" } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-used");
+    assert.equal(loggedMailFail.join("\n").includes(wEnv.RESEND_API_KEY), false, "API キーをログに出さない");
+    assert.equal(loggedMailFail.join("\n").includes(failedResetToken), false, "トークンをログに出さない");
+    assert.equal(loggedMailFail.join("\n").includes(SU_EMAIL), false, "メールをログに出さない");
+    mailMock.status = 200;
+
+    // 新しい再設定トークンを取り直す（前のトークンは新しい発行で無効）
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/reset/request", { origin: O1, body: { email: SU_EMAIL } });
+    assert.equal(r.status, 200);
+    const resetToken2 = tokenFromMail(lastMail());
+    assert.notEqual(resetToken2, resetToken1);
+    const rth2 = await sha(resetToken2);
+    r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken1, new_password: "Another-Passw0rd-2!" } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-used", "前のトークンは使えない");
+
+    // 期限切れ
+    const savedRth2Exp = db.emailTokens.get(rth2).expires_at;
+    db.emailTokens.get(rth2).expires_at = nowS() - 5;
+    r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken2, new_password: "Reset-Passw0rd-1!" } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-expired");
+    db.emailTokens.get(rth2).expires_at = savedRth2Exp;
+
+    // 弱い新しいパスワード → 400（トークンは消費されない）
+    r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken2, new_password: "short" } });
+    assert.equal(r.status, 400); jb = await r.json(); assert.equal(jb.error, "invalid-password"); assert.equal(jb.reason, "too-short");
+    assert.equal(db.emailTokens.get(rth2).used_at, null);
+
+    // 正常: パスワードが変わり、その人の既存セッションが全失効する
+    r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken2, new_password: "Reset-Passw0rd-1!" } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.ok(db.emailTokens.get(rth2).used_at != null);
+    assert.equal(await verifyPassword("Reset-Passw0rd-1!", db.creds.get(suCred.uid)), true);
+    assert.equal(await verifyPassword(SU_PASSWORD, db.creds.get(suCred.uid)), false);
+    assert.ok(db.rows.get(suSid1).revoked_at != null, "再設定で既存のセッションが失効する");
+    r = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${suRt1}` });
+    assert.equal(r.status, 401, "失効したセッションの refresh は通らない");
+    // 単回消費: 同じトークンはもう使えない
+    r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken2, new_password: "Another-Passw0rd-3!" } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-used");
+    // 古いパスワードではログインできず、新しいパスワードではログインできる
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: SU_PASSWORD } });
+    assert.equal(r.status, 401);
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: "Reset-Passw0rd-1!" } });
+    assert.equal(r.status, 200);
+
+    // 同時消費（CAS）: 同じトークンで 2 本同時に confirm → 片方だけ 200、もう片方は 400 token-used
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/reset/request", { origin: O1, body: { email: SU_EMAIL } });
+    assert.equal(r.status, 200);
+    const resetToken3 = tokenFromMail(lastMail());
+    const [cc1, cc2] = await Promise.all([
+      call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken3, new_password: "Concurrent-Pass-1!" } }),
+      call("/auth/password/reset/confirm", { origin: O1, body: { token: resetToken3, new_password: "Concurrent-Pass-2!" } })
+    ]);
+    assert.deepEqual([cc1.status, cc2.status].sort(), [200, 400]);
+    const ccLoser = cc1.status === 400 ? cc1 : cc2;
+    assert.equal((await ccLoser.json()).error, "token-used");
+    const cc1Ok = await verifyPassword("Concurrent-Pass-1!", db.creds.get(suCred.uid));
+    const cc2Ok = await verifyPassword("Concurrent-Pass-2!", db.creds.get(suCred.uid));
+    assert.equal(cc1Ok !== cc2Ok, true, "勝ったほうのパスワードだけが有効");
+    let suPassword = cc1Ok ? "Concurrent-Pass-1!" : "Concurrent-Pass-2!";
+
+    // ===== 再認証・パスワード変更（ログイン中の API） =====
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: suPassword } });
+    assert.equal(r.status, 200);
+    let l1 = await r.json();
+    const token1 = l1.access_token;
+    const sid1 = sidOf(token1);
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: suPassword } });
+    assert.equal(r.status, 200);
+    let l2 = await r.json();
+    const sid2 = sidOf(l2.access_token);
+
+    // 再認証（パスワード）: 誤り 401・空 400・トークンなし 401・正常 200 で auth_time が更新され新しいアクセストークン
+    r = await call("/auth/reauth/password", { origin: O1, token: token1, body: { password: "wrong-password-xx" } });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-credentials");
+    r = await call("/auth/reauth/password", { origin: O1, token: token1, body: {} });
+    assert.equal(r.status, 400);
+    r = await call("/auth/reauth/password", { origin: O1, body: { password: suPassword } });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "no-token");
+    r = await call("/auth/reauth/password", { origin: O1, token: token1, body: { password: suPassword } });
+    assert.equal(r.status, 200);
+    let rb = await r.json();
+    assert.equal(rb.ok, true); assert.equal(rb.token_type, "Bearer");
+    const reauthClaims = b64urlJson(rb.access_token.split(".")[1]);
+    assert.equal(reauthClaims.sub, suCred.uid); assert.equal(reauthClaims.sid, sid1);
+    assert.ok(reauthClaims.auth_time >= nowS() - 2);
+    assert.equal(Number(db.rows.get(sid1).auth_time), reauthClaims.auth_time);
+    assert.equal(JSON.stringify(rb).includes(suPassword), false);
+    const token1b = rb.access_token;
+    assert.equal((await verifyAuthToken(wEnv, token1b, { jwks: await localPublicJwks(wEnv) })).sid, sid1);
+
+    // パスワード変更: auth_time が古い（再認証から 4 分超）＋現在のパスワードなし → 403 reauth-required
+    db.rows.get(sid1).auth_time = nowS() - 600;
+    r = await call("/auth/password/change", { origin: O1, token: token1b, body: { new_password: "Changed-Passw0rd-1!" } });
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "reauth-required");
+    // 現在のパスワードが誤り → 401
+    r = await call("/auth/password/change", { origin: O1, token: token1b, body: { current_password: "wrong-pw-1234", new_password: "Changed-Passw0rd-1!" } });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-credentials");
+    // 弱い新しいパスワード → 400
+    r = await call("/auth/password/change", { origin: O1, token: token1b, body: { current_password: suPassword, new_password: "short" } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).reason, "too-short");
+    // 正常（現在のパスワード＋revoke_others: true）→ 200・他のセッション（sid2）だけ失効
+    r = await call("/auth/password/change", { origin: O1, token: token1b, body: { current_password: suPassword, new_password: "Changed-Passw0rd-1!", revoke_others: true } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, revoked_others: true });
+    assert.ok(db.rows.get(sid2).revoked_at != null, "revoke_others で他のセッションが失効");
+    assert.equal(db.rows.get(sid1).revoked_at, null, "今のセッションは残る");
+    assert.equal(await verifyPassword("Changed-Passw0rd-1!", db.creds.get(suCred.uid)), true);
+    assert.equal(await verifyPassword(suPassword, db.creds.get(suCred.uid)), false);
+    // 新しいパスワードでログインできる（セッションは新しい auth_time で作られる）
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: "Changed-Passw0rd-1!" } });
+    assert.equal(r.status, 200);
+    const l3 = await r.json();
+    const token3 = l3.access_token;
+    const sid3 = sidOf(token3);
+    // 最近の再認証（ログイン直後）なら、現在のパスワードなしで変えられる（revoke_others なし → 他セッションは残る）
+    r = await call("/auth/password/change", { origin: O1, token: token3, body: { new_password: "Changed-Passw0rd-2!" } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, revoked_others: false });
+    assert.equal(db.rows.get(sid1).revoked_at, null);
+    assert.equal(await verifyPassword("Changed-Passw0rd-2!", db.creds.get(suCred.uid)), true);
+    suPassword = "Changed-Passw0rd-2!";
+    // パスワード資格情報が無いアカウント（Google だけ）のセッション → 409 no-password（他人の資格情報には触れない）
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-google-only-1", { email: "gonly@example.com", provider: "google.com" }) });
+    assert.equal(r.status, 200);
+
+    // ===== メールアドレス変更 =====
+    // 同じメール → 400 same-email ／ 不正 → 400
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: SU_EMAIL, current_password: suPassword } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "same-email");
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: "bad", current_password: suPassword } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-request");
+    // 現在のパスワードが違う → 401
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: "new-addr@example.com", current_password: "nope-nope" } });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-credentials");
+    // 最近の再認証も現在のパスワードもない → 403 reauth-required
+    db.rows.get(sid3).auth_time = nowS() - 600;
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: "new-addr@example.com" } });
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "reauth-required");
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: "new-addr@example.com" }, env: { ...wEnv, RESEND_API_KEY: "" } });
+    assert.equal(r.status, 503); assert.equal((await r.json()).error, "mail-not-configured");
+    // すでに使われているメール（hub1@example.com は D1 に資格情報がある）→ 200 だが送らない
+    mailMock.calls.length = 0;
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: "hub1@example.com", current_password: suPassword } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(mailMock.calls.length, 0);
+    // 正常: 新しいメールに確認メール
+    const NEW_EMAIL = "su-new@example.com";
+    r = await call("/auth/email/change/request", { origin: O1, token: token3, body: { new_email: " Su-New@Example.com ", current_password: suPassword } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(mailMock.calls.length, 1);
+    mail = lastMail();
+    assert.deepEqual(mail.body.to, [NEW_EMAIL]);
+    assert.match(mail.body.subject, /メールアドレスの変更/);
+    assert.ok(mail.body.text.includes("change_email_token="));
+    const changeToken = tokenFromMail(mail);
+    assert.equal(isEmailTokenFormat(changeToken), true);
+    assert.equal(db.creds.get(suCred.uid).email, SU_EMAIL, "confirm までは変わらない");
+    // 期限切れ
+    const cth = await sha(changeToken);
+    const savedCthExp = db.emailTokens.get(cth).expires_at;
+    db.emailTokens.get(cth).expires_at = nowS() - 1;
+    r = await call("/auth/email/change/confirm", { origin: O1, body: { token: changeToken } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-expired");
+    db.emailTokens.get(cth).expires_at = savedCthExp;
+    // 正常: confirm → 資格情報のメールが新しいものに・有効な hub_id セッションのメールもそろう
+    r = await call("/auth/email/change/confirm", { origin: O1, body: { token: changeToken } });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, changed: true });
+    assert.equal(db.creds.get(suCred.uid).email, NEW_EMAIL);
+    assert.equal(db.rows.get(sid3).email, NEW_EMAIL);
+    assert.equal(db.rows.get(sid1).email, NEW_EMAIL);
+    // 単回消費
+    r = await call("/auth/email/change/confirm", { origin: O1, body: { token: changeToken } });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "token-used");
+    // 新しいメールでログインできる（古いメールでは 401。D1 に居ないので Firebase 照合に落ち、そこでも不一致）
+    fbSignInMode = "invalid";
+    r = await call("/auth/password/login", { origin: O1, body: { email: SU_EMAIL, password: suPassword } });
+    assert.equal(r.status, 401);
+    r = await call("/auth/password/login", { origin: O1, body: { email: NEW_EMAIL, password: suPassword } });
+    assert.equal(r.status, 200);
+    const l4 = await r.json();
+    const token4 = l4.access_token;
+    const sid4 = sidOf(token4);
+
+    // 別アカウントの Google セッションは、同じメールの資格情報を触れない（409 no-password）
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-google-only-1", { email: NEW_EMAIL, provider: "google.com" }) });
+    assert.equal(r.status, 200);
+    const otherToken1 = (await r.json()).access_token;
+    r = await call("/auth/reauth/password", { origin: O1, token: otherToken1, body: { password: suPassword } });
+    assert.equal(r.status, 409); assert.equal((await r.json()).error, "no-password");
+
+    // ===== セッション一覧・個別失効・全失効 =====
+    // Google の連携を 1 件足し、Google 扱いのセッションも 1 本作る（/session/exchange は互換のまま）
+    db.identities.set("google:sub-su1", { provider: "google", subject: "sub-su1", account_uid: suCred.uid, email: NEW_EMAIL, created_at: nowS() - 100, updated_at: nowS() - 100 });
+    r = await call("/session/exchange", { origin: O1, token: fbToken(suCred.uid, { email: NEW_EMAIL, provider: "google.com" }) });
+    assert.equal(r.status, 200);
+    const gl1 = await r.json();
+    const tokenG1 = gl1.access_token;
+    const sidG1 = sidOf(tokenG1);
+    const rtG1 = cookieValueOf(r);
+    assert.notEqual(sidG1, sid4);
+
+    r = await call("/session/list", { method: "GET", origin: O1, token: token4 });
+    assert.equal(r.status, 200);
+    const listBody = await r.json();
+    assert.equal(Array.isArray(listBody.sessions), true);
+    const sidMap = new Map(listBody.sessions.map((s) => [s.sid, s]));
+    assert.equal(sidMap.get(sid4).current, true);
+    assert.equal(sidMap.get(sid4).provider, "hub_id");
+    assert.equal(sidMap.get(sid4).email, NEW_EMAIL);
+    assert.equal(sidMap.get(sidG1).current, false);
+    assert.equal(sidMap.get(sidG1).provider, "google");
+    assert.equal(sidMap.get(sidG1).email_verified, true);
+    assert.equal(sidMap.has(sid3), true, "他の有効なセッションも一覧に出る");
+    // refresh_hash は一覧に出さない
+    assert.equal(JSON.stringify(listBody).includes("refresh_hash"), false);
+    for (const s of listBody.sessions) assert.deepEqual(Object.keys(s).sort(), ["auth_time", "created_at", "current", "email", "email_verified", "expires_at", "last_refreshed_at", "provider", "sid"]);
+
+    // 別アカウント（hub1）のセッションを作り、他人のセッションは失効できない（404）ことを確かめる
+    setFsDocs({
+      ["accounts/" + suCred.uid]: { region: "jp" },
+      "accounts/uid-hub1": { region: "jp" }
+    });
+    r = await call("/auth/password/login", { origin: O1, body: { email: "hub1@example.com", password: "S3cret-Passw0rd!" } });
+    assert.equal(r.status, 200);
+    const h1 = await r.json();
+    const sidOther = sidOf(h1.access_token);
+    assert.notEqual(sidOther, sid4);
+    r = await call("/session/" + sidOther, { method: "DELETE", origin: O1, token: token4 });
+    assert.equal(r.status, 404); assert.equal((await r.json()).error, "not-found");
+    assert.equal(db.rows.get(sidOther).revoked_at, null, "他人のセッションは失効しない");
+
+    // 個別失効: 自分の Google セッションを失効 → その refresh とアクセストークンが使えなくなる
+    r = await call("/session/" + sidG1, { method: "DELETE", origin: O1, token: token4 });
+    assert.equal(r.status, 200);
+    let rvBody = await r.json();
+    assert.equal(rvBody.ok, true); assert.equal(rvBody.current, false);
+    assert.equal(rvBody.sid, sidG1);
+    assert.ok(db.rows.get(sidG1).revoked_at != null);
+    r = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${rtG1}` });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "session-revoked");
+    r = await call("/session/list", { method: "GET", origin: O1, token: tokenG1 });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "session-revoked");
+    r = await call("/session/list", { method: "GET", origin: O1, token: token4 });
+    assert.equal((await r.json()).sessions.some((s) => s.sid === sidG1), false, "失効したセッションは一覧から消える");
+    // もう一度失効させても 200（冪等）
+    r = await call("/session/" + sidG1, { method: "DELETE", origin: O1, token: token4 });
+    assert.equal(r.status, 200);
+
+    // 全失効（keep_current: true）: 今のセッションだけ残る
+    r = await call("/auth/password/login", { origin: O1, body: { email: NEW_EMAIL, password: suPassword } });
+    assert.equal(r.status, 200);
+    const lB = await r.json();
+    const sidB = sidOf(lB.access_token);
+    r = await call("/session/revoke-all", { origin: O1, token: token4, body: { keep_current: true } });
+    assert.equal(r.status, 200);
+    let raBody = await r.json();
+    assert.equal(raBody.ok, true); assert.equal(raBody.kept_current, true);
+    assert.ok(raBody.revoked_sessions >= 1);
+    assert.ok(db.rows.get(sidB).revoked_at != null);
+    assert.equal(db.rows.get(sid4).revoked_at, null);
+    // 全失効（既定）: 今のセッションも含めて失効し、Cookie を消す
+    r = await call("/auth/password/login", { origin: O1, body: { email: NEW_EMAIL, password: suPassword } });
+    assert.equal(r.status, 200);
+    const lC = await r.json();
+    const sidC = sidOf(lC.access_token);
+    r = await call("/session/revoke-all", { origin: O1, token: token4 });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.match(setCookieOf(r), /^__Host-sk_auth_rt=;.*Max-Age=0/);
+    assert.ok(db.rows.get(sidC).revoked_at != null);
+    assert.ok(db.rows.get(sid4).revoked_at != null);
+    assert.ok(db.rows.get(sid3).revoked_at != null);
+    r = await call("/session/list", { method: "GET", origin: O1, token: token4 });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "session-revoked");
+
+    // 期限切れのセッションのアクセストークンは使えない（401 session-expired）
+    r = await call("/auth/password/login", { origin: O1, body: { email: NEW_EMAIL, password: suPassword } });
+    assert.equal(r.status, 200);
+    const lD = await r.json();
+    const tokenD = lD.access_token;
+    const sidD = sidOf(tokenD);
+    const savedExpD = db.rows.get(sidD).expires_at;
+    db.rows.get(sidD).expires_at = nowS() - 1;
+    r = await call("/session/list", { method: "GET", origin: O1, token: tokenD });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "session-expired");
+    db.rows.get(sidD).expires_at = savedExpD;
+    // セッションはあるがアクセストークンの sub が違う（別の人の uid を名乗る）→ 401 invalid-token
+    const forged = await signJwt(wEnv, buildAccessClaims({
+      uid: "uid-someone-else", email: NEW_EMAIL, emailVerified: true, loginProvider: "hub_id",
+      sid: sidD, now: nowS(), ttl: 900, issuer: wEnv.AUTH_ISSUER, audience: wEnv.AUTH_AUDIENCE
+    }));
+    r = await call("/session/list", { method: "GET", origin: O1, token: forged });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-token");
+
+    // ===== ログイン手段の一覧・解除 =====
+    r = await call("/auth/methods", { method: "GET", origin: O1, token: tokenD });
+    assert.equal(r.status, 200);
+    const m1 = await r.json();
+    assert.equal(m1.count, 2);
+    assert.deepEqual(m1.methods.map((x) => x.provider).sort(), ["google", "password"]);
+    assert.equal(m1.methods.find((x) => x.provider === "password").email, NEW_EMAIL);
+    assert.equal(m1.methods.find((x) => x.provider === "google").email, NEW_EMAIL);
+    assert.equal(JSON.stringify(m1).includes("sub-su1"), false, "subject は外に出さない");
+    // 最近の再認証なし（auth_time が古い）→ 403 reauth-required（解除しない）
+    db.rows.get(sidD).auth_time = nowS() - 600;
+    r = await call("/auth/methods/google", { method: "DELETE", origin: O1, token: tokenD });
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "reauth-required");
+    assert.ok(db.identities.has("google:sub-su1"));
+    // 再認証してから解除
+    r = await call("/auth/reauth/password", { origin: O1, token: tokenD, body: { password: suPassword } });
+    assert.equal(r.status, 200);
+    const tokenDb = (await r.json()).access_token;
+    // Google 扱いのセッションも 1 本作っておく
+    r = await call("/session/exchange", { origin: O1, token: fbToken(suCred.uid, { email: NEW_EMAIL, provider: "google.com" }) });
+    assert.equal(r.status, 200);
+    const gl2 = await r.json();
+    const tokenG2 = gl2.access_token;
+    const sidG2 = sidOf(tokenG2);
+    r = await call("/auth/methods/google", { method: "DELETE", origin: O1, token: tokenDb });
+    assert.equal(r.status, 200);
+    let um = await r.json();
+    assert.equal(um.ok, true); assert.equal(um.provider, "google"); assert.equal(um.current_session_ended, false);
+    assert.equal(db.identities.has("google:sub-su1"), false);
+    assert.ok(db.rows.get(sidG2).revoked_at != null, "解除した手段のセッションは失効");
+    assert.equal(db.rows.get(sidD).revoked_at, null);
+    r = await call("/session/list", { method: "GET", origin: O1, token: tokenG2 });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "session-revoked");
+    // もう無い手段 → 404 not-linked ／ 知らない手段 → 400 invalid-provider
+    r = await call("/auth/methods/google", { method: "DELETE", origin: O1, token: tokenDb });
+    assert.equal(r.status, 404); assert.equal((await r.json()).error, "not-linked");
+    r = await call("/auth/methods/twitter", { method: "DELETE", origin: O1, token: tokenDb });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-provider");
+    // 最後の 1 手段（password だけ）は解除できない → 409 last-method（資格情報は残る）
+    r = await call("/auth/methods/password", { method: "DELETE", origin: O1, token: tokenDb });
+    assert.equal(r.status, 409); assert.equal((await r.json()).error, "last-method");
+    assert.ok(db.creds.get(suCred.uid));
+    r = await call("/auth/methods", { method: "GET", origin: O1, token: tokenDb });
+    assert.equal((await r.json()).count, 1);
+    // Google をもう一度つないで、password を解除 → 200（残るのは google）。今の hub_id セッションは終わる
+    db.identities.set("google:sub-su1", { provider: "google", subject: "sub-su1", account_uid: suCred.uid, email: NEW_EMAIL, created_at: nowS() - 50, updated_at: nowS() - 50 });
+    r = await call("/auth/methods/password", { method: "DELETE", origin: O1, token: tokenDb });
+    assert.equal(r.status, 200);
+    um = await r.json();
+    assert.equal(um.provider, "password"); assert.equal(um.current_session_ended, true);
+    assert.match(setCookieOf(r), /Max-Age=0/);
+    assert.equal(db.creds.get(suCred.uid), undefined);
+    assert.ok(db.rows.get(sidD).revoked_at != null, "password でログインしたセッションは失効");
+    r = await call("/session/list", { method: "GET", origin: O1, token: tokenDb });
+    assert.equal(r.status, 401); assert.equal((await r.json()).error, "session-revoked");
+    // 最後の 1 手段（google だけ）は解除できない → 409 last-method
+    r = await call("/session/exchange", { origin: O1, token: fbToken(suCred.uid, { email: NEW_EMAIL, provider: "google.com" }) });
+    assert.equal(r.status, 200);
+    const tokenG3 = (await r.json()).access_token;
+    r = await call("/auth/methods/google", { method: "DELETE", origin: O1, token: tokenG3 });
+    assert.equal(r.status, 409); assert.equal((await r.json()).error, "last-method");
+    assert.ok(db.identities.has("google:sub-su1"));
+    r = await call("/auth/methods", { method: "GET", origin: O1, token: tokenG3 });
+    assert.equal(r.status, 200);
+    const m2 = await r.json();
+    assert.equal(m2.count, 1); assert.equal(m2.methods[0].provider, "google");
+
+    // ===== アカウント削除（DELETE /auth/account） =====
+    const D_EMAIL = "delete-me@example.com";
+    const D_PW = "Delete-Me-Pass-1!";
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/signup", { origin: O1, body: { email: D_EMAIL, password: D_PW } });
+    assert.equal(r.status, 200);
+    const dVerify = tokenFromMail(lastMail());
+    r = await call("/auth/email/verify", { origin: O1, body: { token: dVerify } });
+    assert.equal(r.status, 200);
+    const dCred = Array.from(db.creds.values()).find((c) => c.email === D_EMAIL);
+    assert.ok(dCred);
+    setFsDocs({
+      ["accounts/" + suCred.uid]: { region: "jp" },
+      "accounts/uid-hub1": { region: "jp" },
+      ["accounts/" + dCred.uid]: { region: "jp" }
+    });
+    r = await call("/auth/password/login", { origin: O1, body: { email: D_EMAIL, password: D_PW } });
+    assert.equal(r.status, 200);
+    const dl = await r.json();
+    const dToken = dl.access_token;
+    const dSid = sidOf(dToken);
+    const dRt = cookieValueOf(r);
+    // refresh を 1 回して auth_refresh_history に行を作る
+    r = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${dRt}` });
+    assert.equal(r.status, 200);
+    const dRt2 = cookieValueOf(r);
+    assert.ok(Array.from(db.history.values()).some((h) => h.sid === dSid));
+    // OAuth の連携を 1 件・メールトークンを 1 件作る
+    db.identities.set("google:sub-del1", { provider: "google", subject: "sub-del1", account_uid: dCred.uid, email: D_EMAIL, created_at: nowS(), updated_at: nowS() });
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/reset/request", { origin: O1, body: { email: D_EMAIL } });
+    assert.equal(r.status, 200);
+    assert.ok(Array.from(db.emailTokens.values()).some((t) => t.uid === dCred.uid && t.used_at == null));
+    // 最近の再認証でないと削除できない（auth_time を古くする）→ 403 reauth-required（何も消さない）
+    db.rows.get(dSid).auth_time = nowS() - 600;
+    r = await call("/auth/account", { method: "DELETE", origin: O1, token: dToken });
+    assert.equal(r.status, 403); assert.equal((await r.json()).error, "reauth-required");
+    assert.ok(db.creds.get(dCred.uid));
+    assert.ok(db.rows.get(dSid));
+    // 再認証（パスワード）→ 新しいトークンで削除
+    r = await call("/auth/reauth/password", { origin: O1, token: dToken, body: { password: D_PW } });
+    assert.equal(r.status, 200);
+    const dToken2 = (await r.json()).access_token;
+    assert.equal((await verifyAuthToken(wEnv, dToken2, { jwks: await localPublicJwks(wEnv) })).uid, dCred.uid);
+    const batchesBefore = db.batchCalls;
+    r = await call("/auth/account", { method: "DELETE", origin: O1, token: dToken2 });
+    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+    assert.match(setCookieOf(r), /^__Host-sk_auth_rt=;.*Max-Age=0/);
+    // 5 表のデータが 1 回の batch（5 文）で消えた
+    assert.equal(db.batchCalls, batchesBefore + 1, "アカウント削除は 1 回の batch");
+    assert.equal(db.batchSizes[db.batchSizes.length - 1], 5, "5 つの表の削除を 1 つの batch に");
+    assert.equal(db.rows.has(dSid), false);
+    assert.equal(Array.from(db.rows.values()).some((row) => row.uid === dCred.uid), false);
+    assert.equal(Array.from(db.history.values()).some((h) => h.sid === dSid), false);
+    assert.equal(Array.from(db.emailTokens.values()).some((t) => t.uid === dCred.uid), false);
+    assert.equal(db.identities.has("google:sub-del1"), false);
+    assert.equal(db.creds.get(dCred.uid), undefined);
+    // ほかのアカウント（suCred の google 連携）は消えていない
+    assert.ok(db.identities.has("google:sub-su1"));
+    // 削除後は refresh もアクセストークンも使えない・ログインもできない
+    r = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${dRt2}` });
+    assert.equal(r.status, 401);
+    r = await call("/session/list", { method: "GET", origin: O1, token: dToken2 });
+    assert.equal(r.status, 401);
+    fbSignInMode = "invalid";
+    r = await call("/auth/password/login", { origin: O1, body: { email: D_EMAIL, password: D_PW } });
+    assert.equal(r.status, 401);
+
+    // ===== 回数制限（メール単位のキー） =====
+    const blockPrefix = (prefix) => ({ ...wEnv, RATE_LIMIT: { limit: async ({ key }) => ({ success: !String(key).startsWith(prefix) }) } });
+    r = await call("/auth/password/signup", { origin: O1, body: { email: "rl@example.com", password: "Good-Passw0rd-1" }, env: blockPrefix("su:") });
+    assert.equal(r.status, 429); assert.equal((await r.json()).error, "rate-limited");
+    r = await call("/auth/email/resend", { origin: O1, body: { email: "rl@example.com" }, env: blockPrefix("ev:") });
+    assert.equal(r.status, 429); assert.equal((await r.json()).error, "rate-limited");
+    r = await call("/auth/password/reset/request", { origin: O1, body: { email: "rl@example.com" }, env: blockPrefix("rp:") });
+    assert.equal(r.status, 429); assert.equal((await r.json()).error, "rate-limited");
+    // pw: キーはパスワード照合の口（ログイン・変更・再認証）で共通。新しいアカウントで確かめる
+    const RL_EMAIL = "rl-pw@example.com";
+    mailMock.calls.length = 0;
+    r = await call("/auth/password/signup", { origin: O1, body: { email: RL_EMAIL, password: "Rl-Passw0rd-1!" } });
+    assert.equal(r.status, 200);
+    r = await call("/auth/email/verify", { origin: O1, body: { token: tokenFromMail(lastMail()) } });
+    assert.equal(r.status, 200);
+    const rlCred = Array.from(db.creds.values()).find((c) => c.email === RL_EMAIL);
+    assert.ok(rlCred);
+    fsDocs.set("accounts/" + rlCred.uid, fsFields({}));
+    r = await call("/auth/password/login", { origin: O1, body: { email: RL_EMAIL, password: "Rl-Passw0rd-1!" } });
+    assert.equal(r.status, 200);
+    const rlToken = (await r.json()).access_token;
+    r = await call("/auth/reauth/password", { origin: O1, token: rlToken, body: { password: "Rl-Passw0rd-1!" }, env: blockPrefix("pw:") });
+    assert.equal(r.status, 429); assert.equal((await r.json()).error, "rate-limited");
+    r = await call("/auth/password/change", { origin: O1, token: rlToken, body: { current_password: "Rl-Passw0rd-1!", new_password: "Rl-Passw0rd-2!" }, env: blockPrefix("pw:") });
+    assert.equal(r.status, 429);
+    // 全体の IP 制限（routing）も新しいエンドポイントに効く
+    r = await call("/auth/email/resend", { origin: O1, body: { email: "rl@example.com" }, env: limitedEnv });
+    assert.equal(r.status, 429);
+
+    // ===== 秘密値・パスワード・トークンがログにもレスポンスにも出ない =====
+    const loggedNew = [];
+    const origError4 = console.error;
+    console.error = (...a) => { loggedNew.push(a.map(String).join(" ")); };
+    try {
+      r = await call("/auth/email/verify", { origin: O1, body: { token: "et_" + "z".repeat(43) } });
+      r = await call("/auth/password/reset/confirm", { origin: O1, body: { token: "et_" + "z".repeat(43), new_password: "Whatever-Passw0rd-1" } });
+      r = await call("/auth/password/signup", { origin: O1, body: { email: "log@example.com", password: "Zz-Log-Leak-New-9911" }, env: { ...wEnv, RESEND_API_KEY: "" } });
+      r = await call("/auth/session/unknown", { origin: O1 });
+    } finally { console.error = origError4; }
+    const allLoggedNew = loggedNew.join("\n");
+    for (const secret of [wEnv.RESEND_API_KEY, suPassword, "Zz-Log-Leak-New-9911", NEW_EMAIL, "et_" + "z".repeat(43)]) {
+      assert.equal(allLoggedNew.includes(secret), false, "log leak: " + secret);
+    }
   }
 
   console.log("auth worker: all tests passed");

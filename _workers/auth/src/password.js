@@ -21,6 +21,21 @@ export const PASSWORD_MAX_ITERATIONS = 600000;
 // ログインで受け付けるパスワードの長さの上限（SK Hub ID の作成時の上限は 128 文字。ログインでは余裕を持たせる）
 export const PASSWORD_MAX_LENGTH = 1024;
 
+// SK Hub ID の新規設定（サインアップ・再設定・変更）で受け付けるパスワードの条件
+//   _workers/hub-id/src/identity-core.js の passwordPolicyProblem・assets/hub/account.js の hubIdPasswordProblem と同じ
+//   （8〜128 文字・メールアドレスと同じにしない）
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_POLICY_MAX_LENGTH = 128;
+
+// 条件に合わないときの理由（"required" | "too-short" | "too-long" | "same-as-email"）。合っていれば ""
+export function passwordPolicyProblem(password, email = "") {
+  if (typeof password !== "string" || password.length === 0) return "required";
+  if (password.length < PASSWORD_MIN_LENGTH) return "too-short";
+  if (password.length > PASSWORD_POLICY_MAX_LENGTH) return "too-long";
+  if (email && String(password).trim().toLowerCase() === String(email).trim().toLowerCase()) return "same-as-email";
+  return "";
+}
+
 const enc = new TextEncoder();
 
 export function randomSalt() {
