@@ -24,7 +24,6 @@
       label: "新年のごあいさつ",
       bar: "2027年　明けましておめでとうございます。本年も SK Hub をよろしくお願いいたします。",
       breakAfter: "明けましておめでとうございます。",
-      badge: "元日 · 1月1日〜3日",
       greet: "明けましておめでとうございます",
       msg: "本年も SK Hub をよろしくお願いいたします。",
       seal: "賀正",
@@ -33,7 +32,6 @@
     en: {
       label: "New Year greeting",
       bar: "Happy New Year 2027. Thank you for using SK Hub — we look forward to your continued support this year.",
-      badge: "New Year's Day · Jan 1–3",
       greet: "Happy New Year",
       msg: "Thank you for using SK Hub — we look forward to your continued support this year.",
       close: "Close"
@@ -41,7 +39,6 @@
     ko: {
       label: "새해 인사",
       bar: "2027년 새해 복 많이 받으세요. 올해도 SK Hub를 잘 부탁드립니다.",
-      badge: "새해 첫날 · 1월 1일–3일",
       greet: "새해 복 많이 받으세요",
       msg: "올해도 SK Hub를 잘 부탁드립니다.",
       seal: "복",
@@ -51,7 +48,6 @@
       label: "新年问候",
       bar: "2027年新年快乐。感谢您使用 SK Hub，新的一年也请多多关照。",
       breakAfter: "2027年新年快乐。",
-      badge: "元旦 · 1月1日–3日",
       greet: "新年快乐",
       msg: "感谢您使用 SK Hub，新的一年也请多多关照。",
       seal: "賀正",
@@ -61,7 +57,6 @@
       label: "新年問候",
       bar: "2027年新年快樂。感謝您使用 SK Hub，新的一年也請多多指教。",
       breakAfter: "2027年新年快樂。",
-      badge: "元旦 · 1月1日–3日",
       greet: "新年快樂",
       msg: "感謝您使用 SK Hub，新的一年也請多多指教。",
       seal: "賀正",
@@ -327,7 +322,7 @@
   }
 
   // トップの賀正ヒーロー: 普段のヒーロー（.bx-hero）には 1px も触らず、その直前に画面幅いっぱいの 1 枚を置く
-  //   置けたら true。中身は 賀正のビジュアル（太陽・地平線・光の粒）と、ことば（バッジ・2027・あいさつ・ひとこと・印）と、右上の閉じる
+  //   置けたら true。中身は 賀正のビジュアル（太陽・地平線・光の粒）と、ことば（2027・あいさつ・ひとこと・印）と、右上の閉じる
   function renderHero(lang) {
     var hero = document.querySelector(".bx-hero");
     if (!hero || !hero.parentNode) return false;
@@ -369,13 +364,6 @@
     // ことば
     var inner = el("div", "sk-ny-hero-in");
     var copy = el("div", "sk-ny-hero-copy");
-
-    var badge = el("p", "sk-ny-badge");
-    var badgeDot = el("span", "sk-ny-badge-dot");
-    badgeDot.setAttribute("aria-hidden", "true");
-    badge.appendChild(badgeDot);
-    badge.appendChild(document.createTextNode(tx.badge));
-    copy.appendChild(badge);
 
     copy.appendChild(el("p", "sk-ny-year", YEAR));
     copy.appendChild(el("p", "sk-ny-greet", tx.greet));
