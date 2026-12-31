@@ -1,5 +1,5 @@
 // SK's Toolbox のオンライン同期の暗号（ES モジュール。通信も Firebase も使わない）
-//   /toolbox/shared/sync-core.js（Toolbox）と、/assets/hub/sk-memo-sync.js（Search3958 の記録メモ）が、同じ形式で読み書きするために共有する。
+//   /toolbox/shared/sync-core.js（Toolbox）が読み書きする。
 //   形式は sync-core.js の先頭に書いてある（PBKDF2 → AES-GCM 256 ビット。暗号化の前に gzip。追加データは「UID/アプリ名」）。変えると、Toolbox のデータが読めなくなる
 export const ITERATIONS = 310000;
 export const CHECK = "sk-toolbox-sync-v1";

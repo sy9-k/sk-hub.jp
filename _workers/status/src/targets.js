@@ -1,5 +1,5 @@
 // 監視する対象の一覧。
-// 現行 https://status.sk-hub.jp/ の /api/status と同じ 4 グループ・16 項目を引き継ぐ。
+// 現行 https://status.sk-hub.jp/ の /api/status と同じ 4 グループ・15 項目を引き継ぐ（2026-12-31: Search3958 の newtab は退役で削除）。
 // url は Worker が確認するアドレス、link はページに出す「開く」の行き先。
 // okStatus は「応答があれば正常」とみなす HTTP ステータス（省略時は 200〜399）。
 // nameEn / descEn / linkLabelEn は英語表示（?setlang=en）のときの文言。
@@ -120,12 +120,6 @@ export const GROUPS = [
         desc: "LINE の中で使う SK's Toolbox（LIFF）", descEn: "SK's Toolbox inside LINE (LIFF)",
         url: "https://liff.line.me/2012009401-6XZgXLIL", link: "https://sk-hub.jp/line/",
         linkLabel: "LINE ミニアプリを見る", linkLabelEn: "See the LINE mini app"
-      },
-      {
-        id: "newtab", name: "Newtab（Search3958）", nameEn: "Newtab (Search3958)",
-        desc: "Newtab in Y-FILTER. で表示する新しいタブページ", descEn: "The new tab page shown in Newtab in Y-FILTER.",
-        url: "https://search3958.github.io/newtab/", link: "https://search3958.github.io/newtab/",
-        linkLabel: "Newtab を開く", linkLabelEn: "Open Newtab"
       }
     ]
   }

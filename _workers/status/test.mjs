@@ -33,8 +33,8 @@ const post = (w, path, env = {}, init = {}) => w.fetch(new Request("https://stat
 
 // ---- 設定（監視対象） ----
 assert.equal(GROUPS.length, 4, "4 グループ");
-assert.equal(TARGETS.length, 16, "16 項目");
-assert.equal(new Set(TARGETS.map((t) => t.id)).size, 16, "id は重複なし");
+assert.equal(TARGETS.length, 15, "15 項目");
+assert.equal(new Set(TARGETS.map((t) => t.id)).size, 15, "id は重複なし");
 assert.equal(SLOW_MS, 2500);
 assert.equal(TIMEOUT_MS, 8000);
 for (const t of TARGETS) {
@@ -45,7 +45,7 @@ for (const t of TARGETS) {
 }
 for (const g of GROUPS) assert.ok(g.nameEn, "グループの英語名: " + g.name);
 assert.deepEqual(GROUPS.map((g) => g.name), ["サイト", "アプリ", "SK Hub Systems", "外部サービス"]);
-assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "toolbox", "lab", "view", "console", "database", "blocklist", "accesscheck", "login", "articles", "contact", "line", "newtab"]);
+assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "toolbox", "lab", "view", "console", "database", "blocklist", "accesscheck", "login", "articles", "contact", "line"]);
 // 監視先は Cloudflare の新しい基盤（data.sk-hub.jp / auth.sk-hub.jp）へ
 const byId = Object.fromEntries(TARGETS.map((t) => [t.id, t]));
 assert.equal(byId.database.url, "https://data.sk-hub.jp/health", "データベースは data.sk-hub.jp/health");
@@ -59,7 +59,7 @@ for (const id of ["database", "blocklist", "login"]) {
 }
 assert.ok(byId.database.desc.includes("Cloudflare") && byId.database.descEn.includes("Cloudflare"), "database の説明は Cloudflare");
 assert.ok(byId.login.desc.includes("Cloudflare") && byId.login.descEn.includes("Cloudflare"), "login の説明は Cloudflare");
-assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（Search3958）は 6-4 まで触らない");
+assert.equal(byId.newtab, undefined, "newtab（Search3958）は退役で削除");
 
 // ---- 正常 ----
 {
@@ -75,7 +75,7 @@ assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（
   const data = await res.json();
   assert.equal(data.groups.length, 4);
   const items = data.groups.flatMap((g) => g.items);
-  assert.equal(items.length, 16);
+  assert.equal(items.length, 15);
   for (const it of items) {
     assert.equal(it.state, "ok", it.id);
     assert.equal(typeof it.ms, "number", it.id);
@@ -84,8 +84,8 @@ assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（
     assert.ok(it.link);
   }
   assert.equal(data.summary.state, "ok");
-  assert.equal(data.summary.ok, 16);
-  assert.equal(data.summary.total, 16);
+  assert.equal(data.summary.ok, 15);
+  assert.equal(data.summary.total, 15);
   assert.equal(data.slowMs, 2500);
   assert.equal(data.showDays, 90);
   assert.ok(data.today.match(/^\d{4}-\d{2}-\d{2}$/));
@@ -102,9 +102,9 @@ assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（
     }
   }
   // 全対象に 1 回ずつ、並列に確認した（＋メンテナンス告知の読み取りが 1 回）
-  assert.equal(targetCalls(calls).length, 16);
-  assert.equal(new Set(targetCalls(calls).map((c) => c.url)).size, 16);
-  assert.equal(calls.length, 17, "メンテナンス告知も読む");
+  assert.equal(targetCalls(calls).length, 15);
+  assert.equal(new Set(targetCalls(calls).map((c) => c.url)).size, 15);
+  assert.equal(calls.length, 16, "メンテナンス告知も読む");
   assert.equal(calls.filter((c) => isMaint(c.url)).length, 1);
   const mc = calls.find((c) => isMaint(c.url));
   assert.match(mc.init.headers["User-Agent"], /^SK-Hub-Status\//);
@@ -196,14 +196,14 @@ assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（
   assert.equal(view.status, null);
 }
 
-// ---- 並列チェック（16 対象 × 20ms が直列 320ms にならず、まとめて終わる） ----
+// ---- 並列チェック（15 対象 × 20ms が直列 300ms にならず、まとめて終わる） ----
 {
   const fetchImpl = async () => { await sleep(20); return new Response("ok", { status: 200 }); };
   const w = createWorker({ fetchImpl });
   const started = Date.now();
   const data = await (await get(w, "/api/status")).json();
   const elapsed = Date.now() - started;
-  assert.equal(data.summary.ok, 16);
+  assert.equal(data.summary.ok, 15);
   assert.ok(elapsed < 220, "並列チェック elapsed=" + elapsed);
 }
 
@@ -212,28 +212,28 @@ assert.equal(byId.newtab.url, "https://search3958.github.io/newtab/", "newtab（
   const calls = [];
   const w = createWorker({ fetchImpl: okFetch(calls) });
   await (await get(w, "/api/status")).json();
-  assert.equal(targetCalls(calls).length, 16, "1 回目");
+  assert.equal(targetCalls(calls).length, 15, "1 回目");
   await (await get(w, "/api/status")).json();
-  assert.equal(targetCalls(calls).length, 16, "キャッシュから返る");
+  assert.equal(targetCalls(calls).length, 15, "キャッシュから返る");
   await new Promise((r) => setTimeout(r, 20));
   // refresh=1 でも 10 秒（MIN_REFRESH_MS）未満は確認し直さない
   const resRefresh = await get(w, "/api/status?refresh=1");
   assert.equal(resRefresh.headers.get("cache-control"), "no-store");
   await resRefresh.json();
-  assert.equal(targetCalls(calls).length, 16, "refresh=1 でも最短間隔まではキャッシュ");
+  assert.equal(targetCalls(calls).length, 15, "refresh=1 でも最短間隔まではキャッシュ");
   // 決めた時間をテスト用に短くして確かめる
   const calls2 = [];
   const w2 = createWorker({ fetchImpl: okFetch(calls2), cacheTtlMs: 120, minRefreshMs: 50 });
   await (await get(w2, "/api/status")).json();
-  assert.equal(targetCalls(calls2).length, 16);
+  assert.equal(targetCalls(calls2).length, 15);
   await sleep(60);
   await (await get(w2, "/api/status")).json();
-  assert.equal(targetCalls(calls2).length, 16, "キャッシュ有効（60ms < 120ms）");
+  assert.equal(targetCalls(calls2).length, 15, "キャッシュ有効（60ms < 120ms）");
   await (await get(w2, "/api/status?refresh=1")).json();
-  assert.equal(targetCalls(calls2).length, 32, "refresh=1 で 60ms ≥ 50ms なので確認し直す");
+  assert.equal(targetCalls(calls2).length, 30, "refresh=1 で 60ms ≥ 50ms なので確認し直す");
   await sleep(130);
   await (await get(w2, "/api/status")).json();
-  assert.equal(targetCalls(calls2).length, 48, "キャッシュ期限切れ（130ms ≥ 120ms）");
+  assert.equal(targetCalls(calls2).length, 45, "キャッシュ期限切れ（130ms ≥ 120ms）");
 }
 assert.equal(CACHE_TTL_MS, 30000);
 assert.equal(MIN_REFRESH_MS, 10000);
@@ -370,7 +370,7 @@ assert.equal(MIN_REFRESH_MS, 10000);
   assert.equal(site.days[0].avgMs, 174);
   assert.equal(nagi.days[0].slow, 8);
   assert.equal(items2.find((i) => i.id === "malu").days, undefined);
-  assert.equal(inserted.length, 16, "16 対象分を記録");
+  assert.equal(inserted.length, 15, "15 対象分を記録");
   assert.equal(inserted[0].args[1], "site");
   assert.equal(inserted[0].args.length, 6);
 
@@ -511,7 +511,7 @@ assert.equal(MIN_REFRESH_MS, 10000);
     const { res, data, calls } = await run(doc([it]));
     assert.equal(res.status, 200);
     assert.equal(data.summary.state, "ok", "告知があっても確認結果は普通");
-    assert.equal(data.summary.ok, 16);
+    assert.equal(data.summary.ok, 15);
     assert.deepEqual(data.notice, { level: "maintenance", message: msg, startsAt: it.startsAt, endsAt: it.endsAt });
     assert.equal(calls.filter((c) => isMaint(c.url)).length, 1, "data.sk-hub.jp を 1 回読む");
     const mc = calls.find((c) => isMaint(c.url));
@@ -599,7 +599,7 @@ assert.equal(MIN_REFRESH_MS, 10000);
       const { res, data } = await run(fn);
       assert.equal(res.status, 200, label);
       assert.equal(data.summary.state, "ok", label + ": 確認結果は普通");
-      assert.equal(data.groups.flatMap((g) => g.items).length, 16, label);
+      assert.equal(data.groups.flatMap((g) => g.items).length, 15, label);
       assert.equal("notice" in data, false, label + ": notice なし");
     }
     // タイムアウト（返ってこない）でも全体を待たせず、notice なしで返す
@@ -607,7 +607,7 @@ assert.equal(MIN_REFRESH_MS, 10000);
     const { res, data } = await run(() => new Promise(() => {}), { maintenanceTimeoutMs: 40 });
     const elapsed = Date.now() - started;
     assert.equal(res.status, 200);
-    assert.equal(data.summary.ok, 16, "告知がタイムアウトしても確認結果は ok");
+    assert.equal(data.summary.ok, 15, "告知がタイムアウトしても確認結果は ok");
     assert.equal("notice" in data, false);
     assert.ok(elapsed < 1500, "告知のタイムアウトで打ち切る elapsed=" + elapsed);
     // 監視対象が落ちていても告知は出る

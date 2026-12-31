@@ -25,13 +25,7 @@ api.sk-hub.jp（sk-api）は、ソースが手元にない（Cloudflare に depl
 
 `GET /health` は動いているかだけ。
 
-## 外部のサイト向け: `/grant`
-
-`POST https://sso.sk-hub.jp/grant`（`Authorization: Bearer <ID トークン>`、本文 `{ "rp": "https://search3958.github.io" }`）
-
-- `Origin` は `https://account.sk-hub.jp` だけ（ログイン用のポップアップから呼ぶ）。`rp` は Worker の `RP_ORIGINS`（完全一致）にあるサイトだけ、なければ 400 `rp`。
-- 返すのは `claims: { sso: true, rp }` のカスタムトークン。ポップアップが `window.opener.postMessage` で `rp` のサイトに渡す（`assets/hub/sk-login.js`）。
-- サイトを足すときは、Worker の `RP_ORIGINS` と `assets/hub/account.js` の `RP_GRANT_ORIGINS` の両方に足し、Firebase の「承認済みドメイン」にも足す。
+※ 2026-12-31: Search3958 専用だった `POST /grant`（外部のサイトへログインを渡す）は、システム連携の退役で削除した（404）。
 
 ## 最初にすること（1 回だけ）
 

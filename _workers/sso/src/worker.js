@@ -7,10 +7,7 @@
 //     ・Origin が ALLOWED_ORIGINS のときだけ（ブラウザの CORS）
 //     ・ID トークンは Firebase（Identity Toolkit の accounts:lookup）に確かめてもらう（期限・失効・無効化も見てくれる）
 //     ・accounts/{UID}（アカウントの登録）がなければ 404 no-account
-//   POST /grant      Authorization: Bearer <ID トークン>   body: { "rp": "https://search3958.github.io" }   →   { token }（カスタムトークン）
-//     ・別のサイト（RP_ORIGINS。Search3958 など）に SK Hub ID のログインを渡す。ポップアップの account.sk-hub.jp から、本人が「連携する」を選んだあとに呼ぶ
-//     ・Origin が account.sk-hub.jp のときだけ。rp が RP_ORIGINS にあるときだけ。トークンの確かめ方は /exchange と同じ
-//     ・トークンには claims { sso: true, rp: "<rp のオリジン>" } を付ける（Firestore のルールで、どのサイトから入ったかを見分けられる）
+//     ・2026-12-31: 外部のサイトへログインを渡す /grant（Search3958 専用）は、システム連携の退役で削除した
 //   GET  /health     動いているかだけ
 //
 // 設定（wrangler.jsonc の vars とシークレット。README.md）
@@ -29,9 +26,6 @@ import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 import { getAccount } from "../../hub-data/src/data-client.js";
 
 const ALLOWED_ORIGINS = ["https://sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp"]; // account.js の SSO_RP_ORIGINS と同じにする
-const GRANT_ORIGIN = "https://account.sk-hub.jp"; // /grant を呼べるのは、ポップアップの account.sk-hub.jp だけ
-const RP_SERVICES = ["saetab", "toolbox", "zhisight", "zhiboxsummary"]; // service を付けて /grant するときの、連携の確認ができるアプリ。account.js の RP_SERVICE_KEYS と同じにする
-const RP_ORIGINS = ["https://search3958.github.io"]; // /grant で渡してよいサイト。account.js の RP_GRANT_ORIGINS と同じにする
 const TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
 const TOKEN_LIFETIME = 3600; // カスタムトークンの寿命（秒。Firebase の上限）
 
@@ -174,10 +168,8 @@ async function handle(request, env) {
 
     if (url.pathname === "/health") return json(200, { ok: true }, "");
 
-    if (url.pathname !== "/exchange" && url.pathname !== "/grant") return json(404, { error: "not-found" }, allowedExchange);
-    const isGrant = url.pathname === "/grant";
-    // /grant は account.sk-hub.jp だけ、/exchange は sk-hub.jp だけ
-    const allowed = isGrant ? (origin === GRANT_ORIGIN ? origin : "") : allowedExchange;
+    if (url.pathname !== "/exchange") return json(404, { error: "not-found" }, allowedExchange);
+    const allowed = allowedExchange;
     if (request.method === "OPTIONS") {
       return allowed ? new Response(null, { status: 204, headers: cors(allowed) }) : json(403, { error: "origin" }, "");
     }
@@ -199,19 +191,6 @@ async function handle(request, env) {
       if (user.disabled) return json(403, { error: "disabled" }, allowed);
       const account = await readAccount(env, user.uid);
       if (!account) return json(404, { error: "no-account" }, allowed);
-      if (isGrant) {
-        let body = null;
-        try { body = await request.json(); } catch (e) { /* なければ null */ }
-        const rp = body && typeof body.rp === "string" ? body.rp : "";
-        if (!RP_ORIGINS.includes(rp)) return json(400, { error: "rp" }, allowed); // 完全一致だけ
-        // service があるときは、そのアプリと連携しているときだけ渡す（連携の確認をしていないのに、アプリにログインさせない）
-        const service = body && typeof body.service === "string" ? body.service : "";
-        if (service) {
-          if (!RP_SERVICES.includes(service)) return json(400, { error: "service" }, allowed);
-          if (!account.services.includes(service)) return json(403, { error: "not-connected" }, allowed);
-        }
-        return json(200, { token: await customToken(env, user.uid, service ? { rp, service } : { rp }) }, allowed);
-      }
       return json(200, { token: await customToken(env, user.uid, googleClaims(user)) }, allowed);
     } catch (e) {
       // トークン・鍵はログに出さない（エラーの種類だけ）

@@ -7,10 +7,9 @@
 //   ・見た目はアプリの CSS に左右されないように、Shadow DOM の中に閉じこめる。文字の書体はアプリのものを引きつぐ
 //   ・明るさはアプリに合わせる（<html data-theme="dark|light">。なければ端末の設定）
 //   ・ボタンの大きさは CSS の --ska-size（既定 36px）で変えられる
-//   ・migrate 属性（base のときだけ）: 「0F8 のデータを移行」の項目を出す（移したあとは出ない）。押すと、イベント "sk-account-migrate"。移行は sk-migrate-0f8.js
-//   ・別のサイト（search3958.github.io など）に置くとき: <sk-account-button app="girog" base="https://sk-hub.jp"></sk-account-button>
+//   ・別のサイトに置くとき: <sk-account-button app="…" base="https://sk-hub.jp"></sk-account-button>
 //     base があると、リンクとアイコンを base つきにし、アカウントの情報は el.account = { name, email, photo, letter, color, services } で渡す（なければ未ログイン）。
-//     「ログイン」「ログアウト」は、リンクではなく、イベント "sk-account-login" "sk-account-logout" で知らせる（そのサイトの sk-login.js で処理する）
+//     「ログイン」「ログアウト」は、リンクではなく、イベント "sk-account-login" "sk-account-logout" で知らせる（そのサイト側で処理する）
 (function () {
   "use strict";
   if (window.customElements && customElements.get("sk-account-button")) return;
@@ -30,15 +29,6 @@
     { key: "yfilter", name: "Y-FILTER. 管理コンソール", short: "管理コンソール", url: "/y-filter/", icon: "/y-filter/shared/icon.svg", dark: true }
   ];
 
-  // Search3958 のアプリ（assets/hub/account.js の SERVICES のうち rp: true のもの）。アプリごとに連携する。via … 別のサービスと連携してログインするもの（記録メモは Toolbox と連携して、Toolbox の Memo と同期する）
-  var S3958 = "https://search3958.github.io";
-  var APPS3958 = [
-    { key: "saetab", name: "SaeTab 7", url: S3958 + "/newtab/", icon: "/assets/search3958/saetab.svg" },
-    { key: "girog", via: "toolbox", name: "記録メモ", url: S3958 + "/tools/girog/", icon: S3958 + "/project/logos/girog_main.svg" },
-    { key: "zhisight", name: "ZhiSight 統計", url: S3958 + "/namu/zhibox/sight/", icon: S3958 + "/namu/zhibox/sight/favicon.svg" },
-    { key: "zhiboxsummary", name: "Zhibox 要約", url: S3958 + "/namu/zhibox/summary/", icon: S3958 + "/namu/zhibox/summary/favicon.svg" }
-  ];
-
   function readHint() {
     try { return JSON.parse(localStorage.getItem(HINT_KEY) || "null"); } catch (e) { return null; }
   }
@@ -47,7 +37,7 @@
   var PATH = { user: "person", bell: "notifications", shield: "verified_user", out: "logout", dl: "download" };
   var fill = function (k) { return '<span class="msr msr--fill" aria-hidden="true">' + PATH[k] + '</span>'; };
   var ICON = {
-    person: fill("user"), bell: fill("bell"), shield: fill("shield"), out: fill("out"), move: fill("dl"),
+    person: fill("user"), bell: fill("bell"), shield: fill("shield"), out: fill("out"),
     close: '<span class="msr" aria-hidden="true">close</span>',
     chev: '<span class="msr" aria-hidden="true">chevron_right</span>'
   };
@@ -125,9 +115,6 @@
     ".pill:hover { transform: scale(1.02); }",
     ".pill.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }",
     // アプリの切り替え
-    ".tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 20px 12px; padding: 3px; border-radius: 999px; background: var(--card); }",
-    ".tabs button { border: 0; background: none; font: inherit; font-size: 13px; color: var(--mute); padding: 8px; border-radius: 999px; cursor: pointer; }",
-    ".tabs button.on { background: var(--tile); color: var(--ink); box-shadow: 0 1px 3px rgba(5, 23, 102, .12); }",
     ".apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 16px; }",
     ".apps[hidden] { display: none; }",
     ".app { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; padding: 10px 2px 8px; border-radius: 18px; color: var(--ink); text-decoration: none; font-size: 11.5px; text-align: center; line-height: 1.35; transition: background .2s, transform .2s; animation: rise .4s both; }",
@@ -141,17 +128,6 @@
     ".app.now .t { box-shadow: 0 0 0 2px var(--tag); }",
     ".app small { display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--mute); }",
     ".app small i { width: 6px; height: 6px; border-radius: 50%; background: var(--tag); }",
-    // 移行の帯
-    ".mig { position: relative; display: flex; align-items: center; gap: 14px; margin: 16px 16px 0; padding: 16px 18px; border-radius: 22px; overflow: hidden; background: #051766 var(--navy) center/cover; color: #fff; text-decoration: none; cursor: pointer; }",
-    ".panel.dark .mig { background: #c3e1f5; color: #051766; }",
-    ".mig .c { position: relative; display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, .16); }",
-    ".panel.dark .mig .c { background: rgba(5, 23, 102, .12); }",
-    ".mig .c .msr { font-size: 20px; }",
-    ".mig div { position: relative; flex: 1; min-width: 0; }",
-    ".mig b { display: block; font-weight: 500; font-size: 14px; line-height: 1.35; }",
-    ".mig small { font-size: 12px; opacity: .8; }",
-    ".mig .go { position: relative; border-radius: 999px; padding: 6px 14px; background: #fff; color: #051766; font-size: 12px; }",
-    ".panel.dark .mig .go { background: #051766; color: #fff; }",
     // 項目
     ".list { margin: 12px 16px 0; padding: 2px 16px; border-radius: 22px; background: var(--card); }",
     ".li { display: flex; align-items: center; gap: 14px; padding: 14px 0; color: var(--ink); text-decoration: none; }",
@@ -159,7 +135,7 @@
     ".li .ic .msr { font-size: 17px; }",
     ".li > span:nth-child(2) { flex: 1; min-width: 0; }",
     ".li .ch { font-size: 16px; color: var(--mute); flex: none; }",
-    ".q:focus-visible, .app:focus-visible, .pill:focus-visible, .x:focus-visible, .li:focus-visible, .mig:focus-visible, .tabs button:focus-visible, .ft a:focus-visible { outline: 2px solid var(--tag); outline-offset: 2px; }",
+    ".q:focus-visible, .app:focus-visible, .pill:focus-visible, .x:focus-visible, .li:focus-visible, .ft a:focus-visible { outline: 2px solid var(--tag); outline-offset: 2px; }",
     // 下の段
     ".ft { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; padding: 16px; font-size: 12px; }",
     ".ft a { color: var(--mute); text-decoration: none; }",
@@ -275,23 +251,15 @@
           '<span class="t"><img src="' + esc(self.abs(a.icon)) + '" alt=""' + (a.dark ? ' class="c"' : "") + "></span>" +
           "<span>" + esc(t(a.short || a.name)) + "</span>" + note + "</a>";
       };
-      var inS = APPS3958.some(function (a) { return a.key === current; });
-      var tabs = '<div class="tabs" role="tablist"><button type="button" role="tab" data-t="a" class="' + (inS ? "" : "on") + '" aria-selected="' + !inS + '">' + esc(t("SK のアプリ")) + "</button>" +
-        '<button type="button" role="tab" data-t="b" class="' + (inS ? "on" : "") + '" aria-selected="' + inS + '">Search3958</button></div>' +
-        '<div class="apps" data-p="a"' + (inS ? " hidden" : "") + ">" + APPS.map(appTile).join("") + "</div>" +
-        '<div class="apps" data-p="b"' + (inS ? "" : " hidden") + ">" + APPS3958.map(appTile).join("") + "</div>";
+      var apps = '<div class="apps">' + APPS.map(appTile).join("") + "</div>";
 
-      var migrated = false;
-      try { migrated = localStorage.getItem("sk_migrated_0f8_" + current) === "1"; } catch (e) { /* 保存できなければ、出す */ }
-      var mig = hint && this.base && this.hasAttribute("migrate") && !migrated ?
-        '<a class="mig" href="#" data-act="migrate"><span class="c">' + ICON.move + "</span><div><b>" + esc(t("0F8 のデータを移行")) + "</b><small>" + esc(t("いまのデータを、SK Hub Account へ")) + '</small></div><span class="go">' + esc(t("移行する")) + "</span></a>" : "";
       var list = hint ?
         '<div class="list"><a class="li" href="' + this.url("/account/#privacy") + '"><span class="ic">' + ICON.shield + "</span><span>" + esc(t("データのダウンロード・削除")) + "</span>" + ICON.chev.replace('class="msr"', 'class="msr ch"') + "</a></div>" : "";
 
       return '<div class="panel' + (isDark() ? " dark" : "") + '" role="dialog" aria-modal="false" aria-label="' + esc(t("SK Hub Account")) + '" tabindex="-1" style="--navy:url(' + esc(this.abs("/assets/brand/img/bg-navy.webp")) + ')">' +
         '<div class="hd"><img src="' + esc(this.abs("/assets/logo.svg")) + '" alt=""><b>' + esc(t("SK Hub Account")) + "</b>" +
         '<button class="x" type="button" aria-label="' + esc(t("閉じる")) + '">' + ICON.close + "</button></div>" +
-        me + qa + tabs + mig + list +
+        me + qa + apps + list +
         '<div class="ft"><a href="' + this.url("/policies/privacy/") + '">' + esc(t("プライバシーポリシー")) + "</a>" +
         '<a href="' + this.url("/policies/#sk-hub-account") + '">' + esc(t("アカウント規約")) + "</a></div>" +
         "</div>";
@@ -311,12 +279,6 @@
       this.scrim.addEventListener("click", () => this.close());
       this.panel.querySelector(".x").addEventListener("click", () => this.close());
       var panel = this.panel;
-      panel.querySelectorAll(".tabs button").forEach(function (b) {
-        b.addEventListener("click", function () {
-          panel.querySelectorAll(".tabs button").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); });
-          panel.querySelectorAll(".apps").forEach(function (a) { a.hidden = a.dataset.p !== b.dataset.t; });
-        });
-      });
       // ログアウト（/account/?signout=1）: このページの「ログイン中らしい」表示（ヒント）を先に消し、「ログアウトした」印を付ける。
       //   ログアウトしたあと、このページに戻ってこられるように next も付ける（戻ったページが、account のログアウトに合わせて手元のセッションを外す。assets/hub/account.js の ssoSync）
       //   Shadow DOM の中なので、assets/i18n.js のクリックの処理は当てにしない

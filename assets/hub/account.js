@@ -1,7 +1,7 @@
 // SK Hub Systems アカウント（ログインは Google・GitHub・Microsoft・LINE・Kakao・パスキー・SK Hub ID。GitHub は GITHUB_LOGIN、Microsoft は MICROSOFT_LOGIN、
 // LINE は LINE_LOGIN、Kakao は KAKAO_LOGIN、パスキーは PASSKEY_LOGIN が true のときだけ出す）
 // SK Hub ID（メール＋パスワード）は Firebase Authentication の別アプリ（"hub-id"）で扱う。設計は /_sk-hub-id-design.md
-//   （0F8 アカウントでのログインは 2026-12-20 に切り離した。Sentaro 系の連携・/grant・sk-store.js はそのまま）
+//   （0F8 アカウントでのログインは 2026-12-20 に切り離した。Search3958 とのシステム連携は 2026-12-31 に退役した）
 // sk-hub.jp のページ（管理コンソール・これからのサービス）で共通に使うモジュール。
 //   ・ログイン状態は同じサイトの中で共有される（Firebase Authentication がブラウザに保存する）
 //   ・アカウントの登録 = accounts/{UID} に規約への同意を記録すること。Google の名前・メールアドレスは Firebase Authentication にだけある
@@ -152,25 +152,18 @@ export const SERVICES = {
   nagi: { name: "Nagi", url: "/nagi/", icon: "/nagi/ico/icon-192.png", terms: "/policies/#sk-terms" },
   // SK's Toolbox のオンライン同期（任意）: accounts/{UID}/toolbox/{key|settings|todo|memo|countdown|calc}（toolbox/shared/sync-core.js）
   //   中身は端末で暗号化したものだけ（同期用のパスフレーズは本人だけが知っている）。接続しても、Toolbox の設定で同期を始めるまでは何も保存しない
-  //   rp: true … Search3958 の記録メモ（search3958.github.io/tools/girog/）も、Toolbox と連携してログインし、Toolbox の Memo と同期する（assets/hub/sk-memo-sync.js）
-  toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms", rp: true },
+  toolbox: { name: "SK's Toolbox", url: "/toolbox/", icon: "/toolbox/icon-192.png", terms: "/policies/#sk-terms" },
   // SK Study のデータ: 参加しているクラスの一覧 accounts/{UID}/studyClasses/{cid}。クラス・課題・提出は studyClasses/{cid}/…（study/cloud.js）
   study: { name: "SK Study", url: "/study/", icon: "/study/icon.svg", terms: "/policies/#sk-terms" },
   // 2026-12-30: Search3958 の3アプリ（SaeTab 7・ZhiSight 統計・Zhibox 要約）は、向こうのログインが 0F8 に戻って SK Hub での接続が使われなくなったので、
   //   アカウント画面のカードと合わせて SERVICES から外した（Firestore の既存の接続の記録は残っている。画面と数に出ないだけ）。
-  //   Search3958 へのログインの受け渡し（RP_GRANT_ORIGINS と _workers/sso の RP_SERVICES）はそのまま残している。
+  // 2026-12-31: Search3958 とのシステム連携は退役（外部サイトへログインを渡す仕組みと、Search3958 用のモジュールを削除）。
   // Artichoke Development Group（SK と Sentaro の共同開発組織）の共通アカウント。SK 系列アダプタ（artichoke.sk-hub.jp）の
   //   /v1/shadow/from-firebase に Firebase ID トークンを送り、SK Hub Account から作った Artichoke 用の ID の裏アカウントを用意する。
   //   local: true … Firestore の accounts/{UID}.services には書かない（ルールの services は決められたサービスだけ）。
   //   接続の印はこの端末の localStorage（skhub_artichoke）に保存し、ログアウトで消す。
   artichoke: { name: "Artichoke Account", url: "https://artichoke-d-g.github.io/", icon: "/assets/artichoke/artichoke-logo.svg", terms: "/policies/#sk-terms", local: true }
 };
-
-// アカウントのページ（ポップアップ）経由で、SK Hub Systems アカウントでログインしてよい外部のサイト（_workers/sso の RP_ORIGINS と同じ。完全一致）
-export const RP_GRANT_ORIGINS = ["https://search3958.github.io"];
-// 上のうち、外部のサイトが使うもの（?rp=…&connect=<key> のポップアップで接続を確かめる）。
-//   _workers/sso の RP_SERVICES は4つ（saetab・toolbox・zhisight・zhiboxsummary）のまま残しているが、SERVICES にない3つは connect を付けずにログインだけ通す
-export const RP_SERVICE_KEYS = Object.keys(SERVICES).filter((key) => SERVICES[key].rp);
 
 export function isConnected(account, key, uid = "") {
   // Artichoke Account はサーバー側（SK 系列アダプタの D1）に裏アカウントがあり、接続の印はこの端末に保存している
@@ -1093,22 +1086,6 @@ async function ssoSyncRun() {
   if (current) await signOut(auth);
   await signInWithCustomToken(auth, res.token);
   try { localStorage.setItem(SSO_FLAG, "1"); } catch (e) { /* 立てられなくても動く */ }
-}
-function coded(code, message) { const e = new Error(message); e.code = code; return e; }
-// 外部のサイト用: ログイン中のアカウントのカスタムトークンを、sso Worker からもらう（rp は RP_GRANT_ORIGINS のどれか）
-export async function requestRpGrant(user, rp, service = "") {
-  if (!RP_GRANT_ORIGINS.includes(rp)) throw coded("sk/rp-invalid", "rp");
-  const token = await user.getIdToken();
-  let reply;
-  try { reply = await fetch(SSO_API + "/grant", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(service ? { rp, service } : { rp }) }); }
-  catch (e) { throw coded("sk/rp-failed", "network"); }
-  const res = await reply.json().catch(() => ({}));
-  if (!reply.ok || !res.token) throw coded("sk/rp-failed", res.error || String(reply.status));
-  return res.token;
-}
-// 外部のサイト側（search3958.github.io）で、もらったトークンでログインする
-export async function signInWithGrant(token) {
-  return signInWithCustomToken(auth, token);
 }
 
 // 自分の accounts の行を読む（DATA_API_ENABLED: GET /me/account。未作成は null）

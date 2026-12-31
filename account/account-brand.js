@@ -1,6 +1,5 @@
 // ログイン前の「SNS・パスキー」「SK Hub ID」のタブの切り替え（画面は account/index.html・login/index.html）。
 // ログインの仕組みは account-page.js・assets/hub/account.js。
-// 0F8 の埋め込みログイン（Search3958 の iframe・OF8Account.loginEmbedded）は 2026-12-20 に切り離した。
 // SK Hub ID のタブは、Firebase Authentication のメール＋パスワードのフォーム（account-page.js が動かす）。
 (function () {
   "use strict";

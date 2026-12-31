@@ -6,7 +6,7 @@
 ## しくみ
 
 - **Cloudflare Worker 単体で完結**します。シークレット不要・D1/KV なしでもそのまま動きます。
-- アクセスごとに、監視対象 16 件へ並列に HTTPS の GET を送り、応答コードと時間（ms）を測ります。
+- アクセスごとに、監視対象 15 件へ並列に HTTPS の GET を送り、応答コードと時間（ms）を測ります。
   - 2.5 秒以上かかった正常応答は「遅延」、つながらない・エラー応答は「停止」。
   - 確認結果は 30 秒メモリに置いて使い回します（`?refresh=1` の手動更新は、前回の確認から 10 秒たっていれば確認し直します）。
 - ページ（`/`）は Sky Gureum の基準（白面＋1px の線・角丸 24〜28px・影なし・ライト専用・ピルボード・Google Sans Flex + Noto Sans JP 300）で、1 分ごとに自動更新します（タブが隠れているときは止まります）。
@@ -42,10 +42,9 @@
 | SK Hub Systems | articles | お知らせ・サポート記事の配信 | `https://support.sk-hub.jp/articles.json` | https://support.sk-hub.jp/ |
 | SK Hub Systems | contact | お問い合わせ | `https://support.sk-hub.jp/contact/` | https://support.sk-hub.jp/contact/ |
 | 外部サービス | line | LINE ミニアプリ | `https://liff.line.me/2012009401-6XZgXLIL` | https://sk-hub.jp/line/ |
-| 外部サービス | newtab | Newtab（Search3958） | `https://search3958.github.io/newtab/` | https://search3958.github.io/newtab/ |
 
 - 対象・閾値（`SLOW_MS` 2500 / `TIMEOUT_MS` 8000）は `src/targets.js` で変えます。
-- **整理対象**: `newtab`（Newtab（Search3958））は現行本番の監視対象をそのまま引き継いだものです。0F8/Search3958 系列との連携は 2026-12-20 に終了済みなので、残すか外すかはユーザーの判断待ちです（勝手に本番と食い違う構成にはしていません）。
+- 2026-12-31: Search3958 の連携退役で `newtab`（Newtab（Search3958））の監視を外しました。
 
 ## `/api/status` の形
 
@@ -57,7 +56,7 @@
   "showDays": 90,
   "slowMs": 2500,
   "timeoutMs": 8000,
-  "summary": { "state": "ok", "ok": 16, "slow": 0, "down": 0, "total": 16 },
+  "summary": { "state": "ok", "ok": 15, "slow": 0, "down": 0, "total": 15 },
   "groups": [
     { "name": "サイト", "nameEn": "Site", "items": [
       { "id": "site", "name": "ウェブサイト", "nameEn": "Website", "desc": "sk-hub.jp（GitHub Pages）", "descEn": "sk-hub.jp (GitHub Pages)", "link": "https://sk-hub.jp/", "linkLabel": "sk-hub.jp を開く", "linkLabelEn": "Open sk-hub.jp",
