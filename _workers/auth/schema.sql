@@ -53,12 +53,38 @@ CREATE TABLE IF NOT EXISTS auth_credentials (
   iterations INTEGER NOT NULL,            -- 100000（Cloudflare Workers の PBKDF2 反復上限）
   salt TEXT NOT NULL,                     -- 16 バイトの乱数（base64url）
   password_hash TEXT NOT NULL,            -- 32 バイトの導出値（base64url）
-  source TEXT NOT NULL DEFAULT 'firebase_lazy',  -- 由来（firebase_lazy: Firebase 照合成功時に保存）
+  source TEXT NOT NULL DEFAULT 'firebase_lazy',  -- 由来・状態（firebase_lazy: Firebase 照合成功時に保存 / signup_pending: 新規サインアップでメール未確認 / signup: メール確認済みの新規サインアップ）
   created_at INTEGER NOT NULL,            -- 最初に保存した時刻（秒）
   updated_at INTEGER NOT NULL             -- 最後に更新した時刻（秒）
 );
 
 CREATE INDEX IF NOT EXISTS idx_auth_credentials_email ON auth_credentials(email);
+
+-- メールで送る 1 回限りのトークン（メール確認・パスワード再設定・メール変更）。Phase 6 PR 6-11 で追加
+--   適用: 既存の D1 にも schema.sql をもう一度流すだけでよい（CREATE TABLE IF NOT EXISTS）
+--   ・トークンの平文は保存しない。SHA-256（16 進 64 桁）だけを持つ（生の値はメールのリンクにだけ載せる）
+--   ・有効期限つき（verify_email 24 時間・reset_password 1 時間・change_email 24 時間）。使えるのは 1 回だけ
+--   ・消費は CAS（UPDATE ... WHERE token_hash = ? AND purpose = ? AND used_at IS NULL AND expires_at > ?）で 1 行だけ。
+--     0 行なら使用済み・期限切れ・purpose 違い・同時消費に負けた
+--   ・uid … 対象の Auth ユーザー（SK Hub ID の auth_credentials.uid = identity_uid）
+--   ・account_uid … SK Hub Account の UID（sk_uid。セッションの sub）。分からなければ空
+--   ・email … verify_email / reset_password は本人のメール、change_email は新しいメール（どちらも小文字）
+--   ・同じ uid + purpose で新しく発行すると、前の未使用トークンは used_at を入れて無効にする（新しいものだけ有効）
+--   ・期限切れの行は発行のついで（email-tokens.js の issueEmailToken）に 7 日たったものから消す
+CREATE TABLE IF NOT EXISTS auth_email_tokens (
+  token_hash TEXT PRIMARY KEY NOT NULL,   -- SHA-256(token) の 16 進 64 桁。生のトークンは保存しない
+  uid TEXT NOT NULL,                      -- 対象の Auth ユーザー（auth_credentials.uid = identity_uid）
+  account_uid TEXT NOT NULL DEFAULT '',   -- SK Hub Account の UID（sk_uid）。分からなければ空
+  purpose TEXT NOT NULL,                  -- 'verify_email' | 'reset_password' | 'change_email'
+  email TEXT NOT NULL DEFAULT '',         -- 対象のメール（小文字）。change_email は新しいメール
+  created_at INTEGER NOT NULL,            -- 発行した時刻（秒）
+  expires_at INTEGER NOT NULL,            -- 期限（秒）
+  used_at INTEGER                         -- 使った（または新しい発行で無効にした）時刻（秒）。NULL なら未使用
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_uid ON auth_email_tokens(uid);
+CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_account_uid ON auth_email_tokens(account_uid);
+CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_expires ON auth_email_tokens(expires_at);
 
 -- OAuth（Google / GitHub / Microsoft）の外部 ID → SK Hub Account（account_uid = sk_uid）の対応表
 --   ・provider … 'google' | 'github' | 'microsoft'

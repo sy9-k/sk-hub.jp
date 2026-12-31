@@ -18,11 +18,16 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `src/account-status.js` | Firebase Auth の無効化（disabled）の確認（Identity Toolkit の `accounts:lookup`。exchange は ID トークン＋`FIREBASE_API_KEY`、refresh と OAuth callback は localId＋サービスアカウントの identitytoolkit scope） |
 | `src/firebase-auth.js` | SK Hub ID の Firebase 照合（`accounts:signInWithPassword` → 返った ID トークンを `verifyFirebaseToken` で確認） |
 | `src/oauth.js` | Google / GitHub / Microsoft の OAuth 2.0（Authorization Code + PKCE S256 + state + nonce）。署名 Cookie（`__Host-sk_auth_oauth`・10 分）、認可 URL、トークン交換、id_token / プロフィール検証 |
-| `src/identities.js` | D1 `auth_identities`（`(provider, subject)` → `account_uid` = sk_uid の対応表）の読み取り・メール更新 |
-| `src/worker.js` | Worker 本体（health・JWKS・セッション発行/更新/ログアウト/me・SK Hub ID のパスワードログイン・OAuth の start/callback、CORS、回数制限） |
-| `schema.sql` | D1 `sk-hub-auth` のスキーマ（`auth_sessions`・`auth_refresh_history`・`auth_credentials`・`auth_identities`） |
+| `src/identities.js` | D1 `auth_identities`（`(provider, subject)` → `account_uid` = sk_uid の対応表）の読み取り・メール更新・一覧（Phase 6 PR 6-11） |
+| `src/http.js` | 応答と Cookie の共通の小道具（`json`・`corsHeaders`（`GET, POST, DELETE, OPTIONS`）・`refreshCookie`・`readJson`・`withSecurityHeaders`・`REFRESH_COOKIE`）。worker.js と account-api.js で共有 |
+| `src/email-tokens.js` | D1 `auth_email_tokens`（メール確認・パスワード再設定・メール変更の 1 回限りのトークン。SHA-256 だけ保存・有効期限・CAS の単回消費・無効化・期限切れ掃除）。Phase 6 PR 6-11 |
+| `src/mail.js` | 認証メールの送信（Resend `https://api.resend.com/emails`）と文面 4 種（確認・再設定・メール変更・登録済みのお知らせ）。`RESEND_API_KEY` 未設定は fail-closed（`mailConfigured` が false → 呼び出し側が `503 mail-not-configured`）。Phase 6 PR 6-11 |
+| `src/account-api.js` | アカウント管理 API（サインアップ・メール確認/再送・パスワード再設定/変更・メール変更・再認証・セッション一覧/失効・ログイン手段の一覧/解除・アカウント削除）。Phase 6 PR 6-11 |
+| `src/worker.js` | Worker 本体（health・JWKS・セッション発行/更新/ログアウト/me/一覧/失効・SK Hub ID のパスワードログイン/サインアップ/再設定・OAuth の start/callback・アカウント管理の配線、CORS、回数制限） |
+| `schema.sql` | D1 `sk-hub-auth` のスキーマ（`auth_sessions`・`auth_refresh_history`・`auth_credentials`・`auth_email_tokens`・`auth_identities`） |
 | `wrangler.jsonc` | Worker の設定（`auth.sk-hub.jp`・D1 の仮 ID・vars・レート制限 namespace 2008） |
 | `test.mjs` | 単体テスト（外部通信なし。`node _workers/auth/test.mjs`） |
+| `PHASE6-11-DESIGN.md` | Phase 6 PR 6-11（アカウント管理 API）の設計書。API 契約・スキーマ・セキュリティ配慮・本番適用の注意 |
 
 ## API
 
@@ -37,6 +42,29 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `POST /auth/password/login` | SK Hub ID（メール＋パスワード）。本文 `{ "email", "password" }`。① D1 `auth_credentials` にあればそこで PBKDF2 照合、② 無ければ Firebase `accounts:signInWithPassword` で照合して成功時に PBKDF2 で D1 に保存（案A lazy migration）、③ `hub_identities` / `accounts/{uid}` の規則で既存の sk_uid を引き継いで新しいセッションを発行。`200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated }` ＋ `Set-Cookie: __Host-sk_auth_rt`（リフレッシュトークンは本文に出さない） |
 | `GET /auth/:provider/start` | `provider` は `google`・`github`・`microsoft`。state（32B）・nonce・PKCE verifier（S256）を作り、HMAC 署名した Cookie `__Host-sk_auth_oauth`（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`）に入れてプロバイダの認可画面へ `302`。任意の `return_to` は許可オリジン（CORS と同じ完全一致）の https URL だけ（駄目なら `400 invalid-return-to`・Cookie も出さない）。無ければ `https://account.sk-hub.jp/` に戻す。設定不足は `503 not-configured` |
 | `GET /auth/:provider/callback` | state を Cookie と定数時間比較（成否にかかわらず Cookie を即削除 `Max-Age=0`）→ `code` をトークンに交換 → プロフィール検証（Google: `email_verified`／GitHub: `/user` の数値 id と `/user/emails` の primary & verified／Microsoft: `id_token` の `oid`・`xms_edov`）→ `auth_identities(provider, subject)` で `account_uid`（sk_uid）を引き、無ければ `403 not-linked`（`reason: unlinked`。自動で作らない）→ `auth_sessions` にセッションを作り、リフレッシュトークン（`__Host-sk_auth_rt`）を Cookie で付けて `return_to` へ `302`（URL にトークンを載せない）。アクセストークンはクライアントが `POST /session/refresh` で受け取る |
+
+### Phase 6 PR 6-11（アカウント管理 API。詳細は [`PHASE6-11-DESIGN.md`](PHASE6-11-DESIGN.md)）
+
+| メソッド・パス | 中身 |
+|---|---|
+| `POST /auth/password/signup` | 新規サインアップ（`{ email, password }`）。`auth_credentials` に `source = signup_pending` で保存して確認メールを送る。メールが既にあるときも `200 { ok: true }`（列挙防止。既存には「登録済み」のお知らせ・未確認の残りには確認メール再送）。メール未送信は巻き戻して `502 mail-failed` |
+| `POST /auth/email/verify` | `{ token }`。`verify_email` トークンを CAS で単回消費し、`source` を `signup` に（セッションは発行しない） |
+| `POST /auth/email/resend` | `{ email }`。未確認のサインアップにだけ確認メールを送り直す（常に `200 { ok: true }`） |
+| `POST /auth/password/reset/request` | `{ email }`。登録がありメール確認済みのときだけ再設定メール（1 時間）。応答は常に `200 { ok: true }`（列挙防止）。`RESEND_API_KEY` 未設定は照合の前に `503 mail-not-configured` |
+| `POST /auth/password/reset/confirm` | `{ token, new_password }`。トークンを CAS で単回消費 → パスワードを差し替え → その人の既存セッションを全失効（1 batch） |
+| `POST /auth/password/change` | Bearer。`{ current_password?, new_password, revoke_others? }`。現在のパスワードまたは最近の再認証（`auth_time` から 240 秒以内）が必要。`revoke_others: true` で今のセッション以外を失効 |
+| `POST /auth/email/change/request` | Bearer。`{ new_email, current_password? }`。新しいメール宛てに確認リンク（24 時間）を送る。使用中のメールでも `200 { ok: true }`（送らない） |
+| `POST /auth/email/change/confirm` | `{ token }`。トークンを CAS で単回消費 → `auth_credentials.email` と `hub_id` の有効なセッションの `email` を新しいメールにそろえる |
+| `POST /auth/reauth/password` | Bearer。`{ password }`。セッションの `auth_time` を今に更新し、新しいアクセストークン（新しい `auth_time`）を返す |
+| `GET /session/list` | Bearer。自分の有効なセッション一覧（`sid`・`provider`・`email`・`email_verified`・`auth_time`・`created_at`・`last_refreshed_at`・`expires_at`・`current`。`refresh_hash` は出さない） |
+| `DELETE /session/:sid` | Bearer。自分の 1 セッションを失効（他人のものは `404 not-found`・冪等。今のセッションなら Cookie を消す） |
+| `POST /session/revoke-all` | Bearer。`{ keep_current?: true }`。既定は全セッション失効（Cookie も消す）。`keep_current: true` は今のセッションだけ残す |
+| `GET /auth/methods` | Bearer。ログイン手段の一覧（`password` / `google` / `github` / `microsoft`・メール・`linked_at`） |
+| `DELETE /auth/methods/:provider` | Bearer。ログイン手段の解除（最近の再認証が必要）。**最後の 1 手段は `409 last-method`**（条件付き 1 本の DELETE で原子的に判定）。その手段のセッションを失効 |
+| `DELETE /auth/account` | Bearer。**最近の再認証が必要**。Auth D1 の `auth_refresh_history` / `auth_sessions` / `auth_email_tokens` / `auth_identities` / `auth_credentials` を 1 回の `env.DB.batch`（5 文）で削除（hub-data のアカウント本体は消さない） |
+
+ログイン中の API は Bearer のアクセストークンに加えて、そのセッション（`auth_sessions`）が D1 で有効（未失効・期限内・`uid` 一致）であることを確かめます（`401 session-revoked` / `session-expired` / `invalid-token`）。
+「最近の再認証」は D1 `auth_sessions.auth_time` から 240 秒（4 分）以内（既存の `confirmIdentity` と同じ）。足りなければ `403 reauth-required`。
 
 エラー: `400 invalid-request / refresh-token-required / invalid-return-to / invalid-state / invalid-nonce / oauth-denied`、`401 no-token / invalid-token / invalid-credentials / invalid-refresh-token / refresh-token-reused / session-revoked / session-expired / invalid-id-token / invalid-profile`、`403 origin / anonymous-not-supported / provider-not-supported / disabled / email-not-verified / not-linked`（`not-linked` は `reason`: `unlinked` | `create-account` | `relink`）、`405 method`、`429 rate-limited`、`502 upstream`（Firebase・OAuth プロバイダ側の障害）、`503 not-configured`、`500 server`。
 トークン・鍵・メールアドレスの値はログにもレスポンスにも出しません（エラーの種類だけ）。
@@ -87,6 +115,14 @@ Authorization Code + PKCE(S256) + state + nonce。クライアント ID は `wra
 2. 「認証」→ リダイレクト URI（種類: Web）に `https://auth.sk-hub.jp/auth/microsoft/callback` を追加。
 3. 「トークン構成」→ ID トークンに任意クレーム `email` と `xms_edov` を追加（メール確認に使う）。
 4. 「概要」のアプリケーション（クライアント）ID を `wrangler.jsonc` の vars `MICROSOFT_OAUTH_CLIENT_ID` に、クライアント シークレットの値は Vault の名前付きシークレットに入れて `cd _workers/auth && npx wrangler secret put MICROSOFT_OAUTH_CLIENT_SECRET` で投入する（値を画面・チャット・レポート・リポジトリに出さない）。
+
+## 認証メール（Phase 6 PR 6-11）
+
+- 送信は Resend（`POST https://api.resend.com/emails`）。API キーは Cloudflare のシークレット `RESEND_API_KEY`、差出人は vars `AUTH_MAIL_FROM`（既定 `SK Hub Systems <noreply@sk-hub.jp>`）、リンクの先頭は vars `AUTH_LINK_BASE`（既定 `https://account.sk-hub.jp`）。
+- `RESEND_API_KEY` が未設定のあいだは、メールを送る 4 口（signup・resend・reset/request・email/change/request）が `503 mail-not-configured` で閉じます（fail-closed。秘密値・登録の有無は漏らさない）。
+- `RESEND_API_KEY` は auth 用に発行して `cd _workers/auth && npx wrangler secret put RESEND_API_KEY` で投入します（値は画面・チャット・ログ・リポジトリに出さない）。**sk-admin の壊れている既存の RESEND_API_KEY には触りません**。
+- 既存の D1 には `auth_email_tokens` を `schema.sql` の再適用で足します（`IF NOT EXISTS` で冪等）。
+- メールのリンク先（画面は PR 6-13/6-14）: 確認 `/account/id/verify/?token=…`・再設定 `/account/id/reset/?token=…`・メール変更 `/account/id/settings/?change_email_token=…`。
 
 ## 最初にすること（deploy するとき。まだやらない）
 
@@ -144,3 +180,5 @@ dual verify・health・JWKS・CORS・`/session/exchange`・`/session/refresh`（
 `/auth/password/login`（初回は Firebase 照合 → D1 保存 → セッション、2 回目は D1 だけで照合、対応表の sk_uid 引き継ぎ、未連携・relink・create-account・disabled・メール未確認・誤り・障害・設定不足）、
 **OAuth（Google / GitHub / Microsoft）の start（認可 URL・state/nonce/PKCE S256・署名 Cookie・不正 return_to の拒否・未設定 503）と callback（正常系・PKCE verifier と challenge の一致・auth_identities の account_uid 引き継ぎ・state 不一致・改ざん・期限切れ・別プロバイダ・nonce 違い・email_verified / xms_edov なし・aud/iss/署名/期限切れの id_token 拒否・未連携 403 not-linked・トークン交換障害 502 upstream・秘密値/コード/トークンがログとレスポンスに出ない）**、
 回数制限・設定不足（鍵・D1 なし）を確かめます（外には出ません）。
+
+Phase 6 PR 6-11 の追加分（`test.mjs` の末尾の節・assert 324 文）: サインアップ→メール確認→ログイン、確認メール再送、パスワード再設定（列挙防止・期限切れ・単回消費・同時確定の CAS・全セッション失効）、パスワード変更（現在のパスワード / 最近の再認証・`revoke_others`）、メールアドレス変更（新メールへの確認リンク）、再認証（`auth_time` 更新と新アクセストークン）、セッション一覧・個別失効・全失効（`keep_current`）、ログイン手段の一覧・解除（`409 last-method`）、アカウント削除（再認証必須・5 表を 1 回の batch で削除）、メール未設定・送信障害時の fail-closed、メール単位の回数制限、秘密値・トークン・パスワードがログと応答に出ないことを確かめます（Resend と Firebase `accounts:lookup`（email）は fetch の差し替え）。

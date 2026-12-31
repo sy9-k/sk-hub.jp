@@ -47,6 +47,21 @@ export async function lookupFirebaseAccountByIdToken(env, idToken) {
 export async function lookupFirebaseAccountByUid(env, uid) {
   if (!hasFirestoreAccess(env)) return { ok: false, error: "not-configured" };
   if (typeof uid !== "string" || !uid) return { ok: false, error: "invalid-token" };
+  return lookupFirebaseAccountByField(env, { localId: [uid] }, (u) => u && u.localId === uid);
+}
+
+// メールアドレスで Firebase Auth にアカウントがあるか（サインアップの重複防止。移行期間中だけ使う）
+//   Phase 6 PR 6-11: POST /auth/password/signup と /auth/email/change/request。Firebase が無くなったら（PRO 6-15）一緒に消す
+//   戻り値の形は lookupFirebaseAccountByUid と同じ
+export async function lookupFirebaseAccountByEmail(env, email) {
+  if (!hasFirestoreAccess(env)) return { ok: false, error: "not-configured" };
+  const addr = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!addr) return { ok: false, error: "invalid-token" };
+  return lookupFirebaseAccountByField(env, { email: [addr] }, () => true);
+}
+
+// サービスアカウント（identitytoolkit scope）で projects/{project}/accounts:lookup を呼ぶ共通部
+async function lookupFirebaseAccountByField(env, body, match) {
   let token;
   try {
     token = await saAccessToken(env, SA_SCOPE_IDENTITY_TOOLKIT);
@@ -58,14 +73,14 @@ export async function lookupFirebaseAccountByUid(env, uid) {
     res = await fetch(`${IT_ENDPOINT}/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}/accounts:lookup`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ localId: [uid] })
+      body: JSON.stringify(body)
     });
   } catch (e) {
     return { ok: false, error: "upstream" };
   }
   if (!res.ok) return { ok: false, error: "upstream" };
   const data = await res.json().catch(() => ({}));
-  const user = Array.isArray(data && data.users) ? data.users.find((u) => u && u.localId === uid) : null;
+  const user = Array.isArray(data && data.users) ? data.users.find(match) : null;
   if (!user) return { ok: true, found: false, disabled: false };
   return { ok: true, found: true, disabled: user.disabled === true };
 }

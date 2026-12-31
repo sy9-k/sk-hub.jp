@@ -20,6 +20,13 @@
 //   GET  /auth/:provider/callback … state 検証（Cookie 即削除）→ code 交換 → プロフィール検証 → auth_identities(provider, subject) →
 //                                   account_uid が無ければ 403 not-linked（自動で作らない）→ セッション発行 → return_to へ 302
 //
+// Phase 6 PR 6-11（アカウント管理。中身は src/account-api.js。Firebase Auth との機能差を埋める）:
+//   POST   /auth/password/signup / /auth/email/verify / /auth/email/resend
+//   POST   /auth/password/reset/request / /auth/password/reset/confirm / /auth/password/change
+//   POST   /auth/email/change/request / /auth/email/change/confirm / /auth/reauth/password
+//   GET    /session/list・DELETE /session/:sid・POST /session/revoke-all
+//   GET    /auth/methods・DELETE /auth/methods/:provider・DELETE /auth/account
+//
 // ・まだ本番デプロイ・本番切替はしない（SK の確認後）。既存の Firebase Auth・Firestore・既存 Worker はそのまま。
 // ・秘密値（AUTH_SIGNING_JWK・SA_PRIVATE_KEY）は Cloudflare のシークレット。値はログ・レスポンスに出さない。
 // ・リフレッシュトークンの生の値は D1 に保存しない（SHA-256 だけ）。refresh のたびに付け替える（前のは使えなくなる）。
@@ -47,7 +54,7 @@ import {
 import { lookupFirebaseAccountByIdToken, lookupFirebaseAccountByUid } from "./account-status.js";
 import { hashPassword, verifyPassword, PASSWORD_MAX_LENGTH } from "./password.js";
 import {
-  findCredentialByEmail, saveCredential, CREDENTIAL_SOURCE_FIREBASE_LAZY
+  findCredentialByEmail, saveCredential, CREDENTIAL_SOURCE_FIREBASE_LAZY, CREDENTIAL_SOURCE_SIGNUP_PENDING
 } from "./credentials.js";
 import { resolveSkUid } from "./identity.js";
 import { readHubIdentity, firestoreAccountExists, hasFirestoreAccess } from "./firestore.js";
@@ -58,6 +65,18 @@ import {
   buildAuthorizeUrl, completeOAuthProfile, constantTimeEqualString
 } from "./oauth.js";
 import { findAuthIdentity, updateAuthIdentityEmail } from "./identities.js";
+import {
+  REFRESH_COOKIE, corsHeaders, json, withSecurityHeaders, readCookie, refreshCookie, readJson
+} from "./http.js";
+import {
+  handleSignup, handleEmailVerify, handleEmailResend,
+  handlePasswordResetRequest, handlePasswordResetConfirm, handlePasswordChange,
+  handleEmailChangeRequest, handleEmailChangeConfirm, handleReauthPassword,
+  handleSessionList, handleSessionRevoke, handleRevokeAll,
+  handleMethods, handleMethodUnlink, handleAccountDelete
+} from "./account-api.js";
+
+export { REFRESH_COOKIE };
 
 // Origin は完全一致の許可リストだけ（sk-hub.jp と、そのブランドサイト・アカウント・サポート）
 const ALLOWED_ORIGINS = [
@@ -68,72 +87,16 @@ const ALLOWED_ORIGINS = [
   "https://support.sk-hub.jp"
 ];
 
-// リフレッシュトークンを入れる Cookie。__Host- は Secure・Path=/・Domain なしが必須（auth.sk-hub.jp の中だけに送られる）
-export const REFRESH_COOKIE = "__Host-sk_auth_rt";
-
-const SECURITY_HEADERS = {
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin"
-};
+// リフレッシュトークンの Cookie 名・応答の小道具（json・corsHeaders など）は src/http.js（account-api.js と共有）
 
 function allowedOrigins(env) {
   const extra = env && typeof env.ALLOWED_ORIGINS === "string" && env.ALLOWED_ORIGINS.trim();
   return extra ? extra.split(",").map((s) => s.trim()).filter(Boolean) : ALLOWED_ORIGINS;
 }
 
-function cors(origin) {
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
-    "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Max-Age": "600",
-    "Vary": "Origin"
-  };
-}
-
-function json(status, body, origin, extraHeaders = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      ...(origin ? cors(origin) : { Vary: "Origin" }),
-      ...extraHeaders
-    }
-  });
-}
-
-function withSecurityHeaders(res) {
-  const out = new Response(res.body, res);
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
-  return out;
-}
-
-function readCookie(request, name) {
-  const raw = request.headers.get("Cookie") || "";
-  for (const part of raw.split(";")) {
-    const i = part.indexOf("=");
-    if (i < 0) continue;
-    if (part.slice(0, i).trim() === name) {
-      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch (e) { return part.slice(i + 1).trim(); }
-    }
-  }
-  return "";
-}
-
-function refreshCookie(token, maxAge) {
-  return `${REFRESH_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.max(0, Math.floor(maxAge))}`;
-}
-
 // OAuth の state / nonce / PKCE verifier / return_to を入れる短命 Cookie（10 分）。HMAC 署名付きで、callback で即削除する
 function oauthCookie(value, maxAge) {
   return `${OAUTH_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.max(0, Math.floor(maxAge))}`;
-}
-
-async function readJson(request) {
-  try { const body = await request.json(); return body && typeof body === "object" ? body : null; } catch (e) { return null; }
 }
 
 // リフレッシュトークンは Cookie を優先（ブラウザ）。非ブラウザのクライアント・curl は body.refresh_token でもよい
@@ -353,8 +316,10 @@ async function handlePasswordLogin(request, env, origin) {
 
   const credential = await findCredentialByEmail(env, email);
   if (credential) {
-    // ① D1 に保存済み（lazy migration 後）: D1 だけで照合する。間違っていても Firebase には問い合わせない
+    // ① D1 に保存済み（lazy migration 後 / 新規サインアップ）: D1 だけで照合する。間違っていても Firebase には問い合わせない
     if (!(await verifyPassword(password, credential))) return json(401, { error: "invalid-credentials" }, origin);
+    // Phase 6 PR 6-11: 新規サインアップでメール確認がまだの人にはセッションを出さない（正しいパスワードのときだけこの 403）
+    if (credential.source === CREDENTIAL_SOURCE_SIGNUP_PENDING) return json(403, { error: "email-not-verified" }, origin);
     identityUid = typeof credential.uid === "string" ? credential.uid : "";
   } else {
     // ② まだ D1 に無い人: Firebase で照合し、成功したら PBKDF2 で D1 に保存（案A）
@@ -442,7 +407,7 @@ async function handleOAuthStart(request, env, origin, provider) {
       Location: location,
       "Cache-Control": "no-store",
       "Set-Cookie": oauthCookie(cookieValue, OAUTH_COOKIE_MAX_AGE),
-      ...(origin ? cors(origin) : { Vary: "Origin" })
+      ...(origin ? corsHeaders(origin) : { Vary: "Origin" })
     }
   });
 }
@@ -531,7 +496,7 @@ async function handleOAuthCallback(request, env, origin, provider) {
   const headers = new Headers({ Location: rt.value, "Cache-Control": "no-store", Vary: "Origin" });
   headers.append("Set-Cookie", clearOAuth);
   headers.append("Set-Cookie", refreshCookie(refreshToken, rTtl));
-  if (origin) for (const [k, v] of Object.entries(cors(origin))) headers.set(k, v);
+  if (origin) for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
   return new Response(null, { status: 302, headers });
 }
 
@@ -560,7 +525,7 @@ async function handle(request, env) {
     const provider = oauthRoute[1];
     if (!OAUTH_PROVIDERS.includes(provider)) return json(404, { error: "not-found" }, origin);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: origin ? cors(origin) : { Vary: "Origin" } });
+      return new Response(null, { status: 204, headers: origin ? corsHeaders(origin) : { Vary: "Origin" } });
     }
     if (request.method !== "GET") return json(405, { error: "method" }, origin);
     try {
@@ -578,16 +543,45 @@ async function handle(request, env) {
     "/session/refresh": { POST: handleRefresh },
     "/session/logout": { POST: handleLogout },
     "/session/me": { GET: handleMe },
-    "/auth/password/login": { POST: handlePasswordLogin }
+    "/session/list": { GET: handleSessionList },
+    "/session/revoke-all": { POST: handleRevokeAll },
+    "/auth/password/login": { POST: handlePasswordLogin },
+    // Phase 6 PR 6-11（src/account-api.js）
+    "/auth/password/signup": { POST: handleSignup },
+    "/auth/password/reset/request": { POST: handlePasswordResetRequest },
+    "/auth/password/reset/confirm": { POST: handlePasswordResetConfirm },
+    "/auth/password/change": { POST: handlePasswordChange },
+    "/auth/email/verify": { POST: handleEmailVerify },
+    "/auth/email/resend": { POST: handleEmailResend },
+    "/auth/email/change/request": { POST: handleEmailChangeRequest },
+    "/auth/email/change/confirm": { POST: handleEmailChangeConfirm },
+    "/auth/reauth/password": { POST: handleReauthPassword },
+    "/auth/methods": { GET: handleMethods },
+    "/auth/account": { DELETE: handleAccountDelete }
   };
   const route = routes[path];
-  if (!route) return json(404, { error: "not-found" }, origin);
+  // 動的ルート: DELETE /session/:sid と DELETE /auth/methods/:provider（sid・provider は base64url 風の短い文字列）
+  const sidMatch = route ? null : /^\/session\/([A-Za-z0-9_-]{1,64})$/.exec(path);
+  const methodMatch = route || sidMatch ? null : /^\/auth\/methods\/([a-z]+)$/.exec(path);
+  if (!route && !sidMatch && !methodMatch) return json(404, { error: "not-found" }, origin);
 
   if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: origin ? cors(origin) : { Vary: "Origin" } });
+    return new Response(null, { status: 204, headers: origin ? corsHeaders(origin) : { Vary: "Origin" } });
   }
-  const handler = route[request.method];
-  if (!handler) return json(405, { error: "method" }, origin);
+
+  let handler = null;
+  if (route) {
+    handler = route[request.method];
+    if (!handler) return json(405, { error: "method" }, origin);
+  } else if (sidMatch) {
+    if (request.method !== "DELETE") return json(405, { error: "method" }, origin);
+    const sid = sidMatch[1];
+    handler = (req, e, o) => handleSessionRevoke(req, e, o, sid);
+  } else {
+    if (request.method !== "DELETE") return json(405, { error: "method" }, origin);
+    const provider = methodMatch[1];
+    handler = (req, e, o) => handleMethodUnlink(req, e, o, provider);
+  }
 
   if (request.method === "POST" && env.RATE_LIMIT) {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";

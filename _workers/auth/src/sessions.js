@@ -114,3 +114,44 @@ export async function revokeSessionsByUid(env, uid, now) {
     "UPDATE auth_sessions SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL"
   ).bind(Math.floor(now), uid).run();
 }
+
+// ---------- Phase 6 PR 6-11（セッション一覧・個別失効・再認証・ログイン手段の解除） ----------
+
+// その人の有効なセッションの一覧（失効済み・期限切れは除く。新しい順）。refresh_hash は返さない
+//   → [{ sid, uid, provider, email, email_verified, auth_time, created_at, last_refreshed_at, expires_at }]
+export async function listSessionsByUid(env, uid, now) {
+  const res = await env.DB.prepare(
+    "SELECT sid, uid, provider, email, email_verified, auth_time, created_at, last_refreshed_at, expires_at FROM auth_sessions WHERE uid = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_refreshed_at DESC"
+  ).bind(uid, Math.floor(now)).all();
+  return (res && Array.isArray(res.results)) ? res.results : [];
+}
+
+// 再認証（POST /auth/reauth/password）で、セッションの auth_time を今の時刻に更新する
+export async function touchSessionAuthTime(env, sid, now) {
+  await env.DB.prepare(
+    "UPDATE auth_sessions SET auth_time = ? WHERE sid = ? AND revoked_at IS NULL"
+  ).bind(Math.floor(now), sid).run();
+}
+
+// 今のセッションだけ残して、ほかのセッションを全部失効させる（パスワード変更の「ほかの端末からログアウト」）
+export async function revokeOtherSessions(env, uid, keepSid, now) {
+  const res = await env.DB.prepare(
+    "UPDATE auth_sessions SET revoked_at = ? WHERE uid = ? AND sid <> ? AND revoked_at IS NULL"
+  ).bind(Math.floor(now), uid, keepSid).run();
+  return Number((res && res.meta && res.meta.changes) || 0);
+}
+
+// ログイン手段を解除したとき、その手段（provider）でログインしたセッションを失効させる
+export async function revokeSessionsByUidAndProvider(env, uid, provider, now) {
+  const res = await env.DB.prepare(
+    "UPDATE auth_sessions SET revoked_at = ? WHERE uid = ? AND provider = ? AND revoked_at IS NULL"
+  ).bind(Math.floor(now), uid, provider).run();
+  return Number((res && res.meta && res.meta.changes) || 0);
+}
+
+// メールアドレスの変更で、その手段（provider）の有効なセッションが持つメールを新しいものにそろえる
+export async function updateSessionEmailForProvider(env, uid, provider, email) {
+  await env.DB.prepare(
+    "UPDATE auth_sessions SET email = ? WHERE uid = ? AND provider = ? AND revoked_at IS NULL"
+  ).bind(String(email || ""), uid, provider).run();
+}
