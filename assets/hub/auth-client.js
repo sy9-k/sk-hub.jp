@@ -19,8 +19,18 @@ import { AUTH_ORIGIN, authUrl, requestInit, isFresh, sessionFromTokenResponse } 
 
 export { AUTH_ORIGIN };
 
-// 切替フラグ（既定 OFF）。true で data-api.js がこのクライアントのセッションだけを使う。ロールバックはこの 1 行を false に戻すだけ
+// 切替フラグ（既定 OFF）。true で data-api.js・account.js がこのクライアントのセッションだけを使う。ロールバックはこの 1 行を false に戻すだけ
 export const AUTH_CLIENT_V2 = false;
+// 上の定数を読む関数。通常は定数の値（false）。テストで ON/OFF の両方を確かめるときだけ setAuthClientV2ForTests で上書きする
+//   （本番では誰も上書きしないので、常に AUTH_CLIENT_V2 の値＝既定 OFF）
+let authClientV2Override = null;
+export function isAuthClientV2() {
+  return authClientV2Override === null ? AUTH_CLIENT_V2 : authClientV2Override;
+}
+// テスト用: AUTH_CLIENT_V2 の ON/OFF を切り替える。null で既定（定数の値）に戻す
+export function setAuthClientV2ForTests(value) {
+  authClientV2Override = value === true ? true : value === false ? false : null;
+}
 
 // OAuth で始められるプロバイダ（_workers/auth の OAUTH_PROVIDERS と同じ。Microsoft は Azure のアプリ登録待ちで 503 not-configured）
 export const OAUTH_PROVIDERS = ["google", "github", "microsoft"];
@@ -56,6 +66,7 @@ export function resetAuthClientState() {
   session = null;
   refreshing = null;
   lastRefreshError = null;
+  authClientV2Override = null;
 }
 
 const doFetch = (url, init) => (fetchImpl || globalThis.fetch)(url, init);

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
-  AUTH_ORIGIN, AUTH_CLIENT_V2, OAUTH_PROVIDERS, PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, RECENT_AUTH_SECONDS, REFRESH_LOCK,
+  AUTH_ORIGIN, AUTH_CLIENT_V2, isAuthClientV2, setAuthClientV2ForTests, OAUTH_PROVIDERS, PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, RECENT_AUTH_SECONDS, REFRESH_LOCK,
   configureAuthClient, resetAuthClientState, authError, authNetworkError, passwordProblem,
   oauthStartUrl, redirectToOAuth, signInWithPassword, logout, me, currentSession, hasFreshSession, clearSession, accessToken, refreshSession,
   signUp, verifyEmail, resendVerification, requestPasswordReset, confirmPasswordReset,
@@ -27,10 +27,25 @@ ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(src), "トー�
 ok(/from "\.\/data-api-core\.js"/.test(src), "共通部品（data-api-core.js）だけを使う");
 ok(!/\bimport\b[^\n]*from\s+"https?:/.test(src), "外部モジュールを import しない");
 const dataApiSrc = readFileSync(join(here, "data-api.js"), "utf8");
-ok(/import \{ AUTH_CLIENT_V2, accessToken as authClientAccessToken, logout as authClientLogout \} from "\.\/auth-client\.js"/.test(dataApiSrc), "data-api.js が auth-client.js のフラグとセッションを使う");
+ok(/import \{[^}]*isAuthClientV2[^}]*accessToken as authClientAccessToken[^}]*logout as authClientLogout[^}]*\} from "\.\/auth-client\.js"/.test(dataApiSrc), "data-api.js が auth-client.js のフラグ（isAuthClientV2）とセッションを使う");
+ok(/if \(isAuthClientV2\(\)\) \{\s*const token = await authClientAccessToken\(\{ forceRefresh \}\);\s*return \{ token, source: token \? "session" : "" \};\s*\}/.test(dataApiSrc), "data-api.js の getAccessToken は V2 のとき auth-client のトークンだけを返して早期に抜ける（/session/exchange・Firebase へ進まない）");
+ok(/if \(isAuthClientV2\(\)\) \{\s*session = null;\s*return await authClientLogout\(\);\s*\}/.test(dataApiSrc), "data-api.js の authLogout は V2 のとき auth-client の logout に任せる");
+ok(!/\bAUTH_CLIENT_V2\b/.test(dataApiSrc), "data-api.js は定数を直接読まず isAuthClientV2() を通す（テストで ON/OFF を確かめられる）");
 
 // ---------- 2. 定数・切替フラグ ----------
 eq(AUTH_CLIENT_V2, false, "切替フラグ AUTH_CLIENT_V2 は既定 OFF");
+eq(isAuthClientV2(), false, "isAuthClientV2() は既定 OFF");
+setAuthClientV2ForTests(true);
+eq(isAuthClientV2(), true, "テスト用の上書きで ON");
+setAuthClientV2ForTests(false);
+eq(isAuthClientV2(), false, "テスト用の上書きで OFF");
+setAuthClientV2ForTests(null);
+eq(isAuthClientV2(), false, "null で既定（定数の値）に戻る");
+resetAuthClientState();
+setAuthClientV2ForTests(true);
+resetAuthClientState();
+eq(isAuthClientV2(), false, "resetAuthClientState でも上書きは消える（既定 OFF に戻る）");
+eq(AUTH_CLIENT_V2, false, "定数 AUTH_CLIENT_V2 は変わらない");
 eq(AUTH_ORIGIN, "https://auth.sk-hub.jp", "AUTH_ORIGIN");
 eq(OAUTH_PROVIDERS, ["google", "github", "microsoft"], "OAUTH_PROVIDERS");
 eq([PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, RECENT_AUTH_SECONDS], [8, 128, 240], "パスワードの条件・再認証の秒数はサーバーと同じ");
