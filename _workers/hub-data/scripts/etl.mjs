@@ -94,12 +94,12 @@ export const EXPECTED_COUNTS = {
   study_announcements: 0, study_assignments: 13, study_submissions: 10, study_grades: 0,
   timetable_inbox: 13, timetable_invites: 4, timetables: 1, timetable_joins: 10, timetable_private: 1,
   teams: 4, team_members: null, team_backups: 1, team_invites: 0, pairing_codes: 1, windows_logons: 3,
-  devices: 2, requests: 0, config_developers: 1, category_history: 1, hub_access_logs: 6953,
+  devices: 2, requests: 0, config_developers: 1, category_history: 1, hub_access_logs: 6965,
   hub_blocklist: 0, hub_entitlements: 2, hub_subscriptions: 0, hub_billing_events: 0, hub_invites: 10,
-  hub_waitlist: 7, admin_logs: 139, view_pages: 4, view_docs: 4, view_page_private: 4, contacts: 7,
+  hub_waitlist: 7, admin_logs: 140, view_pages: 4, view_docs: 4, view_page_private: 4, contacts: 7,
   hub_identities: 2
 };
-export const EXPECTED_D1_TOTAL = 7431; // team_members を除く
+export const EXPECTED_D1_TOTAL = 7444; // team_members を除く（2026-12-31 17:55 JST 実測の Firestore 件数）
 
 // 投入する順番（外部キーは無いが、README §7 の推奨に合わせて hub_access_logs を最後に）
 export const TABLE_ORDER = [
