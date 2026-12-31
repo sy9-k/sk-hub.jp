@@ -12,7 +12,9 @@ import {
 import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
 // Phase 5-B: DATA_API_ENABLED が true のときは、accounts・notices の読み書きを data.sk-hub.jp の API へ替える
 // Phase 5-C: STUDY_DATA_API_ENABLED が true のときは、SK Study の件数・削除も data.sk-hub.jp の /me/study/* へ替える
-import { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
+// Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは、Toolbox・MALU・Nagi・時間割・管理グループの件数・エクスポート・削除も /me/* へ替える
+import { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, APPS_DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
   writeBatch
@@ -1424,6 +1426,12 @@ async function renderStudy(user) {
 async function renderToolbox(user) {
   const elToolbox = $("[data-acct-toolbox]");
   try {
+    if (APPS_DATA_API_ENABLED) {
+      elToolbox.textContent = (await appsApi.getToolboxDoc("key"))
+        ? t("同期を使っています（暗号化）")
+        : t("まだ同期を始めていません");
+      return;
+    }
     const snap = await getDoc(doc(db, "accounts", user.uid, "toolbox", "key"));
     elToolbox.textContent = snap.exists()
       ? t("同期を使っています（暗号化）")
@@ -1437,9 +1445,15 @@ async function renderToolbox(user) {
 async function renderNagi(user) {
   const elNagi = $("[data-acct-nagi]");
   try {
-    const snap = await getDoc(doc(db, "accounts", user.uid, "nagi", "data"));
-    if (!snap.exists()) { elNagi.textContent = t("まだ同期した記録はありません"); return; }
-    const data = snap.data();
+    let data;
+    if (APPS_DATA_API_ENABLED) {
+      data = await appsApi.getNagi();
+      if (!data) { elNagi.textContent = t("まだ同期した記録はありません"); return; }
+    } else {
+      const snap = await getDoc(doc(db, "accounts", user.uid, "nagi", "data"));
+      if (!snap.exists()) { elNagi.textContent = t("まだ同期した記録はありません"); return; }
+      data = snap.data();
+    }
     const minutes = Math.floor((data.sessions || []).reduce((a, x) => a + (Number(x.m) || 0), 0));
     const h = Math.floor(minutes / 60);
     const total = h ? t("{h}時間{m}分", { h, m: minutes % 60 }) : t("{m}分", { m: minutes });
@@ -1454,8 +1468,10 @@ async function renderMalu(user, account) {
   const sync = account.services?.malu?.historySync ? t("検索履歴の同期: オン") : t("検索履歴の同期: オフ");
   const elMalu = $("[data-acct-malu]");
   try {
-    const words = await getCountFromServer(collection(db, "accounts", user.uid, "maluWords"));
-    elMalu.textContent = `${t("単語帳 {n} 語", { n: words.data().count })} · ${sync}`;
+    const n = APPS_DATA_API_ENABLED
+      ? (await appsApi.listMaluWords()).length
+      : (await getCountFromServer(collection(db, "accounts", user.uid, "maluWords"))).data().count;
+    elMalu.textContent = `${t("単語帳 {n} 語", { n })} · ${sync}`;
   } catch (e) {
     elMalu.textContent = sync;
   }
@@ -1576,12 +1592,20 @@ disconnectDialog.addEventListener("close", async () => {
 async function renderConsole(user) {
   const el = $("[data-acct-console]");
   try {
-    const [own, joined] = await Promise.all([
-      getCountFromServer(query(collection(db, "devices"), where("ownerUid", "==", user.uid))),
-      getDocs(query(collection(db, "teams"), where("members", "array-contains", user.uid)))
-    ]);
-    const devices = own.data().count;
-    const others = joined.docs.filter((d) => d.id !== user.uid).length;
+    let devices, teams;
+    if (APPS_DATA_API_ENABLED) {
+      const [dev, tm] = await Promise.all([appsApi.listMyDevices(), appsApi.listMyTeams()]);
+      devices = dev.length;
+      teams = tm.filter((x) => x.id !== user.uid).length;
+    } else {
+      const [own, joined] = await Promise.all([
+        getCountFromServer(query(collection(db, "devices"), where("ownerUid", "==", user.uid))),
+        getDocs(query(collection(db, "teams"), where("members", "array-contains", user.uid)))
+      ]);
+      devices = own.data().count;
+      teams = joined.docs.filter((d) => d.id !== user.uid).length;
+    }
+    const others = teams;
     const parts = [];
     if (devices) parts.push(t("端末 {n} 台を管理中", { n: devices }));
     if (others) parts.push(t("ほかの {n} グループの共同管理者", { n: others }));
@@ -1774,26 +1798,68 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
   if (busy || !user) return;
   setBusy(true, btn);
   try {
-    const [teams, devices, notices, maluWords, maluHistory, backups, nagiData, timetableInbox, timetableUserInbox, studyClasses, ...toolboxDocs] = await Promise.all([
-      getDocs(query(collection(db, "teams"), where("members", "array-contains", user.uid))),
-      getDocs(query(collection(db, "devices"), where("ownerUid", "==", user.uid))),
-      getDocs(collection(db, "accounts", user.uid, "notices")),
-      getDocs(collection(db, "accounts", user.uid, "maluWords")),
-      getDoc(doc(db, "accounts", user.uid, "malu", "history")),
-      getDocs(collection(db, "teams", user.uid, "backups")),
-      getDoc(doc(db, "accounts", user.uid, "nagi", "data")),
-      getDoc(inboxRef()).catch(() => null),
-      getDoc(doc(db, "timetableUserInbox", user.uid)).catch(() => null),
-      getDocs(collection(db, "accounts", user.uid, "studyClasses")),
-      ...TOOLBOX_DOCS.map((id) => getDoc(doc(db, "accounts", user.uid, "toolbox", id)))
-    ]);
-    // 日時は ISO 8601、バイト列（Toolbox の暗号文）は Base64 にする
+    // 日時は ISO 8601、バイト列（Toolbox の暗号文）は Base64 にする（Firestore の Timestamp・Bytes を plain でそろえる）
     const plain = (v) => JSON.parse(JSON.stringify(v, function (k, x) {
       const raw = this[k];
       if (raw && typeof raw.toBase64 === "function") return raw.toBase64();
       if (raw && typeof raw.toDate === "function") return raw.toDate().toISOString();
       return x;
     }));
+    let noticesList, maluWordsList, maluHistoryVal, nagiVal, studyList, toolboxMap, inboxVal, userInboxVal, teamsList, devicesList, backupsList;
+    if (APPS_DATA_API_ENABLED) {
+      // Phase 5-D-1: 新 API（data.sk-hub.jp）から集める。値はもう JSON（日時はミリ秒、暗号文は base64）
+      const [noticesRes, words, history, nagi, inbox, tboxes, teams, devices, backups] = await Promise.all([
+        appsApi.listNotices(100),
+        appsApi.listMaluWords(),
+        appsApi.getMaluHistory(),
+        appsApi.getNagi(),
+        appsApi.getMyTimetableInbox().catch(() => null),
+        Promise.all(TOOLBOX_DOCS.map((id) => appsApi.getToolboxDoc(id).catch(() => null))),
+        appsApi.listMyTeams().catch(() => []),
+        appsApi.listMyDevices().catch(() => []),
+        appsApi.listTeamBackups(user.uid).catch(() => [])
+      ]);
+      noticesList = ((noticesRes && noticesRes.notices) || []).map((n) => ({ ...n }));
+      maluWordsList = words.map((w) => ({ word: w.word, dictionary: w.dictionary, addedAt: w.addedAt, ...(w.note != null ? { note: w.note } : {}) }));
+      maluHistoryVal = history ? { items: history.items || [], clearedAt: history.clearedAt, updatedAt: history.updatedAt } : null;
+      nagiVal = nagi ? { sessions: nagi.sessions || [], goal: nagi.goal, goalUpdatedAt: nagi.goalUpdatedAt, updatedAt: nagi.updatedAt } : null;
+      studyList = STUDY_DATA_API_ENABLED
+        ? (((await dataRequest("/me/study/classes", { auth: true })).classes || []))
+        : (await getDocs(collection(db, "accounts", user.uid, "studyClasses"))).docs.map((d) => ({ id: d.id, ...plain(d.data()) }));
+      toolboxMap = {};
+      TOOLBOX_DOCS.forEach((id, i) => { if (tboxes[i]) toolboxMap[id] = tboxes[i]; });
+      inboxVal = inbox ? { email: inbox.email, tids: inbox.tids || [], joinCode: inbox.joinCode || null, updatedAt: inbox.updatedAt } : null;
+      // 招待コードで参加したぶんも、新 API ではメールあての受け取り箱（timetableInbox）の tids に入っている
+      userInboxVal = null;
+      teamsList = teams.map((tm) => ({ ...tm, role: tm.id === user.uid ? "owner" : "co-admin" }));
+      devicesList = devices.map((d) => ({ ...d }));
+      backupsList = backups.map((b) => ({ id: b.deviceId, ...b }));
+    } else {
+      const [teams, devices, notices, maluWords, maluHistory, backups, nagiData, timetableInbox, timetableUserInbox, studyClasses, ...toolboxDocs] = await Promise.all([
+        getDocs(query(collection(db, "teams"), where("members", "array-contains", user.uid))),
+        getDocs(query(collection(db, "devices"), where("ownerUid", "==", user.uid))),
+        getDocs(collection(db, "accounts", user.uid, "notices")),
+        getDocs(collection(db, "accounts", user.uid, "maluWords")),
+        getDoc(doc(db, "accounts", user.uid, "malu", "history")),
+        getDocs(collection(db, "teams", user.uid, "backups")),
+        getDoc(doc(db, "accounts", user.uid, "nagi", "data")),
+        getDoc(inboxRef()).catch(() => null),
+        getDoc(doc(db, "timetableUserInbox", user.uid)).catch(() => null),
+        getDocs(collection(db, "accounts", user.uid, "studyClasses")),
+        ...TOOLBOX_DOCS.map((id) => getDoc(doc(db, "accounts", user.uid, "toolbox", id)))
+      ]);
+      noticesList = notices.docs.map((d) => ({ id: d.id, ...plain(d.data()) }));
+      maluWordsList = maluWords.docs.map((d) => plain(d.data()));
+      maluHistoryVal = maluHistory.exists() ? plain(maluHistory.data()) : null;
+      nagiVal = nagiData.exists() ? plain(nagiData.data()) : null;
+      studyList = studyClasses.docs.map((d) => ({ id: d.id, ...plain(d.data()) }));
+      toolboxMap = Object.fromEntries(toolboxDocs.filter((d) => d.exists()).map((d) => [d.id, plain(d.data())]));
+      inboxVal = timetableInbox && timetableInbox.exists() ? plain(timetableInbox.data()) : null;
+      userInboxVal = timetableUserInbox && timetableUserInbox.exists() ? plain(timetableUserInbox.data()) : null;
+      teamsList = teams.docs.map((d) => ({ id: d.id, role: d.id === user.uid ? "owner" : "co-admin", ...plain(d.data()) }));
+      devicesList = devices.docs.map((d) => ({ id: d.id, ...plain(d.data()) }));
+      backupsList = backups.docs.map((d) => ({ id: d.id, ...plain(d.data()) }));
+    }
     const data = {
       exportedAt: new Date().toISOString(),
       service: "SK Hub Account",
@@ -1808,26 +1874,26 @@ $("[data-acct-export]").addEventListener("click", async (e) => {
       },
       // profile（表示名・アイコン）・settings（同期している設定）・noticesSeenAt・seen（利用の記録: タイムゾーンとサポートID）を含む
       account: plain(account),
-      notices: notices.docs.map((d) => ({ id: d.id, ...plain(d.data()) })),
+      notices: noticesList,
       malu: {
-        words: maluWords.docs.map((d) => plain(d.data())),
-        syncedHistory: maluHistory.exists() ? plain(maluHistory.data()) : null
+        words: maluWordsList,
+        syncedHistory: maluHistoryVal
       },
       // Nagi の集中の記録（s = 始めた時刻（ミリ秒）、m = 集中した分）と 1 日の目標
-      nagi: nagiData.exists() ? plain(nagiData.data()) : null,
+      nagi: nagiVal,
       // SK's Toolbox の同期のデータ（端末で暗号化したもの。同期用のパスフレーズがないと読めません）
       // SK Study で参加しているクラス（提出した答えは、それぞれのクラスの先生のところにあります）
-      studyClasses: studyClasses.docs.map((d) => ({ id: d.id, ...plain(d.data()) })),
-      toolbox: Object.fromEntries(toolboxDocs.filter((d) => d.exists()).map((d) => [d.id, plain(d.data())])),
+      studyClasses: studyList,
+      toolbox: toolboxMap,
       // SK's Toolbox の時間割の配信で、このアカウントのメールアドレスあてに配信された時間割の ID
-      timetableInbox: timetableInbox && timetableInbox.exists() ? plain(timetableInbox.data()) : null,
+      timetableInbox: inboxVal,
       // 招待コードで参加して、このアカウントで受け取っている時間割の ID
-      timetableUserInbox: timetableUserInbox && timetableUserInbox.exists() ? plain(timetableUserInbox.data()) : null,
+      timetableUserInbox: userInboxVal,
       yFilterConsole: {
-        teams: teams.docs.map((d) => ({ id: d.id, role: d.id === user.uid ? "owner" : "co-admin", ...plain(d.data()) })),
-        devices: devices.docs.map((d) => ({ id: d.id, ...plain(d.data()) })),
+        teams: teamsList,
+        devices: devicesList,
         // 自分の端末の設定のバックアップ（ID = 端末の ID）
-        backups: backups.docs.map((d) => ({ id: d.id, ...plain(d.data()) }))
+        backups: backupsList
       }
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -1886,9 +1952,12 @@ dialog.addEventListener("close", async () => {
 });
 
 // アカウントのお知らせと、管理コンソールのデータを消す（アカウントの削除）
+//   DATA_API_ENABLED（5-B）のときは、お知らせは DELETE /me/account が一緒に消すので、ここでは消さない
 async function deleteServiceData(uid) {
-  const notices = await getDocs(collection(db, "accounts", uid, "notices"));
-  await deleteRefs(notices.docs.map((d) => d.ref));
+  if (!DATA_API_ENABLED) {
+    const notices = await getDocs(collection(db, "accounts", uid, "notices"));
+    await deleteRefs(notices.docs.map((d) => d.ref));
+  }
   await deleteMaluData(uid);
   await deleteNagiData(uid);
   await deleteToolboxData(uid);
@@ -1901,6 +1970,11 @@ async function deleteServiceData(uid) {
 const inboxRef = () => doc(db, "timetableInbox", String(current.user?.email || "").toLowerCase() || "-");
 //   招待コードで参加した時間割は、アカウント（UID）あての受け取り箱（timetableUserInbox）
 async function deleteTimetableInbox() {
+  if (APPS_DATA_API_ENABLED) {
+    // 新 API: DELETE /me/timetable-inbox（メールあての受け取り箱。Google ログインでない人は 403 なので押し黙る）
+    await appsApi.deleteMyTimetableInbox().catch(() => { /* ない・確認していないメールアドレス */ });
+    return;
+  }
   if (current.user) await deleteRefs([doc(db, "timetableUserInbox", current.user.uid)]).catch(() => { /* ない */ });
   if (!current.user?.email) return;
   await deleteRefs([inboxRef()]).catch(() => { /* ない・確認していないメールアドレス */ });
@@ -1909,6 +1983,11 @@ async function deleteTimetableInbox() {
 // SK's Toolbox のデータ: 同期した暗号化されたデータと、パスフレーズを確かめるための値
 const TOOLBOX_DOCS = ["key", "settings", "todo", "memo", "countdown", "calc", "timetable", "roulette"];
 async function deleteToolboxData(uid) {
+  if (APPS_DATA_API_ENABLED) {
+    // 新 API: DELETE /me/toolbox（7 doc + key を 1 batch で消す wipe）
+    await appsApi.wipeToolbox();
+    return;
+  }
   await deleteRefs(TOOLBOX_DOCS.map((id) => doc(db, "accounts", uid, "toolbox", id)));
 }
 
@@ -1928,11 +2007,18 @@ async function deleteStudyData(uid) {
 
 // Nagi のデータ: 同期した集中の記録と目標
 async function deleteNagiData(uid) {
+  if (APPS_DATA_API_ENABLED) { await appsApi.deleteNagi().catch(() => {}); return; }
   await deleteRefs([doc(db, "accounts", uid, "nagi", "data")]);
 }
 
 // MALU のデータ: 単語帳と、同期した検索履歴
 async function deleteMaluData(uid) {
+  if (APPS_DATA_API_ENABLED) {
+    const words = await appsApi.listMaluWords().catch(() => []);
+    for (const w of words) await appsApi.deleteMaluWord(w.id).catch(() => {});
+    await appsApi.deleteMaluHistory().catch(() => {});
+    return;
+  }
   const words = await getDocs(collection(db, "accounts", uid, "maluWords"));
   await deleteRefs([...words.docs.map((d) => d.ref), doc(db, "accounts", uid, "malu", "history")]);
 }
@@ -1947,6 +2033,16 @@ async function deleteRefs(refs) {
 
 // 管理コンソールのデータ: 自分の管理グループ（端末・リクエスト・コード・自分の端末のバックアップ）を消し、ほかのグループからは抜ける
 async function deleteConsoleData(uid) {
+  if (APPS_DATA_API_ENABLED) {
+    // 新 API: 自分のグループは DELETE /teams/:uid（端末・リクエスト・コード・招待・バックアップも一緒に消える）、
+    //   ほかのグループからは POST /teams/:id/leave で抜ける
+    const teams = await appsApi.listMyTeams().catch(() => []);
+    for (const tm of teams) {
+      if (tm.id === uid) await appsApi.deleteTeam(uid).catch(() => {});
+      else await appsApi.leaveTeam(tm.id).catch(() => {});
+    }
+    return;
+  }
   const owned = await Promise.all([
     getDocs(query(collection(db, "devices"), where("ownerUid", "==", uid))),
     getDocs(query(collection(db, "requests"), where("ownerUid", "==", uid))),

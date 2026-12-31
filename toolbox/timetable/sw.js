@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-timetable-v19';
+const CACHE_NAME = 'sk-timetable-v20';
 const ASSETS = [
   '/toolbox/timetable/',
   '/toolbox/timetable/index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   '/toolbox/shared/sync.js',
   '/toolbox/shared/sync-merge.js',
   '/toolbox/shared/sync-core.js',
+  '/toolbox/shared/sync-core-api.js',
   '/toolbox/shared/titlebar.js',
   '/toolbox/shared/tbcenter.js',
   '/toolbox/shared/badges/toolbox.png',

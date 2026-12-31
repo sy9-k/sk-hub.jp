@@ -100,6 +100,20 @@ export async function handleListMyTimetables({ env, origin, principal }) {
   return json(200, { timetables: out }, { origin });
 }
 
+// GET /timetable-invites/:code → { invite: { code, tid, title, expiresAt } | null }
+//   Phase 5-D-1: 参加する前に、招待コードの見本（どの時間割か・期限）を確かめる（Firestore の「コードを知っている人だけが読める」と同じ）。
+//   ログインしていれば誰でも（dual verify 済み）。中身は tid・title・expiresAt だけで、作った人の uid や受け取り箱は返さない
+export async function handleGetTimetableInvite({ env, origin, code }) {
+  if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });
+  const c = normalizeTimetableCode(code);
+  if (!isTimetableCode(c)) return json(400, { error: "invalid-code" }, { origin });
+  const row = await env.DB.prepare(
+    "SELECT code, tid, title, expires_at FROM timetable_invites WHERE code = ?"
+  ).bind(c).first();
+  if (!row) return json(200, { invite: null }, { origin });
+  return json(200, { invite: { code: row.code, tid: row.tid, title: row.title, expiresAt: row.expires_at } }, { origin });
+}
+
 // GET /me/timetable-inbox → { inbox }（Google ログイン＋メール確認済みで、メールが一致する人だけ）
 export async function handleGetMyTimetableInbox({ env, origin, principal }) {
   if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });

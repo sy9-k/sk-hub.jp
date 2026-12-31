@@ -884,6 +884,28 @@ const ANON_ACCT = signFirebase(fbPayload("acct-uid-1", { firebase: { sign_in_pro
   const p7 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { disconnect: ["study"] }, e: AENV });
   ok("PATCH disconnect absent key ok", p7.status === 200 && !!p7.data.account.services.toolbox, p7.data);
 
+  // Phase 5-D-1: services の部分更新（接続済みのサービスに設定を重ねる。いまは MALU の historySync だけ）
+  const p7b = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { toolbox: { historySync: true } } }, e: AENV });
+  statusIs("PATCH services unknown service 400", p7b, 400);
+  ok("PATCH services unknown service code", p7b.data.error === "invalid-services", p7b.data);
+  const p7b2 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { malu: { historySync: "yes" } } }, e: AENV });
+  statusIs("PATCH services non-boolean 400", p7b2, 400);
+  ok("PATCH services non-boolean code", p7b2.data.error === "invalid-services", p7b2.data);
+  const p7b3 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { malu: {} } }, e: AENV });
+  statusIs("PATCH services empty patch 400", p7b3, 400);
+  const p7b4 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: [] }, e: AENV });
+  statusIs("PATCH services not object 400", p7b4, 400);
+  const p7c = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { malu: { historySync: true } } }, e: AENV });
+  statusIs("PATCH services not-connected 400", p7c, 400);
+  ok("PATCH services not-connected code", p7c.data.error === "not-connected", p7c.data);
+  statusIs("PATCH connect malu 200 (for services)", await call("PATCH", "/me/account", { token: ES_ACCT2, body: { connect: ["malu"] }, e: AENV }), 200);
+  const p7e = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { malu: { historySync: true } } }, e: AENV });
+  ok("PATCH services malu historySync true", p7e.status === 200 && p7e.data.account.services.malu.historySync === true && typeof p7e.data.account.services.malu.connectedAt === "number" && !!p7e.data.account.services.toolbox, p7e.data);
+  const p7f = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { malu: { historySync: false } } }, e: AENV });
+  ok("PATCH services malu historySync false keeps connectedAt", p7f.status === 200 && p7f.data.account.services.malu.historySync === false && p7f.data.account.services.malu.connectedAt === p7e.data.account.services.malu.connectedAt, p7f.data);
+  const p7g = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { services: { malu: { historySync: true } }, region: "jp" }, e: AENV });
+  ok("PATCH services with other fields", p7g.status === 200 && p7g.data.account.services.malu.historySync === true && p7g.data.account.region === "jp", p7g.data);
+
   const beforeSeen = Date.now();
   const p8 = await call("PATCH", "/me/account", { token: ES_ACCT2, body: { seen: { tz: "Asia/Seoul", ids: ["uuid-a", "uuid-b"] } }, e: AENV });
   statusIs("PATCH seen 200", p8, 200);

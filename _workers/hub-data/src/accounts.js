@@ -7,6 +7,7 @@
 //   クライアントの時刻は受け取らない（ルールの request.time と同じ役割）。
 // ・update の 2 分岐（規約への同意し直しだけ / profile・settings・region・services・seen）を 1 本の PATCH にまとめ、
 //   termsVersion はほかの項目と同時に送れないようにする（terms-exclusive）。
+//   services は接続済みサービスの設定の部分更新（Phase 5-D-1: { malu: { historySync: boolean } } だけ）
 // ・JSON 列（profile_json・settings_json・services_json・seen_json）の read-modify-write は、
 //   読んだ値と同じときだけ書き込む CAS（楽観ロック）で最大 3 回までやり直す（同時更新で片方の変更を消さない）。
 // ・PATCH の対象になる書き込み系 /me/* は RATE_LIMIT を uid ごとに 1 回呼ぶ（キー account-write:<uid>）。
@@ -92,6 +93,26 @@ export function validateProfile(p) {
   return null;
 }
 
+// 接続済みサービスの設定の部分更新（PATCH /me/account の services）。いまは MALU の historySync（真偽）だけ
+//   問題なければ null、駄目ならエラーコード
+export function validateServicesPatch(s) {
+  if (!s || typeof s !== "object" || Array.isArray(s)) return "invalid-services";
+  const keys = Object.keys(s);
+  if (!keys.length) return "invalid-services";
+  for (const k of keys) {
+    if (k !== "malu") return "invalid-services";
+    const v = s[k];
+    if (!v || typeof v !== "object" || Array.isArray(v)) return "invalid-services";
+    const fields = Object.keys(v);
+    if (!fields.length) return "invalid-services";
+    for (const f of fields) {
+      if (f !== "historySync") return "invalid-services";
+      if (typeof v[f] !== "boolean") return "invalid-services";
+    }
+  }
+  return null;
+}
+
 // settings は部分更新（送ったキーだけを既存に重ねる）。値は文字列だけ（null での削除は受け付けない）
 export function validateSettingsPatch(s) {
   if (!s || typeof s !== "object" || Array.isArray(s)) return "invalid-settings";
@@ -172,7 +193,7 @@ export async function handleCreateMyAccount({ request, env, origin, principal })
   return json(201, { account: accountView(row) }, { origin });
 }
 
-// 部分更新: { termsVersion }（これだけ）| { profile?, settings?, region?, connect?, disconnect?, seen? }
+// 部分更新: { termsVersion }（これだけ）| { profile?, settings?, region?, connect?, disconnect?, services?, seen? }
 export async function handleUpdateMyAccount({ request, env, origin, principal }) {
   if (!env.DB) return json(503, { error: "not-configured" }, { origin });
   const limited = await rateLimitKey(env, `${WRITE_RATE_PREFIX}:${principal.uid}`, origin);
@@ -184,7 +205,7 @@ export async function handleUpdateMyAccount({ request, env, origin, principal })
 
   const keys = Object.keys(b);
   if (!keys.length) return json(400, { error: "no-fields" }, { origin });
-  const allowed = ["termsVersion", "profile", "settings", "region", "connect", "disconnect", "seen"];
+  const allowed = ["termsVersion", "profile", "settings", "region", "connect", "disconnect", "services", "seen"];
   for (const k of keys) if (!allowed.includes(k)) return json(400, { error: "invalid-field" }, { origin });
 
   if ("termsVersion" in b) {
@@ -213,6 +234,14 @@ export async function handleUpdateMyAccount({ request, env, origin, principal })
     disconnect = b.disconnect;
   }
   if (connect.some((k) => disconnect.includes(k))) return json(400, { error: "conflict-service" }, { origin });
+  // Phase 5-D-1: 接続済みサービスの設定の部分更新（いまは { malu: { historySync: true|false } } だけ）。
+  //   MALU の検索履歴の同期の切りかえ（4-D の PUT /me/malu/history が historySync === true を要求する）
+  let servicePatch = null;
+  if ("services" in b) {
+    const e = validateServicesPatch(b.services);
+    if (e) return json(400, { error: e }, { origin });
+    servicePatch = b.services;
+  }
   if ("seen" in b) {
     const e = validateSeen(b.seen);
     if (e) return json(400, { error: e }, { origin });
@@ -230,10 +259,17 @@ export async function handleUpdateMyAccount({ request, env, origin, principal })
     if ("profile" in b) profileJson = JSON.stringify(b.profile);
     if ("settings" in b) settingsJson = JSON.stringify({ ...(parseObject(row.settings_json) || {}), ...b.settings });
     if ("region" in b) region = b.region;
-    if (connect.length || disconnect.length) {
+    if (connect.length || disconnect.length || servicePatch) {
       const services = { ...(parseObject(row.services_json) || {}) };
       for (const k of connect) services[k] = { connectedAt: now };
       for (const k of disconnect) delete services[k];
+      if (servicePatch) {
+        for (const [k, patch] of Object.entries(servicePatch)) {
+          const cur = services[k];
+          if (!cur || typeof cur !== "object" || Array.isArray(cur)) return json(400, { error: "not-connected" }, { origin });
+          services[k] = { ...cur, ...patch };
+        }
+      }
       servicesJson = JSON.stringify(services);
     }
     if ("seen" in b) seenJson = JSON.stringify({ tz: b.seen.tz, ids: b.seen.ids, at: now });

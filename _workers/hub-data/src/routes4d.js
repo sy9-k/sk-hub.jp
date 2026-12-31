@@ -14,7 +14,7 @@ import {
   handleGetMyNagi, handlePutMyNagi, handleDeleteMyNagi
 } from "./apps.js";
 import {
-  handleListMyTimetables, handleGetMyTimetableInbox, handleDeleteMyTimetableInbox, handleJoinTimetableByInvite,
+  handleListMyTimetables, handleGetTimetableInvite, handleGetMyTimetableInbox, handleDeleteMyTimetableInbox, handleJoinTimetableByInvite,
   handleJoinTimetableByEmail, handleListMyTimetableJoins, handleLeaveTimetable,
   handleAdminListTimetables, handleAdminGetTimetable, handleAdminPutTimetable, handleAdminDeleteTimetable,
   handleAdminListTimetableInvites, handleAdminCreateTimetableInvite, handleAdminDeleteTimetableInvite,
@@ -68,6 +68,8 @@ const ROUTES = [
   [/^\/me\/timetable-inbox\/join$/, [], { POST: handleJoinTimetableByInvite }],
   [/^\/me\/timetable-inbox$/, [], { GET: handleGetMyTimetableInbox, DELETE: handleDeleteMyTimetableInbox }],
   [/^\/me\/timetable-joins$/, [], { GET: handleListMyTimetableJoins }],
+  // Phase 5-D-1: 招待コードの見本（参加前の確かめ。ログイン済みなら誰でも、tid・title・expiresAt だけ）
+  [/^\/timetable-invites\/([^/]+)$/, ["code"], { GET: handleGetTimetableInvite }],
   [/^\/timetables\/([^/]+)\/join$/, ["tid"], { POST: handleJoinTimetableByEmail, DELETE: handleLeaveTimetable }],
   [/^\/me\/subscriptions$/, [], { GET: handleListMySubscriptions }],
 
@@ -146,7 +148,7 @@ const ROUTES = [
 export function matchPhase4dRoute(path) {
   if (!path.startsWith("/me/") && !path.startsWith("/admin/") && !path.startsWith("/teams")
     && !path.startsWith("/team-invites") && !path.startsWith("/pairing-codes") && !path.startsWith("/devices")
-    && !path.startsWith("/requests") && !path.startsWith("/timetables")) return null;
+    && !path.startsWith("/requests") && !path.startsWith("/timetables") && !path.startsWith("/timetable-invites")) return null;
   for (const [re, names, methods] of ROUTES) {
     const m = re.exec(path);
     if (!m) continue;

@@ -9,6 +9,11 @@
 //   ・Memo の画像（IndexedDB）は同期しない
 //   ・同期を使っている端末では、SK Hub Systems アカウントのお知らせ（accounts/{UID}/notices。お問い合わせへの返事など）の未読も確かめる（notices()）
 import { ACCOUNT_TERMS_VERSION, accountUsable, countUnread, currentUser, db, isConnected, rememberAccount, setUnreadHint } from "/assets/hub/account.js";
+// Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは data.sk-hub.jp の /me/toolbox/*・/me/notices を使う（下の「新 API」の節）。
+//   false のあいだは、これまでどおり Firestore のトランザクションの経路をそのまま通る
+import { APPS_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
+import { LIMITS, createSyncCoreApi } from "/toolbox/shared/sync-core-api.js";
 import {
   Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -16,9 +21,8 @@ import { APP_KEYS, Conflict, SYNC_APPS, baseOf, isEmpty, merge, readLocal, sameS
 
 import { ITERATIONS, derive, exportKey, fail, hex, importKey, makeCheck, open as openBox, random, seal, verifyCheck } from "/toolbox/shared/sync-crypto.js";
 
-export { APP_KEYS };
-// 暗号文の大きさの上限（バイト。Firestore のセキュリティルールと同じ）
-export const LIMITS = { settings: 20000, todo: 400000, memo: 1000000, countdown: 100000, calc: 50000, timetable: 100000, roulette: 50000 };
+export { APP_KEYS, LIMITS };
+// 暗号文の大きさの上限（バイト。Firestore のセキュリティルールと同じ。sync-core-api.js の LIMITS を再輸出）
 
 const toolboxRef = (uid, id) => doc(db, "accounts", uid, "toolbox", id);
 
@@ -29,6 +33,7 @@ const open = (key, uid, app, d) => openBox(key, uid, app, { z: d.z, iv: d.iv.toU
 // status: signed-out … ログインしていない / unregistered … アカウントがまだない・規約に同意し直す必要がある
 //         not-connected … Toolbox に接続していない / ready … 使える（hasKey: 同期用のパスフレーズがもう決まっているか）
 export async function accountState() {
+  if (APPS_DATA_API_ENABLED) return apiAccountState();
   const user = await currentUser();
   if (!user) return { status: "signed-out" };
   const snap = await getDoc(doc(db, "accounts", user.uid));
@@ -43,6 +48,7 @@ export async function accountState() {
 // はじめて同期するとき: パスフレーズを決めて、確かめるための値をアカウントに保存する
 // 戻り値: { uid, key: 鍵（base64。この端末にだけ保存する）, keyId }
 export async function createKey(passphrase) {
+  if (APPS_DATA_API_ENABLED) return apiCreateKey(passphrase);
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   const salt = random(16), id = hex(random(8));
@@ -60,6 +66,7 @@ export async function createKey(passphrase) {
 
 // ほかの端末で決めたパスフレーズを入れたとき。違えば wrong
 export async function unlock(passphrase) {
+  if (APPS_DATA_API_ENABLED) return apiUnlock(passphrase);
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   const snap = await getDoc(toolboxRef(user.uid, "key"));
@@ -72,6 +79,12 @@ export async function unlock(passphrase) {
 
 // アカウントに保存した Toolbox の同期のデータを、すべて削除する（パスフレーズも。この端末のデータは消えない）
 export async function wipe() {
+  if (APPS_DATA_API_ENABLED) {
+    const user = await currentUser();
+    if (!user) throw fail("signed-out");
+    await appsApi.wipeToolbox();
+    return;
+  }
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   await Promise.all(APP_KEYS.concat(["key"]).map((id) => deleteDoc(toolboxRef(user.uid, id))));
@@ -89,6 +102,7 @@ function rawOf(app) {
 // 戻り値: { results: { アプリ: "same" | "pulled" | "pushed" | "both" | "too-big" | "memo-lock" | "error" }, changed: [書きかえた localStorage のキー] }
 //   鍵がほかの端末で作り直されていたら key-changed を投げる（パスフレーズを入れ直してもらう）
 export async function syncApps(cfg, apps) {
+  if (APPS_DATA_API_ENABLED) return apiSyncApps(cfg, apps);
   const user = await currentUser();
   if (!user) throw fail("signed-out");
   if (user.uid !== cfg.uid) throw fail("other-user");
@@ -143,6 +157,7 @@ export async function syncApps(cfg, apps) {
 // 未読のお知らせ（新しい順に 5 件まで）と未読の数。サイトのヘッダーの未読の数も更新する
 // 戻り値: { unread, items: [{ id, kind, title, body, at }] } か null（ログインしていない）
 export async function notices() {
+  if (APPS_DATA_API_ENABLED) return apiNotices();
   const user = await currentUser();
   if (!user) return null;
   const snap = await getDoc(doc(db, "accounts", user.uid));
@@ -169,3 +184,21 @@ export async function notices() {
     })
   };
 }
+
+// ================================================================
+// 新 API（Phase 5-D-1: APPS_DATA_API_ENABLED のとき。data.sk-hub.jp の /me/toolbox/*・/me/notices）
+//   中身は ./sync-core-api.js（Firebase を読み込まない＝テストできる）。ここでは今のログインとアカウントの道具を渡すだけ。
+//   OFF のあいだは、この関数は呼ばれない（上の Firestore のコードパスがそのまま通る）
+// ================================================================
+let apiCore = null;
+const coreApi = () => (apiCore || (apiCore = createSyncCoreApi({
+  currentUser,
+  hub: { accountUsable, isConnected, rememberAccount, setUnreadHint },
+  api: appsApi
+})));
+
+const apiAccountState = () => coreApi().accountState();
+const apiCreateKey = (passphrase) => coreApi().createKey(passphrase);
+const apiUnlock = (passphrase) => coreApi().unlock(passphrase);
+const apiSyncApps = (cfg, apps) => coreApi().syncApps(cfg, apps);
+const apiNotices = () => coreApi().notices();

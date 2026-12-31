@@ -6,6 +6,11 @@
 //     端末の記録とアカウントの記録を ID でまとめ（どちらかにしかないものは足す）、両方を同じにする。
 //     目標は、あとで変えたほう（goalUpdatedAt が新しいほう）にそろえる
 //   ・Nagi の本体（app.js）とは window.NAGI でやり取りする
+//   Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは data.sk-hub.jp の /me/nagi・/me/account（GET）を使う。
+//   false のあいだは、これまでどおり Firestore
+import { APPS_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
+
 const NAGI = window.NAGI || null;
 const t = NAGI ? NAGI.t : (s) => s;
 const FIRESTORE = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -118,7 +123,10 @@ async function init() {
   }
   render();
   try {
-    [state.hub, state.fs] = await Promise.all([import("/assets/hub/account.js"), import(FIRESTORE)]);
+    [state.hub, state.fs] = await Promise.all([
+      import("/assets/hub/account.js"),
+      APPS_DATA_API_ENABLED ? Promise.resolve(null) : import(FIRESTORE)
+    ]);
   } catch (e) {
     state.status = "offline";
     render();
@@ -137,8 +145,12 @@ async function refresh() {
   }
   state.user = user;
   try {
-    const snap = await fs.getDoc(fs.doc(hub.db, "accounts", user.uid));
-    state.account = snap.exists() ? snap.data() : null;
+    if (APPS_DATA_API_ENABLED) {
+      state.account = await hub.readMyAccount(user.uid);
+    } else {
+      const snap = await fs.getDoc(fs.doc(hub.db, "accounts", user.uid));
+      state.account = snap.exists() ? snap.data() : null;
+    }
   } catch (e) {
     state.status = "offline";
     render();
@@ -168,6 +180,27 @@ async function sync(manual) {
   state.error = false;
   render();
   try {
+    if (APPS_DATA_API_ENABLED) {
+      // 新 API: GET /me/nagi（無ければ null）→ まとめる → PUT /me/nagi（goal 10〜1440 の整数。サーバが updatedAt を入れる）
+      const doc = await appsApi.getNagi();
+      const remote = doc ? { sessions: doc.sessions || [], goal: doc.goal, goalUpdatedAt: doc.goalUpdatedAt } : { sessions: [], goal: 0, goalUpdatedAt: 0 };
+      NAGI.setGoal(remote.goal, Number(remote.goalUpdatedAt) || 0);
+      NAGI.mergeSessions(remote.sessions || []);
+      const local = NAGI.getSessions();
+      const goal = NAGI.getGoal();
+      const remoteIds = new Set((remote.sessions || []).map((x) => x.i));
+      const needsUpload = !doc
+        || local.length !== remoteIds.size
+        || local.some((x) => !remoteIds.has(x.i))
+        || goal.goal !== remote.goal
+        || goal.updatedAt !== (Number(remote.goalUpdatedAt) || 0);
+      if (needsUpload) {
+        await appsApi.putNagi({ sessions: local.map((x) => ({ i: x.i, s: x.s, m: x.m })), goal: goal.goal, goalUpdatedAt: goal.updatedAt });
+      }
+      state.lastSyncAt = Date.now();
+      if (manual) NAGI.toast(t("同期しました"));
+      return;
+    }
     const ref = fs.doc(hub.db, "accounts", user.uid, "nagi", "data");
     const snap = await fs.getDoc(ref);
     const remote = snap.exists() ? snap.data() : { sessions: [], goal: 0, goalUpdatedAt: 0 };

@@ -8,6 +8,11 @@
 //     履歴を消した時刻（clearedAt）より前のものは、どの端末でも消す
 //   ・MALU の本体（script.js）とは window.MALU でやり取りする
 // 更新の直後は、古い script.js（window.MALU がない）と組み合わさることがある。そのときは何もしない（次に開いたときに動く）
+// Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは data.sk-hub.jp の /me/malu/*（単語帳・検索履歴）と
+//   /me/account（接続・historySync）を使う。false のあいだは、これまでどおり Firestore
+import { APPS_DATA_API_ENABLED } from "/assets/hub/data-api.js";
+import * as appsApi from "/assets/hub/apps-api.js";
+
 const MALU = window.MALU || null;
 const t = MALU ? MALU.t : (s) => s;
 const FIRESTORE = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -54,7 +59,10 @@ async function init() {
     return;
   }
   try {
-    [state.hub, state.fs] = await Promise.all([import("/assets/hub/account.js"), import(FIRESTORE)]);
+    [state.hub, state.fs] = await Promise.all([
+      import("/assets/hub/account.js"),
+      APPS_DATA_API_ENABLED ? Promise.resolve(null) : import(FIRESTORE)
+    ]);
   } catch (e) {
     state.status = "offline";
     render();
@@ -73,8 +81,12 @@ async function refresh() {
   }
   state.user = user;
   try {
-    const snap = await fs.getDoc(fs.doc(hub.db, "accounts", user.uid));
-    state.account = snap.exists() ? snap.data() : null;
+    if (APPS_DATA_API_ENABLED) {
+      state.account = await hub.readMyAccount(user.uid);
+    } else {
+      const snap = await fs.getDoc(fs.doc(hub.db, "accounts", user.uid));
+      state.account = snap.exists() ? snap.data() : null;
+    }
   } catch (e) {
     state.status = "offline";
     render();
@@ -96,7 +108,12 @@ async function refresh() {
 
 function watchWords() {
   const { hub, fs, user } = state;
-  if (state.unsubscribe) state.unsubscribe();
+  if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
+  if (APPS_DATA_API_ENABLED) {
+    // 新 API には onSnapshot がないので、開いたときと変えたときに読み直す（ほかの端末での変更は次に開いたとき・操作したとき）
+    refreshWords();
+    return;
+  }
   state.unsubscribe = fs.onSnapshot(fs.collection(hub.db, "accounts", user.uid, "maluWords"), (snap) => {
     state.words = new Map(snap.docs.map((d) => [d.id, d.data()]));
     renderWordbook();
@@ -106,6 +123,18 @@ function watchWords() {
     state.words = new Map();
     renderWordbook();
   });
+}
+
+async function refreshWords() {
+  try {
+    const words = await appsApi.listMaluWords();
+    state.words = new Map(words.map((w) => [w.id, { word: w.word, dictionary: w.dictionary, addedAt: w.addedAt }]));
+  } catch (e) {
+    state.words = new Map();
+  }
+  renderWordbook();
+  renderAccount();
+  updateSaveButton();
 }
 
 async function wordId(word, dictionary) {
@@ -141,6 +170,21 @@ async function toggleWord() {
   saveButton.disabled = true;
   try {
     const existing = findWord(term, dictionary);
+    if (APPS_DATA_API_ENABLED) {
+      if (existing) {
+        await appsApi.deleteMaluWord(existing);
+        state.words.delete(existing);
+        toast(t("単語帳から外しました。"));
+      } else {
+        const id = await wordId(term.slice(0, 200), dictionary);
+        const saved = await appsApi.putMaluWord(id, { word: term.slice(0, 200), dictionary });
+        state.words.set(id, { word: (saved && saved.word) || term.slice(0, 200), dictionary: (saved && saved.dictionary) || dictionary, addedAt: saved ? saved.addedAt : Date.now() });
+        toast(t("「{word}」を単語帳に保存しました。", { word: term.slice(0, 40) }));
+      }
+      renderWordbook();
+      renderAccount();
+      return;
+    }
     if (existing) {
       await fs.deleteDoc(fs.doc(hub.db, "accounts", user.uid, "maluWords", existing));
       toast(t("単語帳から外しました。"));
@@ -190,6 +234,7 @@ function syncHistory() {
 }
 
 async function doSyncHistory() {
+  if (APPS_DATA_API_ENABLED) return doSyncHistoryApi();
   const { hub, fs, user } = state;
   const ref = fs.doc(hub.db, "accounts", user.uid, "malu", "history");
   const snap = await fs.getDoc(ref);
@@ -216,6 +261,29 @@ async function doSyncHistory() {
   }
 }
 
+// 新 API 版の検索履歴の同期（GET/PUT /me/malu/history。updatedAt はサーバが入れる）
+async function doSyncHistoryApi() {
+  const doc = await appsApi.getMaluHistory();
+  const remote = doc ? { items: Array.isArray(doc.items) ? doc.items : [], clearedAt: Number(doc.clearedAt) || 0 } : { items: [], clearedAt: 0 };
+  const clearedAt = Math.max(Number(remote.clearedAt) || 0, localCleared());
+  const byKey = new Map();
+  [...(Array.isArray(remote.items) ? remote.items : []), ...MALU.getHistory()].forEach((item) => {
+    if (!item || typeof item.term !== "string" || typeof item.dictionaryKey !== "string") return;
+    const timestamp = Number(item.timestamp) || 0;
+    if (timestamp <= clearedAt) return;
+    const key = `${item.dictionaryKey}\n${item.term}`;
+    const prev = byKey.get(key);
+    if (!prev || prev.timestamp < timestamp) byKey.set(key, { term: item.term, dictionaryKey: item.dictionaryKey, timestamp });
+  });
+  const merged = [...byKey.values()].sort((a, b) => a.timestamp - b.timestamp).slice(-HISTORY_MAX);
+  setLocalCleared(clearedAt);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (!same(merged, MALU.getHistory())) MALU.setHistory(merged);
+  if (!doc || !same(merged, remote.items || []) || (Number(remote.clearedAt) || 0) !== clearedAt) {
+    await appsApi.putMaluHistory({ items: merged, clearedAt });
+  }
+}
+
 async function setHistorySync(on, input) {
   const { hub, fs, user } = state;
   if (!on && !confirm(t("検索履歴の同期をやめます。アカウントに保存した検索履歴は削除されます（この端末の検索履歴は残ります）。よろしいですか？"))) {
@@ -224,6 +292,19 @@ async function setHistorySync(on, input) {
   }
   input.disabled = true;
   try {
+    if (APPS_DATA_API_ENABLED) {
+      // やめるときは、先にアカウントの履歴を消す（新 API: DELETE /me/malu/history → PATCH /me/account { services: { malu: { historySync } } }）
+      if (!on) await appsApi.deleteMaluHistory();
+      const account = await appsApi.setMaluHistorySync(on);
+      if (account) state.account = account;
+      else if (state.account) {
+        state.account.services = state.account.services || {};
+        state.account.services.malu = Object.assign({}, state.account.services.malu || {}, { historySync: on });
+      }
+      if (on) await syncHistory();
+      toast(on ? t("検索履歴の同期を始めました。") : t("検索履歴の同期をやめ、アカウントに保存した検索履歴を削除しました。"));
+      return;
+    }
     // やめるときは、先にアカウントの履歴を消す
     if (!on) await fs.deleteDoc(fs.doc(hub.db, "accounts", user.uid, "malu", "history"));
     await fs.updateDoc(fs.doc(hub.db, "accounts", user.uid), { "services.malu.historySync": on });
@@ -327,8 +408,9 @@ function renderAccount() {
     sw.append(input, el("span", "malu-switch__track"));
     nodes.push(item(t("検索履歴の同期"), t("検索履歴をアカウントに保存して、ほかの端末と同期します。オフにすると、アカウントに保存した検索履歴を削除します。"), sw));
 
-    const since = state.account.services.malu.connectedAt;
-    const date = since && since.toDate ? (window.SKI18N ? window.SKI18N.date(since.toDate()) : since.toDate().toLocaleDateString()) : "";
+    const sinceRaw = state.account.services.malu.connectedAt;
+    const since = sinceRaw && typeof sinceRaw.toDate === "function" ? sinceRaw.toDate() : (typeof sinceRaw === "number" ? new Date(sinceRaw) : null);
+    const date = since && !isNaN(since.getTime()) ? (window.SKI18N ? window.SKI18N.date(since) : since.toLocaleDateString()) : "";
     nodes.push(item(t("接続"), date ? t("{date} に接続しました。解除は、アカウントのページの「サービス」からできます。", { date }) : "", linkButton(t("接続を管理"), (window.SKI18N ? window.SKI18N.path("/account/") : "/account/") + "#services")));
   }
   accountBox.replaceChildren(...nodes);
@@ -356,7 +438,7 @@ function renderWordbook() {
     return;
   }
   const words = [...state.words.entries()]
-    .map(([id, w]) => ({ id, ...w, at: w.addedAt && w.addedAt.toMillis ? w.addedAt.toMillis() : Date.now() }))
+    .map(([id, w]) => ({ id, ...w, at: typeof w.addedAt === "number" ? w.addedAt : w.addedAt && w.addedAt.toMillis ? w.addedAt.toMillis() : Date.now() }))
     .sort((a, b) => b.at - a.at);
   if (!words.length) {
     wordbookContent.replaceChildren(el("p", "wordbook-empty", t("まだ保存した言葉はありません。言葉を入力して、検索欄のしおりのボタンで保存できます。")));
@@ -380,6 +462,14 @@ function renderWordbook() {
     del.addEventListener("click", async () => {
       del.disabled = true;
       try {
+        if (APPS_DATA_API_ENABLED) {
+          await appsApi.deleteMaluWord(w.id);
+          state.words.delete(w.id);
+          renderWordbook();
+          renderAccount();
+          updateSaveButton();
+          return;
+        }
         await state.fs.deleteDoc(state.fs.doc(state.hub.db, "accounts", state.user.uid, "maluWords", w.id));
       } catch (e) {
         del.disabled = false;
