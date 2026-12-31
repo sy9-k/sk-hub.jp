@@ -267,13 +267,16 @@
   transform: rotate(-3deg);
   animation: sk-ny-stamp .8s cubic-bezier(.22, 1, .36, 1) .5s both;
 }
+/* 印の文字（賀正・복）は、縦書き（writing-mode: vertical-rl）に頼らず 1 文字分の幅で折り返して縦に 2 文字積む。
+   vertical-rl は端末のフォールバック書体によって縦の送りが崩れ、文字が印の外（ヒーローの下端）へはみ出したため */
 .sk-ny-seal-text {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
+  width: 1em;
   font-size: 19px;
   font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: .12em;
+  line-height: 1.12;
+  letter-spacing: 0;
+  text-align: center;
+  word-break: break-all;
   color: #fff4dc;
 }
 
