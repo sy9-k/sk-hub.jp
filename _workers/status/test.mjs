@@ -7,6 +7,14 @@ import { SKY_WEBP_BYTES } from "./src/sky.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+const MAINT_URL = "https://data.sk-hub.jp/config/maintenance";
+const isMaint = (url) => String(url) === MAINT_URL;
+// 監視対象の呼び出しだけ（メンテナンス告知の読み取りを除く）
+const targetCalls = (calls) => calls.filter((c) => !isMaint(c.url));
+const maintData = (over = {}) => ({
+  active: false, close: false, level: "maintenance", message: "", services: [], startsAt: null, endsAt: null,
+  updatedAt: 1797692564591, updatedBy: "uid", items: [], ...over
+});
 
 function okFetch(calls = []) {
   return async (url, init = {}) => {
@@ -14,6 +22,7 @@ function okFetch(calls = []) {
     if (String(url).includes("/documents/config/categories")) {
       return json({ fields: { version: { integerValue: "7" } } });
     }
+    if (isMaint(url)) return json(maintData());
     return new Response("ok", { status: 200 });
   };
 }
@@ -76,11 +85,18 @@ assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "tool
       assert.ok(it.nameEn && it.descEn && it.linkLabelEn, "item en: " + it.id);
     }
   }
-  // 全対象に 1 回ずつ、並列に確認した
-  assert.equal(calls.length, 16);
-  assert.equal(new Set(calls.map((c) => c.url)).size, 16);
-  assert.match(calls[0].init.headers["User-Agent"], /^SK-Hub-Status\//);
-  assert.ok(calls[0].init.signal, "タイムアウト用の signal");
+  // 全対象に 1 回ずつ、並列に確認した（＋メンテナンス告知の読み取りが 1 回）
+  assert.equal(targetCalls(calls).length, 16);
+  assert.equal(new Set(targetCalls(calls).map((c) => c.url)).size, 16);
+  assert.equal(calls.length, 17, "メンテナンス告知も読む");
+  assert.equal(calls.filter((c) => isMaint(c.url)).length, 1);
+  const mc = calls.find((c) => isMaint(c.url));
+  assert.match(mc.init.headers["User-Agent"], /^SK-Hub-Status\//);
+  assert.equal(mc.init.method, "GET");
+  assert.ok(mc.init.signal, "タイムアウト用の signal");
+  assert.match(targetCalls(calls)[0].init.headers["User-Agent"], /^SK-Hub-Status\//);
+  assert.ok(targetCalls(calls)[0].init.signal, "タイムアウト用の signal");
+  assert.equal("notice" in data, false, "告知が無いときは notice なし");
   // HEAD は同じヘッダーで本文なし
   const head = await get(w, "/api/status", {}, { method: "HEAD" });
   assert.equal(head.status, 200);
@@ -180,28 +196,28 @@ assert.deepEqual(TARGETS.map((t) => t.id), ["site", "old", "malu", "nagi", "tool
   const calls = [];
   const w = createWorker({ fetchImpl: okFetch(calls) });
   await (await get(w, "/api/status")).json();
-  assert.equal(calls.length, 16, "1 回目");
+  assert.equal(targetCalls(calls).length, 16, "1 回目");
   await (await get(w, "/api/status")).json();
-  assert.equal(calls.length, 16, "キャッシュから返る");
+  assert.equal(targetCalls(calls).length, 16, "キャッシュから返る");
   await new Promise((r) => setTimeout(r, 20));
   // refresh=1 でも 10 秒（MIN_REFRESH_MS）未満は確認し直さない
   const resRefresh = await get(w, "/api/status?refresh=1");
   assert.equal(resRefresh.headers.get("cache-control"), "no-store");
   await resRefresh.json();
-  assert.equal(calls.length, 16, "refresh=1 でも最短間隔まではキャッシュ");
+  assert.equal(targetCalls(calls).length, 16, "refresh=1 でも最短間隔まではキャッシュ");
   // 決めた時間をテスト用に短くして確かめる
   const calls2 = [];
   const w2 = createWorker({ fetchImpl: okFetch(calls2), cacheTtlMs: 120, minRefreshMs: 50 });
   await (await get(w2, "/api/status")).json();
-  assert.equal(calls2.length, 16);
+  assert.equal(targetCalls(calls2).length, 16);
   await sleep(60);
   await (await get(w2, "/api/status")).json();
-  assert.equal(calls2.length, 16, "キャッシュ有効（60ms < 120ms）");
+  assert.equal(targetCalls(calls2).length, 16, "キャッシュ有効（60ms < 120ms）");
   await (await get(w2, "/api/status?refresh=1")).json();
-  assert.equal(calls2.length, 32, "refresh=1 で 60ms ≥ 50ms なので確認し直す");
+  assert.equal(targetCalls(calls2).length, 32, "refresh=1 で 60ms ≥ 50ms なので確認し直す");
   await sleep(130);
   await (await get(w2, "/api/status")).json();
-  assert.equal(calls2.length, 48, "キャッシュ期限切れ（130ms ≥ 120ms）");
+  assert.equal(targetCalls(calls2).length, 48, "キャッシュ期限切れ（130ms ≥ 120ms）");
 }
 assert.equal(CACHE_TTL_MS, 30000);
 assert.equal(MIN_REFRESH_MS, 10000);
@@ -440,6 +456,159 @@ assert.equal(MIN_REFRESH_MS, 10000);
   assert.equal(skyHead.status, 200);
   assert.equal(await skyHead.text(), "");
   assert.equal((await get(w, "/bg-sky.webp", {}, { method: "POST" })).status, 405);
+}
+
+// ---- メンテナンス告知（data.sk-hub.jp/config/maintenance）との連動 ----
+{
+  const NOW = 1798700000000; // 固定の「いま」（2026-12-31 ごろ）
+  const baseFetch = (maint) => async (url, init = {}) => {
+    if (isMaint(url)) {
+      if (typeof maint === "function") return maint(url, init);
+      return json(maint);
+    }
+    if (String(url).includes("/documents/config/categories")) return json({ fields: { version: { integerValue: "7" } } });
+    if (String(url).includes("/databases/(default)")) return new Response("no auth", { status: 403 });
+    return new Response("ok", { status: 200 });
+  };
+  // シナリオごとに新しい Worker（キャッシュを持たない）で 1 回だけ確認する
+  const run = async (maint, opts = {}) => {
+    const calls = [];
+    const f = baseFetch(maint);
+    const w = createWorker({ fetchImpl: (url, init) => { calls.push({ url, init }); return f(url, init); }, now: () => NOW, ...opts });
+    const res = await get(w, "/api/status");
+    const data = await res.json();
+    return { res, data, calls };
+  };
+  const msg = "12月31日 22時からメンテナンスを行います。この間、ログインが使えません。";
+  const item = (over = {}) => ({
+    id: "m1", active: true, close: true, level: "maintenance", message: msg, services: [],
+    startsAt: NOW - 3600 * 1000, endsAt: NOW + 3600 * 1000, ...over
+  });
+  const doc = (items, lead = items[0] || {}) => ({
+    items, updatedAt: NOW - 1000, updatedBy: "uid",
+    active: !!lead.active, close: !!lead.close, level: lead.level || "maintenance", message: lead.message || "",
+    services: lead.services || [], startsAt: lead.startsAt ?? null, endsAt: lead.endsAt ?? null
+  });
+
+  // 1) メンテナンス中（有効期間内）… notice が出る。確認結果本体は普通に返る
+  {
+    const it = item();
+    const { res, data, calls } = await run(doc([it]));
+    assert.equal(res.status, 200);
+    assert.equal(data.summary.state, "ok", "告知があっても確認結果は普通");
+    assert.equal(data.summary.ok, 16);
+    assert.deepEqual(data.notice, { level: "maintenance", message: msg, startsAt: it.startsAt, endsAt: it.endsAt });
+    assert.equal(calls.filter((c) => isMaint(c.url)).length, 1, "data.sk-hub.jp を 1 回読む");
+    const mc = calls.find((c) => isMaint(c.url));
+    assert.equal(mc.init.headers.Accept, "application/json");
+    // 同じ Worker の 2 回目（キャッシュ）にも notice が乗る
+    const w2 = createWorker({ fetchImpl: baseFetch(doc([it])), now: () => NOW });
+    const d1 = await (await get(w2, "/api/status")).json();
+    const d2 = await (await get(w2, "/api/status")).json();
+    assert.deepEqual(d1.notice, d2.notice);
+  }
+
+  // 2) 終了済み（endsAt が過去）… 出さない
+  {
+    const { data } = await run(doc([item({ endsAt: NOW - 1 })]));
+    assert.equal("notice" in data, false, "終わった告知は出さない");
+  }
+  // 3) 開始前（startsAt が未来）… 出さない
+  {
+    const { data } = await run(doc([item({ startsAt: NOW + 1 })]));
+    assert.equal("notice" in data, false, "まだの告知は出さない");
+  }
+  // 4) 出していない（active: false）… 出さない
+  {
+    const off = item({ active: false });
+    const { data } = await run(doc([off], off));
+    assert.equal("notice" in data, false);
+  }
+  // 5) items が空配列（告知なし）… 出さない。上に古い写しがあっても見ない（assets/maintenance.js の list() と同じ）
+  {
+    const { data } = await run({ ...doc([item()]), items: [] });
+    assert.equal("notice" in data, false, "items が空なら告知なし");
+  }
+  // 6) startsAt/endsAt が無い（ずっと出している）… 期間の制限なしで出る
+  {
+    const it = item({ startsAt: null, endsAt: null });
+    const { data } = await run(doc([it]));
+    assert.deepEqual(data.notice, { level: "maintenance", message: msg, startsAt: null, endsAt: null });
+  }
+  // 7) 古い形（items がない。全体が 1 件）… 出る。services は絞らない（稼働状況はいつも出すページ）
+  {
+    const old = { active: true, close: false, level: "warning", message: "障害が起きています", services: ["malu"], startsAt: null, endsAt: null };
+    const { data } = await run(old);
+    assert.deepEqual(data.notice, { level: "warning", message: "障害が起きています", startsAt: null, endsAt: null });
+  }
+  // 8) close だけで message が空 … 閉じる画面と同じ文を入れて出す
+  {
+    const it = item({ message: "" });
+    const { data } = await run(doc([it]));
+    assert.equal(data.notice.level, "maintenance");
+    assert.equal(data.notice.message, "ご不便をおかけしてすみません。終わるまで、しばらくお待ちください。");
+  }
+  // 9) 複数あるとき … 有効なものだけ。レベルは maintenance > warning > info、同じなら items の順
+  {
+    const info = item({ id: "i1", level: "info", message: "復旧しました", close: false });
+    const warn = item({ id: "w1", level: "warning", message: "障害が起きています", close: false });
+    const offMaint = item({ id: "x1", active: false });
+    const maint = item({ id: "m2", message: "メンテナンス中です（2件目）" });
+    const expired = item({ id: "e1", endsAt: NOW - 10 });
+    const { data } = await run(doc([info, warn, offMaint, expired, maint]));
+    assert.equal(data.notice.level, "maintenance");
+    assert.equal(data.notice.message, "メンテナンス中です（2件目）");
+    // maintenance が無ければ warning
+    const r2 = await run(doc([info, warn]));
+    assert.equal(r2.data.notice.level, "warning");
+    assert.equal(r2.data.notice.message, "障害が起きています");
+    // 同じレベルなら先頭
+    const m1 = item({ id: "m3", message: "先頭のメンテ" });
+    const r3 = await run(doc([info, m1, maint]));
+    assert.equal(r3.data.notice.message, "先頭のメンテ");
+    // 知らないレベルは info 扱い
+    const r4 = await run(doc([item({ level: "bogus", message: "謎の告知" })]));
+    assert.equal(r4.data.notice.level, "info");
+  }
+  // 10) data.sk-hub.jp の障害 … ステータスページ本体は壊れない（200・確認結果あり・notice なし）
+  {
+    const cases = [
+      ["通信エラー", () => { throw new TypeError("network down"); }],
+      ["HTTP 500", () => new Response("error", { status: 500 })],
+      ["HTTP 404", () => new Response("{\"error\":\"not-found\"}", { status: 404 })],
+      ["壊れた JSON", () => new Response("<html>oops</html>", { status: 200 })],
+      ["想定外の形（配列）", () => json([{ active: true, message: "x" }])],
+      ["想定外の形（null）", () => json(null)]
+    ];
+    for (const [label, fn] of cases) {
+      const { res, data } = await run(fn);
+      assert.equal(res.status, 200, label);
+      assert.equal(data.summary.state, "ok", label + ": 確認結果は普通");
+      assert.equal(data.groups.flatMap((g) => g.items).length, 16, label);
+      assert.equal("notice" in data, false, label + ": notice なし");
+    }
+    // タイムアウト（返ってこない）でも全体を待たせず、notice なしで返す
+    const started = Date.now();
+    const { res, data } = await run(() => new Promise(() => {}), { maintenanceTimeoutMs: 40 });
+    const elapsed = Date.now() - started;
+    assert.equal(res.status, 200);
+    assert.equal(data.summary.ok, 16, "告知がタイムアウトしても確認結果は ok");
+    assert.equal("notice" in data, false);
+    assert.ok(elapsed < 1500, "告知のタイムアウトで打ち切る elapsed=" + elapsed);
+    // 監視対象が落ちていても告知は出る
+    const wDown = createWorker({
+      fetchImpl: async (url) => {
+        if (isMaint(url)) return json(doc([item()]));
+        if (String(url).includes("/lab/")) return new Response("error", { status: 503 });
+        if (String(url).includes("/documents/config/categories")) return json({ fields: { version: { integerValue: "1" } } });
+        return new Response("ok", { status: 200 });
+      },
+      now: () => NOW
+    });
+    const dDown = await (await get(wDown, "/api/status")).json();
+    assert.equal(dDown.summary.state, "down");
+    assert.equal(dDown.notice.level, "maintenance", "監視対象の障害と告知は別");
+  }
 }
 
 console.log("status worker tests: ALL PASS");
