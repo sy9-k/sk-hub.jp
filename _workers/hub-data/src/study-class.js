@@ -159,8 +159,10 @@ export async function handleGetClass({ env, origin, principal, cid }) {
   const ctx = createStudyCtx(env, principal);
   const row = await ctx.classRow(cid);
   if (!row) return json(404, { error: "not-found" }, { origin });
-  const allowed = (await ctx.isDeveloper()) || (await ctx.canSeeClass(cid)) || (await ctx.isClassMember(cid))
-    || ((await ctx.isTeacher()) && row.owner_uid === ctx.uid);
+  // 読める人: 開発者・クラスを見られる人（canSeeClass = isClassOwner || isClassSchoolOwner。
+  // 従来クラスの持ち主は isClassLegacyOwner なので、学校スタッフでなくなれば外れる）・メンバーだけ。
+  // 「isTeacher() かつ ownerUid が自分」だけで読める余分な分岐は置かない（学校スタッフ必須の isClassLegacyOwner を迂回できてしまう）。
+  const allowed = (await ctx.isDeveloper()) || (await ctx.canSeeClass(cid)) || (await ctx.isClassMember(cid));
   if (!allowed) return forbidden(origin);
   return json(200, { class: classView(row) }, { origin });
 }

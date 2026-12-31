@@ -713,6 +713,29 @@ let legacyProfileCode2 = null;
   st("GET class other 403", await call("GET", "/study/classes/" + legacyClassId, { token: TOK.student1 }), 403);
   st("GET class missing 404", await call("GET", "/study/classes/no-such-class", { token: TOK.dev }), 404);
 
+  // レビュー High #4: 従来クラスの持ち主でも、学校スタッフ（study_school_staff）を外されたら読めない
+  //   （isClassLegacyOwner は isTeacher() && ownerUid == uid && isSchoolStaff(schoolId)。以前は余分な分岐
+  //    (isTeacher() && ownerUid == uid) で学校スタッフでなくても読めていた。その迂回が閉じていることを見る）
+  {
+    const t2c = await call("POST", "/study/classes", { token: TOK.teacher2, body: { name: "先生Bの旧クラス", teacherName: "先生B", schoolId: SID } });
+    st("POST legacy class by teacher2 201", t2c, 201);
+    const t2ClassId = t2c.data.class.id;
+    st("GET class owner teacher while staff 200", await call("GET", "/study/classes/" + t2ClassId, { token: TOK.teacher2 }), 200);
+    st("DELETE teacher2 from school staff 200", await call("DELETE", "/study/schools/" + SID + "/staff/" + U.teacher2, { token: TOK.admin1 }), 200);
+    ok("teacher2 still study teacher, not school staff", !!row("SELECT 1 AS x FROM study_teachers WHERE uid = ?", U.teacher2)
+      && !row("SELECT 1 AS x FROM study_school_staff WHERE school_id = ? AND uid = ?", SID, U.teacher2));
+    const noStaff = await call("GET", "/study/classes/" + t2ClassId, { token: TOK.teacher2 });
+    st("GET class owner teacher no longer staff 403 (bypass closed)", noStaff, 403);
+    code(noStaff, "forbidden");
+    st("GET class as school owner still 200", await call("GET", "/study/classes/" + t2ClassId, { token: TOK.admin1 }), 200);
+    st("GET class as dev still 200", await call("GET", "/study/classes/" + t2ClassId, { token: TOK.dev }), 200);
+    // 元に戻す（以降のテストで teacher2 は学校スタッフのまま）
+    db.raw.prepare("INSERT INTO study_school_staff (school_id, uid, name, code, joined_at) VALUES (?, ?, ?, ?, ?)")
+      .run(SID, U.teacher2, "先生B", "", now);
+    st("GET class owner teacher after staff restored 200", await call("GET", "/study/classes/" + t2ClassId, { token: TOK.teacher2 }), 200);
+    st("DELETE teacher2 legacy class 200", await call("DELETE", "/study/classes/" + t2ClassId, { token: TOK.teacher2 }), 200);
+  }
+
   st("PATCH legacy class owner 200", await call("PATCH", "/study/classes/" + legacyClassId, { token: TOK.teacher1, body: { name: "旧クラス改", teacherName: "先生A", open: true } }), 200);
   st("PATCH legacy class non-owner 403", await call("PATCH", "/study/classes/" + legacyClassId, { token: TOK.admin1, body: { name: "x" } }), 403);
   st("PATCH org class manager (teacher) 200", await call("PATCH", "/study/classes/" + orgClassId, { token: TOK.teacher1, body: { name: "クラス1改" } }), 200);
