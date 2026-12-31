@@ -9,6 +9,8 @@
 import { doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db } from "/assets/hub/account.js";
 import { ssoActive, ssoAsk } from "/assets/hub/sso-client.js";
+// Phase 5-B: DATA_API_ENABLED が true のときは data.sk-hub.jp の API（GET /authz/invite・POST /hub/waitlist）を使う
+import { DATA_API_ENABLED, dataRequest, inviteResult } from "./data-api.js";
 
 export const INVITE_PRODUCTS = { study: "SK Study", office: "SK Office", yfilter: "Y-FILTER." };
 export const WAITING_URL = (product) => `/waiting/?product=${encodeURIComponent(product)}`;
@@ -44,6 +46,21 @@ async function ssoAccountInfo(user) {
 export async function inviteStatus(user, product) {
   const tok = await user.getIdTokenResult();
   const claims = (tok && tok.claims) || {};
+  if (DATA_API_ENABLED) {
+    // 招待の判定は data.sk-hub.jp の GET /authz/invite?product= に任せる（トークンのログイン方法＋メール確認済みで判定。Google 限定）
+    //   ログイン引き継ぎ（account.sk-hub.jp）で入ったセッションは custom トークンの写し（sign_in_provider: custom・sso: true）で、
+    //   本物のログインの情報を持たない。そのときは account.sk-hub.jp の本物の ID トークン（sso.html から受け取る）で判定する
+    let token = await user.getIdToken();
+    const bridged = claims.sso === true && claims.hub_id !== true && !claims.skLogin && tok.signInProvider === "custom";
+    if (bridged) {
+      let s = null;
+      try { if (ssoActive()) s = await ssoAsk("session"); } catch (e) { s = null; }
+      if (!s || s.uid !== user.uid || !s.token) throw new Error("sso-unverified"); // 確かめられない（呼ぶ側は「接続できない」として否定しない）
+      token = s.token;
+    }
+    const res = await dataRequest(`/authz/invite?product=${encodeURIComponent(product)}`, { token });
+    return inviteResult(res);
+  }
   let email = user.email || "";
   let verified = !!user.emailVerified;
   let google = tok.signInProvider === "google.com";
@@ -78,6 +95,11 @@ export async function joinWaitlist(product, email) {
   const e = emailKey(email);
   if (!INVITE_PRODUCTS[product]) throw new Error("product");
   if (!validEmail(e)) throw new Error("email");
+  if (DATA_API_ENABLED) {
+    // 新規 201 { ok, already: false }　登録済み 200 { ok, already: true }
+    const res = await dataRequest("/hub/waitlist", { method: "POST", body: { product, email: e } });
+    return { already: !!(res && res.already) };
+  }
   try {
     await setDoc(doc(db, "hub_waitlist", `${product}__${e}`), { product, email: e, createdAt: serverTimestamp() });
     return { already: false };
