@@ -162,21 +162,3 @@ export function can(ent, feature, ctx = {}) {
   if (f.flag && !(Array.isArray(ent && ent.flags) && ent.flags.includes(f.flag))) return { ok: false, reason: "invite" };
   return { ok: true, reason: null };
 }
-
-// Worker 用: hub_entitlements/{uid} を、本人の ID トークンで読んで判定する（invite-mail.js と同じ方式。
-//   Firestore のルールが「本人か開発者だけ読める」ので、トークンが本物かどうかも Firestore が確かめる）
-//   戻り値は { ent, region }。ドキュメントがなければ ent は null（= Free）
-const PROJECT = "y-filter-systems";
-const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
-export async function fetchEntitlement(uid, idToken) {
-  const headers = { Authorization: `Bearer ${idToken}` };
-  const [e, a] = await Promise.all([
-    fetch(`${FIRESTORE}/hub_entitlements/${encodeURIComponent(uid)}`, { headers }),
-    fetch(`${FIRESTORE}/accounts/${encodeURIComponent(uid)}`, { headers })
-  ]);
-  if (e.status === 401 || e.status === 403) throw Object.assign(new Error("denied"), { status: e.status });
-  if (!e.ok && e.status !== 404) throw Object.assign(new Error("firestore"), { status: e.status });
-  const ent = e.ok ? fromRest(await e.json()) : null;
-  const acct = a.ok ? fromRest(await a.json()) : null;
-  return { ent, region: (acct && acct.region) || "" };
-}

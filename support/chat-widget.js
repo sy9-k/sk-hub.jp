@@ -35,7 +35,7 @@
 //   ・設定（ドロワー／メニューから）: サポートID（表示・コピー・確認/リセットの記事）・この端末のチャット履歴の削除・このチャットについて
 //   ・お問い合わせはチャットに一本化（お問い合わせフォームへの誘導リンクは持たない）。/contact/ を開くとチャットを自動で開く（window.SK_CHAT_OPEN で指定も可）
 //   ・ほかのページから開くため window.SKChatWidget.open()/close() と [data-skcw-open] のクリックを用意する
-//   ・記事カードは window.SKArticles.load()（Cloudflare D1 の公開記事。予備に Firestore と support/articles.json）から取る。
+//   ・記事カードは window.SKArticles.load()（Cloudflare D1 の公開記事。予備に support/articles.json）から取る。
 //   ・スレッドのランダムな threadToken は localStorage に持ち、DB にはハッシュだけ。
 //     返事の確認（7 秒ごと）はパネルを開いている間だけで、閉じているあいだ・タブが裏にあるあいだは通信しない
 //   ・外へ出す文字はすべて textContent（HTML としては読まない）
@@ -303,7 +303,7 @@
     if (!articlesPromise) {
       articlesPromise = (async () => {
         let list = null;
-        // 1) ページと同じ読み込み（Firestore の公開記事 + articles.json の合算。SKArticles.load）
+        // 1) ページと同じ読み込み（Cloudflare D1 の公開記事。予備に articles.json。SKArticles.load）
         try {
           if (window.SKArticles && typeof window.SKArticles.load === "function") {
             const d = await window.SKArticles.load();

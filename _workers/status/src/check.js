@@ -48,11 +48,11 @@ export async function checkTarget(target, { fetchImpl, now, slowMs, timeoutMs })
     let note = null;
     let noteEn = null;
     if (target.id === "blocklist" && isOkStatus(target, res.status)) {
-      // 公開ドキュメントの版番号だけを読む（本文は 20KB ほど。読めなくても状態には影響しない）
+      // 公開設定（data.sk-hub.jp/config/categories）の版番号だけを読む（読めなくても状態には影響しない）
       try {
         const json = await Promise.race([res.json(), timeout]);
-        const version = json && json.fields && json.fields.version && json.fields.version.integerValue;
-        if (version) {
+        const version = json && json.version;
+        if (version != null && version !== "") {
           note = `ブロックリスト 第 ${version} 版を配信中`;
           noteEn = `Blocklist v${version} is being served`;
         }

@@ -5,7 +5,6 @@
 import {
   collection, doc, getDocFromServer, getDocs, limit, orderBy, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "/y-filter/firebase-config.js";
 import {
   DAY_MS, LOG_LABEL, NEW_ORIGIN, $, ADMIN_DATA_API_ENABLED, adminApi, ago, badge, card, countWhere, db, el, empty, errorNote, fmtAgo, fmtDateTime, icon, listItem, me, num,
   setBadge, startAdmin, toMillis
@@ -166,9 +165,9 @@ const CHECKS = [
     ? { label: "データベース（D1）", run: () => adminApi.getCategoriesConfig() }
     : { label: "データベース（Firestore）", run: () => getDocFromServer(doc(db, "config", "categories")) },
   {
-    label: "ログイン（Firebase Authentication）",
-    run: (signal) => fetch(`https://www.googleapis.com/identitytoolkit/v3/relyingparty/getProjectConfig?key=${firebaseConfig.apiKey}`, { cache: "no-store", signal })
-      .then((r) => { if (!r.ok && r.status !== 403) throw new Error(`HTTP ${r.status}`); })
+    label: "ログイン（Cloudflare・SK Hub Auth）",
+    run: (signal) => fetch("https://auth.sk-hub.jp/health", { cache: "no-store", signal })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); })
   }
 ];
 const STATE = { ok: ["正常", "ok"], slow: ["遅延", "warn"], down: ["停止", "error"] };
