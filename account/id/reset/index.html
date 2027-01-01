@@ -90,10 +90,10 @@
 
   <!-- 左カラム: 再設定について（PC）。スマホではフォームの下に回る -->
   <aside class="id-side">
-    <h2 data-id-show="form sent">パスワードを<br>忘れても、大丈夫です。</h2>
-    <p class="sub" data-id-show="form sent">SK Hub ID に登録したメールアドレスに、パスワード再設定のメールを送ります。</p>
+    <h2 data-id-show="form sent token token-done">パスワードを<br>忘れても、大丈夫です。</h2>
+    <p class="sub" data-id-show="form sent token token-done">SK Hub ID に登録したメールアドレスに、パスワード再設定のメールを送ります。</p>
 
-    <ul class="points" aria-label="再設定について" data-id-show="form sent">
+    <ul class="points" aria-label="再設定について" data-id-show="form sent token token-done">
       <li><b>メールのリンクから、決め直せます</b><span>届いたメールのリンクを開くと、新しいパスワードを設定できます。</span></li>
       <li><b>SK Hub ID だけの再設定です</b><span>SK Hub Account のパスワードは、<a href="/account/">SK Hub Account</a> の再設定から行います。</span></li>
       <li><b>届かないときは</b><span>迷惑メールのフォルダも確かめてください。</span></li>
@@ -102,6 +102,38 @@
 
   <!-- 右カラム: フォームと送信後の案内（PC: 右 / スマホ: 上） -->
   <div class="id-main">
+    <!-- Phase 6 PR 6-14: 再設定メールのリンク（?token=…）で開いたときの、新しいパスワードの入力 -->
+    <div data-id-show="token" hidden>
+      <p class="sub">新しいパスワードを入力してください。再設定すると、これまでのログインはログアウトされます。</p>
+      <form data-id-reset-confirm-form novalidate>
+        <div class="field">
+          <label class="lb" for="id-reset-new-pass">新しいパスワード</label>
+          <input id="id-reset-new-pass" type="password" name="new-password" placeholder="8 文字以上" autocomplete="new-password" aria-label="新しいパスワード" data-id-reset-new-pass>
+          <ul class="req" aria-label="パスワードの条件">
+            <li>8 文字以上・128 文字以下</li>
+            <li>メールアドレスと同じにしない</li>
+          </ul>
+        </div>
+        <div class="field">
+          <label class="lb" for="id-reset-new-pass2">新しいパスワード（確認）</label>
+          <input id="id-reset-new-pass2" type="password" name="new-password2" placeholder="もう一度入力" autocomplete="new-password" aria-label="新しいパスワード（確認）" data-id-reset-new-pass2>
+        </div>
+        <button class="btn primary" type="submit" data-id-reset-confirm-submit>パスワードを再設定する</button>
+      </form>
+      <div class="alt-link">
+        <span>ログイン画面は</span>
+        <a class="pill-link" href="/account/#sk-hub-id">ログイン画面へ</a>
+      </div>
+    </div>
+
+    <!-- 再設定できた -->
+    <div data-id-show="token-done" hidden>
+      <div class="kicker">再設定できました</div>
+      <h2>パスワードを再設定しました</h2>
+      <p class="sub">新しいパスワードでログインしてください。</p>
+      <a class="btn primary" href="/account/#sk-hub-id">ログイン画面へ（SK Hub ID）</a>
+    </div>
+
     <!-- フォーム -->
     <div data-id-show="form">
       <p class="sub">登録したメールアドレスを入力してください。パスワード再設定のメールを送ります。</p>

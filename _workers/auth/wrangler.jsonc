@@ -44,8 +44,9 @@
     // 認証メール（Phase 6 PR 6-11）。差出人と、メールのリンクの先頭（公開してよい値。API キーは secret RESEND_API_KEY）
     "AUTH_MAIL_FROM": "SK Hub Systems <noreply@sk-hub.jp>",
     "AUTH_LINK_BASE": "https://account.sk-hub.jp",
-    // CORS で許可するオリジン（完全列挙。設定すると組み込みの 5 オリジンを丸ごと置き換える）。Phase 5-E で www・admin を追加
-    "ALLOWED_ORIGINS": "https://sk-hub.jp,https://www.sk-hub.jp,https://account.sk-hub.jp,https://admin.sk-hub.jp,https://support.sk-hub.jp,https://yeorm.sk-hub.jp,https://obang.sk-hub.jp"
+    // CORS で許可するオリジン（完全列挙。設定すると組み込みの ALLOWED_ORIGINS を丸ごと置き換える。並びは src/worker.js と同じにする）
+    //   Phase 5-E で www・admin を追加。Phase 6 PR 6-14 で地域ホスト（kr/cn/tw/eu/global）と develop を追加
+    "ALLOWED_ORIGINS": "https://sk-hub.jp,https://www.sk-hub.jp,https://account.sk-hub.jp,https://admin.sk-hub.jp,https://support.sk-hub.jp,https://yeorm.sk-hub.jp,https://obang.sk-hub.jp,https://kr.sk-hub.jp,https://cn.sk-hub.jp,https://tw.sk-hub.jp,https://eu.sk-hub.jp,https://global.sk-hub.jp,https://develop.sk-hub.jp"
   },
   // シークレット（npx wrangler secret put …。値は Vault の名前付きシークレットに保存済み・未投入のものもある）:
   //   AUTH_SIGNING_JWK            -- ES256 の署名鍵（秘密 JWK の JSON）

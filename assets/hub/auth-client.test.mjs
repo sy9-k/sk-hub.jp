@@ -17,20 +17,29 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
 
 let passed = 0;
-const ok = (name, cond, extra) => { assert.ok(cond, name + (extra !== undefined ? " :: " + JSON.stringify(extra) : "")); passed++; };
+// 呼び出しは (cond, name) と (name, cond) が混在しているので、どちらでも受け取る（静的検査が空回りしないように）
+const ok = (a, b, extra) => {
+  const cond = typeof a === "boolean" ? a : b;
+  const name = typeof a === "boolean" ? b : a;
+  assert.ok(cond, String(name) + (extra !== undefined ? " :: " + JSON.stringify(extra) : "")); passed++;
+};
 const eq = (a, b, name) => { assert.deepEqual(a, b, name); passed++; };
 
 // ---------- 1. 静的な作り（Firebase を読み込まない・トークンを保存しない） ----------
+// コメントに書いた説明文（「Firebase SDK は読み込まない」等）を検査に引っかからないように、コメントを外したコードだけを見る
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 const src = readFileSync(join(here, "auth-client.js"), "utf8");
-ok(!/firebasejs|gstatic\.com|firebase-config\.js|firebase-app\.js|firebase-auth\.js/.test(src), "auth-client.js は Firebase SDK の URL・設定を参照しない");
-ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(src), "トークンをブラウザの保存領域・Cookie に置かない（メモリと HttpOnly Cookie だけ）");
-ok(/from "\.\/data-api-core\.js"/.test(src), "共通部品（data-api-core.js）だけを使う");
-ok(!/\bimport\b[^\n]*from\s+"https?:/.test(src), "外部モジュールを import しない");
+const srcCode = stripComments(src);
+ok(!/firebasejs|gstatic\.com|firebase-config\.js|firebase-app\.js|firebase-auth\.js/.test(srcCode), "auth-client.js は Firebase SDK の URL・設定を参照しない（コード部分）");
+ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(srcCode), "トークンをブラウザの保存領域・Cookie に置かない（メモリと HttpOnly Cookie だけ）");
+ok(/from "\.\/data-api-core\.js"/.test(srcCode), "共通部品（data-api-core.js）だけを使う");
+ok(!/\bimport\b[^\n]*from\s+"https?:/.test(srcCode), "外部モジュールを import しない");
 const dataApiSrc = readFileSync(join(here, "data-api.js"), "utf8");
+const dataApiCode = stripComments(dataApiSrc);
 ok(/import \{[^}]*isAuthClientV2[^}]*accessToken as authClientAccessToken[^}]*logout as authClientLogout[^}]*\} from "\.\/auth-client\.js"/.test(dataApiSrc), "data-api.js が auth-client.js のフラグ（isAuthClientV2）とセッションを使う");
-ok(/if \(isAuthClientV2\(\)\) \{\s*const token = await authClientAccessToken\(\{ forceRefresh \}\);\s*return \{ token, source: token \? "session" : "" \};\s*\}/.test(dataApiSrc), "data-api.js の getAccessToken は V2 のとき auth-client のトークンだけを返して早期に抜ける（/session/exchange・Firebase へ進まない）");
+ok(/if \(isAuthClientV2\(\)\) \{\s*const token = await authClientAccessToken\(\{ forceRefresh \}\);\s*if \(token\) return \{ token, source: "session" \};\s*\/\/ Phase 6 PR 6-14[\s\S]*?const fb = await firebaseToken\(\);\s*if \(fb\.token\) return \{ token: fb\.token, source: "firebase" \};\s*return \{ token: "", source: "" \};\s*\}/.test(dataApiSrc), "data-api.js の getAccessToken は V2 のとき auth-client のトークンを優先し、無ければ Firebase の ID トークン（LINE・Kakao 等の従来セッション）へ（/session/exchange へは進まない）");
 ok(/if \(isAuthClientV2\(\)\) \{\s*session = null;\s*return await authClientLogout\(\);\s*\}/.test(dataApiSrc), "data-api.js の authLogout は V2 のとき auth-client の logout に任せる");
-ok(!/\bAUTH_CLIENT_V2\b/.test(dataApiSrc), "data-api.js は定数を直接読まず isAuthClientV2() を通す（テストで ON/OFF を確かめられる）");
+ok(!/\bAUTH_CLIENT_V2\b/.test(dataApiCode), "data-api.js は定数を直接読まず isAuthClientV2() を通す（テストで ON/OFF を確かめられる）");
 
 // ---------- 2. 定数・切替フラグ ----------
 eq(AUTH_CLIENT_V2, false, "切替フラグ AUTH_CLIENT_V2 は既定 OFF");

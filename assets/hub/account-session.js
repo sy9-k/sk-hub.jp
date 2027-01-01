@@ -11,6 +11,62 @@
 //   ・signInProvider は login_provider の値（"custom" にはしない）。assets/hub/invite.js の「引き継ぎ（custom トークン）の写し」の
 //     判定に当たらない ＝ 新しいセッションでは本人のログイン方法をそのまま持っているため
 
+// Phase 6 PR 6-14（A案・併用移行）: どのログイン方法を新 Auth に切り替え、どれを Firebase に残すか
+//   ・新 Auth: Google / GitHub（/auth/:provider/start のリダイレクト）と Microsoft（未設定だが同じ OAuth の口）
+//   ・Firebase 併用で残す: LINE / Kakao（api.sk-hub.jp のカスタムトークン）・パスキー（api.sk-hub.jp の WebAuthn）
+//     既存の LINE / Kakao だけのユーザー（auth_identities に Google / GitHub が無い 4 人）を締め出さないため
+//   ・SK Hub ID（メール＋パスワード）は新 Auth（POST /auth/password/login 等）。ただし未連携の人だけ従来の hub-id（Firebase）に戻す
+export const NEW_AUTH_LOGIN_KEYS = ["google", "github", "microsoft"];
+export const FIREBASE_KEPT_LOGIN_KEYS = ["line", "kakao", "passkey"];
+export function usesNewAuthLogin(key) {
+  return NEW_AUTH_LOGIN_KEYS.includes(String(key || ""));
+}
+export function isFirebaseKeptLogin(key) {
+  return FIREBASE_KEPT_LOGIN_KEYS.includes(String(key || ""));
+}
+
+// 新 Auth のエラー（AuthApiError: code = "sk/auth-…", reason）→ 既存の画面が知っている SK Hub ID のコード（sk/hub-id-…）
+//   画面（account-page.js・id-page.js）の文言表をそのまま使えるようにする
+const AUTH_ERROR_TO_HUB_ID = {
+  "sk/auth-invalid-credentials": "sk/hub-id-invalid",
+  "sk/auth-invalid-request": "sk/hub-id-invalid",
+  "sk/auth-email-not-verified": "sk/hub-id-unverified",
+  "sk/auth-disabled": "sk/hub-id-disabled",
+  "sk/auth-rate-limited": "sk/hub-id-too-many",
+  "sk/auth-not-configured": "sk/hub-id-not-enabled",
+  "sk/auth-mail-not-configured": "sk/hub-id-mail-not-configured",
+  "sk/auth-mail-failed": "sk/hub-id-mail-not-configured",
+  "sk/auth-network": "auth/network-request-failed",
+  "sk/auth-email-in-use": "sk/hub-id-link-email-in-use",
+  "sk/auth-same-email": "sk/hub-id-email-same",
+  "sk/auth-reauth-required": "auth/requires-recent-login",
+  "sk/auth-no-password": "sk/hub-id-no-password",
+  "sk/auth-last-method": "sk/hub-id-last-method",
+  "sk/auth-token-used": "sk/hub-id-token-used",
+  "sk/auth-token-expired": "sk/hub-id-token-expired",
+  "sk/auth-invalid-token": "sk/hub-id-invalid-token",
+  "sk/auth-not-linked": "sk/hub-id-not-linked",
+  "sk/auth-server": "sk/hub-id-failed",
+  "sk/auth-upstream": "sk/hub-id-failed"
+};
+export function hubIdCodeFromAuthError(err) {
+  const code = typeof err === "string" ? err : (err && typeof err.code === "string" ? err.code : "");
+  const reason = err && typeof err === "object" && typeof err.reason === "string" ? err.reason : "";
+  if (code === "sk/auth-invalid-password") {
+    if (reason === "too-short" || reason === "required" || reason === "") return "sk/hub-id-weak-password";
+    if (reason === "too-long") return "sk/hub-id-password-too-long";
+    if (reason === "same-as-email") return "sk/hub-id-password-same-as-email";
+    return "sk/hub-id-weak-password";
+  }
+  return AUTH_ERROR_TO_HUB_ID[code] || "sk/hub-id-failed";
+}
+// 新 Auth の SK Hub ID ログインが「未連携（SK Hub Account が無い・対応表にこの人を指す行が無い）」で断られたか
+//   → 従来の hub-id（Firebase）のログインに戻して、/account/id/ の連携・作成の案内へ進める（締め出さない）
+export function needsLegacyHubIdFallback(err) {
+  const code = typeof err === "string" ? err : (err && typeof err.code === "string" ? err.code : "");
+  return code === "sk/auth-not-linked";
+}
+
 // new Auth の login_provider → Firebase の providerId（LOGIN_PROVIDERS[k].id と同じ綴り）
 const PROVIDER_IDS = {
   google: "google.com",

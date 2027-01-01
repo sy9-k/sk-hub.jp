@@ -78,13 +78,22 @@ import {
 
 export { REFRESH_COOKIE };
 
-// Origin は完全一致の許可リストだけ（sk-hub.jp と、そのブランドサイト・アカウント・サポート）
+// Origin は完全一致の許可リストだけ（sk-hub.jp と、そのブランドサイト・アカウント・管理・サポート・地域版・開発者向け）
+// Phase 6 PR 6-14: 地域ホスト（kr/cn/tw/eu/global）・www・admin・develop を追加（wrangler.jsonc の ALLOWED_ORIGINS と同じ並び。片方だけ変えない）
 const ALLOWED_ORIGINS = [
   "https://sk-hub.jp",
+  "https://www.sk-hub.jp",
   "https://account.sk-hub.jp",
+  "https://admin.sk-hub.jp",
+  "https://support.sk-hub.jp",
   "https://yeorm.sk-hub.jp",
   "https://obang.sk-hub.jp",
-  "https://support.sk-hub.jp"
+  "https://kr.sk-hub.jp",
+  "https://cn.sk-hub.jp",
+  "https://tw.sk-hub.jp",
+  "https://eu.sk-hub.jp",
+  "https://global.sk-hub.jp",
+  "https://develop.sk-hub.jp"
 ];
 
 // リフレッシュトークンの Cookie 名・応答の小道具（json・corsHeaders など）は src/http.js（account-api.js と共有）
