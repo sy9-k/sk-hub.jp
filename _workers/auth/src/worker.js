@@ -10,7 +10,8 @@
 //   POST /session/refresh         … リフレッシュトークン（Cookie か body.refresh_token）でアクセストークンを更新し、リフレッシュトークンを付け替える
 //                                   付け替えは CAS（WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?）で 1 行だけ。
 //                                   付け替え済みの旧トークンの再利用・CAS 負けは 401 refresh-token-reused でセッションを失効、
-//                                   Firebase Auth で disabled（または削除）のアカウントは 403 disabled でセッションも失効（SA で accounts:lookup）
+//                                   Firebase Auth で disabled（または削除）のアカウントは 403 disabled でセッションも失効（SA で accounts:lookup）。
+//                                   新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid。Phase 6 PR 6-16 / 6-16-B）は Firebase に問い合わせない
 //   POST /session/logout          … セッションを失効させ、Cookie を消す
 //   GET  /session/me              … アクセストークン（Bearer）で、ログインしている人（uid・email・email_verified・login_provider 等）を返す
 //   POST /auth/password/login     … SK Hub ID（メール＋パスワード。案A lazy migration）: D1 auth_credentials があればそこで照合、
@@ -22,6 +23,10 @@
 //   GET  /auth/:provider/start    … Google / GitHub / Microsoft / LINE / Kakao の OAuth 2.0 開始（state・nonce・PKCE S256 を署名 Cookie に保存して 302）
 //   GET  /auth/:provider/callback … state 検証（Cookie 即削除）→ code 交換 → プロフィール検証 → auth_identities(provider, subject) →
 //                                   account_uid が無ければ 403 not-linked（自動で作らない）→ セッション発行 → return_to へ 302
+//                                   Phase 6 PR 6-16-B: Google / GitHub のメール確認済みの未登録プロフィールに限り、初回の SK Hub Account
+//                                   （sk_… の sk_uid）を発行して auth_identities に 1 行足し、セッションを出す。同じメールが別アカウントに
+//                                   既にあれば作らず return_to へ #sk-auth-error=link-needed を付けて 302（自動リンクしない）。
+//                                   LINE / Kakao / Microsoft とメール未確認は従来どおり 403 not-linked
 //                                   （LINE / Kakao はメールを取らないので email は空・email_verified は false でセッションを作る）
 //
 // Phase 6 PR 6-11（アカウント管理。中身は src/account-api.js。Firebase Auth との機能差を埋める）:
@@ -48,7 +53,7 @@ import { signJwt, localPublicJwks, publicJwksList, hasSigningKey, JWKS_MAX_AGE }
 import {
   authIssuer, authAudience, accessTtl, refreshTtl,
   buildAccessClaims, publicPrincipal, LOGIN_PROVIDERS,
-  normalizeEmail, isValidEmail, isValidUid
+  normalizeEmail, isValidEmail, isValidUid, isNewAuthAccountUid
 } from "./claims.js";
 import { verifyFirebaseToken, verifyAuthToken, bearer } from "./verify.js";
 import {
@@ -68,9 +73,9 @@ import { firebaseSignInWithPassword } from "./firebase-auth.js";
 import {
   OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE,
   isOAuthProviderConfigured, validateReturnTo, newOAuthRequest, signOAuthState, verifyOAuthState,
-  buildAuthorizeUrl, completeOAuthProfile, constantTimeEqualString
+  buildAuthorizeUrl, completeOAuthProfile, constantTimeEqualString, canCreateFirstAccount
 } from "./oauth.js";
-import { findAuthIdentity, updateAuthIdentityEmail, findAuthIdentityByEmail } from "./identities.js";
+import { findAuthIdentity, updateAuthIdentityEmail, findAuthIdentityByEmail, insertAuthIdentity, newOAuthAccountUid } from "./identities.js";
 import {
   REFRESH_COOKIE, corsHeaders, json, withSecurityHeaders, readCookie, refreshCookie, readJson
 } from "./http.js";
@@ -229,15 +234,19 @@ async function handleRefresh(request, env, origin) {
   if (!(Number(row.expires_at) > now)) return json(401, { error: "session-expired" }, origin);
 
   // Firebase Auth で無効化（disabled）されたアカウント・もう無いアカウントは更新させない（セッションも失効させる）
-  const status = await lookupFirebaseAccountByUid(env, row.uid);
-  if (!status.ok) {
-    if (status.error === "not-configured") return json(503, { error: "not-configured" }, origin);
-    if (status.error === "invalid-token") return json(401, { error: "invalid-refresh-token" }, origin);
-    return json(502, { error: "upstream" }, origin);
-  }
-  if (!status.found || status.disabled) {
-    await revokeSessionBySid(env, row.sid, now);
-    return json(403, { error: "disabled" }, origin, { "Set-Cookie": refreshCookie("", 0) });
+  //   Phase 6 PR 6-16-B: 新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は Firebase に対応するアカウントが無い。
+  //   問い合わせると「アカウントが無い」＝ disabled 扱いになり、初回アカウントのセッションが更新できなくなるので飛ばす
+  if (!isNewAuthAccountUid(row.uid)) {
+    const status = await lookupFirebaseAccountByUid(env, row.uid);
+    if (!status.ok) {
+      if (status.error === "not-configured") return json(503, { error: "not-configured" }, origin);
+      if (status.error === "invalid-token") return json(401, { error: "invalid-refresh-token" }, origin);
+      return json(502, { error: "upstream" }, origin);
+    }
+    if (!status.found || status.disabled) {
+      await revokeSessionBySid(env, row.sid, now);
+      return json(403, { error: "disabled" }, origin, { "Set-Cookie": refreshCookie("", 0) });
+    }
   }
 
   const nextToken = newRefreshToken();
@@ -464,9 +473,25 @@ async function handleOAuthStart(request, env, origin, provider) {
 // ---------- GET /auth/:provider/callback（state 検証 → code 交換 → プロフィール検証 → セッション発行 → 302） ----------
 //   ・state は署名 Cookie と定数時間比較し、成否にかかわらず Cookie を即削除する（Max-Age=0）
 //   ・認証できた人でも auth_identities(provider, subject) に無ければ 403 not-linked（新規アカウントを自動で作らない・自動リンクしない）
+//     Phase 6 PR 6-16-B: Google / GitHub のメール確認済みの未登録プロフィールだけは、初回の SK Hub Account（sk_… の sk_uid）を
+//     作って auth_identities に 1 行足し、セッションを出す。同じメールが別アカウントの行に既にあるときは作らず、
+//     自動リンクもしない（return_to へ #sk-auth-error=link-needed を付けて 302。アカウントのページが既存の文言で知らせる）
 //   ・成功時はリフレッシュトークン（__Host-sk_auth_rt）を HttpOnly Cookie で付けて return_to へ 302（URL にトークンを載せない）
 //     アクセストークンはクライアントが POST /session/refresh で受け取る
 //   ・秘密値・認可コード・id_token・プロバイダのアクセストークンはログにもレスポンスにも出さない
+
+// Phase 6 PR 6-16-B: 初回アカウントを作らない理由を return_to のハッシュで返す（LINE / Kakao の戻りと同じ #sk-auth-error=<理由>）。
+//   理由の種類だけを載せ、メール・subject・トークンは URL に載せない
+function authErrorReturnUrl(returnTo, error) {
+  try {
+    const u = new URL(returnTo);
+    u.hash = "sk-auth-error=" + encodeURIComponent(error);
+    return u.toString();
+  } catch (e) {
+    return returnTo;
+  }
+}
+
 async function handleOAuthCallback(request, env, origin, provider) {
   const url = new URL(request.url);
   const clearOAuth = oauthCookie("", 0);
@@ -506,11 +531,35 @@ async function handleOAuthCallback(request, env, origin, provider) {
   const rt = validateReturnTo(typeof saved.r === "string" ? saved.r : "", allowedOrigins(env));
   if (!rt.ok) return reply(400, { error: "invalid-return-to" });
 
-  // auth_identities(provider, subject) → account_uid（sk_uid）。無ければ自動で作らない・メール一致で自動リンクしない
+  // auth_identities(provider, subject) → account_uid（sk_uid）。既存の行はそのまま使う（メール一致で自動リンクしない）
+  //   Phase 6 PR 6-16-B: 行が無い場合、Google / GitHub のメール確認済みプロフィールに限り、初回の SK Hub Account を作る
+  //     ・同じメールが auth_identities の別アカウントに既にあるときは作らない（二重の SK Hub Account を作らない）
+  //       → return_to へ #sk-auth-error=link-needed を付けて 302（セッションは出さない・自動リンクしない）
+  //     ・LINE / Kakao / Microsoft と、メール未確認・有効なメールなしのプロフィールは従来どおり 403 not-linked
   const identity = await findAuthIdentity(env, provider, profile.subject);
-  const uid = identity && typeof identity.account_uid === "string" ? identity.account_uid : "";
-  if (!identity || !isValidUid(uid)) return reply(403, { error: "not-linked", reason: "unlinked" });
-  if (profile.email && normalizeEmail(identity.email) !== profile.email) {
+  let uid = identity && typeof identity.account_uid === "string" ? identity.account_uid : "";
+  if (!identity) {
+    if (!canCreateFirstAccount(provider, profile)) return reply(403, { error: "not-linked", reason: "unlinked" });
+    const email = normalizeEmail(profile.email);
+    if (await findAuthIdentityByEmail(env, email)) {
+      const headers = new Headers({ Location: authErrorReturnUrl(rt.value, "link-needed"), "Cache-Control": "no-store", Vary: "Origin" });
+      headers.append("Set-Cookie", clearOAuth);
+      if (origin) for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
+      return new Response(null, { status: 302, headers });
+    }
+    const candidate = newOAuthAccountUid();
+    try {
+      await insertAuthIdentity(env, { provider, subject: profile.subject, accountUid: candidate, email, now });
+      uid = candidate;
+    } catch (e) {
+      // 同じ (provider, subject) を同時に処理した callback が先に勝ったときだけ、読み直した行の account_uid で続ける
+      const again = await findAuthIdentity(env, provider, profile.subject);
+      if (!again || !isValidUid(again.account_uid)) return reply(500, { error: "server" });
+      uid = again.account_uid;
+    }
+  }
+  if (!isValidUid(uid)) return reply(403, { error: "not-linked", reason: "unlinked" });
+  if (identity && profile.email && normalizeEmail(identity.email) !== profile.email) {
     try {
       await updateAuthIdentityEmail(env, provider, profile.subject, profile.email, now);
     } catch (e) {
@@ -519,13 +568,17 @@ async function handleOAuthCallback(request, env, origin, provider) {
   }
 
   // Firebase Auth で無効化（disabled）されたアカウントにはセッションを出さない（サービスアカウントで localId を引く）
-  const status = await lookupFirebaseAccountByUid(env, uid);
-  if (!status.ok) {
-    if (status.error === "not-configured") return reply(503, { error: "not-configured" });
-    if (status.error === "invalid-token") return reply(403, { error: "not-linked", reason: "unlinked" });
-    return reply(502, { error: "upstream" });
+  //   Phase 6 PR 6-16-B: 新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は Firebase に対応するアカウントが無いので
+  //   問い合わせない（問い合わせると「アカウントが無い」＝ disabled 扱いになり、初回アカウントにログインできない）
+  if (!isNewAuthAccountUid(uid)) {
+    const status = await lookupFirebaseAccountByUid(env, uid);
+    if (!status.ok) {
+      if (status.error === "not-configured") return reply(503, { error: "not-configured" });
+      if (status.error === "invalid-token") return reply(403, { error: "not-linked", reason: "unlinked" });
+      return reply(502, { error: "upstream" });
+    }
+    if (!status.found || status.disabled) return reply(403, { error: "disabled" });
   }
-  if (!status.found || status.disabled) return reply(403, { error: "disabled" });
 
   const sid = newSessionId();
   const refreshToken = newRefreshToken();

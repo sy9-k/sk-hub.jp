@@ -33,6 +33,18 @@ import { randomToken } from "./sessions.js";
 const enc = new TextEncoder();
 
 export const OAUTH_PROVIDERS = ["google", "github", "microsoft", "line", "kakao"];
+// Phase 6 PR 6-16-B: 未登録ユーザーの初回アカウント作成の対象は Google / GitHub だけ
+//   LINE / Kakao はメールを取らないので対象外、Microsoft も対象外（どちらも未登録なら従来どおり 403 not-linked）
+export const OAUTH_FIRST_ACCOUNT_PROVIDERS = ["google", "github"];
+// 初回アカウントを作ってよいプロフィールか（Google / GitHub の、メール確認済みで有効なメールがある人だけ）
+//   completeOAuthProfile は未確認のメールをこの先で弾くが、callback 側でも確かめる（二重のガード）
+export function canCreateFirstAccount(provider, profile) {
+  if (!OAUTH_FIRST_ACCOUNT_PROVIDERS.includes(provider)) return false;
+  if (!profile || typeof profile !== "object") return false;
+  if (profile.emailVerified !== true) return false;
+  if (typeof profile.subject !== "string" || !profile.subject || profile.subject.length > 255) return false;
+  return isValidEmail(profile.email);
+}
 export const OAUTH_COOKIE = "__Host-sk_auth_oauth";
 export const OAUTH_COOKIE_MAX_AGE = 600; // 10 分
 export const DEFAULT_OAUTH_RETURN_TO = "https://account.sk-hub.jp/";

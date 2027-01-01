@@ -10,7 +10,11 @@
 // ・初期化は Step 0 の Firebase Auth エクスポートから行う（users[].localId = account_uid、
 //   providerUserInfo[].providerId / rawId = subject、email、emailVerified）
 // ・対応表に無い人は自動でアカウントを作らない・メールが同じだけでは自動リンクしない（403 not-linked）
+//   ※ Phase 6 PR 6-16-B: Google / GitHub のメール確認済みの未登録プロフィールだけは、初回の SK Hub Account を作って
+//     この表に 1 行足す（同じメールの行が既にあれば作らず link-needed）。
 // ・値はすべて引数（bind）で渡し、SQL に埋め込まない
+
+import { randomToken } from "./sessions.js";
 
 export const AUTH_IDENTITY_COLUMNS = "provider, subject, account_uid, email, created_at, updated_at";
 
@@ -55,6 +59,22 @@ export async function countAuthIdentitiesByAccountUid(env, accountUid) {
     "SELECT COUNT(*) AS n FROM auth_identities WHERE account_uid = ?"
   ).bind(accountUid).first();
   return Number((row && row.n) || 0);
+}
+
+// ---------- Phase 6 PR 6-16-B（Google / GitHub の未登録ユーザーの初回アカウント作成） ----------
+
+// 初回アカウント作成で発行する sk_uid。128 ビットの乱数（Firebase Auth の UID と混ざらないよう接頭辞 sk_ を付ける。
+// SK Hub ID の identity_uid の hubid_ と同じ考え方）
+export function newOAuthAccountUid() {
+  return "sk_" + randomToken(16);
+}
+
+// auth_identities に 1 行足す（初回アカウント作成）。同じ (provider, subject) が既にあれば D1 の制約で失敗する
+//   → 呼び出し側（worker.js の handleOAuthCallback）が読み直して既存の行に切り替える
+export async function insertAuthIdentity(env, { provider, subject, accountUid, email, now }) {
+  await env.DB.prepare(
+    "INSERT INTO auth_identities (provider, subject, account_uid, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(provider, subject, accountUid, String(email || ""), Math.floor(now), Math.floor(now)).run();
 }
 
 // ---------- Phase 6 PR 6-16（SK Hub ID の新規サインアップの受け皿） ----------

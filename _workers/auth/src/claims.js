@@ -43,6 +43,16 @@ export function isValidUid(uid) {
     && !uid.includes("/") && uid !== "." && uid !== ".." && !/^__.*__$/.test(uid);
 }
 
+// Phase 6 PR 6-16-B: 新 Auth だけで作った SK Hub Account の UID か（Firebase Auth に対応するアカウントが無い）
+//   ・SK Hub ID の新規サインアップ（6-16）… hubid_ + base64url(16 バイト) 22 文字
+//   ・Google / GitHub の初回アカウント作成（6-16-B）… sk_ + base64url(16 バイト) 22 文字
+//   ・Firebase Auth の UID は 28 文字の英数字（接頭辞なし）なので、既存の auth_identities の行はこれに当たらない
+//   → Firebase への disabled 確認（accounts:lookup）は Firebase 側にアカウントがある人にだけ意味がある。
+//     これらに当たる uid は問い合わせない（Firebase に無い＝disabled 扱いで締め出さない）
+export function isNewAuthAccountUid(uid) {
+  return typeof uid === "string" && /^(?:hubid|sk)_[A-Za-z0-9_-]{22}$/.test(uid);
+}
+
 export function authIssuer(env) {
   return env && typeof env.AUTH_ISSUER === "string" && env.AUTH_ISSUER ? env.AUTH_ISSUER : DEFAULT_ISSUER;
 }
