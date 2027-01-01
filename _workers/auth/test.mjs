@@ -222,14 +222,16 @@ assert.equal(hasFirestoreAccess({}), false);
 assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k" }), false); // FIREBASE_PROJECT が無い
 assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k", FIREBASE_PROJECT: "proj" }), true);
 
-// ---------- OAuth（Google / GitHub / Microsoft）の純粋な部分 ----------
-assert.deepEqual(OAUTH_PROVIDERS, ["google", "github", "microsoft"]);
+// ---------- OAuth（Google / GitHub / Microsoft / LINE / Kakao）の純粋な部分 ----------
+assert.deepEqual(OAUTH_PROVIDERS, ["google", "github", "microsoft", "line", "kakao"]);
 assert.equal(OAUTH_COOKIE, "__Host-sk_auth_oauth");
 assert.equal(OAUTH_COOKIE_MAX_AGE, 600);
 assert.equal(DEFAULT_OAUTH_RETURN_TO, "https://account.sk-hub.jp/");
 assert.equal(oauthRedirectUri({ AUTH_ISSUER: "https://auth.sk-hub.jp" }, "google"), "https://auth.sk-hub.jp/auth/google/callback");
 assert.equal(oauthRedirectUri({}, "github"), "https://auth.sk-hub.jp/auth/github/callback");
 assert.equal(oauthRedirectUri({}, "microsoft"), "https://auth.sk-hub.jp/auth/microsoft/callback");
+assert.equal(oauthRedirectUri({}, "line"), "https://auth.sk-hub.jp/auth/line/callback");
+assert.equal(oauthRedirectUri({}, "kakao"), "https://auth.sk-hub.jp/auth/kakao/callback");
 
 // プロバイダの設定（client_secret は env のシークレットから。未設定は not configured）
 const gCfg = oauthProviderConfig({ GOOGLE_OAUTH_CLIENT_ID: "gid", GOOGLE_OAUTH_CLIENT_SECRET: "gsec" }, "google");
@@ -256,6 +258,39 @@ assert.equal(oauthProviderConfig({ MICROSOFT_OAUTH_TENANT: "../evil" }, "microso
 assert.equal(oauthProviderConfig({ MICROSOFT_OAUTH_CLIENT_ID: "msid", MICROSOFT_OAUTH_CLIENT_SECRET: "mssec" }, "microsoft").clientId, "msid");
 assert.equal(isOAuthProviderConfigured({}, "microsoft"), false);
 assert.equal(oauthProviderConfig({}, "twitter"), null);
+
+// LINE / Kakao（Phase 6 PR 6-12-B）の設定。client_secret は env のシークレットから読み、未設定は not configured（fail-closed）
+const lineCfg = oauthProviderConfig({ LINE_LOGIN_CHANNEL_ID: "line-cid", LINE_LOGIN_CHANNEL_SECRET: "line-csec" }, "line");
+assert.equal(lineCfg.name, "line");
+assert.equal(lineCfg.authorizeUrl, "https://access.line.me/oauth2/v2.1/authorize");
+assert.equal(lineCfg.tokenUrl, "https://api.line.me/oauth2/v2.1/token");
+assert.equal(lineCfg.jwksUrl, "https://api.line.me/oauth2/v2.1/certs");
+assert.equal(lineCfg.issuer, "https://access.line.me");
+assert.equal(lineCfg.scope, "openid profile");
+assert.equal(lineCfg.scope.includes("email"), false); // メールは取らない
+assert.equal(lineCfg.pkce, true);
+assert.equal(lineCfg.nonce, true);
+assert.equal(isOAuthProviderConfigured({ LINE_LOGIN_CHANNEL_ID: "line-cid", LINE_LOGIN_CHANNEL_SECRET: "line-csec" }, "line"), true);
+assert.equal(isOAuthProviderConfigured({ LINE_LOGIN_CHANNEL_ID: "line-cid" }, "line"), false);
+assert.equal(isOAuthProviderConfigured({ LINE_LOGIN_CHANNEL_ID: "line-cid", LINE_LOGIN_CHANNEL_SECRET: "" }, "line"), false);
+assert.equal(isOAuthProviderConfigured({ LINE_LOGIN_CHANNEL_SECRET: "line-csec" }, "line"), false);
+assert.equal(isOAuthProviderConfigured({}, "line"), false);
+const kakaoCfg = oauthProviderConfig({ KAKAO_REST_API_KEY: "kakao-rid", KAKAO_CLIENT_SECRET: "kakao-csec" }, "kakao");
+assert.equal(kakaoCfg.name, "kakao");
+assert.equal(kakaoCfg.authorizeUrl, "https://kauth.kakao.com/oauth/authorize");
+assert.equal(kakaoCfg.tokenUrl, "https://kauth.kakao.com/oauth/token");
+assert.equal(kakaoCfg.jwksUrl, "https://kauth.kakao.com/.well-known/jwks.json");
+assert.equal(kakaoCfg.issuer, "https://kauth.kakao.com");
+assert.equal(kakaoCfg.scope, "openid profile_nickname profile_image");
+assert.equal(kakaoCfg.scope.includes("email"), false); // メールは取らない
+assert.equal(kakaoCfg.pkce, true);
+assert.equal(kakaoCfg.nonce, true);
+assert.equal(oauthProviderConfig({ KAKAO_CLIENT_ID: "kakao-rid-alt" }, "kakao").clientId, "kakao-rid-alt"); // 旧名でも読める
+assert.equal(isOAuthProviderConfigured({ KAKAO_REST_API_KEY: "kakao-rid", KAKAO_CLIENT_SECRET: "kakao-csec" }, "kakao"), true);
+assert.equal(isOAuthProviderConfigured({ KAKAO_REST_API_KEY: "kakao-rid" }, "kakao"), false);
+assert.equal(isOAuthProviderConfigured({ KAKAO_REST_API_KEY: "kakao-rid", KAKAO_CLIENT_SECRET: "" }, "kakao"), false);
+assert.equal(isOAuthProviderConfigured({ KAKAO_CLIENT_SECRET: "kakao-csec" }, "kakao"), false);
+assert.equal(isOAuthProviderConfigured({}, "kakao"), false);
 
 // return_to（許可オリジンの完全一致の https URL だけ。無ければ既定）
 const ORIGINS_FOR_RT = ["https://sk-hub.jp", "https://account.sk-hub.jp"];
@@ -316,7 +351,35 @@ assert.equal(constantTimeEqualString(null, "abc"), false);
   assert.equal(mu.searchParams.get("code_challenge_method"), "S256");
   assert.equal(mu.searchParams.get("nonce"), "n-456");
   assert.equal(mu.searchParams.get("response_mode"), "query");
+  // LINE: PKCE S256 + nonce + scope openid profile（prompt などは付けない）
+  const lu = new URL(buildAuthorizeUrl({ LINE_LOGIN_CHANNEL_ID: "line-cid", LINE_LOGIN_CHANNEL_SECRET: "line-csec" }, "line", req));
+  assert.equal(lu.origin + lu.pathname, "https://access.line.me/oauth2/v2.1/authorize");
+  assert.equal(lu.searchParams.get("client_id"), "line-cid");
+  assert.equal(lu.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/line/callback");
+  assert.equal(lu.searchParams.get("response_type"), "code");
+  assert.equal(lu.searchParams.get("scope"), "openid profile");
+  assert.equal(lu.searchParams.get("state"), "s-123");
+  assert.equal(lu.searchParams.get("nonce"), "n-456");
+  assert.equal(lu.searchParams.get("code_challenge"), "c-789");
+  assert.equal(lu.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(lu.searchParams.get("prompt"), null);
+  assert.equal(lu.toString().includes("line-csec"), false);
+  // Kakao: PKCE S256 + nonce + scope openid profile_nickname profile_image
+  const ku = new URL(buildAuthorizeUrl({ KAKAO_REST_API_KEY: "kakao-rid", KAKAO_CLIENT_SECRET: "kakao-csec" }, "kakao", req));
+  assert.equal(ku.origin + ku.pathname, "https://kauth.kakao.com/oauth/authorize");
+  assert.equal(ku.searchParams.get("client_id"), "kakao-rid");
+  assert.equal(ku.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/kakao/callback");
+  assert.equal(ku.searchParams.get("response_type"), "code");
+  assert.equal(ku.searchParams.get("scope"), "openid profile_nickname profile_image");
+  assert.equal(ku.searchParams.get("state"), "s-123");
+  assert.equal(ku.searchParams.get("nonce"), "n-456");
+  assert.equal(ku.searchParams.get("code_challenge"), "c-789");
+  assert.equal(ku.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(ku.searchParams.get("prompt"), null);
+  assert.equal(ku.toString().includes("kakao-csec"), false);
   assert.equal(buildAuthorizeUrl({}, "google", req), ""); // 未設定は空
+  assert.equal(buildAuthorizeUrl({ LINE_LOGIN_CHANNEL_ID: "line-cid" }, "line", req), ""); // secret が無ければ空
+  assert.equal(buildAuthorizeUrl({ KAKAO_REST_API_KEY: "kakao-rid" }, "kakao", req), "");
 }
 
 console.log("auth claims: all tests passed");
@@ -616,6 +679,11 @@ console.log("auth claims: all tests passed");
     GITHUB_OAUTH_CLIENT_SECRET: "github-client-secret-FOR-TEST",
     MICROSOFT_OAUTH_CLIENT_ID: "",
     MICROSOFT_OAUTH_TENANT: "common",
+    // LINE / Kakao（Phase 6 PR 6-12-B。テスト用の値で、本物のシークレットではない）
+    LINE_LOGIN_CHANNEL_ID: "line-channel-id-TEST",
+    LINE_LOGIN_CHANNEL_SECRET: "line-channel-secret-FOR-TEST",
+    KAKAO_REST_API_KEY: "kakao-rest-api-key-TEST",
+    KAKAO_CLIENT_SECRET: "kakao-client-secret-FOR-TEST",
     // 認証メール（Phase 6 PR 6-11）。送信は fetch を差し替えて確かめる
     RESEND_API_KEY: "re-test-secret-key-DO-NOT-LEAK",
     AUTH_MAIL_FROM: "SK Hub Systems <noreply@sk-hub.jp>",
@@ -649,11 +717,15 @@ console.log("auth claims: all tests passed");
   //   id_token の署名は Firebase のテスト鍵（fbPair）を使い、JWKS の kid だけプロバイダごとに変える
   const googleJwk = { ...fbPair.publicKey.export({ format: "jwk" }), kid: "google-kid-1", alg: "RS256", use: "sig" };
   const msJwk = { ...fbPair.publicKey.export({ format: "jwk" }), kid: "ms-kid-1", alg: "RS256", use: "sig" };
+  const kakaoJwk = { ...fbPair.publicKey.export({ format: "jwk" }), kid: "kakao-kid-1", alg: "RS256", use: "sig" };
+  // LINE の LIFF / SDK の id_token（ES256）用の公開鍵（JWKS の EC 鍵）
+  const lineEcPair = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const lineEcJwk = { ...lineEcPair.publicKey.export({ format: "jwk" }), kid: "line-kid-1", alg: "ES256", use: "sig" };
   const oauthMock = {
-    googleTokenCalls: 0, githubTokenCalls: 0, microsoftTokenCalls: 0,
-    lastGoogleParams: null, lastGithubParams: null, lastMicrosoftParams: null,
-    googleIdToken: "", microsoftIdToken: "",
-    googleTokenStatus: 200, microsoftTokenStatus: 200,
+    googleTokenCalls: 0, githubTokenCalls: 0, microsoftTokenCalls: 0, lineTokenCalls: 0, kakaoTokenCalls: 0,
+    lastGoogleParams: null, lastGithubParams: null, lastMicrosoftParams: null, lastLineParams: null, lastKakaoParams: null,
+    googleIdToken: "", microsoftIdToken: "", lineIdToken: "", kakaoIdToken: "",
+    googleTokenStatus: 200, microsoftTokenStatus: 200, lineTokenStatus: 200, kakaoTokenStatus: 200,
     githubTokenStatus: 200, githubUserStatus: 200, githubEmailsStatus: 200,
     githubUser: { id: 1234567, login: "sk-test" },
     githubEmails: [
@@ -669,6 +741,33 @@ console.log("auth claims: all tests passed");
     if (url === wEnv.AUTH_JWKS_URL) return new Response(JSON.stringify({ keys: await publicJwksList(wEnv) }), { headers: { "Cache-Control": "public, max-age=300" } });
     if (url === "https://www.googleapis.com/oauth2/v3/certs") return new Response(JSON.stringify({ keys: [googleJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     if (/^https:\/\/login\.microsoftonline\.com\/[^/]+\/discovery\/v2\.0\/keys$/.test(url)) return new Response(JSON.stringify({ keys: [msJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+    if (url === "https://api.line.me/oauth2/v2.1/certs") return new Response(JSON.stringify({ keys: [lineEcJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+    if (url === "https://kauth.kakao.com/.well-known/jwks.json") return new Response(JSON.stringify({ keys: [kakaoJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+
+    // LINE のトークン交換（https://api.line.me/oauth2/v2.1/token）
+    if (url === "https://api.line.me/oauth2/v2.1/token") {
+      oauthMock.lineTokenCalls++;
+      const params = new URLSearchParams(String(init.body || ""));
+      oauthMock.lastLineParams = params;
+      if (oauthMock.lineTokenStatus !== 200) return new Response("{}", { status: oauthMock.lineTokenStatus });
+      if (params.get("client_id") !== wEnv.LINE_LOGIN_CHANNEL_ID || params.get("client_secret") !== wEnv.LINE_LOGIN_CHANNEL_SECRET) {
+        return new Response(JSON.stringify({ error: "invalid_client" }), { status: 400 });
+      }
+      if (params.get("code") !== "line-auth-code") return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      return new Response(JSON.stringify({ token_type: "Bearer", access_token: "line-provider-access-token-SECRET", expires_in: 3600, id_token: oauthMock.lineIdToken }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    // Kakao のトークン交換（https://kauth.kakao.com/oauth/token。client_secret_post）
+    if (url === "https://kauth.kakao.com/oauth/token") {
+      oauthMock.kakaoTokenCalls++;
+      const params = new URLSearchParams(String(init.body || ""));
+      oauthMock.lastKakaoParams = params;
+      if (oauthMock.kakaoTokenStatus !== 200) return new Response("{}", { status: oauthMock.kakaoTokenStatus });
+      if (params.get("client_id") !== wEnv.KAKAO_REST_API_KEY || params.get("client_secret") !== wEnv.KAKAO_CLIENT_SECRET) {
+        return new Response(JSON.stringify({ error: "invalid_client" }), { status: 401 });
+      }
+      if (params.get("code") !== "kakao-auth-code") return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      return new Response(JSON.stringify({ token_type: "bearer", access_token: "kakao-provider-access-token-SECRET", expires_in: 3600, id_token: oauthMock.kakaoIdToken }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
 
     // GitHub OAuth のトークン交換（https://github.com/login/oauth/access_token）
     if (url === "https://github.com/login/oauth/access_token") {
@@ -804,6 +903,20 @@ console.log("auth claims: all tests passed");
     const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT", kid }));
     const body = b64u(JSON.stringify(payload));
     const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), key);
+    return `${head}.${body}.${b64u(sig)}`;
+  }
+  // LINE の Web ログインの id_token（HS256。チャネルシークレットで HMAC-SHA-256、kid なし）
+  function signHs256(payload, secret) {
+    const head = b64u(JSON.stringify({ typ: "JWT", alg: "HS256" }));
+    const body = b64u(JSON.stringify(payload));
+    const sig = crypto.createHmac("sha256", secret).update(`${head}.${body}`).digest();
+    return `${head}.${body}.${b64u(sig)}`;
+  }
+  // LINE の LIFF / SDK の id_token（ES256。kid あり）
+  function signEs256(payload, { kid = "line-kid-1", key = lineEcPair.privateKey } = {}) {
+    const head = b64u(JSON.stringify({ alg: "ES256", typ: "JWT", kid }));
+    const body = b64u(JSON.stringify(payload));
+    const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), { key, dsaEncoding: "ieee-p1363" });
     return `${head}.${body}.${b64u(sig)}`;
   }
   const nowSec = Math.floor(Date.now() / 1000);
@@ -1939,6 +2052,439 @@ console.log("auth claims: all tests passed");
     assert.equal((await res.json()).error, "invalid-id-token");
     assert.equal(db.rows.size, rowsBefore);
 
+    // ===== LINE（Phase 6 PR 6-12-B） =====
+    // LINE のユーザー ID（sub）は U + 32 hex。Web ログインの id_token は HS256（チャネルシークレットで HMAC-SHA-256・kid なし）
+    const lineSub = "U" + "0123456789abcdef0123456789abcdef";
+    db.identities.set(`line:${lineSub}`, {
+      provider: "line", subject: lineSub, account_uid: "uid-line-acct-1", email: "", created_at: 444, updated_at: 444
+    });
+    oauthMock.lineTokenCalls = 0;
+    gr = await startCall("line");
+    assert.equal(gr.status, 302);
+    assert.equal(gr.headers.get("cache-control"), "no-store");
+    const lineUrl = new URL(gr.headers.get("location"));
+    assert.equal(lineUrl.origin + lineUrl.pathname, "https://access.line.me/oauth2/v2.1/authorize");
+    assert.equal(lineUrl.searchParams.get("client_id"), wEnv.LINE_LOGIN_CHANNEL_ID);
+    assert.equal(lineUrl.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/line/callback");
+    assert.equal(lineUrl.searchParams.get("response_type"), "code");
+    assert.equal(lineUrl.searchParams.get("scope"), "openid profile");
+    assert.equal(lineUrl.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(lineUrl.searchParams.get("prompt"), null);
+    const lineState = lineUrl.searchParams.get("state");
+    const lineNonce = lineUrl.searchParams.get("nonce");
+    const lineChallenge = lineUrl.searchParams.get("code_challenge");
+    assert.match(lineState, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(lineNonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(lineChallenge, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(lineUrl.toString().includes(wEnv.LINE_LOGIN_CHANNEL_SECRET), false, "client_secret は認可 URL に出さない");
+    const lineCookie = oauthCookieValueOf(gr);
+    assert.match(setCookies(gr).find((c) => c.startsWith("__Host-sk_auth_oauth=")), /^__Host-sk_auth_oauth=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=600$/);
+    const linePlain = await verifyOAuthState(wEnv, lineCookie);
+    assert.equal(linePlain.p, "line");
+    assert.equal(linePlain.s, lineState);
+    assert.equal(linePlain.n, lineNonce);
+    assert.equal(linePlain.r, DEFAULT_OAUTH_RETURN_TO);
+
+    // callback（正常系・HS256）: code 交換（PKCE verifier 付き）→ id_token 検証 → auth_identities の account_uid でセッション → 302
+    const lineTokenWith = (over = {}, secret = wEnv.LINE_LOGIN_CHANNEL_SECRET) => signHs256({
+      iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: lineSub, nonce: lineNonce, name: "LINE User", picture: "https://profile.line-scdn.net/test", ...over
+    }, secret);
+    oauthMock.lineIdToken = lineTokenWith();
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(await res.text(), "", "callback の本文にトークンを出さない");
+    assert.equal(hasClearedOAuthCookie(res), true, "state Cookie は即削除");
+    assert.equal(oauthMock.lineTokenCalls, 1);
+    const lp = oauthMock.lastLineParams;
+    assert.equal(lp.get("grant_type"), "authorization_code");
+    assert.equal(lp.get("client_id"), wEnv.LINE_LOGIN_CHANNEL_ID);
+    assert.equal(lp.get("client_secret"), wEnv.LINE_LOGIN_CHANNEL_SECRET);
+    assert.equal(lp.get("redirect_uri"), "https://auth.sk-hub.jp/auth/line/callback");
+    assert.equal(b64url(crypto.createHash("sha256").update(lp.get("code_verifier")).digest()), lineChallenge);
+    const lineSessions = sessionRowsOf("uid-line-acct-1");
+    assert.equal(lineSessions.length, 1);
+    assert.equal(lineSessions[0].provider, "line");
+    assert.equal(lineSessions[0].email, ""); // LINE はメールを取らない
+    assert.equal(lineSessions[0].email_verified, 0);
+    assert.equal(db.identities.get(`line:${lineSub}`).email, ""); // auth_identities のメールは空のまま
+    const lineRt = cookieValueOf(res);
+    assert.equal(isRefreshTokenFormat(lineRt), true);
+    rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${lineRt}` });
+    assert.equal(rr.status, 200);
+    const lineAcc = b64urlJson((await rr.json()).access_token.split(".")[1]);
+    assert.equal(lineAcc.sub, "uid-line-acct-1");
+    assert.equal(lineAcc.login_provider, "line");
+    assert.equal(lineAcc.skLogin, "line");
+    assert.equal(lineAcc.sso, true);
+    assert.equal(lineAcc.google, undefined);
+    assert.equal(lineAcc.email, "");
+    assert.equal(lineAcc.email_verified, false);
+
+    // LINE の LIFF / SDK の id_token は ES256（JWKS https://api.line.me/oauth2/v2.1/certs の EC 鍵で検証）
+    gr = await startCall("line");
+    const lineUrl2 = new URL(gr.headers.get("location"));
+    oauthMock.lineIdToken = signEs256({
+      iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: lineSub, nonce: lineUrl2.searchParams.get("nonce")
+    });
+    res = await callbackCall("line", { state: lineUrl2.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+    // 別の鍵（JWKS に無い鍵と同名の kid）の ES256 → 401 invalid-id-token
+    const otherEcPair = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+    gr = await startCall("line");
+    const lineUrl3 = new URL(gr.headers.get("location"));
+    oauthMock.lineIdToken = signEs256({
+      iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: lineSub, nonce: lineUrl3.searchParams.get("nonce")
+    }, { kid: "line-kid-1", key: otherEcPair.privateKey });
+    rowsBefore = db.rows.size;
+    res = await callbackCall("line", { state: lineUrl3.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(db.rows.size, rowsBefore);
+
+    // LINE: id_token の検証失敗（nonce 違い → 400 invalid-nonce、それ以外は 401 invalid-id-token）。セッションは作らず Cookie は削除
+    const lineBadCases = [
+      [{ nonce: "another-nonce-" + "x".repeat(30) }, 400, "invalid-nonce"],
+      [{ aud: "other-channel" }, 401, "invalid-id-token"],
+      [{ iss: "https://evil.example" }, 401, "invalid-id-token"],
+      [{ exp: nowSec - 10 }, 401, "invalid-id-token"],
+      [{ sub: "" }, 401, "invalid-id-token"],
+      [{ sub: undefined }, 401, "invalid-id-token"]
+    ];
+    for (const [over, status, error] of lineBadCases) {
+      rowsBefore = db.rows.size;
+      oauthMock.lineIdToken = lineTokenWith(over);
+      res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+      assert.equal(res.status, status, "line " + JSON.stringify(over));
+      assert.equal((await res.json()).error, error, "line " + JSON.stringify(over));
+      assert.equal(hasClearedOAuthCookie(res), true, "line " + JSON.stringify(over));
+      assert.equal(db.rows.size, rowsBefore, "line " + JSON.stringify(over));
+    }
+    // 署名違い: 別の秘密での HS256／alg none／alg に RS256 を名乗る HS256 → 401 invalid-id-token
+    oauthMock.lineIdToken = lineTokenWith({}, "another-secret-" + "x".repeat(20));
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+    const lineHead = b64u(JSON.stringify({ typ: "JWT", alg: "none" }));
+    const lineBody = b64u(JSON.stringify({ iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, exp: nowSec + 3600, sub: lineSub, nonce: lineNonce }));
+    oauthMock.lineIdToken = `${lineHead}.${lineBody}.`;
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+    const fakeRsHead = b64u(JSON.stringify({ typ: "JWT", alg: "RS256", kid: "line-kid-1" }));
+    const fakeRsSig = crypto.createHmac("sha256", wEnv.LINE_LOGIN_CHANNEL_SECRET).update(`${fakeRsHead}.${lineBody}`).digest();
+    oauthMock.lineIdToken = `${fakeRsHead}.${lineBody}.${b64u(fakeRsSig)}`;
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+
+    // LINE: state 不一致・改ざん・別プロバイダの Cookie → 400 invalid-state（トークン交換もしない）
+    rowsBefore = db.rows.size;
+    let lineCallsBefore = oauthMock.lineTokenCalls;
+    res = await callbackCall("line", { state: flipFirst(lineState), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(oauthMock.lineTokenCalls, lineCallsBefore);
+    assert.equal(db.rows.size, rowsBefore);
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${tamperCookie(lineCookie)}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+
+    // LINE: auth_identities に無い subject → 403 not-linked（自動で作らない）
+    const lineSubUnknown = "U" + "f".repeat(32);
+    gr = await startCall("line");
+    const lineUrl4 = new URL(gr.headers.get("location"));
+    oauthMock.lineIdToken = signHs256({
+      iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: lineSubUnknown, nonce: lineUrl4.searchParams.get("nonce")
+    }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
+    rowsBefore = db.rows.size;
+    res = await callbackCall("line", { state: lineUrl4.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 403);
+    const lineNotLinked = await res.json();
+    assert.equal(lineNotLinked.error, "not-linked");
+    assert.equal(lineNotLinked.reason, "unlinked");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(db.rows.size, rowsBefore);
+
+    // LINE: Firebase で disabled のアカウント → 403 disabled（セッションを作らない）
+    fbDisabledUids.add("uid-line-acct-1");
+    gr = await startCall("line");
+    const lineUrl5 = new URL(gr.headers.get("location"));
+    oauthMock.lineIdToken = signHs256({
+      iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: lineSub, nonce: lineUrl5.searchParams.get("nonce")
+    }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
+    rowsBefore = db.rows.size;
+    res = await callbackCall("line", { state: lineUrl5.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error, "disabled");
+    assert.equal(db.rows.size, rowsBefore);
+    fbDisabledUids.delete("uid-line-acct-1");
+
+    // LINE: トークン交換の障害 → 502 upstream／認可コードが違う → 502 upstream
+    oauthMock.lineTokenStatus = 500;
+    res = await callbackCall("line", { state: lineUrl5.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "upstream");
+    oauthMock.lineTokenStatus = 200;
+    gr = await startCall("line");
+    const lineUrl6 = new URL(gr.headers.get("location"));
+    oauthMock.lineIdToken = signHs256({
+      iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+      sub: lineSub, nonce: lineUrl6.searchParams.get("nonce")
+    }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
+    res = await callbackCall("line", { state: lineUrl6.searchParams.get("state"), code: "wrong-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "upstream");
+
+    // LINE: secret 未設定は fail-closed（start・callback とも 503 not-configured。認可 URL も Cookie も出さない）
+    const noLineSecretEnv = { ...wEnv, LINE_LOGIN_CHANNEL_SECRET: "" };
+    rowsBefore = db.rows.size;
+    lineCallsBefore = oauthMock.lineTokenCalls;
+    gr = await startCall("line", { env: noLineSecretEnv });
+    assert.equal(gr.status, 503);
+    assert.equal((await gr.json()).error, "not-configured");
+    assert.equal(setCookies(gr).some((c) => c.startsWith("__Host-sk_auth_oauth=")), false);
+    assert.equal(gr.headers.get("location"), null);
+    res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}`, env: noLineSecretEnv });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(oauthMock.lineTokenCalls, lineCallsBefore);
+    assert.equal(db.rows.size, rowsBefore);
+    assert.equal((await startCall("line", { env: { ...wEnv, LINE_LOGIN_CHANNEL_ID: "" } })).status, 503);
+    assert.equal((await startCall("line", { env: { ...wEnv, DB: null } })).status, 503);
+    assert.equal((await startCall("line", { env: { ...wEnv, AUTH_SIGNING_JWK: "" } })).status, 503);
+    assert.equal((await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}`, env: { ...wEnv, DB: null } })).status, 503);
+
+    // ===== Kakao（Phase 6 PR 6-12-B） =====
+    // Kakao の sub は会員番号（数字）。id_token は RS256（JWKS https://kauth.kakao.com/.well-known/jwks.json）
+    const kakaoSub = "1234567890";
+    db.identities.set(`kakao:${kakaoSub}`, {
+      provider: "kakao", subject: kakaoSub, account_uid: "uid-kakao-acct-1", email: "", created_at: 555, updated_at: 555
+    });
+    oauthMock.kakaoTokenCalls = 0;
+    gr = await startCall("kakao");
+    assert.equal(gr.status, 302);
+    assert.equal(gr.headers.get("cache-control"), "no-store");
+    const kakaoUrl = new URL(gr.headers.get("location"));
+    assert.equal(kakaoUrl.origin + kakaoUrl.pathname, "https://kauth.kakao.com/oauth/authorize");
+    assert.equal(kakaoUrl.searchParams.get("client_id"), wEnv.KAKAO_REST_API_KEY);
+    assert.equal(kakaoUrl.searchParams.get("redirect_uri"), "https://auth.sk-hub.jp/auth/kakao/callback");
+    assert.equal(kakaoUrl.searchParams.get("response_type"), "code");
+    assert.equal(kakaoUrl.searchParams.get("scope"), "openid profile_nickname profile_image");
+    assert.equal(kakaoUrl.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(kakaoUrl.searchParams.get("prompt"), null);
+    const kakaoState = kakaoUrl.searchParams.get("state");
+    const kakaoNonce = kakaoUrl.searchParams.get("nonce");
+    const kakaoChallenge = kakaoUrl.searchParams.get("code_challenge");
+    assert.match(kakaoState, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(kakaoNonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(kakaoChallenge, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(kakaoUrl.toString().includes(wEnv.KAKAO_CLIENT_SECRET), false, "client_secret は認可 URL に出さない");
+    const kakaoCookie = oauthCookieValueOf(gr);
+    assert.match(setCookies(gr).find((c) => c.startsWith("__Host-sk_auth_oauth=")), /^__Host-sk_auth_oauth=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=600$/);
+    const kakaoPlain = await verifyOAuthState(wEnv, kakaoCookie);
+    assert.equal(kakaoPlain.p, "kakao");
+    assert.equal(kakaoPlain.s, kakaoState);
+    assert.equal(kakaoPlain.n, kakaoNonce);
+
+    // callback（正常系）: code 交換（client_secret_post・PKCE verifier 付き）→ RS256 の id_token 検証 → account_uid でセッション → 302
+    const kakaoTokenWith = (over = {}, opts = { kid: "kakao-kid-1" }) => signFirebase({
+      iss: "https://kauth.kakao.com", aud: wEnv.KAKAO_REST_API_KEY, iat: nowSec, exp: nowSec + 3600,
+      sub: kakaoSub, nonce: kakaoNonce, nickname: "Kakao User", picture: "https://k.kakaocdn.net/test", ...over
+    }, opts);
+    oauthMock.kakaoIdToken = kakaoTokenWith();
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(await res.text(), "", "callback の本文にトークンを出さない");
+    assert.equal(hasClearedOAuthCookie(res), true, "state Cookie は即削除");
+    assert.equal(oauthMock.kakaoTokenCalls, 1);
+    const kp = oauthMock.lastKakaoParams;
+    assert.equal(kp.get("grant_type"), "authorization_code");
+    assert.equal(kp.get("client_id"), wEnv.KAKAO_REST_API_KEY);
+    assert.equal(kp.get("client_secret"), wEnv.KAKAO_CLIENT_SECRET);
+    assert.equal(kp.get("redirect_uri"), "https://auth.sk-hub.jp/auth/kakao/callback");
+    assert.equal(b64url(crypto.createHash("sha256").update(kp.get("code_verifier")).digest()), kakaoChallenge);
+    const kakaoSessions = sessionRowsOf("uid-kakao-acct-1");
+    assert.equal(kakaoSessions.length, 1);
+    assert.equal(kakaoSessions[0].provider, "kakao");
+    assert.equal(kakaoSessions[0].email, ""); // Kakao もメールを取らない
+    assert.equal(kakaoSessions[0].email_verified, 0);
+    assert.equal(db.identities.get(`kakao:${kakaoSub}`).email, "");
+    const kakaoRt = cookieValueOf(res);
+    assert.equal(isRefreshTokenFormat(kakaoRt), true);
+    rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${kakaoRt}` });
+    assert.equal(rr.status, 200);
+    const kakaoAcc = b64urlJson((await rr.json()).access_token.split(".")[1]);
+    assert.equal(kakaoAcc.sub, "uid-kakao-acct-1");
+    assert.equal(kakaoAcc.login_provider, "kakao");
+    assert.equal(kakaoAcc.skLogin, "kakao");
+    assert.equal(kakaoAcc.sso, true);
+    assert.equal(kakaoAcc.google, undefined);
+    assert.equal(kakaoAcc.email, "");
+    assert.equal(kakaoAcc.email_verified, false);
+
+    // Kakao: id_token の検証失敗（nonce 違い → 400 invalid-nonce、それ以外は 401 invalid-id-token）
+    const kakaoBadCases = [
+      [{ nonce: "another-nonce-" + "x".repeat(30) }, 400, "invalid-nonce"],
+      [{ aud: "other-app-key" }, 401, "invalid-id-token"],
+      [{ iss: "https://evil.example" }, 401, "invalid-id-token"],
+      [{ exp: nowSec - 10 }, 401, "invalid-id-token"],
+      [{ sub: "" }, 401, "invalid-id-token"],
+      [{ sub: undefined }, 401, "invalid-id-token"]
+    ];
+    for (const [over, status, error] of kakaoBadCases) {
+      rowsBefore = db.rows.size;
+      oauthMock.kakaoIdToken = kakaoTokenWith(over);
+      res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+      assert.equal(res.status, status, "kakao " + JSON.stringify(over));
+      assert.equal((await res.json()).error, error, "kakao " + JSON.stringify(over));
+      assert.equal(hasClearedOAuthCookie(res), true, "kakao " + JSON.stringify(over));
+      assert.equal(db.rows.size, rowsBefore, "kakao " + JSON.stringify(over));
+    }
+    // Kakao: 別の鍵で署名（JWKS に無い鍵と同名の kid）→ 401 invalid-id-token／alg none → 401
+    oauthMock.kakaoIdToken = kakaoTokenWith({}, { kid: "kakao-kid-1", key: wrongFbPair.privateKey });
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+    const kakaoHead = b64u(JSON.stringify({ typ: "JWT", alg: "none" }));
+    const kakaoBody = b64u(JSON.stringify({ iss: "https://kauth.kakao.com", aud: wEnv.KAKAO_REST_API_KEY, exp: nowSec + 3600, sub: kakaoSub, nonce: kakaoNonce }));
+    oauthMock.kakaoIdToken = `${kakaoHead}.${kakaoBody}.`;
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "invalid-id-token");
+
+    // Kakao: state 不一致・改ざん・別プロバイダの Cookie → 400 invalid-state（トークン交換もしない）
+    rowsBefore = db.rows.size;
+    let kakaoCallsBefore = oauthMock.kakaoTokenCalls;
+    res = await callbackCall("kakao", { state: flipFirst(kakaoState), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(oauthMock.kakaoTokenCalls, kakaoCallsBefore);
+    assert.equal(db.rows.size, rowsBefore);
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${tamperCookie(kakaoCookie)}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid-state");
+
+    // Kakao: auth_identities に無い subject → 403 not-linked（自動で作らない）
+    const kakaoSubUnknown = "9999999999";
+    gr = await startCall("kakao");
+    const kakaoUrl2 = new URL(gr.headers.get("location"));
+    oauthMock.kakaoIdToken = kakaoTokenWith({ sub: kakaoSubUnknown, nonce: kakaoUrl2.searchParams.get("nonce") });
+    rowsBefore = db.rows.size;
+    res = await callbackCall("kakao", { state: kakaoUrl2.searchParams.get("state"), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 403);
+    const kakaoNotLinked = await res.json();
+    assert.equal(kakaoNotLinked.error, "not-linked");
+    assert.equal(kakaoNotLinked.reason, "unlinked");
+    assert.equal(hasClearedOAuthCookie(res), true);
+    assert.equal(db.rows.size, rowsBefore);
+
+    // Kakao: Firebase で disabled のアカウント → 403 disabled（セッションを作らない）
+    fbDisabledUids.add("uid-kakao-acct-1");
+    gr = await startCall("kakao");
+    const kakaoUrl3 = new URL(gr.headers.get("location"));
+    oauthMock.kakaoIdToken = kakaoTokenWith({ nonce: kakaoUrl3.searchParams.get("nonce") });
+    rowsBefore = db.rows.size;
+    res = await callbackCall("kakao", { state: kakaoUrl3.searchParams.get("state"), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error, "disabled");
+    assert.equal(db.rows.size, rowsBefore);
+    fbDisabledUids.delete("uid-kakao-acct-1");
+
+    // Kakao: トークン交換の障害 → 502 upstream
+    oauthMock.kakaoTokenStatus = 500;
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "upstream");
+    oauthMock.kakaoTokenStatus = 200;
+
+    // Kakao: secret 未設定は fail-closed（start・callback とも 503 not-configured。認可 URL も Cookie も出さない）
+    const noKakaoSecretEnv = { ...wEnv, KAKAO_CLIENT_SECRET: "" };
+    rowsBefore = db.rows.size;
+    kakaoCallsBefore = oauthMock.kakaoTokenCalls;
+    gr = await startCall("kakao", { env: noKakaoSecretEnv });
+    assert.equal(gr.status, 503);
+    assert.equal((await gr.json()).error, "not-configured");
+    assert.equal(setCookies(gr).some((c) => c.startsWith("__Host-sk_auth_oauth=")), false);
+    assert.equal(gr.headers.get("location"), null);
+    res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}`, env: noKakaoSecretEnv });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(oauthMock.kakaoTokenCalls, kakaoCallsBefore);
+    assert.equal(db.rows.size, rowsBefore);
+    assert.equal((await startCall("kakao", { env: { ...wEnv, KAKAO_REST_API_KEY: "" } })).status, 503);
+    assert.equal((await startCall("kakao", { env: { ...wEnv, DB: null } })).status, 503);
+    assert.equal((await startCall("kakao", { env: { ...wEnv, AUTH_SIGNING_JWK: "" } })).status, 503);
+    assert.equal((await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}`, env: { ...wEnv, DB: null } })).status, 503);
+
+    // LINE / Kakao: 秘密値・認可コード・id_token がログとレスポンスに出ない
+    const loggedLineKakao = [];
+    const origError3 = console.error;
+    console.error = (...args) => { loggedLineKakao.push(args.map(String).join(" ")); };
+    try {
+      oauthMock.lineIdToken = "line-leaky-id-token-SHOULD-NOT-APPEAR";
+      res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
+      assert.equal(res.status, 401);
+      let failText = await res.text();
+      assert.equal(failText.includes("line-leaky-id-token"), false);
+      assert.equal(failText.includes("line-auth-code"), false);
+      assert.equal(failText.includes(wEnv.LINE_LOGIN_CHANNEL_SECRET), false);
+      oauthMock.kakaoIdToken = "kakao-leaky-id-token-SHOULD-NOT-APPEAR";
+      res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
+      assert.equal(res.status, 401);
+      failText = await res.text();
+      assert.equal(failText.includes("kakao-leaky-id-token"), false);
+      assert.equal(failText.includes("kakao-auth-code"), false);
+      assert.equal(failText.includes(wEnv.KAKAO_CLIENT_SECRET), false);
+      // 正常系の応答にもプロバイダのトークン・id_token を出さない
+      gr = await startCall("line");
+      const luOk = new URL(gr.headers.get("location"));
+      oauthMock.lineIdToken = signHs256({
+        iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: lineSub, nonce: luOk.searchParams.get("nonce")
+      }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
+      const okLine = await callbackCall("line", { state: luOk.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(okLine.status, 302);
+      assert.equal(await okLine.text(), "");
+      assert.equal(setCookies(okLine).join("\n").includes("provider-access-token"), false);
+      gr = await startCall("kakao");
+      const kuOk = new URL(gr.headers.get("location"));
+      oauthMock.kakaoIdToken = kakaoTokenWith({ nonce: kuOk.searchParams.get("nonce") });
+      const okKakao = await callbackCall("kakao", { state: kuOk.searchParams.get("state"), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(okKakao.status, 302);
+      assert.equal(await okKakao.text(), "");
+      assert.equal(setCookies(okKakao).join("\n").includes("provider-access-token"), false);
+    } finally {
+      console.error = origError3;
+    }
+    const allLoggedLK = loggedLineKakao.join("\n");
+    for (const secret of [
+      wEnv.LINE_LOGIN_CHANNEL_SECRET, wEnv.KAKAO_CLIENT_SECRET,
+      "line-auth-code", "kakao-auth-code",
+      "line-provider-access-token-SECRET", "kakao-provider-access-token-SECRET",
+      "line-leaky-id-token", "kakao-leaky-id-token"
+    ]) {
+      assert.equal(allLoggedLK.includes(secret), false, "log leak: " + secret);
+    }
+    assert.equal(JSON.stringify(Array.from(db.rows.values())).includes("provider-access-token"), false);
+
     // ===== 秘密値・認可コード・トークンがログとレスポンスに出ない =====
     const loggedOAuth = [];
     const origError2 = console.error;
@@ -2019,7 +2565,7 @@ console.log("auth claims: all tests passed");
     assert.equal(linkBase({}), DEFAULT_LINK_BASE);
     assert.equal(linkBase({ AUTH_LINK_BASE: "https://x.example/" }), "https://x.example");
     assert.equal(REAUTH_WINDOW_SECONDS, 240);
-    assert.deepEqual(METHOD_PROVIDERS, ["password", "google", "github", "microsoft"]);
+    assert.deepEqual(METHOD_PROVIDERS, ["password", "google", "github", "microsoft", "line", "kakao"]);
     assert.match(newIdentityUid(), /^hubid_[A-Za-z0-9_-]{22}$/);
     assert.notEqual(newIdentityUid(), newIdentityUid());
     assert.equal(verifyLink({ AUTH_LINK_BASE: "https://account.sk-hub.jp" }, "et_x"), "https://account.sk-hub.jp/account/id/verify/?token=et_x");

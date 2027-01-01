@@ -29,7 +29,8 @@
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
     // サービスアカウント（_workers/sso・hub-id と同じ。hub_identities / accounts の読み取りに使う。鍵はシークレット SA_PRIVATE_KEY）
     "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com",
-    // OAuth 2.0（Google / GitHub / Microsoft）の公開クライアント ID。リダイレクト URI は https://auth.sk-hub.jp/auth/{google,github,microsoft}/callback
+    // OAuth 2.0（Google / GitHub / Microsoft / LINE / Kakao）の公開クライアント ID。
+    // リダイレクト URI は https://auth.sk-hub.jp/auth/{google,github,microsoft,line,kakao}/callback
     // Google: 名前「SK Hub Auth (Cloudflare)」（プロジェクト y-filter-systems）。secret は GOOGLE_OAUTH_CLIENT_SECRET
     "GOOGLE_OAUTH_CLIENT_ID": "70230546608-qe49uanl320806h2a237sh0i4mgqf3ah.apps.googleusercontent.com",
     // GitHub: OAuth App「SK Hub Auth (Cloudflare)」（App ID 4159737）。secret は GITHUB_OAUTH_CLIENT_SECRET
@@ -38,6 +39,14 @@
     "MICROSOFT_OAUTH_CLIENT_ID": "",
     // Microsoft のテナント。common = 個人アカウント＋学校・仕事アカウント（consumers / organizations / テナント ID に変更できる）
     "MICROSOFT_OAUTH_TENANT": "common",
+    // LINE Login（Phase 6 PR 6-12-B）: LINE Login チャネル ID（公開値）。scope は openid profile。
+    //   リダイレクト URI は https://auth.sk-hub.jp/auth/line/callback（LINE Developers の Callback URL に追加するのは 6-12-C）。
+    //   secret は LINE_LOGIN_CHANNEL_SECRET（未設定のあいだ /auth/line/* は 503 not-configured）
+    "LINE_LOGIN_CHANNEL_ID": "2012009401",
+    // Kakao Login（Phase 6 PR 6-12-B）: Kakao アプリの REST API キー（公開の client_id）。scope は openid profile_nickname profile_image。
+    //   リダイレクト URI は https://auth.sk-hub.jp/auth/kakao/callback（Kakao Developers の Redirect URI に追加するのは 6-12-C）。
+    //   secret は KAKAO_CLIENT_SECRET（未設定のあいだ /auth/kakao/* は 503 not-configured）。vars は KAKAO_CLIENT_ID でも読める
+    "KAKAO_REST_API_KEY": "70bc7b223690981d5e94604f3a3492e2",
     // アクセストークン 15 分・リフレッシュ 30 日（更新のたびに延びる）
     "AUTH_ACCESS_TTL": "900",
     "AUTH_REFRESH_TTL": "2592000",
@@ -53,6 +62,9 @@
   //   GOOGLE_OAUTH_CLIENT_SECRET  -- Google OAuth の client secret（作成済み・vault 保存済み）
   //   GITHUB_OAUTH_CLIENT_SECRET  -- GitHub OAuth App の client secret（作成済み・vault 保存済み）
   //   MICROSOFT_OAUTH_CLIENT_SECRET -- Microsoft OAuth の client secret（Azure アプリ登録のあと）
+  //   LINE_LOGIN_CHANNEL_SECRET   -- LINE Login チャネル 2012009401 のチャネルシークレット（6-12-C で Vault → wrangler secret put。値は出さない）
+  //                                  LINE の Web ログインの id_token は HS256 なので、この値で署名を確かめる
+  //   KAKAO_CLIENT_SECRET         -- Kakao アプリ（REST API キー 70bc7b…）のクライアントシークレット（6-12-C で Vault → wrangler secret put）
   //   RESEND_API_KEY              -- 認証メール（メール確認・パスワード再設定・メール変更）の Resend API キー（Phase 6 PR 6-11）
   //                                  未設定のあいだ、メールを送る口は 503 mail-not-configured で閉じる（fail-closed）。
   //                                  ※ sk-admin の壊れている RESEND_API_KEY とは別に、auth 用に発行して投入する（sk-admin のほうには触らない）

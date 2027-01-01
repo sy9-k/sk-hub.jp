@@ -57,8 +57,8 @@ import { json, readJson, refreshCookie } from "./http.js";
 // 再認証（最近のログイン）として扱う猶予。既存の assets/hub/account.js の RECENT_LOGIN_MS（4 分）と同じ
 export const REAUTH_WINDOW_SECONDS = 240;
 
-// 解除できるログイン手段（/auth/methods/:provider）
-export const METHOD_PROVIDERS = ["password", "google", "github", "microsoft"];
+// 解除できるログイン手段（/auth/methods/:provider）。OAuth は auth_identities にある provider（Phase 6 PR 6-12-B で line / kakao を追加）
+export const METHOD_PROVIDERS = ["password", "google", "github", "microsoft", "line", "kakao"];
 
 // 新しい SK Hub ID の identity_uid。128 ビットの乱数（Firebase Auth の UID と混ざらないよう接頭辞を付ける）
 export function newIdentityUid() {
@@ -579,7 +579,7 @@ export async function handleMethods(request, env, origin) {
 }
 
 // ---------- DELETE /auth/methods/:provider ----------
-//   provider は password / google / github / microsoft。最後の 1 手段は解除できない（409 last-method）
+//   provider は password / google / github / microsoft / line / kakao。最後の 1 手段は解除できない（409 last-method）
 //   ・最近の再認証（auth_time から 240 秒以内）が必要
 //   ・その手段でログインしたセッションは失効させる（今のセッションがそれなら Cookie も消す）
 //   ・最後の 1 手段の判定は 1 本の条件付き DELETE で原子的に行う（同時に 2 つ外しても 0 にならない）

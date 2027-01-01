@@ -16,9 +16,10 @@
 //   POST /auth/password/login     … SK Hub ID（メール＋パスワード。案A lazy migration）: D1 auth_credentials があればそこで照合、
 //                                   無ければ Firebase accounts:signInWithPassword で照合 → PBKDF2-SHA-256 で D1 に保存 →
 //                                   hub_identities / accounts/{uid} の規則で sk_uid を引き継ぎ新しいセッションを発行
-//   GET  /auth/:provider/start    … Google / GitHub / Microsoft の OAuth 2.0 開始（state・nonce・PKCE S256 を署名 Cookie に保存して 302）
+//   GET  /auth/:provider/start    … Google / GitHub / Microsoft / LINE / Kakao の OAuth 2.0 開始（state・nonce・PKCE S256 を署名 Cookie に保存して 302）
 //   GET  /auth/:provider/callback … state 検証（Cookie 即削除）→ code 交換 → プロフィール検証 → auth_identities(provider, subject) →
 //                                   account_uid が無ければ 403 not-linked（自動で作らない）→ セッション発行 → return_to へ 302
+//                                   （LINE / Kakao はメールを取らないので email は空・email_verified は false でセッションを作る）
 //
 // Phase 6 PR 6-11（アカウント管理。中身は src/account-api.js。Firebase Auth との機能差を埋める）:
 //   POST   /auth/password/signup / /auth/email/verify / /auth/email/resend
@@ -36,7 +37,9 @@
 //         SA_EMAIL / SA_PRIVATE_KEY（secret。hub_identities・accounts の読み取りと disabled の確認（identitytoolkit scope）。
 //         未設定なら /auth/password/login・/session/refresh・OAuth callback は 503 not-configured）・
 //         GOOGLE_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_ID / MICROSOFT_OAUTH_CLIENT_ID / MICROSOFT_OAUTH_TENANT（vars・公開）・
-//         GOOGLE_OAUTH_CLIENT_SECRET / GITHUB_OAUTH_CLIENT_SECRET / MICROSOFT_OAUTH_CLIENT_SECRET（secret）
+//         GOOGLE_OAUTH_CLIENT_SECRET / GITHUB_OAUTH_CLIENT_SECRET / MICROSOFT_OAUTH_CLIENT_SECRET（secret）・
+//         LINE_LOGIN_CHANNEL_ID / KAKAO_REST_API_KEY（vars・公開。Kakao は旧名 KAKAO_CLIENT_ID でも可）・
+//         LINE_LOGIN_CHANNEL_SECRET / KAKAO_CLIENT_SECRET（secret。未設定のあいだ /auth/line/*・/auth/kakao/* は 503 not-configured）
 
 import { signJwt, localPublicJwks, publicJwksList, hasSigningKey, JWKS_MAX_AGE } from "./jwt.js";
 import {
@@ -88,6 +91,15 @@ const ALLOWED_ORIGINS = [
 ];
 
 // リフレッシュトークンの Cookie 名・応答の小道具（json・corsHeaders など）は src/http.js（account-api.js と共有）
+
+// OAuth のプロバイダ名 → セッション・アクセストークンに載せる login_provider（値は同じ名前）
+const OAUTH_LOGIN_PROVIDERS = {
+  google: LOGIN_PROVIDERS.GOOGLE,
+  github: LOGIN_PROVIDERS.GITHUB,
+  microsoft: LOGIN_PROVIDERS.MICROSOFT,
+  line: LOGIN_PROVIDERS.LINE,
+  kakao: LOGIN_PROVIDERS.KAKAO
+};
 
 function allowedOrigins(env) {
   const extra = env && typeof env.ALLOWED_ORIGINS === "string" && env.ALLOWED_ORIGINS.trim();
@@ -483,9 +495,8 @@ async function handleOAuthCallback(request, env, origin, provider) {
   const refreshHash = await sha256Hex(refreshToken);
   const rTtl = refreshTtl(env);
   const expiresAt = now + rTtl;
-  const loginProvider = provider === LOGIN_PROVIDERS.GOOGLE ? LOGIN_PROVIDERS.GOOGLE
-    : provider === LOGIN_PROVIDERS.GITHUB ? LOGIN_PROVIDERS.GITHUB
-      : LOGIN_PROVIDERS.MICROSOFT;
+  const loginProvider = OAUTH_LOGIN_PROVIDERS[provider] || "";
+  if (!loginProvider) return reply(400, { error: "invalid-provider" });
 
   await createSession(env, {
     sid, uid, refreshHash, provider: loginProvider,
@@ -519,7 +530,7 @@ async function handle(request, env) {
     return json(200, { ok: true, service: "sk-hub-auth" }, origin);
   }
 
-  // OAuth（Google / GitHub / Microsoft）の開始と callback。GET だけ（トップレベル遷移なので CORS ヘッダーは付けない）
+  // OAuth（Google / GitHub / Microsoft / LINE / Kakao）の開始と callback。GET だけ（トップレベル遷移なので CORS ヘッダーは付けない）
   const oauthRoute = /^\/auth\/([a-z]+)\/(start|callback)$/.exec(path);
   if (oauthRoute) {
     const provider = oauthRoute[1];
