@@ -86,15 +86,17 @@ CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_uid ON auth_email_tokens(uid);
 CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_account_uid ON auth_email_tokens(account_uid);
 CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_expires ON auth_email_tokens(expires_at);
 
--- OAuth（Google / GitHub / Microsoft）の外部 ID → SK Hub Account（account_uid = sk_uid）の対応表
---   ・provider … 'google' | 'github' | 'microsoft'
---   ・subject  … プロバイダの安定 ID（Google: sub / GitHub: 数値 id の文字列 / Microsoft: oid（無ければ sub））
+-- OAuth（Google / GitHub / Microsoft / LINE / Kakao）の外部 ID → SK Hub Account（account_uid = sk_uid）の対応表
+--   ・provider … 'google' | 'github' | 'microsoft' | 'line' | 'kakao'
+--   ・subject  … プロバイダの安定 ID（Google: sub / GitHub: 数値 id の文字列 / Microsoft: oid（無ければ sub） /
+--                    LINE: LINE のユーザー ID / Kakao: 会員番号）
 --   ・account_uid … SK Hub Account の UID（accounts/{uid} の uid。変えない。新 Auth の sub になる）
---   ・email … 照合用の小文字（ログインのたびに最新の値へ更新する）
+--   ・email … 照合用の小文字（ログインのたびに最新の値へ更新する。LINE / Kakao はメールを取らないので空のまま）
 --   ・初期化は Step 0 の Firebase Auth エクスポートから（users[].localId → account_uid、providerUserInfo[].providerId / rawId → subject）
+--   ・LINE / Kakao の行は旧 sk-api D1 の logins から移す（_workers/auth/LINE-KAKAO-MIGRATION-SQL.md のテンプレート）
 --   ・対応表に無い人は自動でアカウントを作らない・メールが同じだけでは自動リンクしない（403 not-linked）
 CREATE TABLE IF NOT EXISTS auth_identities (
-  provider TEXT NOT NULL,                 -- 'google' | 'github' | 'microsoft'
+  provider TEXT NOT NULL,                 -- 'google' | 'github' | 'microsoft' | 'line' | 'kakao'
   subject TEXT NOT NULL,                  -- プロバイダの安定なユーザー ID
   account_uid TEXT NOT NULL,              -- SK Hub Account の UID（sk_uid）
   email TEXT NOT NULL DEFAULT '',         -- 小文字（照合用）

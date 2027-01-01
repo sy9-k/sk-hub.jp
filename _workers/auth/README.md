@@ -17,7 +17,7 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `src/firestore.js` | 移行中だけ使う Firestore の読み取り（`hub_identities/{uid}`・`accounts/{uid}` の実在確認。サービスアカウントで読むだけ・書かない）と、サービスアカウントのアクセストークン（scope ごとにキャッシュ） |
 | `src/account-status.js` | Firebase Auth の無効化（disabled）の確認（Identity Toolkit の `accounts:lookup`。exchange は ID トークン＋`FIREBASE_API_KEY`、refresh と OAuth callback は localId＋サービスアカウントの identitytoolkit scope） |
 | `src/firebase-auth.js` | SK Hub ID の Firebase 照合（`accounts:signInWithPassword` → 返った ID トークンを `verifyFirebaseToken` で確認） |
-| `src/oauth.js` | Google / GitHub / Microsoft の OAuth 2.0（Authorization Code + PKCE S256 + state + nonce）。署名 Cookie（`__Host-sk_auth_oauth`・10 分）、認可 URL、トークン交換、id_token / プロフィール検証 |
+| `src/oauth.js` | Google / GitHub / Microsoft / LINE / Kakao の OAuth 2.0（Authorization Code + PKCE S256 + state + nonce）。署名 Cookie（`__Host-sk_auth_oauth`・10 分）、認可 URL、トークン交換、id_token / プロフィール検証（LINE は HS256 か ES256、Kakao は RS256） |
 | `src/identities.js` | D1 `auth_identities`（`(provider, subject)` → `account_uid` = sk_uid の対応表）の読み取り・メール更新・一覧（Phase 6 PR 6-11） |
 | `src/http.js` | 応答と Cookie の共通の小道具（`json`・`corsHeaders`（`GET, POST, DELETE, OPTIONS`）・`refreshCookie`・`readJson`・`withSecurityHeaders`・`REFRESH_COOKIE`）。worker.js と account-api.js で共有 |
 | `src/email-tokens.js` | D1 `auth_email_tokens`（メール確認・パスワード再設定・メール変更の 1 回限りのトークン。SHA-256 だけ保存・有効期限・CAS の単回消費・無効化・期限切れ掃除）。Phase 6 PR 6-11 |
@@ -28,6 +28,7 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `wrangler.jsonc` | Worker の設定（`auth.sk-hub.jp`・D1 の仮 ID・vars・レート制限 namespace 2008） |
 | `test.mjs` | 単体テスト（外部通信なし。`node _workers/auth/test.mjs`） |
 | `PHASE6-11-DESIGN.md` | Phase 6 PR 6-11（アカウント管理 API）の設計書。API 契約・スキーマ・セキュリティ配慮・本番適用の注意 |
+| `LINE-KAKAO-MIGRATION-SQL.md` | Phase 6 PR 6-12-B: 旧 `sk-api` D1 の `logins`（line 4 行・kakao 1 行）を `sk-hub-auth` の `auth_identities` へ移す SQL テンプレート（**実行は 6-12-C。この PR では書き込まない**） |
 
 ## API
 
@@ -40,8 +41,8 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `POST /session/logout` | Cookie（または Bearer のアクセストークン）のセッションを失効させ、Cookie を消す |
 | `GET /session/me` | Bearer のアクセストークンで `{ uid, email, email_verified, login_provider, auth_time, expires_at, source }` を返す（`/api/me` 相当の最小） |
 | `POST /auth/password/login` | SK Hub ID（メール＋パスワード）。本文 `{ "email", "password" }`。① D1 `auth_credentials` にあればそこで PBKDF2 照合、② 無ければ Firebase `accounts:signInWithPassword` で照合して成功時に PBKDF2 で D1 に保存（案A lazy migration）、③ `hub_identities` / `accounts/{uid}` の規則で既存の sk_uid を引き継いで新しいセッションを発行。`200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated }` ＋ `Set-Cookie: __Host-sk_auth_rt`（リフレッシュトークンは本文に出さない） |
-| `GET /auth/:provider/start` | `provider` は `google`・`github`・`microsoft`。state（32B）・nonce・PKCE verifier（S256）を作り、HMAC 署名した Cookie `__Host-sk_auth_oauth`（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`）に入れてプロバイダの認可画面へ `302`。任意の `return_to` は許可オリジン（CORS と同じ完全一致）の https URL だけ（駄目なら `400 invalid-return-to`・Cookie も出さない）。無ければ `https://account.sk-hub.jp/` に戻す。設定不足は `503 not-configured` |
-| `GET /auth/:provider/callback` | state を Cookie と定数時間比較（成否にかかわらず Cookie を即削除 `Max-Age=0`）→ `code` をトークンに交換 → プロフィール検証（Google: `email_verified`／GitHub: `/user` の数値 id と `/user/emails` の primary & verified／Microsoft: `id_token` の `oid`・`xms_edov`）→ `auth_identities(provider, subject)` で `account_uid`（sk_uid）を引き、無ければ `403 not-linked`（`reason: unlinked`。自動で作らない）→ `auth_sessions` にセッションを作り、リフレッシュトークン（`__Host-sk_auth_rt`）を Cookie で付けて `return_to` へ `302`（URL にトークンを載せない）。アクセストークンはクライアントが `POST /session/refresh` で受け取る |
+| `GET /auth/:provider/start` | `provider` は `google`・`github`・`microsoft`・`line`・`kakao`。state（32B）・nonce・PKCE verifier（S256）を作り、HMAC 署名した Cookie `__Host-sk_auth_oauth`（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`）に入れてプロバイダの認可画面へ `302`。任意の `return_to` は許可オリジン（CORS と同じ完全一致）の https URL だけ（駄目なら `400 invalid-return-to`・Cookie も出さない）。無ければ `https://account.sk-hub.jp/` に戻す。設定不足（client_id / client_secret なし）は `503 not-configured` |
+| `GET /auth/:provider/callback` | state を Cookie と定数時間比較（成否にかかわらず Cookie を即削除 `Max-Age=0`）→ `code` をトークンに交換 → プロフィール検証（Google: `email_verified`／GitHub: `/user` の数値 id と `/user/emails` の primary & verified／Microsoft: `id_token` の `oid`・`xms_edov`／LINE: `id_token` の署名（HS256 or ES256）・`iss`・`aud`・`exp`・`nonce`・`sub`／Kakao: `id_token` の署名（RS256）・`iss`・`aud`・`exp`・`nonce`・`sub`）→ `auth_identities(provider, subject)` で `account_uid`（sk_uid）を引き、無ければ `403 not-linked`（`reason: unlinked`。自動で作らない）→ `auth_sessions` にセッションを作り、リフレッシュトークン（`__Host-sk_auth_rt`）を Cookie で付けて `return_to` へ `302`（URL にトークンを載せない）。アクセストークンはクライアントが `POST /session/refresh` で受け取る。LINE / Kakao はメールを取らないので、セッションに載せる `email` は空・`email_verified` は false（`auth_identities` のメールは更新しない） |
 
 ### Phase 6 PR 6-11（アカウント管理 API。詳細は [`PHASE6-11-DESIGN.md`](PHASE6-11-DESIGN.md)）
 
@@ -59,8 +60,8 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `GET /session/list` | Bearer。自分の有効なセッション一覧（`sid`・`provider`・`email`・`email_verified`・`auth_time`・`created_at`・`last_refreshed_at`・`expires_at`・`current`。`refresh_hash` は出さない） |
 | `DELETE /session/:sid` | Bearer。自分の 1 セッションを失効（他人のものは `404 not-found`・冪等。今のセッションなら Cookie を消す） |
 | `POST /session/revoke-all` | Bearer。`{ keep_current?: true }`。既定は全セッション失効（Cookie も消す）。`keep_current: true` は今のセッションだけ残す |
-| `GET /auth/methods` | Bearer。ログイン手段の一覧（`password` / `google` / `github` / `microsoft`・メール・`linked_at`） |
-| `DELETE /auth/methods/:provider` | Bearer。ログイン手段の解除（最近の再認証が必要）。**最後の 1 手段は `409 last-method`**（条件付き 1 本の DELETE で原子的に判定）。その手段のセッションを失効 |
+| `GET /auth/methods` | Bearer。ログイン手段の一覧（`password` / `google` / `github` / `microsoft` / `line` / `kakao`・メール・`linked_at`） |
+| `DELETE /auth/methods/:provider` | Bearer。ログイン手段の解除（最近の再認証が必要）。**最後の 1 手段は `409 last-method`**（条件付き 1 本の DELETE で原子的に判定）。その手段のセッションを失効。Phase 6 PR 6-12-B で `line`・`kakao` も解除できるようにした |
 | `DELETE /auth/account` | Bearer。**最近の再認証が必要**。Auth D1 の `auth_refresh_history` / `auth_sessions` / `auth_email_tokens` / `auth_identities` / `auth_credentials` を 1 回の `env.DB.batch`（5 文）で削除（hub-data のアカウント本体は消さない） |
 
 ログイン中の API は Bearer のアクセストークンに加えて、そのセッション（`auth_sessions`）が D1 で有効（未失効・期限内・`uid` 一致）であることを確かめます（`401 session-revoked` / `session-expired` / `invalid-token`）。
@@ -94,7 +95,7 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 - 必要な環境: `DB`・`AUTH_SIGNING_JWK`・`SA_EMAIL`・`SA_PRIVATE_KEY`（secret。`hub_identities` / `accounts` の Firestore 読み取り）・`FIREBASE_API_KEY`（D1 に無い人の照合）。どれか欠けると `503 not-configured`（外部へは問い合わせない）。
 - 招待制プロダクト（SK Study・Office・Y-FILTER.）は当面 **Google 限定**。判定は `src/claims.js` の `isGoogleLogin(principal)`（`login_provider === "google" && email_verified === true`）。SK Hub ID など他のプロバイダは弾く。
 
-## OAuth（Google / GitHub / Microsoft）
+## OAuth（Google / GitHub / Microsoft / LINE / Kakao）
 
 Authorization Code + PKCE(S256) + state + nonce。クライアント ID は `wrangler.jsonc` の vars（公開）、client secret は Cloudflare Secrets（値はチャット・レポート・リポジトリに出さない）。
 
@@ -103,11 +104,25 @@ Authorization Code + PKCE(S256) + state + nonce。クライアント ID は `wra
 | Google | 作成済み（vault 保存済み） | `GOOGLE_OAUTH_CLIENT_ID`（`70230546608-qe49uanl320806h2a237sh0i4mgqf3ah.apps.googleusercontent.com`） | `GOOGLE_OAUTH_CLIENT_SECRET` | `https://auth.sk-hub.jp/auth/google/callback` | scope `openid email profile`・nonce・PKCE・`prompt=select_account`。id_token を Google の JWKS（`https://www.googleapis.com/oauth2/v3/certs`）で検証し、`email_verified` が true のときだけ通す |
 | GitHub | 作成済み（vault 保存済み） | `GITHUB_OAUTH_CLIENT_ID`（`Ov23liURWnlmmeeuzjfq`） | `GITHUB_OAUTH_CLIENT_SECRET` | `https://auth.sk-hub.jp/auth/github/callback` | scope `read:user user:email`・state・PKCE S256（GitHub は 2025-07-14 から OAuth App も PKCE 対応。`nonce` は OIDC ではないので使わない）。`/user` の数値 id が subject、`/user/emails` の primary かつ verified のメールだけ使う。アクセストークンは保存しない |
 | Microsoft | 枠は実装済み・Azure（Entra ID）のアプリ登録待ち（client_id が空のあいだ `503 not-configured`） | `MICROSOFT_OAUTH_CLIENT_ID`（空）・`MICROSOFT_OAUTH_TENANT=common` | `MICROSOFT_OAUTH_CLIENT_SECRET` | `https://auth.sk-hub.jp/auth/microsoft/callback` | scope `openid email profile`・nonce・PKCE・`response_mode=query`。id_token の `oid`（無ければ `sub`）が subject。メール確認は `xms_edov`（任意クレーム・true のときだけ通す） |
+| LINE | 実装済み（Phase 6 PR 6-12-B）・secret 未投入のあいだ `503 not-configured` | `LINE_LOGIN_CHANNEL_ID`（`2012009401`） | `LINE_LOGIN_CHANNEL_SECRET`（6-12-C で投入） | `https://auth.sk-hub.jp/auth/line/callback` | LINE Login v2.1。scope `openid profile`・nonce・PKCE S256。認可 `https://access.line.me/oauth2/v2.1/authorize`、トークン `https://api.line.me/oauth2/v2.1/token`。id_token は `iss=https://access.line.me`・`aud=<チャネル ID>`・`exp`・`nonce`・`sub` を検証。**Web ログインの id_token は HS256（`LINE_LOGIN_CHANNEL_SECRET` で HMAC-SHA-256・kid なし）**、LIFF / SDK の id_token は ES256（JWKS `https://api.line.me/oauth2/v2.1/certs`・kid あり）なので両方を確かめる。メールは取らない |
+| Kakao | 実装済み（Phase 6 PR 6-12-B）・secret 未投入のあいだ `503 not-configured` | `KAKAO_REST_API_KEY`（`70bc7b223690981d5e94604f3a3492e2`。旧名 `KAKAO_CLIENT_ID` でも読める） | `KAKAO_CLIENT_SECRET`（6-12-C で投入） | `https://auth.sk-hub.jp/auth/kakao/callback` | Kakao Login（OIDC）。scope `openid profile_nickname profile_image`・nonce・PKCE S256。認可 `https://kauth.kakao.com/oauth/authorize`、トークン `https://kauth.kakao.com/oauth/token`（`client_secret_post`）。id_token は RS256 を JWKS `https://kauth.kakao.com/.well-known/jwks.json` で検証。`iss=https://kauth.kakao.com`・`aud=<REST API キー>`・`exp`・`nonce`・`sub`（会員番号）。メールは取らない |
 
-- 状態は署名付き Cookie `__Host-sk_auth_oauth`（10 分・HttpOnly・Secure・SameSite=Lax）。HMAC-SHA-256 の署名鍵は `AUTH_SIGNING_JWK` の秘密値 `d` から作る（新しいシークレットは要らない）。中身は `{ p: provider, s: state, n: nonce, v: verifier, r: return_to, e: exp }`。callback で即削除する。
+- 状態は署名付き Cookie `__Host-sk_auth_oauth`（10 分・HttpOnly・Secure・SameSite=Lax）。HMAC-SHA-256 の署名鍵は `AUTH_SIGNING_JWK` の秘密値 `d` から作る（新しいシークレットは要らない）。中身は `{ p: provider, s: state, n: nonce, v: verifier, r: return_to, e: exp }`。callback で即削除する。別プロバイダの Cookie は `saved.p !== provider` で拒否する。
+- LINE / Kakao も client_id・client_secret の両方がそろわないあいだは `/auth/{line,kakao}/start`・`/callback` とも `503 not-configured` で閉じる（fail-closed。認可 URL も Cookie も出さず、外部へも問い合わせない）。
+- LINE / Kakao は OIDC の id_token を必ず検証する（LINE: `iss`・`aud`・`exp`・`nonce`・`sub` と署名 HS256 / ES256、Kakao: `iss`・`aud`・`exp`・`nonce`・`sub` と署名 RS256）。`nonce` 不一致は `400 invalid-nonce`、それ以外の検証失敗は `401 invalid-id-token`。どちらもメールを取らないので `email` は空・`email_verified` は false でセッションを作り、`auth_identities` のメールは更新しない（`skLogin` は `line` / `kakao`、`sso: true`、`google` クレームは付かない）。
+- `auth_identities` に無い `(provider, subject)` は自動で作らない・メール一致で自動リンクしない（`403 not-linked`）。LINE / Kakao の行は旧 `sk-api` D1 の `logins` から移す（[`LINE-KAKAO-MIGRATION-SQL.md`](LINE-KAKAO-MIGRATION-SQL.md)・6-12-C で実行）。
+- `DELETE /auth/methods/:provider` は `line`・`kakao` の解除にも対応する（`METHOD_PROVIDERS` に追加）。
 - `auth_identities(provider, subject, account_uid, email, created_at, updated_at, PRIMARY KEY (provider, subject))` で既存の sk_uid（`account_uid`）を引き継ぐ。対応表に無い人は自動でアカウントを作らない・メール一致で自動リンクしない（`403 not-linked`）。初期化は Step 0 の Firebase Auth エクスポートから（`users[].localId` → `account_uid`、`providerUserInfo[].providerId` / `rawId` → `provider` / `subject`）。
 - 成功時は `302` で `return_to`（無ければ `https://account.sk-hub.jp/`）へ戻し、リフレッシュトークンだけを `__Host-sk_auth_rt` Cookie で付ける。URL にトークンは載せない。クライアントは `POST /session/refresh` でアクセストークンを受け取る。
 - client_secret・認可コード・id_token・プロバイダのアクセストークンは、ログにもレスポンス本文にも出さない（D1 にも保存しない）。
+
+### LINE / Kakao を有効にするのに必要な操作（6-12-C で行う。この PR ではしない）
+
+1. LINE Developers（プロバイダ・LINE Login チャネル `2012009401`）: Callback URL に `https://auth.sk-hub.jp/auth/line/callback` を追加（既存の `https://api.sk-hub.jp/auth/callback/line` は移行完了まで残す）。スコープ `openid profile` のまま。
+2. Kakao Developers（REST API キー `70bc7b223690981d5e94604f3a3492e2`）: Redirect URI に `https://auth.sk-hub.jp/auth/kakao/callback` を追加（既存の `https://api.sk-hub.jp/auth/callback/kakao` は残す）。Kakao Login・OIDC・同意項目（profile_nickname / profile_image）は既存のまま。
+3. Cloudflare `sk-hub-auth`: `cd _workers/auth && npx wrangler secret put LINE_LOGIN_CHANNEL_SECRET` と `npx wrangler secret put KAKAO_CLIENT_SECRET`（値は Vault → 標準入力。既存 `sk-api` の `LINE_CHANNEL_SECRET`・`KAKAO_CLIENT_SECRET` と同じ値。値は画面・ログ・PR に出さない）。
+4. データ移行: [`LINE-KAKAO-MIGRATION-SQL.md`](LINE-KAKAO-MIGRATION-SQL.md) の SQL テンプレートで `logins` の line 4 行・kakao 1 行を `auth_identities` へ移す。
+5. フロント切替・実ログイン確認は 6-12-C（LIFF・パスキーは 6-12-D）。
 
 ### Microsoft を有効にするのに必要な操作（Azure / Entra ID のアプリ登録 1 回）
 
@@ -179,6 +194,7 @@ dual verify・health・JWKS・CORS・`/session/exchange`・`/session/refresh`（
 （付け替え済みの旧トークンの再利用・同時更新での CAS 負け → `401 refresh-token-reused` でセッション失効、exchange・refresh・OAuth callback での Firebase `disabled` → `403 disabled`、設定不足 `503`・上流障害 `502`）、
 `/auth/password/login`（初回は Firebase 照合 → D1 保存 → セッション、2 回目は D1 だけで照合、対応表の sk_uid 引き継ぎ、未連携・relink・create-account・disabled・メール未確認・誤り・障害・設定不足）、
 **OAuth（Google / GitHub / Microsoft）の start（認可 URL・state/nonce/PKCE S256・署名 Cookie・不正 return_to の拒否・未設定 503）と callback（正常系・PKCE verifier と challenge の一致・auth_identities の account_uid 引き継ぎ・state 不一致・改ざん・期限切れ・別プロバイダ・nonce 違い・email_verified / xms_edov なし・aud/iss/署名/期限切れの id_token 拒否・未連携 403 not-linked・トークン交換障害 502 upstream・秘密値/コード/トークンがログとレスポンスに出ない）**、
+**Phase 6 PR 6-12-B の LINE / Kakao（start の 302・redirect_uri・state・nonce・scope・PKCE S256・署名 Cookie、secret 未設定の fail-closed 503、callback の正常系（LINE: HS256 / ES256、Kakao: RS256 のモック JWKS・モック token 応答）→ auth_identities の account_uid でセッション → refresh で login_provider line/kakao・skLogin・sso、state 不一致・別プロバイダ Cookie・nonce 不一致・aud/iss/exp/alg/署名不正・sub なし・not-linked・disabled・token 交換障害 502・秘密値が出ない）**、
 回数制限・設定不足（鍵・D1 なし）を確かめます（外には出ません）。
 
 Phase 6 PR 6-11 の追加分（`test.mjs` の末尾の節・assert 324 文）: サインアップ→メール確認→ログイン、確認メール再送、パスワード再設定（列挙防止・期限切れ・単回消費・同時確定の CAS・全セッション失効）、パスワード変更（現在のパスワード / 最近の再認証・`revoke_others`）、メールアドレス変更（新メールへの確認リンク）、再認証（`auth_time` 更新と新アクセストークン）、セッション一覧・個別失効・全失効（`keep_current`）、ログイン手段の一覧・解除（`409 last-method`）、アカウント削除（再認証必須・5 表を 1 回の batch で削除）、メール未設定・送信障害時の fail-closed、メール単位の回数制限、秘密値・トークン・パスワードがログと応答に出ないことを確かめます（Resend と Firebase `accounts:lookup`（email）は fetch の差し替え）。

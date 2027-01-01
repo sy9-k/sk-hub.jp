@@ -1,8 +1,9 @@
 // SK Hub Auth（auth.sk-hub.jp）— OAuth の外部 ID → SK Hub Account（sk_uid）の対応表（Cloudflare D1: auth_identities）
 //
 //   auth_identities(provider, subject, account_uid, email, created_at, updated_at, PRIMARY KEY (provider, subject))
-//   ・provider … "google" | "github" | "microsoft"
-//   ・subject  … プロバイダの安定 ID（Google: sub / GitHub: 数値 id の文字列 / Microsoft: oid（無ければ sub））
+//   ・provider … "google" | "github" | "microsoft" | "line" | "kakao"
+//   ・subject  … プロバイダの安定 ID（Google: sub / GitHub: 数値 id の文字列 / Microsoft: oid（無ければ sub） /
+//                    LINE: LINE のユーザー ID（U + 32 hex） / Kakao: 会員番号（数字の文字列））
 //   ・account_uid … SK Hub Account の UID（accounts/{uid} の uid。変えない。新 Auth の sub になる）
 //   ・email … 照合用の小文字だけ（表示用ではない。ログインのたびに最新の値へ更新する）
 //

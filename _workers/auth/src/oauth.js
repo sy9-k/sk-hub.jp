@@ -1,4 +1,4 @@
-// SK Hub Auth（auth.sk-hub.jp）— OAuth 2.0（Google / GitHub / Microsoft）の Authorization Code フロー
+// SK Hub Auth（auth.sk-hub.jp）— OAuth 2.0（Google / GitHub / Microsoft / LINE / Kakao）の Authorization Code フロー
 //
 // 共通の流れ（DESIGN.md §8.1・§8.2・§8.7）:
 //   1. GET /auth/:provider/start … state（32B 乱数）・nonce（OIDC の id_token 用）・PKCE verifier（S256）を作り、
@@ -15,16 +15,24 @@
 //     microsoft … OIDC（Entra ID v2.0・tenant は MICROSOFT_OAUTH_TENANT、既定 common）。nonce・PKCE(S256) あり。
 //                 id_token をテナントの JWKS で検証。subject は oid（無ければ sub）。メールは email → preferred_username、
 //                 確認は xms_edov（Azure のアプリ登録で任意クレーム email・xms_edov を ID トークンに追加する）
+//     line      … OIDC（LINE Login v2.1）。scope=openid profile、nonce・PKCE(S256) あり。iss=https://access.line.me・aud=チャネル ID。
+//                 Web ログイン（認可コードフロー）の id_token は HS256（チャネルシークレットで HMAC-SHA-256・kid なし）、
+//                 LIFF / SDK の id_token は ES256（JWKS https://api.line.me/oauth2/v2.1/certs・kid あり）なので両方を確かめる。
+//                 メールは取らない（email スコープなし）。subject は LINE のユーザー ID（U + 32 hex）
+//     kakao     … OIDC（Kakao Login）。scope=openid profile_nickname profile_image、nonce・PKCE(S256) あり。
+//                 id_token は RS256 を JWKS（https://kauth.kakao.com/.well-known/jwks.json）で検証。
+//                 iss=https://kauth.kakao.com・aud=REST API キー。メールは取らない。subject は Kakao の会員番号（数字）
+// ・LINE / Kakao も client_secret 未設定のあいだは 503 not-configured で閉じる（fail-closed）
 // ・秘密値（client_secret）・認可コード・id_token・プロバイダのアクセストークンは、ログにもレスポンスにも出さない。
 // ・外部通信は fetch だけ（テストでは globalThis.fetch を差し替える。URL は本物と同じ）。
 
-import { b64url, b64urlDecode, b64urlJson, parseSigningJwk } from "./jwt.js";
+import { b64url, b64urlDecode, b64urlJson, parseSigningJwk, verifyEs256 } from "./jwt.js";
 import { authIssuer, normalizeEmail, isValidEmail } from "./claims.js";
 import { randomToken } from "./sessions.js";
 
 const enc = new TextEncoder();
 
-export const OAUTH_PROVIDERS = ["google", "github", "microsoft"];
+export const OAUTH_PROVIDERS = ["google", "github", "microsoft", "line", "kakao"];
 export const OAUTH_COOKIE = "__Host-sk_auth_oauth";
 export const OAUTH_COOKIE_MAX_AGE = 600; // 10 分
 export const DEFAULT_OAUTH_RETURN_TO = "https://account.sk-hub.jp/";
@@ -82,6 +90,35 @@ export function oauthProviderConfig(env, provider) {
       tokenUrl: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`,
       jwksUrl: `https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`,
       scope: "openid email profile",
+      pkce: true,
+      nonce: true
+    };
+  }
+  if (provider === "line") {
+    return {
+      name: "line",
+      clientId: str(env.LINE_LOGIN_CHANNEL_ID),
+      clientSecret: str(env.LINE_LOGIN_CHANNEL_SECRET),
+      authorizeUrl: "https://access.line.me/oauth2/v2.1/authorize",
+      tokenUrl: "https://api.line.me/oauth2/v2.1/token",
+      jwksUrl: "https://api.line.me/oauth2/v2.1/certs",
+      issuer: "https://access.line.me",
+      scope: "openid profile",
+      pkce: true,
+      nonce: true
+    };
+  }
+  if (provider === "kakao") {
+    return {
+      name: "kakao",
+      // 公開の REST API キー（client_id）。移行メモの KAKAO_CLIENT_ID でも読める
+      clientId: str(env.KAKAO_REST_API_KEY) || str(env.KAKAO_CLIENT_ID),
+      clientSecret: str(env.KAKAO_CLIENT_SECRET),
+      authorizeUrl: "https://kauth.kakao.com/oauth/authorize",
+      tokenUrl: "https://kauth.kakao.com/oauth/token",
+      jwksUrl: "https://kauth.kakao.com/.well-known/jwks.json",
+      issuer: "https://kauth.kakao.com",
+      scope: "openid profile_nickname profile_image",
       pkce: true,
       nonce: true
     };
@@ -239,12 +276,14 @@ async function tokenRequest(env, provider, params) {
   return { ok: true, data };
 }
 
-// ---------- id_token（RS256）の検証 ----------
-const jwksCache = new Map(); // url → { keys: Map(kid → JWK), exp: ms }
+// ---------- id_token（RS256 / ES256 / HS256）の検証 ----------
+const jwksCache = new Map(); // `${url}#${kty}` → { keys: Map(kid → JWK), exp: ms }
 
-async function fetchJwks(url, { force = false } = {}) {
+// kty = "RSA"（RS256: Google・Microsoft・Kakao）/ "EC"（ES256: LINE の LIFF / SDK）
+async function fetchJwks(url, { force = false, kty = "RSA" } = {}) {
   const nowMs = Date.now();
-  const hit = jwksCache.get(url);
+  const cacheKey = `${url}#${kty}`;
+  const hit = jwksCache.get(cacheKey);
   if (!force && hit && hit.exp > nowMs && hit.keys.size) return hit.keys;
   const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error("jwks-" + res.status);
@@ -253,10 +292,15 @@ async function fetchJwks(url, { force = false } = {}) {
   const ttl = Math.min(Math.max(Number(m ? m[1] : 3600), 60), 24 * 3600);
   const keys = new Map();
   for (const jwk of (data && data.keys) || []) {
-    if (jwk && typeof jwk.kid === "string" && jwk.kid && jwk.kty === "RSA" && jwk.n && jwk.e
-      && (!jwk.alg || jwk.alg === "RS256") && (!jwk.use || jwk.use === "sig")) keys.set(jwk.kid, jwk);
+    if (!jwk || typeof jwk.kid !== "string" || !jwk.kid) continue;
+    if (jwk.use && jwk.use !== "sig") continue;
+    if (kty === "RSA") {
+      if (jwk.kty === "RSA" && jwk.n && jwk.e && (!jwk.alg || jwk.alg === "RS256")) keys.set(jwk.kid, jwk);
+    } else if (kty === "EC") {
+      if (jwk.kty === "EC" && jwk.crv === "P-256" && jwk.x && jwk.y && (!jwk.alg || jwk.alg === "ES256")) keys.set(jwk.kid, jwk);
+    }
   }
-  jwksCache.set(url, { keys, exp: nowMs + ttl * 1000 });
+  jwksCache.set(cacheKey, { keys, exp: nowMs + ttl * 1000 });
   return keys;
 }
 
@@ -299,6 +343,77 @@ async function verifyRs256Token(jwksUrl, token) {
   }
   if (!ok) return null;
   return payload;
+}
+
+// ES256（ECDSA P-256）の id_token を JWKS で確かめて payload を返す（LINE の LIFF / SDK のログイン）。だめなら null
+async function verifyEs256Token(jwksUrl, token) {
+  if (typeof token !== "string" || !token || token.length > 8192) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+  let head, payload;
+  try {
+    head = b64urlJson(parts[0]);
+    payload = b64urlJson(parts[1]);
+  } catch (e) {
+    return null;
+  }
+  if (!head || head.alg !== "ES256" || typeof head.kid !== "string" || !head.kid) return null;
+  if (head.typ && head.typ !== "JWT") return null;
+  if (!payload || typeof payload !== "object") return null;
+  let jwk = null;
+  try {
+    let keys = await fetchJwks(jwksUrl, { kty: "EC" });
+    jwk = keys.get(head.kid);
+    if (!jwk) {
+      keys = await fetchJwks(jwksUrl, { force: true, kty: "EC" });
+      jwk = keys.get(head.kid);
+    }
+  } catch (e) {
+    return null;
+  }
+  if (!jwk) return null;
+  const ok = await verifyEs256(jwk, `${parts[0]}.${parts[1]}`, b64urlDecode(parts[2]));
+  return ok ? payload : null;
+}
+
+// HS256（HMAC-SHA-256）の id_token を共通鍵（LINE はチャネルシークレット）で確かめて payload を返す。だめなら null
+//   LINE の Web ログイン（認可コードフロー）の id_token は HS256 で、ヘッダーに kid が無い
+async function verifyHs256Token(secret, token) {
+  if (typeof secret !== "string" || !secret) return null;
+  if (typeof token !== "string" || !token || token.length > 8192) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+  let head, payload;
+  try {
+    head = b64urlJson(parts[0]);
+    payload = b64urlJson(parts[1]);
+  } catch (e) {
+    return null;
+  }
+  if (!head || head.alg !== "HS256") return null;
+  if (head.typ && head.typ !== "JWT") return null;
+  if (!payload || typeof payload !== "object") return null;
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    ok = await crypto.subtle.verify("HMAC", key, b64urlDecode(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`));
+  } catch (e) {
+    ok = false;
+  }
+  return ok ? payload : null;
+}
+
+// LINE の id_token: ヘッダーの alg で振り分ける（HS256 = Web ログイン / ES256 = LIFF・SDK）。それ以外の alg は受け付けない
+async function verifyLineIdToken(cfg, token) {
+  if (typeof token !== "string" || !token) return null;
+  const i = token.indexOf(".");
+  if (i <= 0) return null;
+  let head = null;
+  try { head = b64urlJson(token.slice(0, i)); } catch (e) { head = null; }
+  if (!head || typeof head.alg !== "string") return null;
+  if (head.alg === "HS256") return verifyHs256Token(cfg.clientSecret, token);
+  if (head.alg === "ES256") return verifyEs256Token(cfg.jwksUrl, token);
+  return null;
 }
 
 function tokenTimesOk(payload, now) {
@@ -396,6 +511,26 @@ export async function completeOAuthProfile(env, provider, { code, verifier, nonc
     const verified = payload.email_verified === true || payload.xms_edov === true;
     if (!verified) return { ok: false, status: 403, error: "email-not-verified" };
     return { ok: true, profile: { subject, email, emailVerified: true } };
+  }
+
+  if (provider === "line" || provider === "kakao") {
+    const tok = await tokenRequest(env, provider, { code, code_verifier: verifier });
+    if (!tok.ok) return { ok: false, status: 502, error: "upstream" };
+    const idToken = typeof tok.data.id_token === "string" ? tok.data.id_token : "";
+    if (!idToken) return { ok: false, status: 401, error: "invalid-id-token" };
+    // 署名の検証: LINE は HS256（Web ログイン・チャネルシークレット）か ES256（LIFF / SDK・JWKS）、Kakao は RS256（JWKS）
+    const payload = provider === "line"
+      ? await verifyLineIdToken(cfg, idToken)
+      : await verifyRs256Token(cfg.jwksUrl, idToken);
+    if (!payload) return { ok: false, status: 401, error: "invalid-id-token" };
+    if (payload.iss !== cfg.issuer) return { ok: false, status: 401, error: "invalid-id-token" };
+    if (payload.aud !== cfg.clientId) return { ok: false, status: 401, error: "invalid-id-token" };
+    if (!tokenTimesOk(payload, now)) return { ok: false, status: 401, error: "invalid-id-token" };
+    if (!constantTimeEqualString(payload.nonce, nonce)) return { ok: false, status: 400, error: "invalid-nonce" };
+    const subject = typeof payload.sub === "string" ? payload.sub : "";
+    if (!subject || subject.length > 255) return { ok: false, status: 401, error: "invalid-id-token" };
+    // LINE / Kakao はメールを取らない（scope に email を含めない）。email は空・未確認で扱い、auth_identities のメールは更新しない
+    return { ok: true, profile: { subject, email: "", emailVerified: false } };
   }
 
   return { ok: false, status: 404, error: "not-found" };
