@@ -654,6 +654,14 @@ console.log("auth claims: all tests passed");
               .map((r) => ({ ...r }));
             return { success: true, results: out };
           }
+          if (q.startsWith("SELECT provider, subject, account_uid, email, created_at, updated_at FROM auth_identities WHERE email = ? ORDER BY created_at ASC")) {
+            // Phase 6 PR 6-16: メールで auth_identities を引く（findAuthIdentityByEmail）
+            const out = Array.from(identities.values())
+              .filter((r) => r.email === args[0])
+              .sort((a, b) => Number(a.created_at) - Number(b.created_at))
+              .map((r) => ({ ...r }));
+            return { success: true, results: out };
+          }
           throw new Error("fake-d1: unsupported all: " + q.slice(0, 60));
         }
       };
@@ -3334,6 +3342,120 @@ console.log("auth claims: all tests passed");
     const allLoggedNew = loggedNew.join("\n");
     for (const secret of [wEnv.RESEND_API_KEY, suPassword, "Zz-Log-Leak-New-9911", NEW_EMAIL, "et_" + "z".repeat(43)]) {
       assert.equal(allLoggedNew.includes(secret), false, "log leak: " + secret);
+    }
+
+    // ===== Phase 6 PR 6-16: 新 Auth の新規サインアップの受け皿（SK Hub ID → 初回 SK Hub Account 作成） =====
+    {
+      // Firebase を閉じたあとの環境（SA・Firebase のプロジェクト・API キーなし）
+      const noFirebaseEnv = { ...wEnv, SA_PRIVATE_KEY: "", SA_EMAIL: "", FIREBASE_PROJECT: "", FIREBASE_API_KEY: "" };
+      const S16_EMAIL = "signup16@example.com";
+      const S16_PW = "Signup16-Passw0rd-1!";
+
+      // 1) Firebase なしで サインアップ → メール確認 → ログイン まで進める（Firestore の対応表は引かない）
+      mailMock.calls.length = 0;
+      r = await call("/auth/password/signup", { origin: O1, body: { email: S16_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+      assert.equal(mailMock.calls.length, 1);
+      const v16 = tokenFromMail(lastMail());
+      assert.equal(isEmailTokenFormat(v16), true);
+      // メール未確認のあいだは SA が無くても 403 email-not-verified（セッションは作らない）
+      r = await call("/auth/password/login", { origin: O1, body: { email: S16_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 403); assert.equal((await r.json()).error, "email-not-verified");
+      r = await call("/auth/email/verify", { origin: O1, body: { token: v16 }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      const c16 = Array.from(db.creds.values()).find((c) => c.email === S16_EMAIL);
+      assert.ok(c16); assert.match(c16.uid, /^hubid_[A-Za-z0-9_-]{22}$/); assert.equal(c16.source, "signup");
+      setFsDocs({});
+      const fbCalls16 = fbSignInCalls;
+      r = await call("/auth/password/login", { origin: O1, body: { email: S16_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      jb = await r.json();
+      assert.equal(jb.uid, c16.uid, "identity_uid == sk_uid（旧 hub-id broker の /create-account と同じ規則）");
+      assert.equal(jb.login_provider, "hub_id");
+      assert.equal(jb.migrated, false);
+      assert.equal(jb.new_account, true);
+      assert.equal(fbSignInCalls, fbCalls16, "Firebase のパスワード照合にも問い合わせない");
+      assert.equal(JSON.stringify(jb).includes(S16_PW), false, "パスワードはレスポンスに出さない");
+      const c16Claims = b64urlJson(jb.access_token.split(".")[1]);
+      assert.equal(c16Claims.sub, c16.uid);
+      assert.equal(c16Claims.login_provider, "hub_id");
+      assert.equal(c16Claims.hub_id, true);
+      assert.equal(c16Claims.email_verified, true);
+      assert.equal(c16Claims.google, undefined);
+      assert.equal((await verifyAuthToken(wEnv, jb.access_token, { jwks: await localPublicJwks(wEnv) })).uid, c16.uid);
+      const sid16 = sidOf(jb.access_token);
+      assert.equal(db.rows.get(sid16).uid, c16.uid);
+      assert.equal(db.rows.get(sid16).provider, "hub_id");
+      assert.equal(db.rows.get(sid16).email, S16_EMAIL);
+      assert.equal(isRefreshTokenFormat(cookieValueOf(r)), true);
+      const token16 = jb.access_token;
+      // このセッションでログイン中の API（/session/me・/auth/methods）が動く
+      r = await call("/session/me", { method: "GET", origin: O1, token: token16 });
+      assert.equal(r.status, 200);
+      jb = await r.json();
+      assert.equal(jb.uid, c16.uid); assert.equal(jb.login_provider, "hub_id"); assert.equal(jb.email_verified, true);
+      r = await call("/auth/methods", { method: "GET", origin: O1, token: token16 });
+      assert.equal(r.status, 200);
+      jb = await r.json();
+      assert.deepEqual(jb.methods.map((m) => m.provider), ["password"]);
+
+      // 2) 2 回目以降も同じ sk_uid で 200（セッションはログインのたびに別）
+      r = await call("/auth/password/login", { origin: O1, body: { email: S16_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      jb = await r.json();
+      assert.equal(jb.uid, c16.uid);
+      assert.notEqual(sidOf(jb.access_token), sid16);
+      assert.equal(db.rows.get(sidOf(jb.access_token)).revoked_at, null);
+
+      // 3) 誤ったパスワードは 401（セッションを作らない）
+      const sessions16 = db.rows.size;
+      r = await call("/auth/password/login", { origin: O1, body: { email: S16_EMAIL, password: "wrong-password-16" }, env: noFirebaseEnv });
+      assert.equal(r.status, 401); assert.equal((await r.json()).error, "invalid-credentials");
+      assert.equal(db.rows.size, sessions16);
+
+      // 4) サインアップの重複: Google など OAuth の対応表に同じメールがあれば作らない（登録済みの知らせだけ送る）
+      db.identities.set("google:sub-16-g", { provider: "google", subject: "sub-16-g", account_uid: "uid-google-16", email: "taken16@example.com", created_at: nowS() - 10, updated_at: nowS() - 10 });
+      mailMock.calls.length = 0;
+      r = await call("/auth/password/signup", { origin: O1, body: { email: "taken16@example.com", password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+      assert.equal(Array.from(db.creds.values()).some((c) => c.email === "taken16@example.com"), false, "対応表にあるメールで資格情報を作らない");
+      assert.equal(mailMock.calls.length, 1);
+      assert.match(lastMail().body.subject, /登録について/);
+      db.identities.delete("google:sub-16-g");
+
+      // 5) ログイン時: 同じメールが別の SK Hub Account のログイン手段（auth_identities）に使われていたら 409 link-needed
+      //    （サインアップのあとに、同じメールの Google 連携先ができた場合。二重の SK Hub Account を作らない）
+      const S16B_EMAIL = "signup16b@example.com";
+      mailMock.calls.length = 0;
+      r = await call("/auth/password/signup", { origin: O1, body: { email: S16B_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      r = await call("/auth/email/verify", { origin: O1, body: { token: tokenFromMail(lastMail()) }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      const c16b = Array.from(db.creds.values()).find((c) => c.email === S16B_EMAIL);
+      assert.ok(c16b);
+      db.identities.set("google:sub-16-b", { provider: "google", subject: "sub-16-b", account_uid: "uid-google-16b", email: S16B_EMAIL, created_at: nowS(), updated_at: nowS() });
+      r = await call("/auth/password/login", { origin: O1, body: { email: S16B_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 409); assert.equal((await r.json()).error, "link-needed");
+      assert.equal(Array.from(db.rows.values()).some((row) => row.uid === c16b.uid), false, "link-needed のときはセッションを作らない");
+      assert.equal(Array.from(db.rows.values()).some((row) => row.uid === "uid-google-16b"), false);
+      // 対応表の行が自分のアカウントに繋がっている（account_uid が同じ）なら、link-needed にせずログインできる
+      db.identities.set("google:sub-16-b", { provider: "google", subject: "sub-16-b", account_uid: c16b.uid, email: S16B_EMAIL, created_at: nowS(), updated_at: nowS() });
+      r = await call("/auth/password/login", { origin: O1, body: { email: S16B_EMAIL, password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      assert.equal((await r.json()).uid, c16b.uid);
+      db.identities.delete("google:sub-16-b");
+
+      // 6) メール変更: 新しいメールが OAuth の対応表（別のアカウント）に使われていたら、確認メールを送らない（200 のまま）
+      db.identities.set("github:16-gh", { provider: "github", subject: "16-gh", account_uid: "uid-github-16", email: "gh-taken16@example.com", created_at: nowS(), updated_at: nowS() });
+      mailMock.calls.length = 0;
+      r = await call("/auth/email/change/request", { origin: O1, token: token16, body: { new_email: "gh-taken16@example.com", current_password: S16_PW }, env: noFirebaseEnv });
+      assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+      assert.equal(mailMock.calls.length, 0, "対応表にあるメールには変更の確認メールを送らない");
+      db.identities.delete("github:16-gh");
+
+      // 7) 移行前の SK Hub ID（firebase_lazy）は、これまでどおり SA が無いと 503 not-configured（新規サインアップの受け皿とは分けたまま）
+      r = await call("/auth/password/login", { origin: O1, body: { email: "hub1@example.com", password: "S3cret-Passw0rd!" }, env: noFirebaseEnv });
+      assert.equal(r.status, 503); assert.equal((await r.json()).error, "not-configured");
     }
   }
 

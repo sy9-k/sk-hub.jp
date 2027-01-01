@@ -56,3 +56,20 @@ export async function countAuthIdentitiesByAccountUid(env, accountUid) {
   ).bind(accountUid).first();
   return Number((row && row.n) || 0);
 }
+
+// ---------- Phase 6 PR 6-16（SK Hub ID の新規サインアップの受け皿） ----------
+
+// メールアドレス（小文字）で auth_identities を 1 行。無ければ null
+//   ・新規サインアップ（POST /auth/password/signup）とメール変更で、同じメールがほかのログイン手段（Google など）に
+//     使われていないかを見るのに使う（同じ人の SK Hub Account が 2 つできないように）
+//   ・excludeAccountUid … この account_uid の行は除く（本人のアカウントに繋がっている行は「ほかの手段」ではない）
+//   ・対象は OAuth の対応表だけ（auth_identities は 27 行ほど。email の索引は無いが全件走査で足りる）
+export async function findAuthIdentityByEmail(env, email, { excludeAccountUid = "" } = {}) {
+  const addr = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!addr) return null;
+  const res = await env.DB.prepare(
+    "SELECT provider, subject, account_uid, email, created_at, updated_at FROM auth_identities WHERE email = ? ORDER BY created_at ASC"
+  ).bind(addr).all();
+  const rows = (res && Array.isArray(res.results)) ? res.results : [];
+  return rows.find((r) => r.account_uid !== excludeAccountUid) || null;
+}

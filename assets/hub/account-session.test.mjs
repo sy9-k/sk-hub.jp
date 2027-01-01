@@ -138,6 +138,8 @@ eq(hubIdCodeFromAuthError({ code: "sk/auth-token-used" }), "sk/hub-id-token-used
 eq(hubIdCodeFromAuthError({ code: "sk/auth-invalid-password", reason: "too-short" }), "sk/hub-id-weak-password", "invalid-password too-short");
 eq(hubIdCodeFromAuthError({ code: "sk/auth-invalid-password", reason: "same-as-email" }), "sk/hub-id-password-same-as-email", "invalid-password same-as-email");
 eq(hubIdCodeFromAuthError({ code: "sk/auth-unknown" }), "sk/hub-id-failed", "知らないコードは hub-id-failed");
+// Phase 6 PR 6-16: 新 Auth の新規サインアップの受け皿で、同じメールが別のログイン方法に使われていたとき
+eq(hubIdCodeFromAuthError({ code: "sk/auth-link-needed" }), "sk/hub-id-link-needed", "link-needed → hub-id-link-needed");
 eq([needsLegacyHubIdFallback({ code: "sk/auth-not-linked" }), needsLegacyHubIdFallback({ code: "sk/auth-invalid-credentials" })], [true, false], "未連携のときだけ従来の hub-id に戻す");
 
 // ---------- 2. account.js の分岐（ソースで確かめる） ----------
