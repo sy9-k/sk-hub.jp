@@ -327,7 +327,9 @@ const RETURN_ERRORS = {
   failed: "{name} で本人を確かめられませんでした。時間をおいて、もう一度お試しください。",
   "in-use": "その {name} アカウントは、ほかの SK Hub Account につながっています。",
   "already-linked": "このアカウントには、すでに別の {name} アカウントがつながっています。外してから、もう一度つないでください。",
-  mismatch: "このアカウントにつながっている {name} アカウントで確認してください。"
+  mismatch: "このアカウントにつながっている {name} アカウントで確認してください。",
+  // Phase 6 PR 6-16-B: Google / GitHub の初回ログインで、同じメールの SK Hub Account がほかのログイン方法ですでにあったとき
+  "link-needed": "このメールアドレスの SK Hub Account がすでにあります。新しく作らず、前に使った方法（Google や GitHub など）でログインしてください。"
 };
 externalResult.then((res) => {
   if (!res) return;

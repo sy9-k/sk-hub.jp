@@ -9,7 +9,8 @@ import {
   LOGIN_PROVIDERS, classifyFirebaseClaims, buildAccessClaims, normalizeFirebasePrincipal,
   normalizeAuthPrincipal, isGoogleLogin,
   publicPrincipal, isValidUid, isValidEmail, normalizeEmail, audMatches,
-  authIssuer, authAudience, accessTtl, refreshTtl, DEFAULT_ACCESS_TTL, DEFAULT_REFRESH_TTL
+  authIssuer, authAudience, accessTtl, refreshTtl, DEFAULT_ACCESS_TTL, DEFAULT_REFRESH_TTL,
+  isNewAuthAccountUid
 } from "./src/claims.js";
 import { verifyAuthToken, verifyFirebaseToken, verifyAnyToken, peekHeader, bearer } from "./src/verify.js";
 import { isRefreshTokenFormat, sha256Hex } from "./src/sessions.js";
@@ -31,8 +32,10 @@ import { hasFirestoreAccess } from "./src/firestore.js";
 import {
   OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE, DEFAULT_OAUTH_RETURN_TO,
   oauthProviderConfig, isOAuthProviderConfigured, oauthRedirectUri, validateReturnTo,
-  newOAuthRequest, signOAuthState, verifyOAuthState, buildAuthorizeUrl, constantTimeEqualString
+  newOAuthRequest, signOAuthState, verifyOAuthState, buildAuthorizeUrl, constantTimeEqualString,
+  OAUTH_FIRST_ACCOUNT_PROVIDERS, canCreateFirstAccount
 } from "./src/oauth.js";
+import { newOAuthAccountUid } from "./src/identities.js";
 
 // ---------- 純粋な関数（claims.js） ----------
 assert.equal(normalizeEmail("  Sakuei@Example.COM "), "sakuei@example.com");
@@ -225,6 +228,29 @@ assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k", FIREBASE
 
 // ---------- OAuth（Google / GitHub / Microsoft / LINE / Kakao）の純粋な部分 ----------
 assert.deepEqual(OAUTH_PROVIDERS, ["google", "github", "microsoft", "line", "kakao"]);
+// Phase 6 PR 6-16-B: 初回アカウント作成の対象は Google / GitHub だけ、メール確認済みの有効なメールがあるプロフィールに限る
+assert.deepEqual(OAUTH_FIRST_ACCOUNT_PROVIDERS, ["google", "github"]);
+assert.equal(canCreateFirstAccount("google", { subject: "g-1", email: "New@Example.com", emailVerified: true }), true);
+assert.equal(canCreateFirstAccount("github", { subject: "12345", email: "gh@example.com", emailVerified: true }), true);
+for (const p of ["microsoft", "line", "kakao", "twitter"]) {
+  assert.equal(canCreateFirstAccount(p, { subject: "s", email: "a@example.com", emailVerified: true }), false, p);
+}
+assert.equal(canCreateFirstAccount("google", { subject: "g-1", email: "new@example.com", emailVerified: false }), false, "メール未確認は対象外");
+assert.equal(canCreateFirstAccount("google", { subject: "g-1", email: "new@example.com" }), false, "emailVerified が無いのも対象外");
+assert.equal(canCreateFirstAccount("google", { subject: "g-1", email: "", emailVerified: true }), false, "メールが無いと対象外（LINE / Kakao と同じく空メールでは作らない）");
+assert.equal(canCreateFirstAccount("google", { subject: "", email: "new@example.com", emailVerified: true }), false, "subject が無いと対象外");
+assert.equal(canCreateFirstAccount("github", null), false);
+// 初回アカウント作成の sk_uid と、新 Auth だけで作ったアカウントの UID の判定
+assert.match(newOAuthAccountUid(), /^sk_[A-Za-z0-9_-]{22}$/);
+assert.notEqual(newOAuthAccountUid(), newOAuthAccountUid());
+assert.equal(isValidUid(newOAuthAccountUid()), true);
+assert.equal(isNewAuthAccountUid("sk_" + "a".repeat(22)), true);
+assert.equal(isNewAuthAccountUid("hubid_" + "b".repeat(22)), true);
+assert.equal(isNewAuthAccountUid("uid-google-acct-1"), false);
+assert.equal(isNewAuthAccountUid("sk_short"), false);
+assert.equal(isNewAuthAccountUid("fx_" + "a".repeat(22)), false);
+assert.equal(isNewAuthAccountUid(""), false);
+assert.equal(isNewAuthAccountUid(null), false);
 assert.equal(OAUTH_COOKIE, "__Host-sk_auth_oauth");
 assert.equal(OAUTH_COOKIE_MAX_AGE, 600);
 assert.equal(DEFAULT_OAUTH_RETURN_TO, "https://account.sk-hub.jp/");
@@ -476,6 +502,16 @@ console.log("auth claims: all tests passed");
             let n = 0;
             for (const r of rows.values()) if (r.refresh_hash === hash && r.revoked_at == null) { r.revoked_at = now; n++; }
             return { success: true, meta: { changes: n } };
+          }
+          if (q.startsWith("INSERT INTO auth_identities (provider, subject, account_uid, email, created_at, updated_at) VALUES")) {
+            // Phase 6 PR 6-16-B: Google / GitHub の初回アカウント作成で 1 行足す（PRIMARY KEY (provider, subject) の重複は D1 と同じく失敗）
+            //   self.beforeIdentityInsert … 同時に走った別の callback が先に書いた情况をテストで作るフック
+            if (typeof self.beforeIdentityInsert === "function") { const hook = self.beforeIdentityInsert; self.beforeIdentityInsert = null; hook(args); }
+            const [provider, subject, accountUid, email, createdAt, updatedAt] = args;
+            const key = `${provider}:${subject}`;
+            if (identities.has(key)) throw new Error("D1_ERROR: UNIQUE constraint failed: auth_identities.provider, auth_identities.subject");
+            identities.set(key, { provider, subject, account_uid: accountUid, email, created_at: createdAt, updated_at: updatedAt });
+            return { success: true, meta: { changes: 1 } };
           }
           if (q.startsWith("UPDATE auth_identities SET email = ?, updated_at = ? WHERE provider = ? AND subject = ?")) {
             const [email, updatedAt, provider, subject] = args;
@@ -1846,7 +1882,8 @@ console.log("auth claims: all tests passed");
     assert.equal(res.status, 401);
     assert.equal((await res.json()).error, "invalid-id-token");
 
-    // auth_identities に無い subject → 403 not-linked（自動でアカウントを作らない）
+    // Phase 6 PR 6-16-B: auth_identities に無い subject でも、Google のメール確認済みプロフィールは初回の SK Hub Account を作ってセッションを出す
+    //   （以前は 403 not-linked。詳しい確認はこのあとの「Phase 6 PR 6-16-B」の節）
     gr = await startCall("google");
     glue = new URL(gr.headers.get("location"));
     oauthMock.googleIdToken = signFirebase({
@@ -1855,12 +1892,14 @@ console.log("auth claims: all tests passed");
     }, { kid: "google-kid-1" });
     rowsBefore = db.rows.size;
     res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 403);
-    const notLinked = await res.json();
-    assert.equal(notLinked.error, "not-linked");
-    assert.equal(notLinked.reason, "unlinked");
+    assert.equal(res.status, 302);
     assert.equal(hasClearedOAuthCookie(res), true);
-    assert.equal(db.rows.size, rowsBefore);
+    assert.equal(db.rows.size, rowsBefore + 1);
+    const newGoogleRow = db.identities.get("google:google-sub-unknown");
+    assert.ok(newGoogleRow);
+    assert.match(newGoogleRow.account_uid, /^sk_[A-Za-z0-9_-]{22}$/);
+    assert.equal(newGoogleRow.email, "new@example.com");
+    assert.equal(sessionRowsOf(newGoogleRow.account_uid).length, 1);
     assert.equal(sessionRowsOf("google-sub-unknown").length, 0);
 
     // トークン交換の障害 → 502 upstream
@@ -2528,6 +2567,218 @@ console.log("auth claims: all tests passed");
       assert.equal(allLoggedLK.includes(secret), false, "log leak: " + secret);
     }
     assert.equal(JSON.stringify(Array.from(db.rows.values())).includes("provider-access-token"), false);
+
+    // ===== Phase 6 PR 6-16-B: Google / GitHub の未登録ユーザーの初回アカウント作成 =====
+    //   LINE / Kakao の未登録 → 403 not-linked はこの前の節で確認済み（Microsoft はこの節の最後で確認）
+    {
+      const googleToken616b = (sub, email, nonce, over = {}) => signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub, email, email_verified: true, nonce, ...over
+      }, { kid: "google-kid-1" });
+      const G_SUB_616B = "google-sub-616b-new";
+      const G_MAIL_616B = "First616B@Example.com";
+      const G_MAIL_616B_NORM = "first616b@example.com";
+
+      // 1) Google のメール確認済みの未登録プロフィール → 初回の SK Hub Account（sk_… の sk_uid）を作ってセッションを出す
+      gr = await startCall("google");
+      let u616b = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = googleToken616b(G_SUB_616B, G_MAIL_616B, u616b.searchParams.get("nonce"));
+      let lookupCalls616b = fbLookupCalls;
+      let sessions616b = db.rows.size;
+      res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      assert.equal(hasClearedOAuthCookie(res), true, "state Cookie は即削除");
+      assert.equal(await res.text(), "", "callback の本文にトークンを出さない");
+      const gRow616b = db.identities.get(`google:${G_SUB_616B}`);
+      assert.ok(gRow616b, "auth_identities に 1 行足す");
+      assert.match(gRow616b.account_uid, /^sk_[A-Za-z0-9_-]{22}$/);
+      assert.equal(gRow616b.email, G_MAIL_616B_NORM);
+      assert.equal(gRow616b.created_at, gRow616b.updated_at);
+      assert.ok(gRow616b.created_at >= nowSec);
+      assert.equal(db.rows.size, sessions616b + 1);
+      const gSess616b = sessionRowsOf(gRow616b.account_uid);
+      assert.equal(gSess616b.length, 1);
+      assert.equal(gSess616b[0].provider, "google");
+      assert.equal(gSess616b[0].email, G_MAIL_616B_NORM);
+      assert.equal(gSess616b[0].email_verified, 1);
+      const gRt616b = cookieValueOf(res);
+      assert.equal(isRefreshTokenFormat(gRt616b), true);
+      assert.equal(fbLookupCalls, lookupCalls616b, "初回アカウント作成では Firebase の disabled 確認（accounts:lookup）を呼ばない");
+
+      // リフレッシュでアクセストークンが取れる（Firebase にいない sk_… の uid でも disabled にしない・accounts:lookup を呼ばない）
+      rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${gRt616b}` });
+      assert.equal(rr.status, 200);
+      assert.equal(fbLookupCalls, lookupCalls616b, "新 Auth だけで作った uid は Firebase の disabled 確認を呼ばない");
+      const gJb616b = await rr.json();
+      const gAcc616b = b64urlJson(gJb616b.access_token.split(".")[1]);
+      assert.equal(gAcc616b.sub, gRow616b.account_uid);
+      assert.equal(gAcc616b.login_provider, "google");
+      assert.equal(gAcc616b.google, true);
+      assert.equal(gAcc616b.sso, true);
+      assert.equal(gAcc616b.email, G_MAIL_616B_NORM);
+      assert.equal(gAcc616b.email_verified, true);
+      // そのセッションで /session/me が通る
+      let rMe616b = await call("/session/me", { method: "GET", origin: O1, token: gJb616b.access_token });
+      assert.equal(rMe616b.status, 200);
+      const me616b = await rMe616b.json();
+      assert.equal(me616b.uid, gRow616b.account_uid);
+      assert.equal(me616b.login_provider, "google");
+      assert.equal(me616b.email_verified, true);
+
+      // 2) 2 回目のログイン（同じ subject）は同じ account_uid のまま・行は増えない・新しいセッション。return_to があればそこへ戻す
+      gr = await startCall("google", { returnTo: "https://sk-hub.jp/account/?tab=login" });
+      u616b = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = googleToken616b(G_SUB_616B, G_MAIL_616B, u616b.searchParams.get("nonce"));
+      lookupCalls616b = fbLookupCalls;
+      res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login");
+      assert.equal(sessionRowsOf(gRow616b.account_uid).length, 2);
+      assert.equal(Array.from(db.identities.values()).filter((row) => row.email === G_MAIL_616B_NORM).length, 1, "行は増やさない");
+      assert.equal(db.identities.get(`google:${G_SUB_616B}`).account_uid, gRow616b.account_uid);
+      assert.equal(fbLookupCalls, lookupCalls616b, "2 回目以降も sk_… の uid は disabled 確認を呼ばない");
+
+      // 3) GitHub のメール確認済みの未登録プロフィール → 初回の SK Hub Account を作ってセッションを出す
+      oauthMock.githubUser = { id: 6160002, login: "gh616b-new" };
+      oauthMock.githubEmails = [
+        { email: "other-616b@example.com", primary: false, verified: true },
+        { email: "GH-616B-New@Example.com", primary: true, verified: true }
+      ];
+      gr = await startCall("github");
+      u616b = new URL(gr.headers.get("location"));
+      res = await callbackCall("github", { state: u616b.searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/");
+      assert.equal(hasClearedOAuthCookie(res), true);
+      const ghRow616b = db.identities.get("github:6160002");
+      assert.ok(ghRow616b);
+      assert.match(ghRow616b.account_uid, /^sk_[A-Za-z0-9_-]{22}$/);
+      assert.equal(ghRow616b.email, "gh-616b-new@example.com", "primary かつ verified のメールだけ（小文字）");
+      const ghSess616b = sessionRowsOf(ghRow616b.account_uid);
+      assert.equal(ghSess616b.length, 1);
+      assert.equal(ghSess616b[0].provider, "github");
+      assert.equal(ghSess616b[0].email_verified, 1);
+      rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${cookieValueOf(res)}` });
+      assert.equal(rr.status, 200);
+      const ghAcc616b = b64urlJson((await rr.json()).access_token.split(".")[1]);
+      assert.equal(ghAcc616b.sub, ghRow616b.account_uid);
+      assert.equal(ghAcc616b.login_provider, "github");
+      assert.equal(ghAcc616b.google, undefined, "招待制（Google 限定）は通らない");
+      assert.equal(ghAcc616b.sso, true);
+
+      // 4) 同じメールが auth_identities の別アカウントに既にある → 作らず・リンクもせず、return_to へ #sk-auth-error=link-needed で戻す
+      db.identities.set("google:google-sub-616b-taken", {
+        provider: "google", subject: "google-sub-616b-taken", account_uid: "uid-616b-taken", email: "taken-616b@example.com", created_at: nowSec - 100, updated_at: nowSec - 100
+      });
+      gr = await startCall("google");
+      u616b = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = googleToken616b("google-sub-616b-dup", "Taken-616B@Example.com", u616b.searchParams.get("nonce"));
+      sessions616b = db.rows.size;
+      res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=link-needed");
+      assert.equal(hasClearedOAuthCookie(res), true);
+      assert.equal(cookieValueOf(res), "", "link-needed ではリフレッシュトークン（セッション）を出さない");
+      assert.equal(await res.text(), "");
+      assert.equal(db.identities.has("google:google-sub-616b-dup"), false, "新しい行を作らない");
+      assert.equal(db.rows.size, sessions616b, "セッションを作らない");
+      assert.equal(db.identities.get("google:google-sub-616b-taken").account_uid, "uid-616b-taken", "既存の行をリンクして書き換えない");
+      // return_to があればその URL のハッシュに付ける（パス・クエリはそのまま。メールや subject は URL に載せない）
+      gr = await startCall("google", { returnTo: "https://sk-hub.jp/account/?tab=login" });
+      u616b = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = googleToken616b("google-sub-616b-dup2", "taken-616b@example.com", u616b.searchParams.get("nonce"));
+      res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login#sk-auth-error=link-needed");
+      assert.equal(res.headers.get("location").includes("taken-616b"), false);
+      assert.equal(db.identities.has("google:google-sub-616b-dup2"), false);
+      // GitHub でも同じ（同じメールの行が既にあれば link-needed）
+      oauthMock.githubUser = { id: 6160003, login: "gh616b-dup" };
+      oauthMock.githubEmails = [{ email: "taken-616b@example.com", primary: true, verified: true }];
+      gr = await startCall("github");
+      res = await callbackCall("github", { state: new URL(gr.headers.get("location")).searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=link-needed");
+      assert.equal(db.identities.has("github:6160003"), false);
+
+      // 5) メール未確認のプロフィール → 作成しない（403 email-not-verified。行もセッションも作らない）
+      gr = await startCall("google");
+      u616b = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = googleToken616b("google-sub-616b-unverified", "unverified-616b@example.com", u616b.searchParams.get("nonce"), { email_verified: false });
+      sessions616b = db.rows.size;
+      res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 403);
+      assert.equal((await res.json()).error, "email-not-verified");
+      assert.equal(hasClearedOAuthCookie(res), true);
+      assert.equal(db.identities.has("google:google-sub-616b-unverified"), false);
+      assert.equal(db.rows.size, sessions616b);
+      oauthMock.githubUser = { id: 6160004, login: "gh616b-unverified" };
+      oauthMock.githubEmails = [{ email: "unverified-gh-616b@example.com", primary: true, verified: false }];
+      gr = await startCall("github");
+      res = await callbackCall("github", { state: new URL(gr.headers.get("location")).searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 403);
+      assert.equal((await res.json()).error, "email-not-verified");
+      assert.equal(db.identities.has("github:6160004"), false);
+      assert.equal(db.rows.size, sessions616b);
+
+      // 6) Microsoft は対象外（未登録なら従来どおり 403 not-linked。メール確認済みでも自動で作らない）
+      const msUnknownOid616b = "99999999-8888-7777-6666-555555555555";
+      gr = await startCall("microsoft", { env: msEnv });
+      u616b = new URL(gr.headers.get("location"));
+      oauthMock.microsoftIdToken = msTokenWith({ oid: msUnknownOid616b, email: "ms-616b-new@example.com", nonce: u616b.searchParams.get("nonce") });
+      sessions616b = db.rows.size;
+      res = await callbackCall("microsoft", { state: u616b.searchParams.get("state"), code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}`, env: msEnv });
+      assert.equal(res.status, 403);
+      const msNL616b = await res.json();
+      assert.equal(msNL616b.error, "not-linked");
+      assert.equal(msNL616b.reason, "unlinked");
+      assert.equal(db.identities.has(`microsoft:${msUnknownOid616b}`), false);
+      assert.equal(db.rows.size, sessions616b);
+
+      // 7) 同時に同じ (provider, subject) を処理した callback が先に書いたとき → 読み直した行の account_uid で続ける（二重に作らない）
+      const raceUid616b = "sk_" + "R".repeat(22);
+      db.beforeIdentityInsert = (args616b) => {
+        const [provider616b, subject616b, , email616b, createdAt616b, updatedAt616b] = args616b;
+        db.identities.set(`${provider616b}:${subject616b}`, { provider: provider616b, subject: subject616b, account_uid: raceUid616b, email: email616b, created_at: createdAt616b, updated_at: updatedAt616b });
+      };
+      gr = await startCall("google");
+      u616b = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = googleToken616b("google-sub-616b-race", "race-616b@example.com", u616b.searchParams.get("nonce"));
+      res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(db.identities.get("google:google-sub-616b-race").account_uid, raceUid616b);
+      assert.equal(sessionRowsOf(raceUid616b).length, 1, "先に書いた行の account_uid でセッションを作る");
+      assert.equal(Array.from(db.identities.values()).filter((row) => row.email === "race-616b@example.com").length, 1, "行は 1 つだけ");
+      assert.equal(db.beforeIdentityInsert, null);
+
+      // 8) 6-16 の受け皿（SK Hub ID の新規サインアップ）のセッション（hubid_… の uid）も、Firebase の disabled 確認を呼ばずに更新できる
+      const hubRt616b = "rt_" + "H".repeat(43);
+      const hubSid616b = "sid-616b-hubid";
+      const hubUid616b = "hubid_" + "h".repeat(22);
+      db.rows.set(hubSid616b, {
+        sid: hubSid616b, uid: hubUid616b, refresh_hash: await sha256Hex(hubRt616b), provider: "hub_id",
+        email: "hubid-616b@example.com", email_verified: 1, auth_time: nowSec, created_at: nowSec, last_refreshed_at: nowSec,
+        expires_at: nowSec + 3600, revoked_at: null
+      });
+      lookupCalls616b = fbLookupCalls;
+      rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${hubRt616b}` });
+      assert.equal(rr.status, 200);
+      assert.equal(fbLookupCalls, lookupCalls616b);
+      const hubAcc616b = b64urlJson((await rr.json()).access_token.split(".")[1]);
+      assert.equal(hubAcc616b.sub, hubUid616b);
+      assert.equal(hubAcc616b.login_provider, "hub_id");
+      assert.equal(hubAcc616b.hub_id, true);
+      assert.equal(db.rows.get(hubSid616b).revoked_at, null);
+
+      // 後ろのテストのために GitHub のモックを戻す
+      oauthMock.githubUser = { id: 1234567, login: "sk-test" };
+      oauthMock.githubEmails = [
+        { email: "other@example.com", primary: false, verified: true },
+        { email: "ghuser@example.com", primary: true, verified: true }
+      ];
+    }
 
     // ===== 秘密値・認可コード・トークンがログとレスポンスに出ない =====
     const loggedOAuth = [];
