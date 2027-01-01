@@ -29,6 +29,14 @@
 //                                   LINE / Kakao / Microsoft とメール未確認は従来どおり 403 not-linked
 //                                   （LINE / Kakao はメールを取らないので email は空・email_verified は false でセッションを作る）
 //
+// Phase 6 PR 6-12-D（パスキー / LIFF。中身は src/passkey.js・src/liff.js・src/webauthn.js）:
+//   POST /passkey/register/options  … ログイン中の人のパスキー登録の準備（Bearer 必須）。{ ticket, options }
+//   POST /passkey/register/verify   … 登録（attestation, fmt=none）を検証して auth_passkeys に 1 行足す
+//   POST /passkey/login/options     … パスキーログインの準備（discoverable credential）。{ ticket, options }
+//   POST /passkey/login/verify      … アサーションを検証し、そのパスキーの uid でセッションを発行（passkey）
+//   POST /auth/liff（/auth/line/liff）… LINE ミニアプリのアクセストークンを LINE で確かめ、auth_identities(line, userId) の
+//                                   アカウントでセッションを発行（旧 sk-api の POST /auth/liff の置き換え。自動でアカウントは作らない）
+//
 // Phase 6 PR 6-11（アカウント管理。中身は src/account-api.js。Firebase Auth との機能差を埋める）:
 //   POST   /auth/password/signup / /auth/email/verify / /auth/email/resend
 //   POST   /auth/password/reset/request / /auth/password/reset/confirm / /auth/password/change
@@ -86,6 +94,10 @@ import {
   handleSessionList, handleSessionRevoke, handleRevokeAll,
   handleMethods, handleMethodUnlink, handleAccountDelete
 } from "./account-api.js";
+import {
+  handlePasskeyRegisterOptions, handlePasskeyRegisterVerify, handlePasskeyLoginOptions, handlePasskeyLoginVerify
+} from "./passkey.js";
+import { handleLiffSignIn } from "./liff.js";
 
 export { REFRESH_COOKIE };
 
@@ -658,7 +670,14 @@ async function handle(request, env) {
     "/auth/email/change/confirm": { POST: handleEmailChangeConfirm },
     "/auth/reauth/password": { POST: handleReauthPassword },
     "/auth/methods": { GET: handleMethods },
-    "/auth/account": { DELETE: handleAccountDelete }
+    "/auth/account": { DELETE: handleAccountDelete },
+    // Phase 6 PR 6-12-D（src/passkey.js・src/liff.js）: パスキー（WebAuthn）と LIFF（LINE ミニアプリ）のログイン
+    "/passkey/register/options": { POST: handlePasskeyRegisterOptions },
+    "/passkey/register/verify": { POST: handlePasskeyRegisterVerify },
+    "/passkey/login/options": { POST: handlePasskeyLoginOptions },
+    "/passkey/login/verify": { POST: handlePasskeyLoginVerify },
+    "/auth/liff": { POST: handleLiffSignIn },
+    "/auth/line/liff": { POST: handleLiffSignIn }
   };
   const route = routes[path];
   // 動的ルート: DELETE /session/:sid と DELETE /auth/methods/:provider（sid・provider は base64url 風の短い文字列）

@@ -10,7 +10,8 @@ import {
   oauthStartUrl, redirectToOAuth, signInWithPassword, logout, me, currentSession, hasFreshSession, clearSession, accessToken, refreshSession,
   signUp, verifyEmail, resendVerification, requestPasswordReset, confirmPasswordReset,
   changePassword, requestEmailChange, confirmEmailChange, reauthPassword,
-  listSessions, revokeSession, revokeAll, listMethods, unlinkMethod, deleteAccount
+  listSessions, revokeSession, revokeAll, listMethods, unlinkMethod, deleteAccount,
+  passkeyLoginOptions, verifyPasskeyLogin, passkeyRegisterOptions, verifyPasskeyRegistration, signInWithLiff
 } from "./auth-client.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -382,5 +383,60 @@ try {
   if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
 }
 resetAuthClientState();
+
+// ---------- 13. Phase 6 PR 6-12-D（パスキー / LIFF の新 Auth 呼び出し） ----------
+resetAuthClientState();
+clock = 1_800_000_000_000;
+configureAuthClient({ fetch: testFetch, now: () => clock });
+{
+  // 13-1. パスキーログイン options → verify でセッションが入る
+  calls = [];
+  handler = (c) => {
+    if (c.url.endsWith("/passkey/login/options")) return { status: 200, body: { ticket: "tkt-1", options: { challenge: "chal-1", rpId: "sk-hub.jp", allowCredentials: [] } } };
+    if (c.url.endsWith("/passkey/login/verify")) return { status: 200, body: { token_type: "Bearer", access_token: "at-pk", expires_in: 900, uid: "u-pk", login_provider: "passkey" } };
+    return { status: 500, body: { error: "unexpected" } };
+  };
+  let p = await passkeyLoginOptions();
+  eq([p.ticket, p.options.challenge], ["tkt-1", "chal-1"], "passkeyLoginOptions は { ticket, options } を返す");
+  eq([calls[0].url, calls[0].method, calls[0].credentials, calls[0].body], ["https://auth.sk-hub.jp/passkey/login/options", "POST", "include", {}], "POST /passkey/login/options（Cookie を受け取る）");
+  ok(!calls[0].headers.Authorization, "ログイン options に Authorization は付けない");
+  calls = [];
+  const pkRes = await verifyPasskeyLogin({ ticket: "tkt-1", response: { id: "cred-1" }, expectUid: "u-pk" });
+  eq(pkRes, { uid: "u-pk", loginProvider: "passkey" }, "verifyPasskeyLogin の戻り値");
+  eq(calls[0].body, { ticket: "tkt-1", response: { id: "cred-1" }, expectUid: "u-pk" }, "verify の本文");
+  eq(currentSession(), { token: "at-pk", expiresAt: clock + 900000, uid: "u-pk" }, "パスキーログインでセッションが入る");
+  calls = [];
+  await verifyPasskeyLogin({ ticket: "tkt-2", response: { id: "cred-1" } });
+  eq(calls[0].body, { ticket: "tkt-2", response: { id: "cred-1" } }, "expectUid なしなら本文に入れない");
+
+  // 13-2. 登録 options / verify は Bearer を付ける
+  calls = [];
+  handler = (c) => {
+    if (c.url.endsWith("/passkey/register/options")) return { status: 200, body: { ticket: "tkt-r", options: { challenge: "chal-r" } } };
+    if (c.url.endsWith("/passkey/register/verify")) return { status: 200, body: { ok: true } };
+    return { status: 500, body: { error: "unexpected" } };
+  };
+  const ro = await passkeyRegisterOptions({ userName: "a@example.jp", displayName: "A" });
+  eq([ro.ticket, calls[0].headers.Authorization, calls[0].body], ["tkt-r", "Bearer at-pk", { userName: "a@example.jp", displayName: "A" }], "passkeyRegisterOptions は Bearer 付きで POST /passkey/register/options");
+  calls = [];
+  const rv = await verifyPasskeyRegistration({ ticket: "tkt-r", response: { id: "cred-2" }, name: "iPhone・Safari" });
+  eq(rv, { ok: true }, "verifyPasskeyRegistration の戻り値");
+  eq([calls[0].headers.Authorization, calls[0].body], ["Bearer at-pk", { ticket: "tkt-r", response: { id: "cred-2" }, name: "iPhone・Safari" }], "verifyPasskeyRegistration は Bearer 付きで POST /passkey/register/verify");
+
+  // 13-3. LIFF: POST /auth/line/liff → line のセッション
+  calls = [];
+  handler = (c) => c.url.endsWith("/auth/line/liff") ? { status: 200, body: { token_type: "Bearer", access_token: "at-liff", expires_in: 900, uid: "u-line", login_provider: "line" } } : { status: 500, body: { error: "unexpected" } };
+  const lf = await signInWithLiff("liff-token-abc");
+  eq(lf, { uid: "u-line", loginProvider: "line" }, "signInWithLiff の戻り値");
+  eq(calls[0].url, "https://auth.sk-hub.jp/auth/line/liff", "POST /auth/line/liff");
+  eq(calls[0].body, { accessToken: "liff-token-abc" }, "本文は { accessToken }");
+  eq(currentSession(), { token: "at-liff", expiresAt: clock + 900000, uid: "u-line" }, "LIFF ログインでセッションが入る");
+  // 未連携は 403 not-linked（AuthApiError）
+  configureAuthClient({ now: () => clock, fetch: async () => new Response(JSON.stringify({ error: "not-linked" }), { status: 403 }) });
+  let thrown2 = null;
+  try { await signInWithLiff("liff-token-abc"); } catch (x) { thrown2 = x; }
+  eq([thrown2.status, thrown2.code], [403, "sk/auth-not-linked"], "LIFF の未連携は 403 not-linked");
+  resetAuthClientState();
+}
 
 console.log(`auth-client tests: ALL PASSED (${passed} checks)`);

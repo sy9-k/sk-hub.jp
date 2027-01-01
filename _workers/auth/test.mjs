@@ -36,6 +36,9 @@ import {
   OAUTH_FIRST_ACCOUNT_PROVIDERS, canCreateFirstAccount
 } from "./src/oauth.js";
 import { newOAuthAccountUid } from "./src/identities.js";
+import { decodeCbor, derToRawEcdsa, coseToVerifyKey, verifyPasskeyRegistration, verifyPasskeyAssertion } from "./src/webauthn.js";
+import { PASSKEY_MAX, passkeyRpId, passkeyOrigins, passkeyRelyingParty, countPasskeys, listPasskeys } from "./src/passkey.js";
+import { liffChannelIds, verifyLiffAccessToken } from "./src/liff.js";
 
 // ---------- 純粋な関数（claims.js） ----------
 assert.equal(normalizeEmail("  Sakuei@Example.COM "), "sakuei@example.com");
@@ -435,6 +438,8 @@ console.log("auth claims: all tests passed");
     const history = new Map(); // refresh_hash → { refresh_hash, sid, rotated_at }
     const creds = new Map();
     const identities = new Map(); // "provider:subject" → { provider, subject, account_uid, email, created_at, updated_at }
+    const passkeys = new Map(); // id → { id, uid, rp_id, public_key, counter, transports, name, created_at, used_at }（Phase 6 PR 6-12-D）
+    const passkeyChallenges = new Map(); // ticket → { ticket, kind, challenge, rp_id, origin, uid, created_at, expires_at }
     const emailTokens = new Map(); // token_hash → { token_hash, uid, account_uid, purpose, email, created_at, expires_at, used_at }
     const self = { rotateDelayMs: 0, forceRotateMiss: 0, batchCalls: 0, batchSizes: [] }; // テスト用のフック（同時更新・CAS 失敗の再現）
     // D1 の batch()（1 つのトランザクションで順に実行）。ここでは文を順に run するだけ
@@ -633,6 +638,29 @@ console.log("auth claims: all tests passed");
             const had = creds.delete(args[0]);
             return { success: true, meta: { changes: had ? 1 : 0 } };
           }
+          // ---------- Phase 6 PR 6-12-D（auth_passkeys・auth_passkey_challenges） ----------
+          if (q.startsWith("INSERT INTO auth_passkeys (id, uid, rp_id, public_key, counter, transports, name, created_at, used_at) VALUES")) {
+            const [id, uid, rpId, publicKey, counter, transports, name, createdAt, usedAt] = args;
+            if (passkeys.has(id)) throw new Error("D1_ERROR: UNIQUE constraint failed: auth_passkeys.id");
+            passkeys.set(id, { id, uid, rp_id: rpId, public_key: publicKey, counter, transports, name, created_at: createdAt, used_at: usedAt });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (q.startsWith("UPDATE auth_passkeys SET counter = ?, used_at = ? WHERE id = ?")) {
+            const [counter, usedAt, id] = args;
+            const r = passkeys.get(id);
+            if (r) { r.counter = counter; r.used_at = usedAt; }
+            return { success: true, meta: { changes: r ? 1 : 0 } };
+          }
+          if (q.startsWith("INSERT INTO auth_passkey_challenges (ticket, kind, challenge, rp_id, origin, uid, created_at, expires_at) VALUES")) {
+            const [ticket, kind, challenge, rpId, origin, uid, createdAt, expiresAt] = args;
+            passkeyChallenges.set(ticket, { ticket, kind, challenge, rp_id: rpId, origin, uid, created_at: createdAt, expires_at: expiresAt });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (q.startsWith("DELETE FROM auth_passkey_challenges WHERE expires_at < ?")) {
+            let n = 0;
+            for (const [t, c] of passkeyChallenges) if (Number(c.expires_at) < Number(args[0])) { passkeyChallenges.delete(t); n++; }
+            return { success: true, meta: { changes: n } };
+          }
           throw new Error("fake-d1: unsupported run: " + q.slice(0, 60));
         },
         async first() {
@@ -672,6 +700,21 @@ console.log("auth claims: all tests passed");
             const r = identities.get(`${args[0]}:${args[1]}`);
             return r ? { ...r } : null;
           }
+          // ---------- Phase 6 PR 6-12-D（auth_passkeys・auth_passkey_challenges） ----------
+          if (q.startsWith("DELETE FROM auth_passkey_challenges WHERE ticket = ? RETURNING *")) {
+            const c = passkeyChallenges.get(args[0]);
+            if (!c) return null;
+            passkeyChallenges.delete(args[0]);
+            return { ...c };
+          }
+          if (q.includes("FROM auth_passkeys WHERE id = ? AND rp_id = ?")) {
+            for (const r of passkeys.values()) if (r.id === args[0] && r.rp_id === args[1]) return { ...r };
+            return null;
+          }
+          if (q.startsWith("SELECT COUNT(*) AS n FROM auth_passkeys WHERE uid = ?")) {
+            const n = Array.from(passkeys.values()).filter((r) => r.uid === args[0]).length;
+            return { n };
+          }
           throw new Error("fake-d1: unsupported first: " + q.slice(0, 60));
         },
         async all() {
@@ -698,12 +741,20 @@ console.log("auth claims: all tests passed");
               .map((r) => ({ ...r }));
             return { success: true, results: out };
           }
+          // ---------- Phase 6 PR 6-12-D（auth_passkeys） ----------
+          if (q.startsWith("SELECT id, transports FROM auth_passkeys WHERE uid = ? AND rp_id = ? ORDER BY created_at ASC")) {
+            const out = Array.from(passkeys.values())
+              .filter((r) => r.uid === args[0] && r.rp_id === args[1])
+              .sort((a, b) => Number(a.created_at) - Number(b.created_at))
+              .map((r) => ({ id: r.id, transports: r.transports }));
+            return { success: true, results: out };
+          }
           throw new Error("fake-d1: unsupported all: " + q.slice(0, 60));
         }
       };
       return stmt;
     }
-    return Object.assign(self, { prepare, batch, rows, history, creds, identities, emailTokens });
+    return Object.assign(self, { prepare, batch, rows, history, creds, identities, emailTokens, passkeys, passkeyChallenges });
   }
 
   const db = makeFakeD1();
@@ -729,6 +780,10 @@ console.log("auth claims: all tests passed");
     LINE_LOGIN_CHANNEL_SECRET: "line-channel-secret-FOR-TEST",
     KAKAO_REST_API_KEY: "kakao-rest-api-key-TEST",
     KAKAO_CLIENT_SECRET: "kakao-client-secret-FOR-TEST",
+    // パスキー / LIFF（Phase 6 PR 6-12-D）
+    PASSKEY_RP_ID: "sk-hub.jp",
+    PASSKEY_ORIGINS: "https://sk-hub.jp,https://account.sk-hub.jp",
+    LINE_LIFF_CHANNEL_IDS: "2011967990,2011967991,2011967992,line-channel-id-TEST",
     // 認証メール（Phase 6 PR 6-11）。送信は fetch を差し替えて確かめる
     RESEND_API_KEY: "re-test-secret-key-DO-NOT-LEAK",
     AUTH_MAIL_FROM: "SK Hub Systems <noreply@sk-hub.jp>",
@@ -766,6 +821,13 @@ console.log("auth claims: all tests passed");
   // LINE の LIFF / SDK の id_token（ES256）用の公開鍵（JWKS の EC 鍵）
   const lineEcPair = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
   const lineEcJwk = { ...lineEcPair.publicKey.export({ format: "jwk" }), kid: "line-kid-1", alg: "ES256", use: "sig" };
+  // LIFF（LINE ミニアプリ）のアクセストークン検証・プロフィールのモック（Phase 6 PR 6-12-D）
+  const liffMock = {
+    accessToken: "liff-access-token-for-test-0123456789",
+    userId: "Ulineuser0000000000000000000000001",
+    clientId: "line-channel-id-TEST",
+    expiresIn: 3600, verifyStatus: 200, profileStatus: 200, verifyCalls: 0, profileCalls: 0
+  };
   const oauthMock = {
     googleTokenCalls: 0, githubTokenCalls: 0, microsoftTokenCalls: 0, lineTokenCalls: 0, kakaoTokenCalls: 0,
     lastGoogleParams: null, lastGithubParams: null, lastMicrosoftParams: null, lastLineParams: null, lastKakaoParams: null,
@@ -788,6 +850,22 @@ console.log("auth claims: all tests passed");
     if (/^https:\/\/login\.microsoftonline\.com\/[^/]+\/discovery\/v2\.0\/keys$/.test(url)) return new Response(JSON.stringify({ keys: [msJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     if (url === "https://api.line.me/oauth2/v2.1/certs") return new Response(JSON.stringify({ keys: [lineEcJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     if (url === "https://kauth.kakao.com/.well-known/jwks.json") return new Response(JSON.stringify({ keys: [kakaoJwk] }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+
+    // LINE の LIFF アクセストークン検証・プロフィール（Phase 6 PR 6-12-D）
+    if (url.startsWith("https://api.line.me/oauth2/v2.1/verify?access_token=")) {
+      liffMock.verifyCalls++;
+      if (liffMock.verifyStatus !== 200) return new Response("{}", { status: liffMock.verifyStatus });
+      const token = decodeURIComponent(url.slice(url.indexOf("access_token=") + 13).split("&")[0]);
+      if (token !== liffMock.accessToken) return new Response(JSON.stringify({ error: "invalid_request" }), { status: 400 });
+      return new Response(JSON.stringify({ client_id: liffMock.clientId, expires_in: liffMock.expiresIn }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "https://api.line.me/v2/profile") {
+      liffMock.profileCalls++;
+      if (liffMock.profileStatus !== 200) return new Response("{}", { status: liffMock.profileStatus });
+      const authHeader = (init.headers && init.headers.Authorization) || "";
+      if (authHeader !== "Bearer " + liffMock.accessToken) return new Response("{}", { status: 401 });
+      return new Response(JSON.stringify({ userId: liffMock.userId, displayName: "LIFFテスト", pictureUrl: "https://example.com/p.png" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
 
     // LINE のトークン交換（https://api.line.me/oauth2/v2.1/token）
     if (url === "https://api.line.me/oauth2/v2.1/token") {
@@ -3708,6 +3786,370 @@ console.log("auth claims: all tests passed");
       r = await call("/auth/password/login", { origin: O1, body: { email: "hub1@example.com", password: "S3cret-Passw0rd!" }, env: noFirebaseEnv });
       assert.equal(r.status, 503); assert.equal((await r.json()).error, "not-configured");
     }
+  }
+
+  // ======================================================================
+  // Phase 6 PR 6-12-D: パスキー（WebAuthn）と LIFF（LINE ミニアプリ）
+  // ======================================================================
+  {
+    const te = new TextEncoder();
+    const sha256 = (data) => new Uint8Array(crypto.createHash("sha256").update(Buffer.from(data)).digest());
+    const concatU8 = (...parts) => {
+      const total = parts.reduce((n, p) => n + p.length, 0);
+      const out = new Uint8Array(total);
+      let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return out;
+    };
+    // ---- テスト用の最小 CBOR エンコーダ（attestationObject と COSE 公開鍵を作る） ----
+    const cborHead = (major, n) => {
+      if (n < 24) return Uint8Array.of((major << 5) | n);
+      if (n < 256) return Uint8Array.of((major << 5) | 24, n);
+      if (n < 65536) return Uint8Array.of((major << 5) | 25, (n >> 8) & 255, n & 255);
+      return Uint8Array.of((major << 5) | 26, (n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255);
+    };
+    const cborUint = (n) => cborHead(0, n);
+    const cborNeg = (n) => cborHead(1, -1 - n);
+    const cborBytes = (u8) => concatU8(cborHead(2, u8.length), u8);
+    const cborText = (s) => { const b = te.encode(s); return concatU8(cborHead(3, b.length), b); };
+    const cborMap = (pairs) => concatU8(cborHead(5, pairs.length), ...pairs.flatMap(([k, v]) => [k, v]));
+    const intKey = (n) => (n >= 0 ? cborUint(n) : cborNeg(n));
+
+    const RP_ID = "sk-hub.jp";
+    const rpIdHash = sha256(te.encode(RP_ID));
+    const u32be = (n) => Uint8Array.of((n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255);
+
+    // テスト用の認証器（EC P-256。実際のパスキーと同じく署名は DER）
+    const makeAuthenticator = () => {
+      const kp = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+      const jwk = kp.publicKey.export({ format: "jwk" });
+      const x = b64urlDecode(jwk.x);
+      const y = b64urlDecode(jwk.y);
+      const coseKey = cborMap([
+        [intKey(1), cborUint(2)],                 // kty: EC2
+        [intKey(3), cborNeg(-7)],                 // alg: ES256
+        [intKey(-1), cborUint(1)],                // crv: P-256
+        [intKey(-2), cborBytes(x)],
+        [intKey(-3), cborBytes(y)]
+      ]);
+      const credId = crypto.randomBytes(16);
+      return { kp, coseKey, credId, credIdB64: b64url(credId) };
+    };
+    const makeAuthData = (auth, { flags = 0x41, counter = 0, rpId = RP_ID, attested = true } = {}) => {
+      const hash = rpId === RP_ID ? rpIdHash : sha256(te.encode(rpId));
+      const head = concatU8(hash, Uint8Array.of(flags), u32be(counter));
+      if (!attested) return head;
+      const aaguid = new Uint8Array(16);
+      const len = Uint8Array.of((auth.credId.length >> 8) & 255, auth.credId.length & 255);
+      return concatU8(head, aaguid, len, auth.credId, auth.coseKey);
+    };
+    const registrationResponse = (auth, { challenge, origin = O1, counter = 0, fmt = "none", type = "webauthn.create", flags = 0x41, rpId = RP_ID, attestationObjectOverride = null } = {}) => {
+      const clientDataJSON = b64url(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+      const authData = makeAuthData(auth, { flags, counter, rpId, attested: true });
+      const att = attestationObjectOverride !== null ? attestationObjectOverride
+        : cborMap([[cborText("fmt"), cborText(fmt)], [cborText("attStmt"), cborMap([])], [cborText("authData"), cborBytes(authData)]]);
+      return { id: auth.credIdB64, rawId: auth.credIdB64, type: "public-key", response: { clientDataJSON, attestationObject: b64url(att), transports: ["internal"] } };
+    };
+    const assertionResponse = (auth, { challenge, origin = O1, counter = 0, type = "webauthn.get", flags = 0x05, rpId = RP_ID } = {}) => {
+      const clientDataBytes = te.encode(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+      const clientDataJSON = b64url(clientDataBytes);
+      const authData = makeAuthData(auth, { flags, counter, rpId, attested: false });
+      const signed = concatU8(authData, sha256(clientDataBytes));
+      const sig = new Uint8Array(crypto.sign("sha256", Buffer.from(signed), auth.kp.privateKey));
+      return { id: auth.credIdB64, rawId: auth.credIdB64, type: "public-key", response: { clientDataJSON, authenticatorData: b64url(authData), signature: b64url(sig), userHandle: b64url(te.encode("uid-pk-1")) } };
+    };
+
+    // ---------- 純粋な関数（webauthn.js・passkey.js・liff.js） ----------
+    assert.equal(passkeyRpId({}), "sk-hub.jp");
+    assert.equal(passkeyRpId({ PASSKEY_RP_ID: "bad rp!" }), "sk-hub.jp");
+    assert.deepEqual(passkeyOrigins({}), ["https://sk-hub.jp", "https://account.sk-hub.jp"]);
+    assert.deepEqual(passkeyOrigins({ PASSKEY_ORIGINS: "https://a.example, https://b.example" }), ["https://a.example", "https://b.example"]);
+    assert.equal(passkeyRelyingParty(new Request("https://auth.sk-hub.jp/x", { headers: { Origin: "https://sk-hub.jp" } }), {}).rpId, "sk-hub.jp");
+    assert.equal(passkeyRelyingParty(new Request("https://auth.sk-hub.jp/x", { headers: { Origin: "https://evil.example" } }), {}), null);
+    assert.equal(passkeyRelyingParty(new Request("https://auth.sk-hub.jp/x"), {}), null);
+    assert.deepEqual(liffChannelIds({ LINE_LOGIN_CHANNEL_ID: "123" }), ["123"]);
+    assert.deepEqual(liffChannelIds({ LINE_LIFF_CHANNEL_IDS: "1,2,3" }), ["1", "2", "3"]);
+
+    const tAuth = makeAuthenticator();
+    const coseParsed = await coseToVerifyKey(tAuth.coseKey);
+    assert.equal(coseParsed.alg, "ES256");
+    assert.equal(await coseToVerifyKey(Uint8Array.of(0xff)), null);
+    assert.throws(() => decodeCbor(Uint8Array.of(0x1b)), /cbor-eof/);
+    const derSample = new Uint8Array(crypto.sign("sha256", Buffer.from("hello"), tAuth.kp.privateKey));
+    assert.equal(derToRawEcdsa(derSample).length, 64);
+    assert.equal(derToRawEcdsa(Uint8Array.of(1, 2, 3)), null);
+    const chal0 = b64url(crypto.randomBytes(32));
+    const regV0 = await verifyPasskeyRegistration({ response: registrationResponse(tAuth, { challenge: chal0 }), expectedChallenge: chal0, expectedOrigin: O1, rpId: RP_ID });
+    assert.equal(regV0.ok, true);
+    assert.equal(regV0.publicKey, b64url(tAuth.coseKey));
+    assert.equal(regV0.alg, "ES256");
+    const regVbad = await verifyPasskeyRegistration({ response: registrationResponse(tAuth, { challenge: chal0 }), expectedChallenge: chal0, expectedOrigin: "https://account.sk-hub.jp", rpId: RP_ID });
+    assert.equal(regVbad.ok, false);
+    const asV0 = await verifyPasskeyAssertion({ response: assertionResponse(tAuth, { challenge: chal0, counter: 3 }), expectedChallenge: chal0, expectedOrigin: O1, rpId: RP_ID, publicKey: regV0.publicKey, storedCounter: 1 });
+    assert.equal(asV0.ok, true);
+    assert.equal(asV0.counter, 3);
+    const asVbad = await verifyPasskeyAssertion({ response: assertionResponse(tAuth, { challenge: chal0, counter: 3 }), expectedChallenge: chal0, expectedOrigin: O1, rpId: RP_ID, publicKey: regV0.publicKey, storedCounter: 3 });
+    assert.equal(asVbad.ok, false);
+    assert.equal(asVbad.error, "invalid-counter");
+
+    // ---------- Worker: パスキー登録 → パスキーログイン ----------
+    const PK_UID = "uid-passkey-1";
+    const PK_SID = "sid-passkey-1";
+    const nowPk = () => Math.floor(Date.now() / 1000);
+    const pkToken = await signJwt(wEnv, buildAccessClaims({
+      uid: PK_UID, email: "pk@example.com", emailVerified: true, loginProvider: "google",
+      authTime: nowPk(), sid: PK_SID, now: nowPk(), ttl: 900, issuer: authIssuer(wEnv), audience: authAudience(wEnv)
+    }));
+    db.rows.set(PK_SID, { sid: PK_SID, uid: PK_UID, refresh_hash: "pk-refresh", provider: "google", email: "pk@example.com", email_verified: 1, auth_time: nowPk(), created_at: nowPk(), last_refreshed_at: nowPk(), expires_at: nowPk() + 3600, revoked_at: null });
+
+    // 登録 options: Bearer なし → 401 ／ パスキー許可外の Origin → 403 origin
+    r = await call("/passkey/register/options", { origin: O1, body: {} });
+    assert.equal(r.status, 401);
+    r = await call("/passkey/register/options", { origin: "https://kr.sk-hub.jp", token: pkToken, body: {} });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "origin");
+    r = await call("/passkey/register/options", { origin: O1, token: pkToken, body: { userName: "pk@example.com", displayName: "PK" } });
+    assert.equal(r.status, 200);
+    let pkBody = await r.json();
+    assert.equal(pkBody.options.rp.id, "sk-hub.jp");
+    assert.equal(pkBody.options.rp.name, "SK Hub Systems");
+    assert.equal(pkBody.options.challenge.length, 43);
+    assert.equal(pkBody.options.attestation, "none");
+    assert.deepEqual(pkBody.options.pubKeyCredParams.map((p) => p.alg), [-7, -257]);
+    assert.equal(pkBody.options.excludeCredentials.length, 0);
+    assert.equal(pkBody.options.authenticatorSelection.residentKey, "required");
+    assert.ok(pkBody.ticket);
+    const regTicket = pkBody.ticket;
+    const regChallenge = pkBody.options.challenge;
+    assert.equal(db.passkeyChallenges.size, 1);
+
+    // 間違った challenge → 400 invalid-challenge。ticket は消費済みになる（1 回きり）ので、そのあと正しい値でも 400 expired
+    r = await call("/passkey/register/verify", { origin: O1, token: pkToken, body: { ticket: regTicket, response: registrationResponse(tAuth, { challenge: "x".repeat(43), origin: O1 }), name: "iPhone・Safari" } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "invalid-challenge");
+    r = await call("/passkey/register/verify", { origin: O1, token: pkToken, body: { ticket: regTicket, response: registrationResponse(tAuth, { challenge: regChallenge, origin: O1 }), name: "iPhone・Safari" } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "expired");
+    assert.equal(db.passkeys.size, 0, "失敗した登録では passkeys に書かない");
+
+    // 別の人のセッションで ticket を使う → uid 不一致で 400 expired
+    db.rows.set("sid-other-reg", { sid: "sid-other-reg", uid: "uid-other-reg", refresh_hash: "r2", provider: "google", email: "", email_verified: 0, auth_time: nowPk(), created_at: nowPk(), last_refreshed_at: nowPk(), expires_at: nowPk() + 3600, revoked_at: null });
+    const otherRegToken = await signJwt(wEnv, buildAccessClaims({ uid: "uid-other-reg", email: "", emailVerified: false, loginProvider: "google", authTime: nowPk(), sid: "sid-other-reg", now: nowPk(), ttl: 900, issuer: authIssuer(wEnv), audience: authAudience(wEnv) }));
+    r = await call("/passkey/register/options", { origin: O1, token: pkToken, body: {} });
+    const stolen = await r.json();
+    r = await call("/passkey/register/verify", { origin: O1, token: otherRegToken, body: { ticket: stolen.ticket, response: registrationResponse(tAuth, { challenge: stolen.options.challenge }) } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "expired");
+    assert.equal(db.passkeys.size, 0);
+
+    // もう一度 options から。Origin 違い → 400 invalid-origin ／ fmt=packed → 400 unsupported-attestation
+    r = await call("/passkey/register/options", { origin: O1, token: pkToken, body: { userName: "pk@example.com" } });
+    pkBody = await r.json();
+    r = await call("/passkey/register/verify", { origin: O1, token: pkToken, body: { ticket: pkBody.ticket, response: registrationResponse(tAuth, { challenge: pkBody.options.challenge, origin: "https://account.sk-hub.jp" }) } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "invalid-origin");
+    r = await call("/passkey/register/options", { origin: O1, token: pkToken, body: { userName: "pk@example.com" } });
+    pkBody = await r.json();
+    r = await call("/passkey/register/verify", { origin: O1, token: pkToken, body: { ticket: pkBody.ticket, response: registrationResponse(tAuth, { challenge: pkBody.options.challenge, fmt: "packed" }) } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "unsupported-attestation");
+
+    // 正しい登録 → 200 { ok:true }・auth_passkeys に 1 行（uid・rp_id=sk-hub.jp・COSE 公開鍵・transports・名前）
+    r = await call("/passkey/register/options", { origin: O1, token: pkToken, body: { userName: "pk@example.com" } });
+    pkBody = await r.json();
+    r = await call("/passkey/register/verify", { origin: O1, token: pkToken, body: { ticket: pkBody.ticket, response: registrationResponse(tAuth, { challenge: pkBody.options.challenge, counter: 0 }), name: "iPhone・Safari" } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true });
+    assert.equal(db.passkeys.size, 1);
+    const pkRow = db.passkeys.get(tAuth.credIdB64);
+    assert.equal(pkRow.uid, PK_UID);
+    assert.equal(pkRow.rp_id, RP_ID);
+    assert.equal(pkRow.public_key, b64url(tAuth.coseKey));
+    assert.equal(pkRow.counter, 0);
+    assert.equal(pkRow.transports, "internal");
+    assert.equal(pkRow.name, "iPhone・Safari");
+    assert.equal((await countPasskeys(wEnv, PK_UID)), 1);
+    assert.equal((await listPasskeys(wEnv, PK_UID, RP_ID)).length, 1);
+
+    // 同じクレデンシャルをもう一度登録 → 409 in-use
+    r = await call("/passkey/register/options", { origin: O1, token: pkToken, body: {} });
+    pkBody = await r.json();
+    assert.equal(pkBody.options.excludeCredentials.length, 1, "登録済みのクレデンシャルは excludeCredentials に入る");
+    assert.equal(pkBody.options.excludeCredentials[0].id, tAuth.credIdB64);
+    r = await call("/passkey/register/verify", { origin: O1, token: pkToken, body: { ticket: pkBody.ticket, response: registrationResponse(tAuth, { challenge: pkBody.options.challenge }) } });
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).error, "in-use");
+    assert.equal(db.passkeys.size, 1);
+
+    // 上限（10 件）を超える登録 → 409 too-many
+    db.rows.set("sid-other-pk", { sid: "sid-other-pk", uid: "uid-other-pk", refresh_hash: "r", provider: "google", email: "", email_verified: 0, auth_time: nowPk(), created_at: nowPk(), last_refreshed_at: nowPk(), expires_at: nowPk() + 3600, revoked_at: null });
+    const otherToken = await signJwt(wEnv, buildAccessClaims({ uid: "uid-other-pk", email: "", emailVerified: false, loginProvider: "google", authTime: nowPk(), sid: "sid-other-pk", now: nowPk(), ttl: 900, issuer: authIssuer(wEnv), audience: authAudience(wEnv) }));
+    for (let i = 0; i < PASSKEY_MAX; i++) {
+      db.passkeys.set("dummy-full-" + i, { id: "dummy-full-" + i, uid: "uid-other-pk", rp_id: RP_ID, public_key: "x", counter: 0, transports: "", name: "", created_at: i + 1, used_at: 1 });
+    }
+    r = await call("/passkey/register/options", { origin: O1, token: otherToken, body: {} });
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).error, "too-many");
+    for (let i = 0; i < PASSKEY_MAX; i++) db.passkeys.delete("dummy-full-" + i);
+
+    // ---------- パスキーログイン ----------
+    // Origin なし → 403 origin
+    r = await call("/passkey/login/options", { body: {} });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "origin");
+    // options → { ticket, options: { rpId, challenge, allowCredentials: [] } }
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    assert.equal(r.status, 200);
+    let lgn = await r.json();
+    assert.equal(lgn.options.rpId, RP_ID);
+    assert.equal(lgn.options.challenge.length, 43);
+    assert.deepEqual(lgn.options.allowCredentials, []);
+    // 間違った challenge → 401 invalid-challenge（セッション・カウンタは増えない）
+    const sessionsBeforePk = db.rows.size;
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: "y".repeat(43), counter: 1 }) } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "invalid-challenge");
+    assert.equal(db.rows.size, sessionsBeforePk);
+    assert.equal(db.passkeys.get(tAuth.credIdB64).counter, 0);
+
+    // 未知のクレデンシャル → 404 unknown-passkey
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    lgn = await r.json();
+    const unknownAuth = makeAuthenticator();
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(unknownAuth, { challenge: lgn.options.challenge, counter: 1 }) } });
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, "unknown-passkey");
+
+    // 正しいアサーション → 200・passkey のセッション（Cookie は __Host-sk_auth_rt）・カウンタ更新
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    lgn = await r.json();
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 2 }) } });
+    assert.equal(r.status, 200);
+    const pkLogin = await r.json();
+    assert.equal(pkLogin.token_type, "Bearer");
+    assert.equal(pkLogin.uid, PK_UID);
+    assert.equal(pkLogin.login_provider, "passkey");
+    assert.ok(pkLogin.expires_in > 0);
+    assert.match(cookieValueOf(r), /^rt_[A-Za-z0-9_-]{43}$/);
+    const pkPrincipal = await verifyAuthToken(wEnv, pkLogin.access_token, { jwks: await localPublicJwks(wEnv) });
+    assert.equal(pkPrincipal.uid, PK_UID);
+    assert.equal(pkPrincipal.loginProvider, "passkey");
+    const pkSession = Array.from(db.rows.values()).find((row) => row.uid === PK_UID && row.provider === "passkey");
+    assert.ok(pkSession, "passkey のセッションが作られる");
+    assert.equal(pkSession.email, "");
+    assert.equal(pkSession.email_verified, 0);
+    assert.equal(db.passkeys.get(tAuth.credIdB64).counter, 2);
+    assert.ok(db.passkeys.get(tAuth.credIdB64).used_at > 0);
+    // 同じ ticket の使い回し → 400 expired
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 3 }) } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "expired");
+
+    // カウンタの巻き戻り（prev=2 に counter=2）→ 401 invalid-counter
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    lgn = await r.json();
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 2 }) } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "invalid-counter");
+
+    // expectUid が違う → 409 mismatch（本人確認でほかの人のパスキーを断る）
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    lgn = await r.json();
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 3 }), expectUid: "uid-someone-else" } });
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).error, "mismatch");
+    assert.ok(db.rows.size >= sessionsBeforePk);
+
+    // Firebase で disabled のアカウント → 403 disabled（セッションは作らない）
+    fbDisabledUids.add(PK_UID);
+    const sessionsBeforeDisabled = db.rows.size;
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    lgn = await r.json();
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 4 }) } });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "disabled");
+    assert.equal(db.rows.size, sessionsBeforeDisabled);
+    fbDisabledUids.delete(PK_UID);
+
+    // 期限切れのチャレンジ → 400 expired
+    r = await call("/passkey/login/options", { origin: O1, body: {} });
+    lgn = await r.json();
+    db.passkeyChallenges.get(lgn.ticket).expires_at = nowPk() - 1;
+    r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 5 }) } });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "expired");
+
+    // ---------- LIFF（POST /auth/liff・/auth/line/liff） ----------
+    const LIFF_UID = "uid-line-liff-1";
+    db.identities.set(`line:${liffMock.userId}`, { provider: "line", subject: liffMock.userId, account_uid: LIFF_UID, email: "", created_at: nowPk(), updated_at: nowPk() });
+    // Origin なし → 403 origin
+    r = await call("/auth/liff", { body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "origin");
+    // 正しいトークン → 200・line のセッション（uid は auth_identities の account_uid）
+    const liffBefore = db.rows.size;
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 200);
+    const liffBody = await r.json();
+    assert.equal(liffBody.token_type, "Bearer");
+    assert.equal(liffBody.uid, LIFF_UID);
+    assert.equal(liffBody.login_provider, "line");
+    assert.equal(liffBody.name, undefined, "プロフィール（名前）は返さない");
+    assert.match(cookieValueOf(r), /^rt_[A-Za-z0-9_-]{43}$/);
+    const liffPrincipal = await verifyAuthToken(wEnv, liffBody.access_token, { jwks: await localPublicJwks(wEnv) });
+    assert.equal(liffPrincipal.uid, LIFF_UID);
+    assert.equal(liffPrincipal.loginProvider, "line");
+    const liffSession = Array.from(db.rows.values()).find((row) => row.uid === LIFF_UID && row.provider === "line");
+    assert.ok(liffSession);
+    assert.equal(liffSession.email, "");
+    assert.equal(db.rows.size, liffBefore + 1);
+    // 別名 /auth/line/liff も同じ
+    r = await call("/auth/line/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).uid, LIFF_UID);
+
+    // 知らない LINE ユーザー（auth_identities に無い）→ 403 not-linked（自動でアカウントを作らない）
+    liffMock.userId = "Uline-unknown-0000000000000000000002";
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "not-linked");
+    assert.equal(db.identities.size > 0, true);
+
+    // 間違ったアクセストークン → 401 bad-token ／ 許可外のチャネル → 401 bad-token ／ 期限切れ → 401 bad-token
+    liffMock.userId = "Uline-unknown-0000000000000000000002";
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: "wrong-token-0123456789-0123456789" } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "bad-token");
+    liffMock.userId = liffMock.userId;
+    liffMock.clientId = "some-other-channel";
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "bad-token");
+    liffMock.clientId = "line-channel-id-TEST";
+    liffMock.expiresIn = 0;
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "bad-token");
+    liffMock.expiresIn = 3600;
+    // トークンの形式が変 → LINE の verify を呼ばない
+    liffMock.verifyCalls = 0;
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: "short" } });
+    assert.equal(r.status, 401);
+    assert.equal(liffMock.verifyCalls, 0);
+
+    // disabled のアカウント → 403 disabled
+    liffMock.userId = "Uline-user-00000000000000000000000003";
+    db.identities.set(`line:${liffMock.userId}`, { provider: "line", subject: liffMock.userId, account_uid: LIFF_UID, email: "", created_at: nowPk(), updated_at: nowPk() });
+    fbDisabledUids.add(LIFF_UID);
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "disabled");
+    fbDisabledUids.delete(LIFF_UID);
+
+    // 設定が無い環境（チャネル ID なし）→ 503 not-configured
+    r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken }, env: { ...wEnv, LINE_LOGIN_CHANNEL_ID: "", LINE_LIFF_CHANNEL_IDS: "" } });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error, "not-configured");
   }
 
   console.log("auth worker: all tests passed");

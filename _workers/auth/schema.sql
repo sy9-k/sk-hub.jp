@@ -106,3 +106,36 @@ CREATE TABLE IF NOT EXISTS auth_identities (
 );
 
 CREATE INDEX IF NOT EXISTS idx_auth_identities_account_uid ON auth_identities(account_uid);
+
+-- パスキー（WebAuthn）。Phase 6 PR 6-12-D
+--   ・旧 sk-api D1（sk-api）の passkeys から移す（id / uid / rp_id / public_key / counter / transports / name / created_at / used_at をそのまま）
+--   ・public_key … COSE 公開鍵の base64url（旧 sk-api と同じ形式。RP ID は sk-hub.jp のままなので移行後もそのまま検証できる）
+--   ・counter … 署名カウンタ（0 のままの認証器もある）
+--   ・id … クレデンシャル ID の base64url（JavaScript の PublicKeyCredential.id と同じ）
+CREATE TABLE IF NOT EXISTS auth_passkeys (
+  id TEXT PRIMARY KEY NOT NULL,
+  uid TEXT NOT NULL,                       -- SK Hub Account の UID（account_uid = sk_uid）
+  rp_id TEXT NOT NULL DEFAULT 'sk-hub.jp',
+  public_key TEXT NOT NULL,                -- COSE 公開鍵（base64url）
+  counter INTEGER NOT NULL DEFAULT 0,      -- 署名カウンタ
+  transports TEXT NOT NULL DEFAULT '',     -- カンマ区切り（internal,hybrid,usb,…）。空でもよい
+  name TEXT NOT NULL DEFAULT '',           -- 端末の呼び名（例: iPhone・Safari）
+  created_at INTEGER NOT NULL,             -- 登録した時刻（秒）
+  used_at INTEGER NOT NULL                 -- 最後にログインに使った時刻（秒）
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_passkeys_uid ON auth_passkeys(uid);
+
+-- パスキーのチャレンジ（登録・ログインの 1 回限りの値。5 分で失効し、使うときに DELETE ... RETURNING で消す）
+CREATE TABLE IF NOT EXISTS auth_passkey_challenges (
+  ticket TEXT PRIMARY KEY NOT NULL,        -- ランダム 16 バイトの base64url（クライアントには ticket だけ返す）
+  kind TEXT NOT NULL,                      -- 'register' | 'login'
+  challenge TEXT NOT NULL,                 -- 32 バイトの乱数（base64url）
+  rp_id TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  uid TEXT NOT NULL DEFAULT '',            -- register のときの対象 uid（login は空）
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_passkey_challenges_expires ON auth_passkey_challenges(expires_at);
