@@ -31,6 +31,12 @@ import { artichokeSignOut } from "./artichoke-sso.js";
 // Phase 5-B: data.sk-hub.jp の API と auth.sk-hub.jp のセッション（DATA_API_ENABLED が true のときだけ使う。OFF のあいだは Firebase のまま）
 //   auth: true の呼び出しは、新 Auth のアクセストークン（あれば）→ Firebase の ID トークンの順で自動でトークンを付ける（data-api.js）
 import { setFirebaseTokenProvider, authLogout, dataRequest, DATA_API_ENABLED, APPS_DATA_API_ENABLED } from "./data-api.js";
+// Phase 6 PR 6-13-B: AUTH_CLIENT_V2（auth-client.js・既定 false）が true のときのセッションの源。
+//   新しい認証基盤（auth.sk-hub.jp）の GET /session/me・メモリのアクセストークン（accessToken）・POST /session/logout を使う。
+//   false のあいだは下の関数のどこも isAuthClientV2() の分岐に入らず、Firebase Authentication の経路をそのまま通る。
+//   ログアウトは data-api.js の authLogout（V2 のときは auth-client.js の logout() に任せる）を通る
+import { isAuthClientV2, me as authClientMe, accessToken as authClientToken } from "./auth-client.js";
+import { sessionUserFromMe } from "./account-session.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -414,7 +420,17 @@ export function hubIdAuth() {
 }
 // SK Hub ID のログイン・作成の状態（id-page.js が使う）
 export function watchHubId(callback) { return onAuthStateChanged(hubIdAuth(), callback); }
-export function watchMainAuth(callback) { return onAuthStateChanged(auth, callback); }
+// メインのログイン（SK Hub Account）の状態を見る
+//   AUTH_CLIENT_V2 が true のときは Firebase の onAuthStateChanged ではなく、新 Auth の GET /session/me を 1 回確かめて知らせる
+//   （新 Auth には状態変化の通知が無いので、ログイン・ログアウトのあとは呼ぶ側がもう一度呼ぶか、画面を開き直す）
+export function watchMainAuth(callback) {
+  if (isAuthClientV2()) {
+    let stopped = false;
+    newAuthCurrentUser().then((user) => { if (!stopped) callback(user); });
+    return () => { stopped = true; };
+  }
+  return onAuthStateChanged(auth, callback);
+}
 // パスワードの条件（_workers/hub-id/src/identity-core.js の passwordPolicyProblem と同じ: 8〜128 文字・メールアドレスと同じにしない）
 export function hubIdPasswordProblem(password, email = "") {
   if (typeof password !== "string" || password.length === 0) return "required";
@@ -705,7 +721,9 @@ async function registerPasskey(user) {
 }
 
 // 戻ってきたとき（#sk-auth=… / #sk-auth-error=…）。結果は { mode, provider, isNew } か { error }、戻ってきたのでなければ null
-export const externalResult = (async () => {
+//   AUTH_CLIENT_V2 が true のときは使わない（LINE・Kakao のログインは新 Auth に受け口が無く、Firebase のカスタムトークンで入るため）。
+//   コードは残してあるので、フラグを false に戻せばこれまでどおり動く
+export const externalResult = isAuthClientV2() ? Promise.resolve(null) : (async () => {
   const hash = new URLSearchParams(location.hash.slice(1));
   const code = hash.get("sk-auth"), error = hash.get("sk-auth-error");
   if (!code && !error) return null;
@@ -731,9 +749,23 @@ export const externalResult = (async () => {
 //   いったんその方法でログインしてもらい、あとから linkPending() で今回の方法をつなぐ
 let pending = null;
 
+// Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときの「いまのユーザー」。新 Auth の GET /session/me（auth-client.js）で確かめ、
+//   Firebase の User と同じ形（uid・email・emailVerified・getIdToken()・getIdTokenResult() など）のセッションユーザーを返す。
+//   ログインしていない（Cookie のセッションが無い・失効している）か、確かめられないときは null
+async function newAuthCurrentUser() {
+  try {
+    const data = await authClientMe();
+    return sessionUserFromMe(data, { getToken: () => authClientToken(), refresh: () => authClientMe() });
+  } catch (e) {
+    return null;
+  }
+}
+
 // いまログインしているユーザー（ログイン状態が読み込まれるのを待つ。ログインしていなければ null）
 //   ログイン引き継ぎ（account.sk-hub.jp）が有効なサイトでは、account のログインに先にそろえてから答える（Firebase のセッションを、ここで入れ直すことがある）
+//   AUTH_CLIENT_V2 が true のときは新 Auth のセッション（GET /session/me）だけを使う
 export function currentUser() {
+  if (isAuthClientV2()) return newAuthCurrentUser();
   const synced = ssoActive() ? ssoSyncRecent() : Promise.resolve();
   return synced.then(() => new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, (user) => { stop(); resolve(user); });
@@ -773,7 +805,8 @@ function redirectSignIn(key) {
   return signInWithRedirect(auth, provider(key)).then(() => new Promise(() => {}), (err) => { throw err; });
 }
 // リダイレクトでログインしたときの結果（ページを開いたときに 1 回だけ読む）。{"user":…} か、失敗したときは {"error":…}、リダイレクトでなければ null
-export const redirectResult = getRedirectResult(auth).then((res) => res || null, (error) => ({ error }));
+//   AUTH_CLIENT_V2 が true のときは Firebase のリダイレクトログインを使わないので、常に null（Firebase の getRedirectResult は呼ばない）
+export const redirectResult = isAuthClientV2() ? Promise.resolve(null) : getRedirectResult(auth).then((res) => res || null, (error) => ({ error }));
 // 上の続き: 前からある方法でログインしたあと、今回の方法をつなぐ（ボタンを押してから呼ぶ。ポップアップが止められないように）
 export async function signInAndLinkPending(existingKey) {
   const res = await signInWithPopup(auth, provider(existingKey));
@@ -804,6 +837,16 @@ export async function unlinkLogin(user, key) {
 const TOOLBOX_SYNC_KEY = "sk_toolbox_sync";
 
 export async function signOutAccount() {
+  // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（auth.sk-hub.jp の HttpOnly Cookie）を
+  //   POST /session/logout で失効させ、手元（メモリ）のセッションも消す（authLogout は auth-client.js の logout に任せる）。
+  //   Firebase の signOut・account.sk-hub.jp へのログアウトの移動はしない（新しいセッションは Cookie が共通なので、それだけで終わる）
+  if (isAuthClientV2()) {
+    clearHint();
+    try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); clearArtichokeConnection(localStorage); } catch (e) { /* 同上 */ }
+    artichokeSignOut().catch(() => {});
+    await authLogout().catch(() => {});
+    return;
+  }
   // 引き継ぎが有効なサイトか（止める前に確かめる）。ログアウトを始めたら、account のログアウトが終わるまで、引き継ぎの同期は止める
   //   （止めないと、手元のセッションを消した直後に currentUser() などが呼ばれて、まだログイン中の account から入り直してしまう）
   const viaAccount = ssoActive();
@@ -1008,6 +1051,10 @@ async function recordSeen(user, account) {
 //           "ready"        … 使える（このとき設定の同期もする。同期で表示言語が変わったら、ページを開き直す）
 //           "error"        … 読み込めなかった（error に理由）
 export function watchAccount(callback) {
+  // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（GET /session/me）だけを源にする。
+  //   ログイン引き継ぎ（account.sk-hub.jp のトークン → sso.sk-hub.jp で Firestore のカスタムトークン）は使わない
+  //   （新しいセッションは auth.sk-hub.jp の HttpOnly Cookie で sk-hub.jp のページとそのまま共通になっている）
+  if (isAuthClientV2()) return watchSessionAuth(callback);
   let stopped = false, stop = () => { stopped = true; };
   // LINE・Kakao から戻ってきたときは、ログインし終わってから知らせる（一瞬「ログインしていない」と出ないように）
   // ログイン引き継ぎ（account.sk-hub.jp）がある場合は、それも確かめてから。いまログイン中らしい（ヒントがある）ときは待たずに始める
@@ -1101,43 +1148,56 @@ export async function readMyAccount(uid) {
 }
 
 function watchAuth(callback) {
-  return onAuthStateChanged(auth, async (user) => {
-    if (!user) {
-      clearHint();
-      callback({ status: "signed-out", user: null, account: null });
+  return onAuthStateChanged(auth, (user) => { handleAuthUser(user, callback); });
+}
+
+// Phase 6 PR 6-13-B: AUTH_CLIENT_V2 のときの watchAccount の中身。Firebase の onAuthStateChanged の代わりに、
+//   新 Auth のセッション（GET /session/me）を 1 回確かめて、Firebase のときと同じ形で callback に知らせる
+function watchSessionAuth(callback) {
+  let stopped = false;
+  newAuthCurrentUser().then((user) => { if (!stopped) handleAuthUser(user, callback); });
+  return () => { stopped = true; };
+}
+
+// ログインしている人（Firebase の User か、AUTH_CLIENT_V2 のセッションユーザー）と accounts/{UID} から、状態を知らせる
+async function handleAuthUser(user, callback) {
+  if (!user) {
+    clearHint();
+    callback({ status: "signed-out", user: null, account: null });
+    return;
+  }
+  try {
+    const account = await readMyAccount(user.uid);
+    if (!account) {
+      callback({ status: "unregistered", user, account: null });
       return;
     }
-    try {
-      const account = await readMyAccount(user.uid);
-      if (!account) {
-        callback({ status: "unregistered", user, account: null });
-        return;
-      }
-      // 提供していない地域のアカウントは、使えない（ログインしても「この地域ではまだ使えません」と出す）
-      if (!regionProvided(account)) {
-        clearHint();
-        callback({ status: "unavailable", user, account });
-        return;
-      }
-      saveHint(user, account);
-      const ready = account.termsVersion === ACCOUNT_TERMS_VERSION;
-      if (ready) {
-        recordSeen(user, account).catch(() => { /* 書けなくても使える */ });
-        const result = await syncSettings(user, account).catch(() => ({ pulled: [], pushed: [] }));
-        if (languageChanged(result)) { location.reload(); return; }
-        countUnread(user, account).then(setUnreadHint, () => {});
-      }
-      callback({ status: ready ? "ready" : "outdated", user, account });
-    } catch (error) {
-      callback({ status: "error", user, account: null, error });
+    // 提供していない地域のアカウントは、使えない（ログインしても「この地域ではまだ使えません」と出す）
+    if (!regionProvided(account)) {
+      clearHint();
+      callback({ status: "unavailable", user, account });
+      return;
     }
-  });
+    saveHint(user, account);
+    const ready = account.termsVersion === ACCOUNT_TERMS_VERSION;
+    if (ready) {
+      recordSeen(user, account).catch(() => { /* 書けなくても使える */ });
+      const result = await syncSettings(user, account).catch(() => ({ pulled: [], pushed: [] }));
+      if (languageChanged(result)) { location.reload(); return; }
+      countUnread(user, account).then(setUnreadHint, () => {});
+    }
+    callback({ status: ready ? "ready" : "outdated", user, account });
+  } catch (error) {
+    callback({ status: "error", user, account: null, error });
+  }
 }
 
 // アカウントを使わないページ（トップ・MALU など）で、ときどき裏で行う確認（assets/hub/sync-loader.js から呼ぶ）
 //   ログインが切れていたらヘッダーの表示を消す・設定を同期する・未読の数を更新する
 //   戻り値: { pulled: [...], languageChanged: true/false } か null（ログインしていない・アカウントが使えない）
 export function backgroundSync() {
+  // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（GET /session/me）で確かめる
+  if (isAuthClientV2()) return backgroundSyncV2();
   return new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, async (user) => {
       stop();
@@ -1154,6 +1214,21 @@ export function backgroundSync() {
       }
     });
   });
+}
+
+async function backgroundSyncV2() {
+  const user = await newAuthCurrentUser();
+  if (!user) { clearHint(); return null; }
+  try {
+    const account = await readMyAccount(user.uid);
+    if (!account || !accountUsable(account)) { clearHint(); return null; }
+    saveHint(user, account);
+    const result = await syncSettings(user, account);
+    countUnread(user, account).then(setUnreadHint, () => {});
+    return { pulled: result.pulled, languageChanged: languageChanged(result) };
+  } catch (e) {
+    return null;
+  }
 }
 
 // アカウントを作る（規約に同意する）

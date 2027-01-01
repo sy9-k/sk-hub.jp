@@ -27,6 +27,14 @@ api.sk-hub.jp（sk-api）は、ソースが手元にない（Cloudflare に depl
 
 ※ 2026-12-31: Search3958 専用だった `POST /grant`（外部のサイトへログインを渡す）は、システム連携の退役で削除した（404）。
 
+## Phase 6（6-13-B）での位置づけ — 互換ブリッジとして残す
+
+- `/exchange` は Step 2 の dual verify で、新 Auth（auth.sk-hub.jp）のアクセストークン（ES256）もそのまま受け付ける（`_workers/auth/src/verify.js` の `verifyAnyToken`。応答は同じ `{ token }` の Firebase カスタムトークン）。
+  - account.sk-hub.jp が新セッションに切り替わったあとも、まだ Firebase Authentication で動いている sk-hub.jp（`assets/hub/auth-client.js` の `AUTH_CLIENT_V2 = false`）にログインを渡すための互換ブリッジ。
+  - 本物のログインが Google でメール確認済みのときは、今までどおり `claims` に `google`・`email`・`email_verified` を載せる（新 Auth の `login_provider: "google"` かつ `email_verified: true` を同じ意味に扱う）。
+- 新 Auth に切り替わったページ（`AUTH_CLIENT_V2 = true`）は、auth.sk-hub.jp の HttpOnly Cookie（`__Host-sk_auth_rt`）を共通で使えるので、**この Worker の `/exchange` は呼ばない**。新 Auth のセッション発行は auth.sk-hub.jp（`_workers/auth`）が担う。
+- そのため 6-13-B では、この Worker に新しい D1 バインディング・署名鍵・エンドポイントは増やしていない（挙動の変更なし・deploy 不要）。判断の理由は `work/sk-hub-phase6-13/DESIGN-6-13B.md`。Firebase カスタムトークンを配る `/exchange` の役目は、sk-hub.jp 側を新 Auth に切り替える 6-15 で終わる。
+
 ## 最初にすること（1 回だけ）
 
 1. **サービスアカウントの鍵を作る**: Firebase コンソール → プロジェクト `y-filter-systems` → プロジェクトの設定 → サービスアカウント →「新しい秘密鍵を生成」。ダウンロードした JSON を開く。**この JSON は、リポジトリに入れない・チャットに貼らない。**

@@ -9,14 +9,16 @@
 //    そのため refresh はタブ間で navigator.locks を使って直列化する（1 つのタブが終わってから次が新しい Cookie で更新する）
 //  ・アクセストークンはメモリだけに置く（localStorage・sessionStorage には保存しない）
 //  ・秘密値・トークンはログにもエラーにも出さない
-//  ・Phase 6 PR 6-13-A: 切替フラグ AUTH_CLIENT_V2（auth-client.js・既定 false）が true のときは、この中のセッションと Firebase へのフォールバック（③④）を使わず、
-//    auth-client.js（新しい認証基盤のフロント用クライアント）が持つアクセストークンだけを使う。false のあいだはこれまでどおり（このファイルの動きは変わらない）
+//  ・Phase 6 PR 6-13-B: 切替フラグ AUTH_CLIENT_V2（auth-client.js・既定 false）が true のときは、この中のセッションと Firebase へのフォールバック（③④）を使わず、
+//    auth-client.js（新しい認証基盤のフロント用クライアント）が持つアクセストークンだけを使う（getAccessToken が早期に返し、/session/exchange へ進まない。authLogout も auth-client に任せる）。
+//    false のあいだはこれまでどおり（このファイルの動きは変わらない）
 // 設計: work/sk-hub-phase5b/DESIGN.md
 import {
   DATA_API_ENABLED, dataUrl, authUrl, requestInit, isFresh, sessionFromTokenResponse, sameUser, dataError, networkError
 } from "./data-api-core.js";
-// Phase 6 PR 6-13-A: 新しい認証クライアント（Firebase SDK を読み込まない）。AUTH_CLIENT_V2 が true のときだけ使う
-import { AUTH_CLIENT_V2, accessToken as authClientAccessToken, logout as authClientLogout } from "./auth-client.js";
+// Phase 6 PR 6-13-A: 新しい認証クライアント（Firebase SDK を読み込まない）。isAuthClientV2()（既定は AUTH_CLIENT_V2 = false）が true のときだけ使う
+// Phase 6 PR 6-13-B: フラグの判定を isAuthClientV2() に（テストで ON/OFF を確かめられるように。本番は AUTH_CLIENT_V2 の値のまま）
+import { isAuthClientV2, accessToken as authClientAccessToken, logout as authClientLogout } from "./auth-client.js";
 // 呼ぶ側が 1 つの import で済むように、定数もここから出しておく
 export { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, APPS_DATA_API_ENABLED, ADMIN_DATA_API_ENABLED, YFILTER_DATA_API_ENABLED, DATA_ORIGIN, AUTH_ORIGIN } from "./data-api-core.js";
 
@@ -103,8 +105,11 @@ async function exchangeSession(idToken, uid) {
 
 // いま使うトークン { token, source: "session" | "firebase" | "" }
 export async function getAccessToken({ forceRefresh = false } = {}) {
-  // Phase 6 PR 6-13-A: AUTH_CLIENT_V2 が true なら新しい認証クライアントのセッションだけを使う（/session/exchange・Firebase ID トークンのまま送る フォールバックはしない）
-  if (AUTH_CLIENT_V2) {
+  // Phase 6 PR 6-13-B: isAuthClientV2() が true なら新しい認証クライアントのセッションだけを使う。
+  //   ここで返して下へ進まない ＝ ③ POST /session/exchange と ④ Firebase ID トークンのまま送るフォールバックを通らない。
+  //   このファイルが持つ session・refreshing・firebaseTokenProvider も V2 のあいだは使わない。
+  //   既定（AUTH_CLIENT_V2 = false）ではこの分岐に入らず、これまでどおり ①〜④ の順で探す
+  if (isAuthClientV2()) {
     const token = await authClientAccessToken({ forceRefresh });
     return { token, source: token ? "session" : "" };
   }
@@ -174,8 +179,9 @@ export async function dataRequest(path, opts = {}) {
 
 // POST /session/logout（新 Auth のセッションを失効させ、Cookie を消す）。失敗しても止めない
 export async function authLogout() {
-  // Phase 6 PR 6-13-A: AUTH_CLIENT_V2 が true のときは、新しい認証クライアントのログアウト（セッションを消して /session/logout）に任せる
-  if (AUTH_CLIENT_V2) {
+  // Phase 6 PR 6-13-B: isAuthClientV2() が true のときは、新しい認証クライアントのログアウト（セッションを消して POST /session/logout）に任せる。
+  //   このファイルの postAuth は使わない（V2 のあいだ、セッションを持っているのは auth-client.js だけ）
+  if (isAuthClientV2()) {
     session = null;
     return await authClientLogout();
   }

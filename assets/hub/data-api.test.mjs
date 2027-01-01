@@ -11,6 +11,8 @@ import {
 import {
   configureDataApi, resetDataApiState, setFirebaseTokenProvider, getAccessToken, dataRequest, authLogout
 } from "./data-api.js";
+// Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が ON のときの経路（auth-client のセッションだけを使う）を確かめる
+import * as authClient from "./auth-client.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
@@ -369,6 +371,124 @@ function mockFetch(handler) {
   eq(acc.headers.get("access-control-allow-origin"), "https://account.sk-hub.jp", "account.sk-hub.jp からの読み取り");
   const bad = await worker.fetch(new Request("https://data.sk-hub.jp/config/maintenance", { headers: { Origin: "https://evil.example" } }), env);
   eq(bad.status, 403, "許可外 Origin は 403");
+}
+
+// ---------- 10. AUTH_CLIENT_V2 が ON のとき（PR 6-13-B）: auth-client のセッションだけを使い、③④ を通らない ----------
+{
+  const plain = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+
+  // 10-1. getAccessToken は auth-client のアクセストークンだけ。Firebase のトークンの取り出し口を呼ばず、/session/exchange も呼ばない
+  resetDataApiState();
+  authClient.resetAuthClientState();
+  authClient.setAuthClientV2ForTests(true);
+  eq(authClient.isAuthClientV2(), true, "V2: フラグ ON");
+  const calls = [];
+  const fetchV2 = async (url, init = {}) => {
+    const u = String(url);
+    calls.push({ url: u, method: init.method || "GET", headers: init.headers || {}, credentials: init.credentials });
+    if (u === AUTH_ORIGIN + "/session/refresh") return plain(200, { token_type: "Bearer", access_token: "v2-access-1", expires_in: 900, uid: "u1" });
+    if (u === AUTH_ORIGIN + "/session/exchange") return plain(500, { error: "exchange-should-not-be-called" });
+    if (u === DATA_ORIGIN + "/me/account") {
+      eq(init.headers.Authorization, "Bearer v2-access-1", "V2: auth-client のアクセストークンを Bearer に付ける");
+      return plain(200, { account: { uid: "u1", termsVersion: "2026-10-14" } });
+    }
+    return plain(404, { error: "not-found" });
+  };
+  let fbCalls = 0;
+  configureDataApi({ fetch: fetchV2, now: () => NOW });
+  authClient.configureAuthClient({ fetch: fetchV2, now: () => NOW });
+  setFirebaseTokenProvider(async () => { fbCalls++; return { token: "firebase-id-token", uid: "u1" }; });
+  const r10 = await dataRequest("/me/account", { auth: true });
+  eq(r10.account.uid, "u1", "V2: /me/account の応答");
+  eq(calls.map((c) => c.url), [AUTH_ORIGIN + "/session/refresh", DATA_ORIGIN + "/me/account"], "V2: refresh → data の順（exchange を通らない）");
+  eq(fbCalls, 0, "V2: Firebase のトークンの取り出し口を呼ばない");
+  ok(!calls.some((c) => c.url === AUTH_ORIGIN + "/session/exchange"), "V2: /session/exchange を呼ばない");
+  ok(!JSON.stringify(calls).includes("firebase-id-token"), "V2: Firebase の ID トークンを送らない");
+  eq(await getAccessToken(), { token: "v2-access-1", source: "session" }, "V2: getAccessToken は auth-client のセッションだけ");
+  eq(fbCalls, 0, "V2: getAccessToken でも Firebase を呼ばない");
+  eq(calls.filter((c) => c.url === AUTH_ORIGIN + "/session/refresh").length, 1, "V2: 期限内は refresh を繰り返さない");
+  eq(calls.filter((c) => c.url === AUTH_ORIGIN + "/session/exchange").length, 0, "V2: exchange の呼び出しは 0 回");
+
+  // 10-2. auth-client の refresh が失敗しても /session/exchange・Firebase ID トークンに落ちない（未ログインとして空のトークン）
+  resetDataApiState();
+  authClient.resetAuthClientState();
+  authClient.setAuthClientV2ForTests(true);
+  const calls2 = [];
+  const fetchV2Fail = async (url, init = {}) => {
+    const u = String(url);
+    calls2.push({ url: u, headers: init.headers || {} });
+    if (u === AUTH_ORIGIN + "/session/refresh") return plain(401, { error: "invalid-refresh-token" });
+    if (u === AUTH_ORIGIN + "/session/exchange") return plain(200, { access_token: "should-not-be-used", expires_in: 900, uid: "u1" });
+    return plain(401, { error: "no-token" });
+  };
+  let fbCalls2 = 0;
+  configureDataApi({ fetch: fetchV2Fail, now: () => NOW });
+  authClient.configureAuthClient({ fetch: fetchV2Fail, now: () => NOW });
+  setFirebaseTokenProvider(async () => { fbCalls2++; return { token: "firebase-id-token", uid: "u1" }; });
+  eq(await getAccessToken(), { token: "", source: "" }, "V2: セッションが無ければ空のトークン（Firebase に落ちない）");
+  eq(fbCalls2, 0, "V2: フォールバックでも Firebase を呼ばない");
+  ok(!calls2.some((c) => c.url === AUTH_ORIGIN + "/session/exchange"), "V2: 失敗しても exchange を呼ばない");
+  let err10 = null;
+  try { await dataRequest("/me/account", { auth: true }); } catch (x) { err10 = x; }
+  eq([err10.status, err10.code], [401, "sk/data-no-token"], "V2: 未ログインの dataRequest は 401（Firebase のトークンでごまかさない）");
+  eq(fbCalls2, 0, "V2: dataRequest でも Firebase を呼ばない");
+  ok(calls2.every((c) => !c.headers.Authorization), "V2: 未ログインの dataRequest に Authorization を付けない");
+  ok(!JSON.stringify(calls2).includes("firebase-id-token"), "V2: Firebase の ID トークンを送らない（フォールバックなし）");
+
+  // 10-3. 401 → auth-client の refresh で取り直して 1 回だけやり直す
+  resetDataApiState();
+  authClient.resetAuthClientState();
+  authClient.setAuthClientV2ForTests(true);
+  let dataHits = 0;
+  const calls3 = [];
+  const fetchV2Retry = async (url, init = {}) => {
+    const u = String(url);
+    calls3.push({ url: u, headers: init.headers || {} });
+    if (u === AUTH_ORIGIN + "/session/refresh") {
+      const n = calls3.filter((c) => c.url === u).length;
+      return plain(200, { access_token: n === 1 ? "v2-old" : "v2-new", expires_in: 900, uid: "u1" });
+    }
+    if (u === DATA_ORIGIN + "/me/entitlements") {
+      dataHits++;
+      if (dataHits === 1) return plain(401, { error: "invalid-token" });
+      eq(init.headers.Authorization, "Bearer v2-new", "V2: 更新したトークンでやり直す");
+      return plain(200, { entitlement: null });
+    }
+    return plain(404, { error: "not-found" });
+  };
+  configureDataApi({ fetch: fetchV2Retry, now: () => NOW });
+  authClient.configureAuthClient({ fetch: fetchV2Retry, now: () => NOW });
+  setFirebaseTokenProvider(async () => ({ token: "firebase-id-token", uid: "u1" }));
+  const r10b = await dataRequest("/me/entitlements", { auth: true });
+  eq([r10b.entitlement, dataHits], [null, 2], "V2: 401 → refresh → やり直しで成功");
+  eq(calls3.filter((c) => c.url === AUTH_ORIGIN + "/session/exchange").length, 0, "V2: やり直しでも exchange は呼ばない");
+  eq(calls3.filter((c) => c.url === AUTH_ORIGIN + "/session/refresh").length, 2, "V2: refresh は 2 回（初回と 401 のあと）");
+
+  // 10-4. authLogout は auth-client の logout() だけ（V2）
+  resetDataApiState();
+  authClient.resetAuthClientState();
+  authClient.setAuthClientV2ForTests(true);
+  const calls4 = [];
+  const fetchV2Logout = async (url, init = {}) => {
+    const u = String(url);
+    calls4.push({ url: u, method: init.method || "GET", credentials: init.credentials, headers: init.headers || {} });
+    if (u === AUTH_ORIGIN + "/auth/password/login") return plain(200, { token_type: "Bearer", access_token: "v2-login", expires_in: 900, uid: "u1", login_provider: "hub_id" });
+    if (u === AUTH_ORIGIN + "/session/logout") return plain(200, { ok: true });
+    return plain(404, { error: "not-found" });
+  };
+  configureDataApi({ fetch: fetchV2Logout, now: () => NOW });
+  authClient.configureAuthClient({ fetch: fetchV2Logout, now: () => NOW });
+  await authClient.signInWithPassword("a@example.jp", "password-1");
+  eq(await authLogout(), true, "V2: authLogout 成功");
+  eq(calls4.filter((c) => c.url === AUTH_ORIGIN + "/session/logout").length, 1, "V2: /session/logout は 1 回だけ（auth-client の logout を通る）");
+  eq(calls4.find((c) => c.url === AUTH_ORIGIN + "/session/logout").credentials, "include", "V2: logout は Cookie を送る");
+  eq(authClient.currentSession(), null, "V2: auth-client のセッションも消える");
+  eq(calls4.filter((c) => c.url === AUTH_ORIGIN + "/session/exchange").length, 0, "V2: logout でも exchange は呼ばない");
+
+  // 後始末: フラグを既定 OFF に戻す
+  authClient.resetAuthClientState();
+  resetDataApiState();
+  eq(authClient.isAuthClientV2(), false, "後始末: フラグは既定 OFF に戻った");
 }
 
 resetDataApiState();

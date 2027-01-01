@@ -21,6 +21,14 @@
 // dual verify（Step 2）: Authorization のトークンが新 Auth のアクセストークン（ES256）なら
 //   _workers/auth/src/verify.js の verifyAnyToken で確かめる。Firebase の ID トークン（RS256）は今までどおり
 //   accounts:lookup で確かめる（応答は完全に同じ）。
+//
+// Phase 6 6-13-B（互換ブリッジとしての位置づけ）:
+//   ・account.sk-hub.jp が新 Auth（auth.sk-hub.jp）のセッションに切り替わったあとも、まだ Firebase Authentication で動いている
+//     sk-hub.jp（assets/hub/auth-client.js の AUTH_CLIENT_V2 = false）へログインを渡せるように、/exchange は dual verify で
+//     新 Auth のアクセストークン（ES256）もそのまま受け付け、同じ UID の Firebase カスタムトークンを返す（応答の形は変えない）
+//   ・新 Auth に切り替わったページ（AUTH_CLIENT_V2 = true）は auth.sk-hub.jp の HttpOnly Cookie を共通で使えるので、
+//     この Worker は呼ばない（新 Auth のセッション発行は auth.sk-hub.jp = _workers/auth が担う）
+//   ・そのため 6-13-B では新しい D1 バインディング・署名鍵・エンドポイントをここに増やさない（分離判断は work/sk-hub-phase6-13/DESIGN-6-13B.md）
 
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 import { getAccount } from "../../hub-data/src/data-client.js";
