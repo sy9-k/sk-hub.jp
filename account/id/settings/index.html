@@ -340,6 +340,11 @@
           <span class="lb">新しいメールアドレス</span>
           <input type="email" name="new-email" autocomplete="email" placeholder="name@example.com" data-id-new-email aria-label="新しいメールアドレス">
         </label>
+        <!-- Phase 6 PR 6-14: 新 Auth のセッションでは、メール変更の要求に「いまのパスワード」が要る（併用移行のときだけ出す） -->
+        <label class="field" data-id-email-cur-field hidden>
+          <span class="lb">いまのパスワード（本人の確認）</span>
+          <input type="password" name="current-password" autocomplete="current-password" data-id-email-cur-pass aria-label="いまのパスワード">
+        </label>
         <p class="id-msg" data-id-dialog-msg role="alert"></p>
         <div class="dialog-actions">
           <button class="pill-sm" type="button" data-id-dialog-cancel>キャンセル</button>

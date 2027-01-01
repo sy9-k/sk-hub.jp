@@ -111,7 +111,13 @@ export async function getAccessToken({ forceRefresh = false } = {}) {
   //   既定（AUTH_CLIENT_V2 = false）ではこの分岐に入らず、これまでどおり ①〜④ の順で探す
   if (isAuthClientV2()) {
     const token = await authClientAccessToken({ forceRefresh });
-    return { token, source: token ? "session" : "" };
+    if (token) return { token, source: "session" };
+    // Phase 6 PR 6-14（A案・併用移行）: 新 Auth のセッションが無いときは、Firebase の従来セッション（LINE・Kakao・パスキー等）の
+    //   ID トークンをそのまま使う（data.sk-hub.jp は dual verify で Firebase のトークンも受け付ける）。/session/exchange は呼ばない。
+    //   既定（AUTH_CLIENT_V2 = false）ではこの分岐に入らず、これまでどおり ①〜④ の順で探す
+    const fb = await firebaseToken();
+    if (fb.token) return { token: fb.token, source: "firebase" };
+    return { token: "", source: "" };
   }
   if (refreshing) return refreshing;
   refreshing = (async () => {

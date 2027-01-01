@@ -71,7 +71,7 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 
 ### CORS・CSRF
 
-- `Origin` は完全一致の許可リストだけ（`https://sk-hub.jp`・`account.sk-hub.jp`・`yeorm.sk-hub.jp`・`obang.sk-hub.jp`・`support.sk-hub.jp`。`ALLOWED_ORIGINS` で上書き可）。許可外の `Origin` は 403（CORS ヘッダーなし）。`Origin` のないリクエスト（curl・サーバー間）は CORS ヘッダーなしで通す。
+- `Origin` は完全一致の許可リストだけ（`https://sk-hub.jp`・`www.sk-hub.jp`・`account.sk-hub.jp`・`admin.sk-hub.jp`・`support.sk-hub.jp`・`yeorm.sk-hub.jp`・`obang.sk-hub.jp`・地域ホスト `kr` / `cn` / `tw` / `eu` / `global.sk-hub.jp`・`develop.sk-hub.jp`。`wrangler.jsonc` の `ALLOWED_ORIGINS` で上書き可。コードの既定値と同じ並び）。許可外の `Origin` は 403（CORS ヘッダーなし）。`Origin` のないリクエスト（curl・サーバー間）は CORS ヘッダーなしで通す。
 - リフレッシュトークンは `__Host-` Cookie（HttpOnly・Secure・SameSite=Lax・Path=/）。別オリジンの POST にはブラウザが Cookie を付けない（SameSite=Lax）＋ブラウザは POST に必ず `Origin` を付けるので、Origin の許可リストと合わせて CSRF を防ぐ。
 - アクセストークンは JS がメモリに持ち、`Authorization: Bearer` で各 Worker に送る（localStorage には置かない）。
 

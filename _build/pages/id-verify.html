@@ -1,0 +1,68 @@
+    <!-- SK Hub ID の画面（/account/id/verify/）。確認メールのリンク（?token=…）を開いたときの受け皿。
+         動きは /account/id/id-page.js（initVerify）。新しい認証基盤（auth.sk-hub.jp）の POST /auth/email/verify を呼ぶ。設計: work/sk-hub-phase6-14/DESIGN.md -->
+    <p class="acct-band"><strong>SK Hub ID</strong> のページです</p>
+    <div class="idp" data-id data-id-page="verify">
+<section class="id-hero id-hero--simple">
+  <div class="wrap">
+    <h1>メールアドレスの確認</h1>
+  </div>
+</section>
+
+<div class="id-sheet id-split">
+  <p class="id-msg" data-id-msg role="alert"></p>
+
+  <!-- 左カラム: 確認について（PC）。スマホでは本文の下に回る -->
+  <aside class="id-side">
+    <h2 data-id-show="verifying done">メールアドレスを<br>確認します。</h2>
+    <p class="sub" data-id-show="verifying done">確認メールのリンクを開くと、SK Hub ID のメールアドレスの確認が済み、ログインできるようになります。</p>
+
+    <ul class="points" aria-label="確認について" data-id-show="verifying done">
+      <li><b>リンクは 24 時間で期限切れになります</b><span>期限が切れたときは、確認メールをもう一度送ってください。</span></li>
+      <li><b>確認のあとは、ログインしてください</b><span>確認が済んだら、統合ログイン画面の「SK Hub ID」タブから、メールアドレスとパスワードでログインします。</span></li>
+      <li><b>心当たりがないときは</b><span>確認メールは破棄してください。確認しなければ、メールアドレスは使えるようになりません。</span></li>
+    </ul>
+  </aside>
+
+  <!-- 右カラム: 確認中・確認できた・確認できなかった（PC: 右 / スマホ: 上） -->
+  <div class="id-main">
+    <!-- 確認中 -->
+    <div data-id-show="verifying">
+      <div class="kicker">確認中</div>
+      <h2>メールアドレスを確認しています…</h2>
+      <p class="sub">このまま少しお待ちください。</p>
+    </div>
+
+    <!-- 確認できた -->
+    <div data-id-show="done" hidden>
+      <div class="kicker">確認できました</div>
+      <h2>メールアドレスを確認しました</h2>
+      <p class="sub"><b data-id-email></b> の SK Hub ID が使えるようになりました。ログイン画面の「SK Hub ID」タブから、メールアドレスとパスワードでログインしてください。</p>
+      <a class="btn primary" href="/account/#sk-hub-id">ログイン画面へ（SK Hub ID）</a>
+      <div class="alt-link">
+        <span>SK Hub ID の設定は</span>
+        <a class="pill-link" href="/account/id/settings/">SK Hub ID の設定を開く</a>
+      </div>
+    </div>
+
+    <!-- 確認できなかった（期限切れ・使用済み・正しくないリンクなど） -->
+    <div data-id-show="error" hidden>
+      <div class="kicker">確認できませんでした</div>
+      <h2>確認リンクが使えませんでした</h2>
+      <p class="sub" data-id-verify-error role="alert">この確認リンクは、期限が切れているか、すでに使われています。</p>
+      <div class="sep-line"><span>確認メールをもう一度送る</span></div>
+      <form data-id-verify-resend-form novalidate>
+        <div class="field">
+          <label class="lb" for="id-verify-email">メールアドレス</label>
+          <input id="id-verify-email" type="email" name="email" placeholder="name@example.com" autocomplete="username" aria-label="メールアドレス" data-id-verify-email>
+        </div>
+        <button class="btn soft" type="submit" data-id-verify-resend>確認メールをもう一度送る</button>
+      </form>
+      <p class="hint">すでに確認が済んでいる場合は、そのままログインできます。</p>
+      <div class="alt-link">
+        <span>ログイン画面は</span>
+        <a class="pill-link" href="/account/#sk-hub-id">ログイン画面へ</a>
+      </div>
+    </div>
+  </div>
+</div>
+</div>

@@ -130,6 +130,12 @@ const errText = (err) => {
   if (code === "sk/hub-id-weak-password") return t("パスワードは 8 文字以上にしてください。");
   if (code === "sk/hub-id-password-too-long") return t("パスワードは 128 文字以下にしてください。");
   if (code === "sk/hub-id-password-same-as-email") return t("パスワードはメールアドレスと同じにしないでください。");
+  // Phase 6 PR 6-14: 新 Auth（auth.sk-hub.jp）のエラーを SK Hub ID のコードに直したもの
+  if (code === "sk/hub-id-mail-not-configured") return t("メールの送信が準備中のため、いまは使えません。時間をおいて、もう一度お試しください。");
+  if (code === "sk/hub-id-no-password") return t("このアカウントには、まだ SK Hub ID のパスワードが設定されていません。");
+  if (code === "sk/hub-id-last-method") return t("ログインの方法は、少なくとも 1 つ残す必要があります。");
+  if (code === "sk/hub-id-link-unavailable") return t("ログインの方法を追加するのは、いま準備中です。");
+  if (code === "sk/hub-id-not-linked") return t("SK Hub Account と連携していません。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   // Artichoke Account への接続（SK 系列アダプタ artichoke.sk-hub.jp の /v1/shadow/from-firebase）
   if (code === "sk/artichoke-token") return t("ログインの確認ができませんでした。ページを開き直してから、もう一度お試しください。");
@@ -495,6 +501,8 @@ function renderLogins(user) {
   const box = $("[data-acct-logins]");
   if (!box) return;
   const linked = loginsOf(user);
+  // Phase 6 PR 6-14: 新 Auth のセッションには、あとからログイン方法をつなぐ口がまだ無い（解除は新 Auth の DELETE /auth/methods/:provider）
+  const newAuthSession = !!(user && user.isNewAuthSession);
   const keys = availableLogins().concat(linked.filter((k) => !availableLogins().includes(k)));
   box.replaceChildren(...keys.map((key) => {
     const info = LOGIN_PROVIDERS[key], on = linked.includes(key);
@@ -525,8 +533,8 @@ function renderLogins(user) {
       sec.textContent = t("セキュリティ");
       row.appendChild(sec);
     }
-    // パスキーは、登録したあとも別の端末の分を足せる
-    if (key === "passkey" && on) acts.appendChild(loginButton(t("追加"), "", async () => {
+    // パスキーは、登録したあとも別の端末の分を足せる（新 Auth のセッションでは追加の口が無いので出さない）
+    if (key === "passkey" && on && !newAuthSession) acts.appendChild(loginButton(t("追加"), "", async () => {
       await linkLogin(current.user, key);
       renderLogins(current.user);
       message(t("この端末のパスキーを登録しました。次からパスキーでもログインできます。"));
@@ -535,8 +543,8 @@ function renderLogins(user) {
     btn.type = "button";
     btn.className = "pill sm" + (on ? "" : " solid");
     btn.textContent = on ? t("解除") : t("追加");
-    btn.disabled = on && linked.length <= 1;
-    if (btn.disabled) btn.title = t("ログインの方法は、少なくとも 1 つ残す必要があります。");
+    btn.disabled = (on && linked.length <= 1) || (!on && newAuthSession);
+    if (btn.disabled) btn.title = (!on && newAuthSession) ? t("ログインの方法を追加するのは、いま準備中です。") : t("ログインの方法は、少なくとも 1 つ残す必要があります。");
     btn.addEventListener("click", async () => {
       if (busy) return;
       if (on && !confirm(key === "passkey"
@@ -1556,6 +1564,8 @@ if (hubIdForm) {
     $("[data-acct-link]").hidden = true;
     try {
       const res = await signInWithHubId(email, password);
+      // Phase 6 PR 6-14: 新 Auth でログインしたときは onAuthStateChanged が来ないので、セッションを確かめ直して画面を出す
+      if (res && res.viaNewAuth) { watchAccount(render); return; }
       if (res && res.destination === "hub-id") {
         // 未連携: SK Hub ID の画面（連携の案内）へ。理由（同じメールの SK Hub Account がある・新しく作る・連携が外れている）は、
         //   URL に出さず、この 1 回だけ SK Hub ID の画面に渡す

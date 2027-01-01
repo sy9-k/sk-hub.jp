@@ -35,8 +35,17 @@ import { setFirebaseTokenProvider, authLogout, dataRequest, DATA_API_ENABLED, AP
 //   新しい認証基盤（auth.sk-hub.jp）の GET /session/me・メモリのアクセストークン（accessToken）・POST /session/logout を使う。
 //   false のあいだは下の関数のどこも isAuthClientV2() の分岐に入らず、Firebase Authentication の経路をそのまま通る。
 //   ログアウトは data-api.js の authLogout（V2 のときは auth-client.js の logout() に任せる）を通る
-import { isAuthClientV2, me as authClientMe, accessToken as authClientToken } from "./auth-client.js";
-import { sessionUserFromMe } from "./account-session.js";
+// Phase 6 PR 6-14（A案・併用移行）: V2 のときは Google / GitHub の OAuth と SK Hub ID（メール＋パスワード）を新 Auth へ。
+//   LINE / Kakao / パスキーは Firebase（api.sk-hub.jp のカスタムトークン等）のまま残し、セッションは新 Auth → Firebase の順で見る
+import {
+  isAuthClientV2, me as authClientMe, accessToken as authClientToken,
+  redirectToOAuth as authClientRedirectOAuth, signInWithPassword as authClientSignInWithPassword,
+  signUp as authClientSignUp, resendVerification as authClientResendVerification,
+  requestPasswordReset as authClientRequestPasswordReset, confirmPasswordReset as authClientConfirmPasswordReset,
+  changePassword as authClientChangePassword, requestEmailChange as authClientRequestEmailChange, confirmEmailChange as authClientConfirmEmailChange,
+  listMethods as authClientListMethods, unlinkMethod as authClientUnlinkMethod, deleteAccount as authClientDeleteAccount
+} from "./auth-client.js";
+import { sessionUserFromMe, usesNewAuthLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback } from "./account-session.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -421,13 +430,19 @@ export function hubIdAuth() {
 // SK Hub ID のログイン・作成の状態（id-page.js が使う）
 export function watchHubId(callback) { return onAuthStateChanged(hubIdAuth(), callback); }
 // メインのログイン（SK Hub Account）の状態を見る
-//   AUTH_CLIENT_V2 が true のときは Firebase の onAuthStateChanged ではなく、新 Auth の GET /session/me を 1 回確かめて知らせる
-//   （新 Auth には状態変化の通知が無いので、ログイン・ログアウトのあとは呼ぶ側がもう一度呼ぶか、画面を開き直す）
+//   AUTH_CLIENT_V2 が true（併用移行）のときは、まず新 Auth の GET /session/me を 1 回確かめ、
+//   新 Auth のセッションが無ければ Firebase の onAuthStateChanged に任せる（LINE・Kakao・パスキー・切り替え前のセッション）
+//   （新 Auth には状態変化の通知が無いので、新 Auth でログイン・ログアウトしたあとは呼ぶ側がもう一度呼ぶか、画面を開き直す）
 export function watchMainAuth(callback) {
   if (isAuthClientV2()) {
-    let stopped = false;
-    newAuthCurrentUser().then((user) => { if (!stopped) callback(user); });
-    return () => { stopped = true; };
+    let stopped = false, unsub = null;
+    newAuthCurrentUser().then((user) => {
+      if (stopped) return;
+      if (user) { callback(user); return; }
+      if (stopped) return;
+      unsub = onAuthStateChanged(auth, callback);
+    });
+    return () => { stopped = true; if (typeof unsub === "function") unsub(); };
   }
   return onAuthStateChanged(auth, callback);
 }
@@ -465,10 +480,20 @@ function hubIdCoded(code, message) { const e = new Error(message || code); e.cod
 //   戻り値: { destination: "account" }（連携済み。SK Hub Account のセッションに切り替わった）
 //           { destination: "hub-id", reason }（未連携。SK Hub ID のセッションのまま。SK Hub ID の画面へ）
 export async function signInWithHubId(email, password) {
-  const idAuth = hubIdAuth();
   const mail = normalizeHubIdEmail(email);
   if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
   if (!password) throw hubIdCoded("sk/hub-id-password-required", "password-required");
+  // Phase 6 PR 6-14: 併用移行（V2）では新 Auth の POST /auth/password/login で照合する（D1 に無ければ Firebase から lazy migration）
+  //   未連携（403 not-linked）のときだけ、下の従来の hub-id（Firebase）の経路に戻して /account/id/ の案内へ進める
+  if (isAuthClientV2()) {
+    try {
+      await authClientSignInWithPassword(mail, password);
+      return { destination: "account", viaNewAuth: true };
+    } catch (err) {
+      if (!needsLegacyHubIdFallback(err)) throw hubIdCoded(hubIdCodeFromAuthError(err), "auth-password-login");
+    }
+  }
+  const idAuth = hubIdAuth();
   let cred;
   try {
     cred = await signInWithEmailAndPassword(idAuth, mail, password);
@@ -545,22 +570,49 @@ export async function createAccountWithHubId() {
   return { destination: "account" };
 }
 // パスワード再設定のメールを送る（Firebase Authentication。ログインしていなくてもメールアドレスだけで送れる）
+//   Phase 6 PR 6-14: 併用移行（V2）では新 Auth の POST /auth/password/reset/request へ
 export async function sendHubIdPasswordReset(email, idAuth = null) {
   const mail = normalizeHubIdEmail(email);
   if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  if (isAuthClientV2()) {
+    try {
+      await authClientRequestPasswordReset(mail);
+      return { ok: true, viaNewAuth: true };
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "reset");
+    }
+  }
   try {
     await sendPasswordResetEmail(idAuth || hubIdAuth(), mail);
   } catch (err) {
     throw hubIdError(err, "reset");
   }
 }
+// Phase 6 PR 6-14: 再設定メールのリンク（/account/id/reset/?token=…）から、新しいパスワードを決める（新 Auth の POST /auth/password/reset/confirm）
+export async function confirmHubIdPasswordReset(token, newPassword) {
+  try {
+    await authClientConfirmPasswordReset(token, newPassword);
+    return { ok: true, viaNewAuth: true };
+  } catch (err) {
+    throw hubIdCoded(hubIdCodeFromAuthError(err), "reset-confirm");
+  }
+}
 // SK Hub ID を新しく作る（メール＋パスワード）。確認メールを送るところまで
+//   Phase 6 PR 6-14: 併用移行（V2）では新 Auth の POST /auth/password/signup へ（メールが既にあっても 200 を返すので、画面は同じ「確認メールを送りました」を出す）
 export async function createHubId(email, password) {
-  const idAuth = hubIdAuth();
   const mail = normalizeHubIdEmail(email);
   if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
   const problem = hubIdPasswordProblem(password, mail);
   if (problem) throw hubIdCoded(problem === "same-as-email" ? "sk/hub-id-password-same-as-email" : problem === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password", problem);
+  if (isAuthClientV2()) {
+    try {
+      await authClientSignUp(mail, password);
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "signup");
+    }
+    return { email: mail, emailVerified: false, viaNewAuth: true };
+  }
+  const idAuth = hubIdAuth();
   let cred;
   try {
     cred = await createUserWithEmailAndPassword(idAuth, mail, password);
@@ -575,7 +627,20 @@ export async function createHubId(email, password) {
   return cred.user;
 }
 // 確認メールをもう一度送る（1 分に 1 回ほど。Firebase 側の制限に従う）
+//   Phase 6 PR 6-14: 併用移行（V2）ではメールアドレス（文字列か user.email）を new Auth の POST /auth/email/resend へ
 export async function resendHubIdVerification(user) {
+  //   Phase 6 PR 6-14: 新 Auth のサインアップ（メールアドレスの文字列で渡す）は新 Auth の POST /auth/email/resend へ。
+  //   従来の hub-id（Firebase）の user オブジェクトのときは、そのまま Firebase の sendEmailVerification（移行前の未確認の人を締め出さない）
+  if (isAuthClientV2() && typeof user === "string") {
+    const mail = normalizeHubIdEmail(user);
+    if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+    try {
+      await authClientResendVerification(mail);
+      return { ok: true, viaNewAuth: true };
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "verify");
+    }
+  }
   try {
     await sendEmailVerification(user);
   } catch (err) {
@@ -624,10 +689,19 @@ export async function setHubIdPassword(user, email, newPassword) {
   return user;
 }
 // パスワードを変える（いまのパスワードで本人を確認してから）
+//   Phase 6 PR 6-14: 併用移行（V2）の新しいセッションの人は、新 Auth の POST /auth/password/change へ
 export async function changeHubIdPassword(user, currentPassword, newPassword) {
   const mail = normalizeHubIdEmail(user && user.email);
   const problem = hubIdPasswordProblem(newPassword, mail);
   if (problem) throw hubIdCoded(problem === "same-as-email" ? "sk/hub-id-password-same-as-email" : problem === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password", problem);
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    try {
+      await authClientChangePassword({ currentPassword, newPassword });
+      return { ok: true, viaNewAuth: true };
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "change");
+    }
+  }
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(mail, currentPassword));
     await updatePassword(user, newPassword);
@@ -636,17 +710,49 @@ export async function changeHubIdPassword(user, currentPassword, newPassword) {
   }
 }
 // メールアドレスを変える（新しいアドレスに確認メールを送り、確認できてから変わる: verifyBeforeUpdateEmail）
-export async function changeHubIdEmail(user, newEmail) {
+//   Phase 6 PR 6-14: 併用移行（V2）の新しいセッションの人は、新 Auth の POST /auth/email/change/request へ（いまのパスワードか最近の再認証が要る）
+export async function changeHubIdEmail(user, newEmail, currentPassword = "") {
   const mail = normalizeHubIdEmail(newEmail);
   if (!mail) throw hubIdCoded("sk/hub-id-email-required", "email-required");
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    try {
+      await authClientRequestEmailChange({ newEmail: mail, currentPassword });
+      return { ok: true, viaNewAuth: true };
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "email");
+    }
+  }
   try {
     await verifyBeforeUpdateEmail(user, mail);
   } catch (err) {
     throw hubIdError(err, "email");
   }
 }
+// Phase 6 PR 6-14: メール変更の確認リンク（/account/id/settings/?change_email_token=…）を受けて、新 Auth の POST /auth/email/change/confirm を呼ぶ
+export async function confirmHubIdEmailChange(token) {
+  try {
+    await authClientConfirmEmailChange(token);
+    return { ok: true, viaNewAuth: true };
+  } catch (err) {
+    throw hubIdCoded(hubIdCodeFromAuthError(err), "email-confirm");
+  }
+}
+// Phase 6 PR 6-14: 新 Auth のセッションで、つないでいるログイン手段を調べる（password / google / github）。失敗したら null
+export async function newAuthMethods() {
+  if (!isAuthClientV2()) return null;
+  try { return await authClientListMethods(); } catch (err) { return null; }
+}
 // SK Hub ID を削除する（Firebase Authentication のユーザー。SK Hub Account のデータは消えない）
+//   Phase 6 PR 6-14: 併用移行（V2）の新しいセッションの人は、新 Auth の DELETE /auth/account を呼ぶ（Auth D1 のデータだけ。SK Hub Account の本体は別）
 export async function deleteHubId(user) {
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    try {
+      await authClientDeleteAccount();
+      return { ok: true, viaNewAuth: true };
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "delete");
+    }
+  }
   try {
     await deleteUser(user);
   } catch (err) {
@@ -721,9 +827,8 @@ async function registerPasskey(user) {
 }
 
 // 戻ってきたとき（#sk-auth=… / #sk-auth-error=…）。結果は { mode, provider, isNew } か { error }、戻ってきたのでなければ null
-//   AUTH_CLIENT_V2 が true のときは使わない（LINE・Kakao のログインは新 Auth に受け口が無く、Firebase のカスタムトークンで入るため）。
-//   コードは残してあるので、フラグを false に戻せばこれまでどおり動く
-export const externalResult = isAuthClientV2() ? Promise.resolve(null) : (async () => {
+//   Phase 6 PR 6-14: LINE・Kakao は併用移行（V2）でも Firebase のカスタムトークンで戻ってくるので、フラグに関係なくこの交換を行う
+export const externalResult = (async () => {
   const hash = new URLSearchParams(location.hash.slice(1));
   const code = hash.get("sk-auth"), error = hash.get("sk-auth-error");
   if (!code && !error) return null;
@@ -761,11 +866,21 @@ async function newAuthCurrentUser() {
   }
 }
 
+// Phase 6 PR 6-14: V2（併用移行）の「いまのユーザー」。まず新 Auth のセッションを見て、無ければ Firebase の従来セッションに戻る
+//   （LINE・Kakao・パスキーでログインした人、切り替え前に Firebase で Google/GitHub ログインしたままの人は Firebase のセッションのまま）
+async function hybridCurrentUser() {
+  const viaNew = await newAuthCurrentUser();
+  if (viaNew) return viaNew;
+  return new Promise((resolve) => {
+    const stop = onAuthStateChanged(auth, (user) => { stop(); resolve(user); });
+  });
+}
+
 // いまログインしているユーザー（ログイン状態が読み込まれるのを待つ。ログインしていなければ null）
 //   ログイン引き継ぎ（account.sk-hub.jp）が有効なサイトでは、account のログインに先にそろえてから答える（Firebase のセッションを、ここで入れ直すことがある）
-//   AUTH_CLIENT_V2 が true のときは新 Auth のセッション（GET /session/me）だけを使う
+//   AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（GET /session/me）→ 無ければ Firebase のセッション（併用）の順で見る
 export function currentUser() {
-  if (isAuthClientV2()) return newAuthCurrentUser();
+  if (isAuthClientV2()) return hybridCurrentUser();
   const synced = ssoActive() ? ssoSyncRecent() : Promise.resolve();
   return synced.then(() => new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, (user) => { stop(); resolve(user); });
@@ -773,6 +888,13 @@ export function currentUser() {
 }
 
 export async function signIn(key = "google") {
+  // Phase 6 PR 6-14: 併用移行（V2）では Google / GitHub（と Microsoft）の OAuth を新 Auth のリダイレクトに切り替える。
+  //   戻ってきたページで、新 Auth の Cookie のセッションを currentUser / watchAccount が GET /session/me で見つける
+  //   LINE・Kakao・パスキーは下の従来の経路のまま（Firebase のカスタムトークン / api.sk-hub.jp）
+  if (isAuthClientV2() && usesNewAuthLogin(key)) {
+    authClientRedirectOAuth(key, typeof location !== "undefined" ? location.href : undefined);
+    return new Promise(() => {});
+  }
   if (key === "passkey") return signInWithCustomToken(auth, await passkeyToken());
   if (isExternal(key)) return goExternal(key, "signin");
   // iPhone・iPad の PWA（ホーム画面のアプリ）では、window.open が開かないので、ポップアップでのログインができない
@@ -819,12 +941,27 @@ export async function signInAndLinkPending(existingKey) {
 //   LINE・Kakao をつなぐときは、LINE・Kakao の画面に移動する（戻ってきたら externalResult が { mode: "link" }）
 //   パスキーは、この端末で作って登録する（ページは移動しない）
 export function linkLogin(user, key) {
+  // Phase 6 PR 6-14: 新 Auth のセッションには、まだログイン方法をあとからつなぐ口が無い（準備中）
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    const e = new Error("link-unavailable"); e.code = "sk/hub-id-link-unavailable";
+    return Promise.reject(e);
+  }
   if (key === "passkey") return registerPasskey(user);
   if (isExternal(key)) return goExternal(key, "link", location.href, user);
   return linkWithPopup(user, provider(key));
 }
 export async function unlinkLogin(user, key) {
   if (loginsOf(user).length <= 1) { const e = new Error("last-login"); e.code = "sk/last-login"; throw e; }
+  // Phase 6 PR 6-14: 新 Auth のセッションでは、新 Auth の DELETE /auth/methods/:provider で外す（最近の再認証が必要）
+  if (isAuthClientV2() && user && user.isNewAuthSession && !isExternal(key)) {
+    try {
+      const res = await authClientUnlinkMethod(key);
+      if (res && res.current_session_ended) clearHint();
+      return res;
+    } catch (err) {
+      throw hubIdCoded(hubIdCodeFromAuthError(err), "unlink");
+    }
+  }
   if (isExternal(key)) {
     await api(`/logins/${key}`, { method: "DELETE", user });
     externalLogins.list = externalLogins.list.filter((l) => l.provider !== key);
@@ -844,7 +981,9 @@ export async function signOutAccount() {
     clearHint();
     try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); localStorage.removeItem(SSO_FLAG); clearArtichokeConnection(localStorage); } catch (e) { /* 同上 */ }
     artichokeSignOut().catch(() => {});
+    // Phase 6 PR 6-14（併用移行）: 新 Auth のセッションと、Firebase の従来セッション（LINE・Kakao・パスキー等）の両方をログアウトする
     await authLogout().catch(() => {});
+    await signOut(auth).catch(() => {});
     return;
   }
   // 引き継ぎが有効なサイトか（止める前に確かめる）。ログアウトを始めたら、account のログアウトが終わるまで、引き継ぎの同期は止める
@@ -870,6 +1009,14 @@ export async function signOutAccount() {
 //   LINE・Kakao・パスキーだけの人は、パスキー（その場で）か LINE・Kakao の画面に移動して確認する（returnTo に戻ってくる。戻ったあとの 4 分間は確認済みとして扱う）
 const RECENT_LOGIN_MS = 4 * 60 * 1000;
 export async function confirmIdentity(user, returnTo = location.href) {
+  // Phase 6 PR 6-14: 新 Auth のセッションの人はポップアップで本人確認できないので、最近のログイン（4 分以内）で確かめる
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    const { authTime } = await user.getIdTokenResult();
+    const at = new Date(authTime || 0).getTime();
+    if (Number.isFinite(at) && Date.now() - at < RECENT_LOGIN_MS) return;
+    const e = new Error("requires-recent-login"); e.code = "auth/requires-recent-login";
+    throw e;
+  }
   if (externalLogins.uid !== user.uid) await loadExternalLogins(user);
   const logins = loginsOf(user);
   const popup = logins.filter((k) => !isExternal(k));
@@ -884,6 +1031,18 @@ export async function confirmIdentity(user, returnTo = location.href) {
 export const confirmWithGoogle = confirmIdentity; // 前の名前（互換）
 
 export async function deleteLogin(user) {
+  // Phase 6 PR 6-14: 新 Auth のセッションの人は、新 Auth の DELETE /auth/account で Auth 側のデータを消す（SK Hub Account 本体は呼ぶ側で削除済み）
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    const { authTime } = await user.getIdTokenResult();
+    if (Date.now() - new Date(authTime || 0).getTime() > RECENT_LOGIN_MS) {
+      const e = new Error("requires-recent-login"); e.code = "auth/requires-recent-login";
+      throw e;
+    }
+    try { await authClientDeleteAccount(); } catch (err) { throw hubIdCoded(hubIdCodeFromAuthError(err), "delete"); }
+    clearHint();
+    try { localStorage.removeItem(SYNC_BASE_KEY); localStorage.removeItem(TOOLBOX_SYNC_KEY); } catch (e) { /* 同上 */ }
+    return;
+  }
   // LINE・Kakao とのつながりを先に消す（Firebase のユーザーを消すと、api.sk-hub.jp で本人を確かめられなくなる）
   //   LINE・Kakao をつないでいなければ、api.sk-hub.jp が止まっていても削除できるようにする
   //   Firebase はログインから 5 分を過ぎると削除を断るので、つながりを外す前に確かめる（外したあとで断られると、LINE・Kakao だけの人が入れなくなる）
@@ -1051,10 +1210,11 @@ async function recordSeen(user, account) {
 //           "ready"        … 使える（このとき設定の同期もする。同期で表示言語が変わったら、ページを開き直す）
 //           "error"        … 読み込めなかった（error に理由）
 export function watchAccount(callback) {
-  // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（GET /session/me）だけを源にする。
-  //   ログイン引き継ぎ（account.sk-hub.jp のトークン → sso.sk-hub.jp で Firestore のカスタムトークン）は使わない
+  // Phase 6 PR 6-14（A案・併用移行）: AUTH_CLIENT_V2 が true のときは、LINE・Kakao の戻り（externalResult）を待ってから、
+  //   新 Auth のセッション（GET /session/me）→ 無ければ Firebase の従来セッション（onAuthStateChanged）の順で確かめる。
+  //   ログイン引き継ぎ（account.sk-hub.jp のトークン → sso.sk-hub.jp のカスタムトークン）は使わない
   //   （新しいセッションは auth.sk-hub.jp の HttpOnly Cookie で sk-hub.jp のページとそのまま共通になっている）
-  if (isAuthClientV2()) return watchSessionAuth(callback);
+  if (isAuthClientV2()) return watchHybridAuth(callback);
   let stopped = false, stop = () => { stopped = true; };
   // LINE・Kakao から戻ってきたときは、ログインし終わってから知らせる（一瞬「ログインしていない」と出ないように）
   // ログイン引き継ぎ（account.sk-hub.jp）がある場合は、それも確かめてから。いまログイン中らしい（ヒントがある）ときは待たずに始める
@@ -1151,12 +1311,22 @@ function watchAuth(callback) {
   return onAuthStateChanged(auth, (user) => { handleAuthUser(user, callback); });
 }
 
-// Phase 6 PR 6-13-B: AUTH_CLIENT_V2 のときの watchAccount の中身。Firebase の onAuthStateChanged の代わりに、
-//   新 Auth のセッション（GET /session/me）を 1 回確かめて、Firebase のときと同じ形で callback に知らせる
-function watchSessionAuth(callback) {
-  let stopped = false;
-  newAuthCurrentUser().then((user) => { if (!stopped) handleAuthUser(user, callback); });
-  return () => { stopped = true; };
+// Phase 6 PR 6-14: AUTH_CLIENT_V2（併用移行）のときの watchAccount の中身。
+//   1) LINE・Kakao の画面から戻ってきたときの交換（externalResult）を待つ（Firebase のカスタムトークンでログインする）
+//   2) 新 Auth のセッション（GET /session/me）を 1 回確かめ、あればそれを Firebase の User と同じ形で handleAuthUser に渡す
+//   3) 新 Auth のセッションが無ければ、Firebase の onAuthStateChanged に任せる（LINE・Kakao・パスキー・切り替え前のセッション）
+function watchHybridAuth(callback) {
+  let stopped = false, stopFirebase = null;
+  (async () => {
+    try { await externalResult; } catch (e) { /* 交換に失敗しても続ける */ }
+    if (stopped) return;
+    const user = await newAuthCurrentUser();
+    if (stopped) return;
+    if (user) { handleAuthUser(user, callback); return; }
+    if (stopped) return;
+    stopFirebase = watchAuth(callback);
+  })();
+  return () => { stopped = true; if (typeof stopFirebase === "function") stopFirebase(); };
 }
 
 // ログインしている人（Firebase の User か、AUTH_CLIENT_V2 のセッションユーザー）と accounts/{UID} から、状態を知らせる
@@ -1196,29 +1366,19 @@ async function handleAuthUser(user, callback) {
 //   ログインが切れていたらヘッダーの表示を消す・設定を同期する・未読の数を更新する
 //   戻り値: { pulled: [...], languageChanged: true/false } か null（ログインしていない・アカウントが使えない）
 export function backgroundSync() {
-  // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（GET /session/me）で確かめる
-  if (isAuthClientV2()) return backgroundSyncV2();
+  // Phase 6 PR 6-14（併用移行）: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（GET /session/me）→ 無ければ Firebase の従来セッション
+  if (isAuthClientV2()) return backgroundSyncHybrid();
   return new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, async (user) => {
       stop();
       if (!user) { clearHint(); resolve(null); return; }
-      try {
-        const account = await readMyAccount(user.uid);
-        if (!account || !accountUsable(account)) { clearHint(); resolve(null); return; }
-        saveHint(user, account);
-        const result = await syncSettings(user, account);
-        countUnread(user, account).then(setUnreadHint, () => {});
-        resolve({ pulled: result.pulled, languageChanged: languageChanged(result) });
-      } catch (e) {
-        resolve(null);
-      }
+      resolve(await backgroundSyncForUser(user));
     });
   });
 }
 
-async function backgroundSyncV2() {
-  const user = await newAuthCurrentUser();
-  if (!user) { clearHint(); return null; }
+// ログインしている人（新 Auth のセッションユーザーか Firebase の User）で、ヘッダーのヒントと設定をそろえる
+async function backgroundSyncForUser(user) {
   try {
     const account = await readMyAccount(user.uid);
     if (!account || !accountUsable(account)) { clearHint(); return null; }
@@ -1229,6 +1389,18 @@ async function backgroundSyncV2() {
   } catch (e) {
     return null;
   }
+}
+
+async function backgroundSyncHybrid() {
+  const user = await newAuthCurrentUser();
+  if (user) return backgroundSyncForUser(user);
+  return new Promise((resolve) => {
+    const stop = onAuthStateChanged(auth, async (fbUser) => {
+      stop();
+      if (!fbUser) { clearHint(); resolve(null); return; }
+      resolve(await backgroundSyncForUser(fbUser));
+    });
+  });
 }
 
 // アカウントを作る（規約に同意する）

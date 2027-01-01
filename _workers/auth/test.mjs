@@ -2,6 +2,7 @@
 // SK Hub Auth（Phase 2 の土台）のテスト。外部通信なし（Firebase の JWKS・自前の JWKS は fetch を差し替える）。
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import authWorker from "./src/worker.js";
 import { signJwt, localPublicJwks, publicJwksList, hasSigningKey, jwkThumbprint, b64url, b64urlJson, b64urlDecode } from "./src/jwt.js";
 import {
@@ -952,6 +953,34 @@ console.log("auth claims: all tests passed");
     r = await call("/session/exchange", { origin: bad, token: "x" });
     assert.equal(r.status, 403, bad);
   }
+  // Phase 6 PR 6-14: 地域ホスト（kr/cn/tw/eu/global）・www・admin・develop も許可する（地域版のログインを切り替えるため）
+  for (const good of ["https://www.sk-hub.jp", "https://admin.sk-hub.jp", "https://kr.sk-hub.jp", "https://cn.sk-hub.jp", "https://tw.sk-hub.jp", "https://eu.sk-hub.jp", "https://global.sk-hub.jp", "https://develop.sk-hub.jp"]) {
+    r = await call("/session/exchange", { method: "OPTIONS", origin: good });
+    assert.equal(r.status, 204, good);
+    assert.equal(r.headers.get("access-control-allow-origin"), good, good);
+  }
+  // 似ているだけの別ホスト・http は引き続き 403（完全一致のみ）
+  for (const bad of ["https://kr.sk-hub.jp.evil.example", "http://kr.sk-hub.jp", "https://kr2.sk-hub.jp", "https://develop2.sk-hub.jp"]) {
+    r = await call("/session/exchange", { method: "OPTIONS", origin: bad });
+    assert.equal(r.status, 403, bad);
+    assert.equal(r.headers.get("access-control-allow-origin"), null, bad);
+  }
+  // wrangler.jsonc の ALLOWED_ORIGINS がコードの既定リストと同じ 13 オリジン（片方だけ変えると本番の CORS がずれる）
+  {
+    const wr = readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8");
+    const m = /"ALLOWED_ORIGINS":\s*"([^"]*)"/.exec(wr);
+    assert.ok(m, "wrangler.jsonc に ALLOWED_ORIGINS がある");
+    assert.deepEqual(m[1].split(","), [
+      "https://sk-hub.jp", "https://www.sk-hub.jp", "https://account.sk-hub.jp", "https://admin.sk-hub.jp",
+      "https://support.sk-hub.jp", "https://yeorm.sk-hub.jp", "https://obang.sk-hub.jp",
+      "https://kr.sk-hub.jp", "https://cn.sk-hub.jp", "https://tw.sk-hub.jp", "https://eu.sk-hub.jp", "https://global.sk-hub.jp",
+      "https://develop.sk-hub.jp"
+    ], "wrangler.jsonc の ALLOWED_ORIGINS は 13 オリジンで順も固定");
+    for (const origin of m[1].split(",")) {
+      r = await call("/session/exchange", { method: "OPTIONS", origin });
+      assert.equal(r.status, 204, origin);
+    }
+  }
   // Origin なし（curl）は CORS ヘッダーなしで通る
   r = await call("/session/exchange");
   assert.equal(r.status, 401);
@@ -1615,6 +1644,13 @@ console.log("auth claims: all tests passed");
     res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
     assert.equal(res.status, 302);
     assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login");
+
+    // Phase 6 PR 6-14: 地域ホスト（例: kr.sk-hub.jp）は return_to としても通る（開始は 302・Cookie つき）
+    for (const rt of ["https://kr.sk-hub.jp/account/", "https://global.sk-hub.jp/login/", "https://develop.sk-hub.jp/"]) {
+      gr = await startCall("google", { returnTo: rt });
+      assert.equal(gr.status, 302, rt);
+      assert.equal(setCookies(gr).some((c) => c.startsWith("__Host-sk_auth_oauth=")), true, rt);
+    }
 
     // 不正な return_to は 400 invalid-return-to（Cookie も出さない）
     for (const bad of ["https://evil.example/", "https://sk-hub.jp.evil.example/", "http://sk-hub.jp/", "https://sub.sk-hub.jp/", "javascript:alert(1)", "/relative", "https://user:pass@account.sk-hub.jp/"]) {

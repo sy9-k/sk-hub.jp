@@ -4,8 +4,10 @@
 import {
   hubIdAuth, watchHubId, watchMainAuth, currentUser, signInHubIdSession, sendHubIdPasswordReset, createHubId, resendHubIdVerification,
   signOutHubId, refreshHubIdUser, changeHubIdPassword, setHubIdPassword, hasPasswordProvider, changeHubIdEmail, deleteHubId, hubIdPasswordProblem, normalizeHubIdEmail,
-  createAccountWithHubId
+  createAccountWithHubId, signOutAccount, confirmHubIdPasswordReset, confirmHubIdEmailChange, newAuthMethods
 } from "/assets/hub/account.js";
+// Phase 6 PR 6-14: 新しい認証基盤（auth.sk-hub.jp）のクライアント。併用移行（AUTH_CLIENT_V2）のときはメール確認・確認メール再送・再設定の確定を新 Auth へ
+import { isAuthClientV2, verifyEmail as authClientVerifyEmail, resendVerification as authClientResendVerification } from "/assets/hub/auth-client.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -34,7 +36,16 @@ const ID_ERRORS = {
   "sk/hub-id-link-needed": "このメールアドレスの SK Hub Account がすでにあります。新しく作らず、前に使った方法（Google など）でログインして、この SK Hub ID と連携してください。",
   "sk/hub-id-relink": "この SK Hub ID の連携先が変わっています。前に使った方法（Google など）でログインして、もう一度連携してください。",
   "auth/requires-recent-login": "安全のため、いったんログアウトしてから SK Hub ID でもう一度ログインして、もう一度お試しください。",
-  "auth/network-request-failed": "通信できませんでした。インターネットの接続を確認してください。"
+  "auth/network-request-failed": "通信できませんでした。インターネットの接続を確認してください。",
+  // Phase 6 PR 6-14: 新 Auth（auth.sk-hub.jp）のエラーを SK Hub ID のコードに直したもの
+  "sk/hub-id-mail-not-configured": "メールの送信が準備中のため、いまは使えません。時間をおいて、もう一度お試しください。",
+  "sk/hub-id-no-password": "このアカウントには、まだ SK Hub ID のパスワードが設定されていません。",
+  "sk/hub-id-last-method": "ログインの方法は、少なくとも 1 つ残す必要があります。",
+  "sk/hub-id-invalid-token": "リンクが正しくありません。メールに書かれたリンクをもう一度開いてください。",
+  "sk/hub-id-token-used": "このリンクは、すでに使われています。",
+  "sk/hub-id-token-expired": "リンクの期限が切れています。もう一度メールを送ってください。",
+  "sk/hub-id-not-linked": "SK Hub Account と連携していません。",
+  "sk/hub-id-link-unavailable": "ログインの方法を追加するのは、いま準備中です。"
 };
 const coded = (code) => { const e = new Error(code); e.code = code; return e; };
 const errorText = (err) => {
@@ -120,8 +131,9 @@ function wireDialogs(root) {
     $$("[data-id-dialog-cancel]", d).forEach((b) => b.addEventListener("click", () => d.close()));
   });
   // ヘッダーの「ログアウト」とセッションの「サインアウト」（ヘッダーは root の外にある）
+  //   併用移行（V2）では SK Hub Account のセッション（新 Auth の Cookie）もログアウトする
   $$("[data-id-signout]", document).forEach((b) => b.addEventListener("click", async () => {
-    await signOutHubId();
+    await (isAuthClientV2() ? signOutAccount() : signOutHubId());
   }));
 }
 
@@ -130,8 +142,15 @@ function initUnlinked(root) {
   const show = stateSwitcher(root);
   const m = $("[data-id-msg]", root);
   wireDialogs(root);
+  let mainUser = null;
   watchHubId(async (user) => {
     if (!user) { show("signed-out"); return; }
+    // Phase 6 PR 6-14（併用移行）: 新 Auth のセッション（連携済みの SK Hub Account）があるときは、そちらの案内を優先する
+    //   （切り替え前に残っていた hub-id の Firebase セッションで「未連携」の画面を出さない）
+    if (isAuthClientV2()) {
+      const main = mainUser || await currentUser().catch(() => null);
+      if (main) { mainUser = main; show("signed-out"); return; }
+    }
     await refreshHubIdUser(user).catch(() => {});
     fillMe(root, user.email || "");
     fillVerified(root, user.emailVerified);
@@ -196,9 +215,12 @@ function initUnlinked(root) {
     box.hidden = false;
   };
   watchMainAuth(async (user) => {
+    mainUser = user || null;
     let claims = {};
     if (user) { try { claims = (await user.getIdTokenResult()).claims || {}; } catch (e) { claims = {}; } }
     paintMain(user || null, claims);
+    // 併用移行（V2）では、ログイン中はメインの案内（signed-out の中にある main-box）を出す
+    if (isAuthClientV2() && user) show("signed-out");
   });
   // ログイン引き継ぎ（account.sk-hub.jp）があるサイトでは、本物のログインに先にそろえてから watchMainAuth に知らせる
   currentUser().catch(() => {});
@@ -210,15 +232,32 @@ function initSettings(root) {
   const m = $("[data-id-msg]", root);
   wireDialogs(root);
   let idUser = hubIdAuth().currentUser || null;
+  let idUserIsMain = false; // V2: idUser が新 Auth の mainUser（SK Hub ID のセッション）が入れたものか
   let mainUser = null;
   let mainClaims = {};
+  let mainHasPassword = null; // V2: 新 Auth のセッションの人が password 手段を持っているか（GET /auth/methods）
   // パスワードの「変更する」の対象（SK Hub ID のセッションか、SK Hub Account のセッションか）
   let passUser = null;
 
+  // Phase 6 PR 6-14: メール変更の確認リンク（?change_email_token=…）を受けたら、新 Auth の POST /auth/email/change/confirm を呼ぶ
+  const changeEmailToken = new URLSearchParams(location.search).get("change_email_token") || "";
+  if (changeEmailToken) {
+    try { history.replaceState(history.state, "", location.pathname); } catch (e) { /* URL が読めない */ }
+    act(null, m, async () => {
+      await confirmHubIdEmailChange(changeEmailToken);
+      setMsg(m, "メールアドレスを変更しました。新しいメールアドレスでログインできます。");
+    });
+  }
+
   const paint = () => {
+    // Phase 6 PR 6-14（併用移行）: 新 Auth の SK Hub ID セッション（hub_id クレーム）は identity の画面（メール変更・パスワード変更・削除）を使う
+    if (isAuthClientV2() && mainUser && mainUser.isNewAuthSession && mainClaims.hub_id === true && (!idUser || !idUser.isNewAuthSession)) {
+      idUser = mainUser;
+      idUserIsMain = true;
+    }
     if (idUser) {
       fillMe(root, idUser.email || "");
-      fillVerified(root, idUser.emailVerified);
+      fillVerified(root, idUser.isNewAuthSession ? true : idUser.emailVerified);
       show("identity");
     } else if (mainUser && mainClaims.hub_id === true) {
       const mail = String(mainClaims.email || "");
@@ -231,7 +270,7 @@ function initSettings(root) {
       // SK Hub Account にログインしている（SK Hub ID のセッションはない）: password プロバイダの有無で「設定する」「変更する」を分ける
       fillMe(root, mainUser.email || "");
       $$("[data-id-account-mail]", root).forEach((el) => { el.textContent = mainUser.email ? mainUser.email + " · ログイン中" : "ログイン中"; });
-      const hasPw = hasPasswordProvider(mainUser);
+      const hasPw = mainUser.isNewAuthSession ? mainHasPassword === true : hasPasswordProvider(mainUser);
       $$("[data-id-pass-unset]", root).forEach((el) => { el.hidden = hasPw; });
       $$("[data-id-pass-set]", root).forEach((el) => { el.hidden = !hasPw; });
       $$("[data-id-pass-account-open]", root).forEach((el) => { el.textContent = hasPw ? "変更する" : "設定する"; });
@@ -241,12 +280,21 @@ function initSettings(root) {
     }
   };
 
-  watchHubId((user) => { idUser = user || null; paint(); });
+  watchHubId((user) => {
+    if (isAuthClientV2() && (idUserIsMain || mainUser)) return; // V2 では mainUser（新 Auth）を優先する
+    idUser = user || null; paint();
+  });
   watchMainAuth(async (user) => {
+    if (idUserIsMain) { idUser = null; idUserIsMain = false; }
     mainUser = user || null;
     mainClaims = {};
+    mainHasPassword = null;
     if (mainUser) {
       try { mainClaims = (await mainUser.getIdTokenResult()).claims || {}; } catch (e) { mainClaims = {}; }
+      if (isAuthClientV2() && mainUser.isNewAuthSession) {
+        const methods = await newAuthMethods();
+        mainHasPassword = methods ? methods.some((x) => x && x.provider === "password") : false;
+      }
     }
     paint();
   });
@@ -256,7 +304,7 @@ function initSettings(root) {
   // 確認メールの再送
   $$("[data-id-resend]", root).forEach((b) => b.addEventListener("click", () => act(b, m, async () => {
     if (!idUser) throw coded("sk/hub-id-no-session");
-    await resendHubIdVerification(idUser);
+    await resendHubIdVerification(idUser.isNewAuthSession ? (idUser.email || "") : idUser);
     setMsg(m, "確認メールを送りました。メールに書かれたリンクを開いてください。");
   })));
 
@@ -264,9 +312,15 @@ function initSettings(root) {
   const emailDialog = $("[data-id-email-dialog]");
   const emailInput = $("[data-id-new-email]", emailDialog);
   const emailDMsg = $("[data-id-dialog-msg]", emailDialog);
+  const emailCurField = $("[data-id-email-cur-field]", emailDialog);
+  const emailCurPass = $("[data-id-email-cur-pass]", emailDialog);
   $("[data-id-email-open]", root)?.addEventListener("click", () => {
     if (!idUser) return;
     emailInput.value = idUser.email || "";
+    // Phase 6 PR 6-14: 新 Auth のセッションでは、メール変更の要求に「いまのパスワード」が要る
+    const needsPass = isAuthClientV2() && idUser.isNewAuthSession;
+    if (emailCurField) emailCurField.hidden = !needsPass;
+    if (emailCurPass) emailCurPass.value = "";
     setMsg(emailDMsg, "");
     emailDialog.showModal();
   });
@@ -275,7 +329,8 @@ function initSettings(root) {
     const next = normalizeHubIdEmail(emailInput.value);
     if (!EMAIL_RE.test(next)) throw coded("sk/hub-id-email-invalid");
     if (next === normalizeHubIdEmail(idUser.email || "")) throw coded("sk/hub-id-email-same");
-    await changeHubIdEmail(idUser, next);
+    const cur = isAuthClientV2() && idUser.isNewAuthSession ? ((emailCurPass && emailCurPass.value) || "") : "";
+    await changeHubIdEmail(idUser, next, cur);
     emailDialog.close();
     setMsg(m, `新しいメールアドレス（${next}）に確認メールを送りました。メールに書かれたリンクを開くと、メールアドレスが変わります。`);
   }));
@@ -315,11 +370,17 @@ function initSettings(root) {
   // SK Hub Account のパスワード欄のボタン（未設定なら「設定する」、設定済みなら「変更する」）
   $$("[data-id-pass-account-open]", root).forEach((b) => b.addEventListener("click", () => {
     if (!mainUser) return;
-    if (hasPasswordProvider(mainUser)) {
+    const hasPw = mainUser.isNewAuthSession ? mainHasPassword === true : hasPasswordProvider(mainUser);
+    if (hasPw) {
       passUser = mainUser;
       curPass.value = ""; newPass.value = ""; newPass2.value = "";
       setMsg(passDMsg, "");
       passDialog.showModal();
+      return;
+    }
+    // Phase 6 PR 6-14: 新 Auth のセッションには、あとからパスワードを追加する口がまだ無い（準備中）
+    if (mainUser.isNewAuthSession) {
+      setMsg(m, "SK Hub ID のパスワードを追加するのは、いま準備中です。時間をおいて、もう一度お試しください。", true);
       return;
     }
     linkEmail.value = mainUser.email || "";
@@ -351,10 +412,13 @@ function initSettings(root) {
   });
   $("[data-id-delete-confirm]", deleteDialog).addEventListener("click", (e) => act(e.currentTarget, deleteDMsg, async () => {
     if (!idUser) throw coded("sk/hub-id-no-session");
+    const wasNewAuth = isAuthClientV2() && idUser.isNewAuthSession === true;
     await deleteHubId(idUser);
     deleteDialog.close();
     idUser = null;
-    await signOutHubId();
+    idUserIsMain = false;
+    if (wasNewAuth) mainUser = null;
+    await (isAuthClientV2() ? signOutAccount() : signOutHubId());
     paint();
     setMsg(m, "SK Hub ID を削除しました。");
   }));
@@ -401,6 +465,31 @@ function initReset(root) {
   const input = $("[data-id-reset-email]", root);
   let lastEmail = "";
 
+  // Phase 6 PR 6-14: 再設定メールのリンク（/account/id/reset/?token=…）で開いたときは、新しいパスワードを決める画面を出す
+  //   （新 Auth の POST /auth/password/reset/confirm を呼ぶ。トークンは単回消費で、成功したら URL から消す）
+  let linkToken = "";
+  try { linkToken = new URLSearchParams(location.search).get("token") || ""; } catch (e) { /* URL が読めない */ }
+  if (linkToken) {
+    const confirmForm = $("[data-id-reset-confirm-form]", root);
+    confirmForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const btn = $("[data-id-reset-confirm-submit]", root);
+      act(btn, m, async () => {
+        const pw = $("[data-id-reset-new-pass]", root).value;
+        const pw2 = $("[data-id-reset-new-pass2]", root).value;
+        const prob = hubIdPasswordProblem(pw, "");
+        if (prob) throw coded(prob === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password");
+        if (pw !== pw2) throw coded("sk/hub-id-password-mismatch");
+        await confirmHubIdPasswordReset(linkToken, pw);
+        try { history.replaceState(history.state, "", location.pathname); } catch (err) { /* URL が読めない */ }
+        show("token-done");
+        setMsg(m, "");
+      });
+    });
+    show("token");
+    return;
+  }
+
   // ログイン画面の「お忘れですか？」から来たときは ?email=... が入っているので、最初から入れておく
   try {
     const q = new URLSearchParams(location.search).get("email");
@@ -430,13 +519,16 @@ function initSignup(root) {
   const show = stateSwitcher(root);
   const m = $("[data-id-msg]", root);
   const form = $("[data-id-signup-form]", root);
+  let signupEmail = ""; // V2（新 Auth）では hub-id の Firebase セッションが無いので、再送はこのメールアドレスで行う
 
   const paint = (user) => {
     fillMe(root, user && user.email ? user.email : "");
     if (!user) { show("form"); return; }
+    if (user.email) signupEmail = normalizeHubIdEmail(user.email);
     show(user.emailVerified ? "verified" : "sent");
   };
-  watchHubId((user) => paint(user));
+  // 併用移行（V2）では、切り替え前に残っていた hub-id の Firebase セッションでは画面を決めない（新 Auth のサインアップだけで動かす）
+  if (!isAuthClientV2()) watchHubId((user) => paint(user));
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -451,6 +543,7 @@ function initSignup(root) {
       const prob = hubIdPasswordProblem(pw, email);
       if (prob) throw coded(prob === "same-as-email" ? "sk/hub-id-password-same-as-email" : prob === "too-long" ? "sk/hub-id-password-too-long" : "sk/hub-id-weak-password");
       if (pw !== pw2) throw coded("sk/hub-id-password-mismatch");
+      signupEmail = email;
       const user = await createHubId(email, pw);
       paint(user);
     }, {
@@ -460,6 +553,14 @@ function initSignup(root) {
   });
 
   $$("[data-id-resend]", root).forEach((b) => b.addEventListener("click", () => act(b, m, async () => {
+    // Phase 6 PR 6-14: 併用移行（V2）では新 Auth の POST /auth/email/resend へ（メールアドレスを渡す）
+    if (isAuthClientV2()) {
+      const mail = signupEmail || normalizeHubIdEmail(($("[data-id-email-input]", root) || {}).value || "");
+      if (!EMAIL_RE.test(mail)) throw coded("sk/hub-id-email-invalid");
+      await resendHubIdVerification(mail);
+      setMsg(m, "確認メールをもう一度送りました。");
+      return;
+    }
     const user = hubIdAuth().currentUser;
     if (!user) throw coded("sk/hub-id-no-session");
     await resendHubIdVerification(user);
@@ -467,6 +568,11 @@ function initSignup(root) {
   })));
 
   $$("[data-id-check]", root).forEach((b) => b.addEventListener("click", () => act(b, m, async () => {
+    if (isAuthClientV2()) {
+      // 新 Auth には hub-id のセッションが無いので、確認の状態はログイン画面で確かめてもらう
+      setMsg(m, "確認メールのリンクを開いたあと、ログイン画面の「SK Hub ID」からログインしてください。");
+      return;
+    }
     const user = hubIdAuth().currentUser;
     if (!user) throw coded("sk/hub-id-no-session");
     await refreshHubIdUser(user);
@@ -479,11 +585,56 @@ function initSignup(root) {
   })));
 }
 
+// ---------- /account/id/verify/（SK Hub ID のメールアドレスの確認） ----------
+// Phase 6 PR 6-14: 新 Auth の確認メールのリンク（?token=…）の受け皿。POST /auth/email/verify を呼ぶ。
+//   確認が済んでもセッションは発行されないので、ログイン画面から SK Hub ID でログインしてもらう
+function initVerify(root) {
+  const show = stateSwitcher(root);
+  const m = $("[data-id-msg]", root);
+  const errEl = $("[data-id-verify-error]", root);
+  const emailInput = $("[data-id-verify-email]", root);
+  let token = "";
+  try { token = new URLSearchParams(location.search).get("token") || ""; } catch (e) { /* URL が読めない */ }
+  if (!token) {
+    setMsg(errEl, "確認リンクが正しくありません。メールに書かれたリンクをもう一度開いてください。", true);
+    show("error");
+  } else {
+    show("verifying");
+    authClientVerifyEmail(token).then(() => {
+      // トークンは使い終わったので URL から消す
+      try { history.replaceState(history.state, "", location.pathname); } catch (e) { /* URL が読めない */ }
+      show("done");
+    }).catch((err) => {
+      const code = (err && err.code) || "";
+      const text = code === "sk/auth-token-used" ? "この確認リンクは、すでに使われています。メールアドレスの確認が済んでいる場合は、そのままログインできます。"
+        : code === "sk/auth-token-expired" ? "確認リンクの期限（24 時間）が切れています。確認メールをもう一度送ってください。"
+        : code === "sk/auth-invalid-token" ? "確認リンクが正しくありません。メールに書かれたリンクをもう一度開いてください。"
+        : code === "sk/auth-mail-not-configured" || code === "sk/auth-not-configured" ? "ただいまメールの確認は準備中です。時間をおいて、もう一度お試しください。"
+        : code === "sk/auth-network" ? "通信できませんでした。インターネットの接続を確認してください。"
+        : "メールアドレスを確認できませんでした。時間をおいて、もう一度お試しください。";
+      setMsg(errEl, text, true);
+      show("error");
+    });
+  }
+  const resendForm = $("[data-id-verify-resend-form]", root);
+  if (resendForm) resendForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const btn = $("[data-id-verify-resend]", root);
+    act(btn, m, async () => {
+      const mail = normalizeHubIdEmail(emailInput ? emailInput.value : "");
+      if (!EMAIL_RE.test(mail)) throw coded("sk/hub-id-email-invalid");
+      await authClientResendVerification(mail);
+      setMsg(m, "確認メールを送りました。メールに書かれたリンクを開いてください。");
+    });
+  });
+}
+
 const root = $("[data-id]");
 const page = (root && root.dataset.idPage) || document.body.dataset.idPage || "unlinked";
 if (root) {
   if (page === "settings") initSettings(root);
   else if (page === "signup") initSignup(root);
   else if (page === "reset") initReset(root);
+  else if (page === "verify") initVerify(root);
   else initUnlinked(root);
 }

@@ -19,6 +19,8 @@ const repo = join(here, "..", "..");
 
 let passed = 0;
 const ok = (name, cond, extra) => { assert.ok(cond, name + (extra !== undefined ? " :: " + JSON.stringify(extra) : "")); passed++; };
+// Phase 6 PR 6-14: (cond, name) の順で確実に検査するヘルパ（ok は呼び出しの引数が逆の箇所があり空回りするため）
+const check = (cond, name) => { assert.ok(cond, name); passed++; };
 const eq = (a, b, name) => { assert.deepEqual(a, b, name); passed++; };
 
 // ---------- 1. 定数・URL ----------
@@ -408,8 +410,12 @@ function mockFetch(handler) {
   eq(fbCalls, 0, "V2: getAccessToken でも Firebase を呼ばない");
   eq(calls.filter((c) => c.url === AUTH_ORIGIN + "/session/refresh").length, 1, "V2: 期限内は refresh を繰り返さない");
   eq(calls.filter((c) => c.url === AUTH_ORIGIN + "/session/exchange").length, 0, "V2: exchange の呼び出しは 0 回");
+  check(fbCalls === 0, "V2: 新 Auth のセッションがあるときは Firebase のトークンの取り出し口を呼ばない");
+  check(!calls.some((c) => c.url === AUTH_ORIGIN + "/session/exchange"), "V2: 新 Auth のセッションがあるときは exchange を呼ばない");
+  check(!JSON.stringify(calls).includes("firebase-id-token"), "V2: 新 Auth のセッションがあるときは Firebase の ID トークンを送らない");
 
-  // 10-2. auth-client の refresh が失敗しても /session/exchange・Firebase ID トークンに落ちない（未ログインとして空のトークン）
+  // 10-2. Phase 6 PR 6-14（併用移行）: 新 Auth のセッションが無いときは、Firebase の従来セッション（LINE・Kakao・パスキー等）の ID トークンにフォールバックする
+  //   （/session/exchange は呼ばない。data.sk-hub.jp は dual verify で Firebase のトークンも受け付ける）
   resetDataApiState();
   authClient.resetAuthClientState();
   authClient.setAuthClientV2ForTests(true);
@@ -425,15 +431,37 @@ function mockFetch(handler) {
   configureDataApi({ fetch: fetchV2Fail, now: () => NOW });
   authClient.configureAuthClient({ fetch: fetchV2Fail, now: () => NOW });
   setFirebaseTokenProvider(async () => { fbCalls2++; return { token: "firebase-id-token", uid: "u1" }; });
-  eq(await getAccessToken(), { token: "", source: "" }, "V2: セッションが無ければ空のトークン（Firebase に落ちない）");
-  eq(fbCalls2, 0, "V2: フォールバックでも Firebase を呼ばない");
-  ok(!calls2.some((c) => c.url === AUTH_ORIGIN + "/session/exchange"), "V2: 失敗しても exchange を呼ばない");
+  eq(await getAccessToken(), { token: "firebase-id-token", source: "firebase" }, "V2: 新 Auth のセッションが無ければ Firebase の ID トークンを使う（併用）");
+  eq(fbCalls2, 1, "V2: Firebase のトークンの取り出し口を 1 回呼ぶ");
+  check(!calls2.some((c) => c.url === AUTH_ORIGIN + "/session/exchange"), "V2: フォールバックでも exchange を呼ばない");
+  check(!JSON.stringify(calls2).includes("should-not-be-used"), "V2: exchange の応答は使わない");
   let err10 = null;
   try { await dataRequest("/me/account", { auth: true }); } catch (x) { err10 = x; }
-  eq([err10.status, err10.code], [401, "sk/data-no-token"], "V2: 未ログインの dataRequest は 401（Firebase のトークンでごまかさない）");
-  eq(fbCalls2, 0, "V2: dataRequest でも Firebase を呼ばない");
-  ok(calls2.every((c) => !c.headers.Authorization), "V2: 未ログインの dataRequest に Authorization を付けない");
-  ok(!JSON.stringify(calls2).includes("firebase-id-token"), "V2: Firebase の ID トークンを送らない（フォールバックなし）");
+  eq(err10 && err10.status, 401, "V2: data が 401 を返したら 401 のエラー");
+  check(calls2.some((c) => c.url === DATA_ORIGIN + "/me/account" && c.headers.Authorization === "Bearer firebase-id-token"), "V2: 従来セッションの dataRequest は Firebase の ID トークンを Bearer に付ける");
+  check(calls2.every((c) => c.url !== AUTH_ORIGIN + "/session/exchange"), "V2: exchange は一度も呼ばない");
+
+  // 10-2b. 新 Auth のセッションも Firebase の従来セッションも無ければ、空のトークン（未ログイン・exchange は呼ばない）
+  resetDataApiState();
+  authClient.resetAuthClientState();
+  authClient.setAuthClientV2ForTests(true);
+  const calls2b = [];
+  const fetchV2None = async (url, init = {}) => {
+    const u = String(url);
+    calls2b.push({ url: u, headers: init.headers || {} });
+    if (u === AUTH_ORIGIN + "/session/refresh") return plain(401, { error: "invalid-refresh-token" });
+    if (u === AUTH_ORIGIN + "/session/exchange") return plain(200, { access_token: "should-not-be-used", expires_in: 900, uid: "u1" });
+    return plain(401, { error: "no-token" });
+  };
+  configureDataApi({ fetch: fetchV2None, now: () => NOW });
+  authClient.configureAuthClient({ fetch: fetchV2None, now: () => NOW });
+  setFirebaseTokenProvider(async () => "");
+  eq(await getAccessToken(), { token: "", source: "" }, "V2: どちらのセッションも無ければ空のトークン");
+  let err10b = null;
+  try { await dataRequest("/me/account", { auth: true }); } catch (x) { err10b = x; }
+  eq([err10b && err10b.status, err10b && err10b.code], [401, "sk/data-no-token"], "V2: 未ログインの dataRequest は 401");
+  check(calls2b.every((c) => !c.headers.Authorization), "V2: 未ログインの dataRequest に Authorization を付けない");
+  check(!calls2b.some((c) => c.url === AUTH_ORIGIN + "/session/exchange"), "V2: exchange を呼ばない")
 
   // 10-3. 401 → auth-client の refresh で取り直して 1 回だけやり直す
   resetDataApiState();

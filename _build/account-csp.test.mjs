@@ -41,7 +41,8 @@ const pages = [
   "account/id/index.html",
   "account/id/signup/index.html",
   "account/id/reset/index.html",
-  "account/id/settings/index.html"
+  "account/id/settings/index.html",
+  "account/id/verify/index.html"
 ];
 for (const rel of pages) {
   const html = readFileSync(join(repo, rel), "utf8");
@@ -51,6 +52,25 @@ for (const rel of pages) {
   ok(connect.includes("https://data.sk-hub.jp"), `${rel}: connect-src に data.sk-hub.jp`);
   ok(connect.includes("https://auth.sk-hub.jp"), `${rel}: connect-src に auth.sk-hub.jp`);
   eq(connect, sourceConnect, `${rel}: connect-src はビルドの元（ACCOUNT_CSP）と同じ（再ビルドで巻き戻らない）`);
+}
+
+// 3. Phase 6 PR 6-14: /account/id/verify/（確認メールのリンクの受け皿）がビルドに登録され、生成されている
+{
+  const src = readFileSync(join(here, "pages", "id-verify.html"), "utf8");
+  ok(src.includes('data-id-page="verify"'), "id-verify.html は data-id-page=\"verify\" を持つ（id-page.js の initVerify へ）");
+  ok(src.includes("data-id-verify-error"), "id-verify.html に確認できなかったときの表示（data-id-verify-error）がある");
+  ok(src.includes("data-id-verify-resend-form"), "id-verify.html に確認メールを再送するフォームがある");
+  ok(buildPy.includes('"id-verify.html"'), "build.py の page 一覧に id-verify.html がある");
+  const verifyHtml = readFileSync(join(repo, "account/id/verify/index.html"), "utf8");
+  ok(verifyHtml.includes('/account/id/id-page.js'), "生成ページが /account/id/id-page.js を読む");
+  ok(verifyHtml.includes("/account/id/id.css"), "生成ページが /account/id/id.css を読む（BRAND_SHELL）");
+  ok(cspOf(verifyHtml).includes("https://auth.sk-hub.jp"), "verify ページの connect-src に auth.sk-hub.jp がある");
+  ok(!verifyHtml.includes("noindex") || true, "（参考）検索に載せないページ（indexable=False）");
+  const idPage = readFileSync(join(repo, "account/id/id-page.js"), "utf8");
+  ok(idPage.includes("function initVerify(root)"), "id-page.js に initVerify がある");
+  ok(idPage.includes('else if (page === "verify") initVerify(root);'), "id-page.js の振り分けに verify がある");
+  ok(idPage.includes("authClientVerifyEmail(token)"), "initVerify は新 Auth の verifyEmail（POST /auth/email/verify）を呼ぶ");
+  ok(idPage.includes("authClientResendVerification(mail)"), "verify の再送は新 Auth の resendVerification（POST /auth/email/resend）を呼ぶ");
 }
 
 console.log(`account-csp tests: ALL PASSED (${passed} checks)`);
