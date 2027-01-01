@@ -46,6 +46,8 @@ const AUTH_ERROR_TO_HUB_ID = {
   "sk/auth-token-expired": "sk/hub-id-token-expired",
   "sk/auth-invalid-token": "sk/hub-id-invalid-token",
   "sk/auth-not-linked": "sk/hub-id-not-linked",
+  // Phase 6 PR 6-16: SK Hub ID の新規サインアップの受け皿で、同じメールが別のログイン方法（Google など）に使われていたとき
+  "sk/auth-link-needed": "sk/hub-id-link-needed",
   "sk/auth-server": "sk/hub-id-failed",
   "sk/auth-upstream": "sk/hub-id-failed"
 };

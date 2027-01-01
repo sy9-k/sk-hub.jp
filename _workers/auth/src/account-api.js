@@ -42,7 +42,7 @@ import {
 } from "./credentials.js";
 import { resolveSkUid } from "./identity.js";
 import { readHubIdentity, firestoreAccountExists, hasFirestoreAccess } from "./firestore.js";
-import { listAuthIdentitiesByAccountUid, findAuthIdentityByAccountAndProvider } from "./identities.js";
+import { listAuthIdentitiesByAccountUid, findAuthIdentityByAccountAndProvider, findAuthIdentityByEmail } from "./identities.js";
 import { lookupFirebaseAccountByEmail } from "./account-status.js";
 import {
   issueEmailToken, findEmailTokenByHash, consumeEmailToken, invalidateEmailToken,
@@ -153,9 +153,11 @@ async function credentialForSession(env, session) {
   return { credential: null };
 }
 
-// そのメールがすでに使われているか（D1 の資格情報＋移行期間中は Firebase Auth も見る。Firebase の失敗は無視）
+// そのメールがすでに使われているか（D1 の資格情報＋OAuth の対応表＋移行期間中は Firebase Auth も見る。Firebase の失敗は無視）
 async function emailInUse(env, email) {
   if (await findCredentialByEmail(env, email)) return true;
+  // Phase 6 PR 6-16: Google など OAuth の対応表に同じメールがあれば使用中（SK Hub ID の新規サインアップ・メール変更で重複させない）
+  if (await findAuthIdentityByEmail(env, email)) return true;
   if (hasFirestoreAccess(env)) {
     const fb = await lookupFirebaseAccountByEmail(env, email);
     if (fb.ok && fb.found) return true;
@@ -199,7 +201,9 @@ export async function handleSignup(request, env, origin) {
     if (!fb.ok) return fb.error === "not-configured" ? json(503, { error: "not-configured" }, origin) : json(502, { error: "upstream" }, origin);
     firebaseExists = fb.found === true;
   }
-  if (existing || firebaseExists) {
+  // Phase 6 PR 6-16: Google など OAuth の対応表に同じメールがあれば作らない（同じ人の SK Hub Account が 2 つできないように）
+  const identityExists = !!(await findAuthIdentityByEmail(env, email));
+  if (existing || identityExists || firebaseExists) {
     // すでにあるメールでも 200 を返す（列挙防止）。本人には「登録済み」の知らせを送る（送れなくても応答は同じ 200）
     await sendAuthMail(env, { to: email, ...buildAccountExistsMail({ link: `${linkBase(env)}/account/id/reset/` }) });
     return json(200, { ok: true }, origin);
@@ -455,13 +459,16 @@ export async function handleEmailChangeConfirm(request, env, origin) {
   if (!credential) return json(400, { error: "invalid-token" }, origin);
   const newEmail = normalizeEmail(row.email);
   if (!isValidEmail(newEmail)) return json(400, { error: "invalid-token" }, origin);
+  const accountUid = typeof row.account_uid === "string" && row.account_uid ? row.account_uid : credential.uid;
   const taken = await findCredentialByEmail(env, newEmail);
   if (taken && taken.uid !== credential.uid) return json(409, { error: "email-in-use" }, origin);
+  // Phase 6 PR 6-16: Google など OAuth の対応表で同じメールが別のアカウントに使われていたら変えない（request 側の emailInUse と同じ条件。
+  //   本人のアカウントに繋がっている行（accountUid が同じ）は除く）
+  if (await findAuthIdentityByEmail(env, newEmail, { excludeAccountUid: accountUid })) return json(409, { error: "email-in-use" }, origin);
 
   const consumed = await consumeEmailToken(env, tokenHash, EMAIL_TOKEN_PURPOSES.CHANGE_EMAIL, now);
   if (consumed !== 1) return json(400, { error: "token-used" }, origin);
 
-  const accountUid = typeof row.account_uid === "string" && row.account_uid ? row.account_uid : credential.uid;
   await env.DB.batch([
     credentialUpsertStatement(env, {
       uid: credential.uid, email: newEmail, scheme: credential.scheme, iterations: Number(credential.iterations),

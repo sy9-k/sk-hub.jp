@@ -136,6 +136,8 @@ const errText = (err) => {
   if (code === "sk/hub-id-last-method") return t("ログインの方法は、少なくとも 1 つ残す必要があります。");
   if (code === "sk/hub-id-link-unavailable") return t("ログインの方法を追加するのは、いま準備中です。");
   if (code === "sk/hub-id-not-linked") return t("SK Hub Account と連携していません。");
+  // Phase 6 PR 6-16: SK Hub ID の新規サインアップの受け皿で、同じメールが別のログイン方法（Google など）に使われていたとき
+  if (code === "sk/hub-id-link-needed") return t("このメールアドレスの SK Hub Account がすでにあります。前に使った方法（Google など）でログインしてから、この SK Hub ID と連携してください。");
   if (code === "sk/timeout") return t("ログインのウィンドウがタイムアウトしました。もう一度お試しください。");
   // Artichoke Account への接続（SK 系列アダプタ artichoke.sk-hub.jp の /v1/shadow/from-firebase）
   if (code === "sk/artichoke-token") return t("ログインの確認ができませんでした。ページを開き直してから、もう一度お試しください。");
