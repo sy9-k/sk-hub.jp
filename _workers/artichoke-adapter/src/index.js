@@ -6,9 +6,11 @@
 // - 必須4本: /v1/artichoke/verify・store-token-hash・data・revoke
 // - 任意: GET /health・/v1/artichoke/health、POST /v1/artichoke/migrate（no-op）、POST /v1/artichoke/register（裏アカウント作成）
 // - 管理画面用（HMAC 必須）: /v1/artichoke/account/{profile,usage,password,logout-all,delete}（handlers/account.js）
-// - ブラウザ公開口: POST /v1/shadow/from-firebase（Firebase ID トークン → shadow_id）、POST /v1/shadow/sso-grant（Cookie SSO 用の短寿命 grant）
+// - ブラウザ公開口: POST /v1/shadow/from-firebase（新 Auth の ES256 アクセストークン → shadow_id）、POST /v1/shadow/sso-grant（Cookie SSO 用の短寿命 grant）
 // - /v1/artichoke/register: shadow_accounts に裏アカウントを作り、完全ランダムなパスワードを PBKDF2 でハッシュ保存する
-//   （認証は Firebase のまま。手順は handlers/register.js の冒頭コメント）
+//   （表の認証は新 Auth（sk-hub-auth）の ES256 アクセストークン。手順は handlers/register.js の冒頭コメント）
+// - Phase 6 PR 6-17-A: Firebase の照合（signInWithPassword）・Admin REST・RS256 ID トークン検証は撤廃。
+//   パスワード照合・変更・全端末ログアウトは新 Auth の内部 API（env.AUTH → sk-hub-auth。X-Internal-Key = INTERNAL_KEY）に委ねる
 // - CORS: ALLOWED_ORIGINS と完全一致する Origin だけ反射（credentials 付き）。それ以外の Origin は 403
 // - 秘密値はログ・応答・例外メッセージに出さない
 import { HttpError, SECURITY_HEADERS, errorResponse, json, allowedOrigins, corsHeaders, withHeaders } from "./http.js";

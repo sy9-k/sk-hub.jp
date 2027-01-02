@@ -1,16 +1,23 @@
-// Firebase（Identity Toolkit）と Firestore REST の小道具。
-// - ID トークン検証は _workers/sso と同じ accounts:lookup 方式（期限・失効・無効化も見てくれる）
-// - Firestore 読み取りは _workers/sso / _workers/hub-id と同じサービスアカウント JWT（SA_PRIVATE_KEY）
-// - パスワード検証は Identity Toolkit の accounts:signInWithPassword（SK Hub ID のメール＋パスワード）
-// - 生の ID トークン・パスワード・秘密値はログにもレスポンスにも D1 にも残さない
-// - dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 アクセストークンは _workers/auth/src/verify.js の
-//   verifyAnyToken で確かめる（verifyBearerToken）。Firebase の ID トークンは今までどおり accounts:lookup
+// 新 Auth（sk-hub-auth）の内部 API 呼び出しと、アクセストークン検証・アカウント実在確認の小道具。
+//
+// ・Bearer トークンの検証は新 Auth（auth.sk-hub.jp）の ES256 アクセストークンだけ
+//   （_workers/auth/src/verify.js の verifyAnyToken）。旧 Firebase の ID トークン（RS256）は受け付けない。
+// ・Phase 6 PR 6-17-A で撤去したもの: Firebase Identity Toolkit（accounts:lookup / accounts:signInWithPassword）・
+//   Firebase Admin REST（projects/accounts:lookup / projects/accounts:update・SA のアクセストークン `accessToken`）・
+//   旧 Firebase ID トークンの検証（lookupIdToken）。
+// ・パスワード照合・変更・全端末ログアウトは、新 Auth の内部 API（POST /internal/…。X-Internal-Key = INTERNAL_KEY）に委ねる。
+//   正本は新 Auth の D1（sk-hub-auth の auth_credentials / auth_sessions・PBKDF2-HMAC-SHA-256）。
+//   呼び出しは env.AUTH（sk-hub-auth のサービスバインディング）があればそれ、無ければ https://auth.sk-hub.jp へ。
+// ・PR-A2（Phase 6 PR 6-17-B）まで残すもの: /v1/sk/firebase-token の Firebase カスタムトークン署名（signCustomToken。SA_EMAIL / SA_PRIVATE_KEY）。
+//   PR-A1 単独でマージしても Artichoke→SK 自動ログインを壊さないため、この 1 本だけは残置している（PR-A2 で置き換える）。
+// ・データ参照（accountExists / readHubIdentityAccountUid）は Phase 5-A から data.sk-hub.jp（sk-hub-data）の内部 API。
+// ・生のトークン・パスワード・秘密値（INTERNAL_KEY・SA_PRIVATE_KEY）はログにもレスポンスにも D1 にも残さない。
 import { HttpError } from "./http.js";
 import { verifyAnyToken, peekHeader } from "../../auth/src/verify.js";
 import { getAccount, getIdentity } from "../../hub-data/src/data-client.js";
 
 const enc = new TextEncoder();
-const dec = new TextDecoder();
+const AUTH_INTERNAL_BASE_URL = "https://auth.sk-hub.jp";
 
 function b64url(input) {
   const bytes = typeof input === "string" ? enc.encode(input) : new Uint8Array(input);
@@ -18,6 +25,138 @@ function b64url(input) {
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).split("+").join("-").split("/").join("_").split("=").join("");
 }
+
+// ---------- 新 Auth の内部 API（POST /internal/…） ----------
+
+const hasInternalKey = (env) => !!(env && typeof env.INTERNAL_KEY === "string" && env.INTERNAL_KEY);
+
+// 内部 API を呼ぶ。戻り値: { status, body }（非 2xx でも例外にせずそのまま返す。呼び出し側が対応を決める）
+//   ・INTERNAL_KEY 未設定 → HttpError(503, "auth_not_configured")（閉じる方向）
+//   ・通信できない・JSON でない → HttpError(502, "auth_unavailable")
+async function callAuthInternal(env, path, payload) {
+  if (!hasInternalKey(env)) {
+    throw new HttpError(503, "auth_not_configured", "INTERNAL_KEY is not configured.");
+  }
+  const url = `${AUTH_INTERNAL_BASE_URL}${path}`;
+  const init = {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Internal-Key": env.INTERNAL_KEY },
+    body: JSON.stringify(payload || {}),
+  };
+  let res;
+  try {
+    res = env.AUTH && typeof env.AUTH.fetch === "function" ? await env.AUTH.fetch(url, init) : await fetch(url, init);
+  } catch (e) {
+    throw new HttpError(502, "auth_unavailable", "Could not reach the auth service.");
+  }
+  let body = null;
+  try {
+    body = await res.json();
+  } catch (e) {
+    body = null;
+  }
+  if (!body || typeof body !== "object") body = {};
+  return { status: res.status, body };
+}
+
+// パスワード照合（POST /internal/password/verify）。
+//   戻り値: { result: "matched" | "invalid" | "password_not_set", identity_uid, account_uid }
+//   ・password_not_set … その人にパスワード資格情報が無い（Google などの OAuth だけの人・未登録）
+//   ・invalid          … 資格情報はあるがパスワードが違う
+//   ・matched          … 照合できた。identity_uid（auth_credentials.uid）と、解決できた sk_uid（account_uid）を返す
+export async function verifyAccountPassword(env, { email = "", accountUid = "", password } = {}) {
+  const { status, body } = await callAuthInternal(env, "/internal/password/verify", {
+    email, account_uid: accountUid, password,
+  });
+  if (status !== 200 || body.ok !== true) {
+    throw new HttpError(502, "auth_unavailable", "Could not verify the password.");
+  }
+  const result = body.result === "matched" || body.result === "invalid" ? body.result : "password_not_set";
+  return {
+    result,
+    identity_uid: typeof body.identity_uid === "string" ? body.identity_uid : "",
+    account_uid: typeof body.account_uid === "string" ? body.account_uid : "",
+  };
+}
+
+// パスワード変更（POST /internal/account/password）: 現在のパスワードを照合 → 新パスワードへ更新＋その人のセッションを全失効。
+//   戻り値: { ok: true, revoked_sessions } / { ok: false, reason: "invalid_current_password" | "password_not_set" }
+//   ・設定不備・通信異常・想定外の応答は HttpError(5xx) を投げる（呼び出し側で閉じる方向に扱う）
+export async function changeAccountPassword(env, { email = "", accountUid = "", currentPassword, newPassword } = {}) {
+  const { status, body } = await callAuthInternal(env, "/internal/account/password", {
+    email, account_uid: accountUid, current_password: currentPassword, new_password: newPassword,
+  });
+  if (status === 200 && body.ok === true && body.changed === true) {
+    return { ok: true, revoked_sessions: Math.max(0, Number(body.revoked_sessions) || 0) };
+  }
+  if (status === 409 && body.error === "password-not-set") return { ok: false, reason: "password_not_set" };
+  if (status === 401) return { ok: false, reason: "invalid_current_password" };
+  if (status === 400 && body.error === "invalid-password") {
+    throw new HttpError(400, "invalid_password", "The new password does not meet the policy.");
+  }
+  throw new HttpError(502, "auth_unavailable", "Could not change the password.");
+}
+
+// 全端末ログアウト（POST /internal/sessions/revoke-all）: account_uid の新 Auth セッションを全部失効させる。
+//   戻り値: 失効させたセッション数（0 件でも成功として 0 を返す）
+export async function revokeAuthSessions(env, { accountUid } = {}) {
+  if (typeof accountUid !== "string" || !accountUid) return 0;
+  const { status, body } = await callAuthInternal(env, "/internal/sessions/revoke-all", { account_uid: accountUid });
+  if (status === 200 && body.ok === true) return Math.max(0, Number(body.revoked_sessions) || 0);
+  throw new HttpError(502, "auth_unavailable", "Could not revoke the auth sessions.");
+}
+
+// 新 Auth の照合結果（verifyAccountPassword）が、この Artichoke shadow のものかを確かめる。
+//   ① 新 Auth が解決した SK Hub Account の uid（account_uid）が shadow_accounts.account_uid と一致
+//   ② または、資格情報の uid（identity_uid）／解決した account_uid が shadow_firebase_links でこの shadow にリンクされている
+//      （既存のリンクの張り方をそのまま使う。別の shadow にリンクされていれば false）
+export async function credentialBelongsToShadow(env, shadowId, accountUid, result) {
+  if (!result || result.result !== "matched") return false;
+  if (result.account_uid && accountUid && result.account_uid === accountUid) return true;
+  for (const uid of [result.identity_uid, result.account_uid]) {
+    if (typeof uid !== "string" || !uid) continue;
+    const link = await env.DB.prepare(
+      "SELECT shadow_id FROM shadow_firebase_links WHERE firebase_uid = ? LIMIT 1"
+    ).bind(uid).first();
+    if (link && link.shadow_id === shadowId) return true;
+  }
+  return false;
+}
+
+// ---------- 新 Auth のアクセストークン（ES256）の検証 ----------
+
+// Bearer のトークンを確かめて、使う人の情報を返す（だめなら null）。
+//   返り値: { uid, disabled, email, emailVerified, displayName, providers, signInProvider, source: "auth" }
+//   ・新 Auth のアクセストークン（ES256）だけ。sub は既存の sk_uid。displayName は持たない（空）
+//   ・ES256 以外のヘッダー（旧 Firebase の RS256・alg none など）は検証せずに null
+export async function verifyBearerToken(env, idToken) {
+  const head = peekHeader(idToken);
+  if (!head || head.alg !== "ES256") return null;
+  let p = null;
+  try {
+    p = await verifyAnyToken(env, idToken);
+  } catch (e) {
+    p = null;
+  }
+  if (!p) return null;
+  return {
+    uid: p.uid,
+    disabled: false, // 新 Auth のトークンには disabled の印が無い（無効化は新 Auth の更新時に拒否される）
+    email: p.email,
+    emailVerified: p.emailVerified === true,
+    displayName: "",
+    providers: [],
+    signInProvider: p.loginProvider === "hub_id" ? "password" : (p.loginProvider === "google" ? "google.com" : p.loginProvider),
+    source: "auth"
+  };
+}
+
+// ---------- Firebase カスタムトークン（RS256・SA_PRIVATE_KEY） ----------
+// ※ 残置（PR-A2 / Phase 6 PR 6-17-B の対象）: /v1/sk/firebase-token（handlers/data.js）の Cookie SSO ブリッジだけが使う。
+//   Artichoke→SK の自動ログインを新 Auth のセッションへ置き換える PR-A2 で、この節ごと撤去する。
+//   _workers/hub-id と同じ形式。claims に google: true は載せない（招待制プロダクトは Google ログイン限定のまま）。
+export const CUSTOM_TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
+export const CUSTOM_TOKEN_LIFETIME_SECONDS = 3600;
 
 // PEM（-----BEGIN PRIVATE KEY----- …）→ ArrayBuffer。シークレットに \n の文字のまま入っていても読めるようにする
 function pemToDer(pem) {
@@ -50,92 +189,6 @@ async function signJwt(env, claims) {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-// サービスアカウントのアクセストークン（Identity Toolkit の管理操作のみ。Firestore 参照は Phase 5-A で廃止）。
-// スコープ: identitytoolkit（accounts:update / projects/accounts:lookup）。寿命の半分くらいまで使い回す
-const SA_SCOPES = "https://www.googleapis.com/auth/identitytoolkit";
-let accessCache = { token: "", exp: 0, cacheKey: "" };
-async function accessToken(env) {
-  if (typeof env.SA_EMAIL !== "string" || !env.SA_EMAIL) throw new HttpError(503, "firebase_not_configured", "SA_EMAIL is not configured.");
-  if (typeof env.FIREBASE_PROJECT !== "string" || !env.FIREBASE_PROJECT) throw new HttpError(503, "firebase_not_configured", "FIREBASE_PROJECT is not configured.");
-  const cacheKey = `${env.SA_EMAIL}|${env.FIREBASE_PROJECT}|${SA_SCOPES}`;
-  const now = Math.floor(Date.now() / 1000);
-  if (accessCache.token && accessCache.cacheKey === cacheKey && accessCache.exp - 300 > now) return accessCache.token;
-  const assertion = await signJwt(env, {
-    iss: env.SA_EMAIL, sub: env.SA_EMAIL, aud: "https://oauth2.googleapis.com/token",
-    scope: SA_SCOPES, iat: now, exp: now + 3600,
-  });
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
-  });
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not obtain Google access token.");
-  const data = await res.json().catch(() => ({}));
-  if (!data.access_token) throw new HttpError(502, "firebase_unavailable", "Google access token was missing.");
-  accessCache = { token: data.access_token, exp: now + (Number(data.expires_in) || 3600), cacheKey };
-  return accessCache.token;
-}
-
-// ---------- Firebase Admin（Identity Toolkit のプロジェクト管理 API。OAuth アクセストークンで呼ぶ） ----------
-
-function adminBase(env) {
-  if (typeof env.FIREBASE_PROJECT !== "string" || !env.FIREBASE_PROJECT) throw new HttpError(503, "firebase_not_configured", "FIREBASE_PROJECT is not configured.");
-  return `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT)}`;
-}
-
-// projects/accounts:lookup で localId のユーザーを引く（無ければ null）。返り値: { uid, disabled, email, providers }
-export async function adminLookupUser(env, localId) {
-  if (typeof localId !== "string" || !localId) return null;
-  const res = await fetch(`${adminBase(env)}/accounts:lookup`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ localId: [localId] }),
-  });
-  if (res.status === 400 || res.status === 404) return null;
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not look up the Firebase user.");
-  const data = await res.json().catch(() => ({}));
-  const user = data.users && data.users[0];
-  if (!user || typeof user.localId !== "string" || !user.localId) return null;
-  return {
-    uid: user.localId,
-    disabled: !!user.disabled,
-    email: typeof user.email === "string" ? user.email : "",
-    providers: (user.providerUserInfo || []).map((p) => p && p.providerId).filter(Boolean),
-  };
-}
-
-// projects/accounts:update でパスワードを変更する（localId 指定）。
-// validSince（UTC 秒。文字列）を入れると、その時刻より前に発行された ID トークン・refresh token が失効する。
-// パスワードは保存しない・ログに出さない。
-export async function adminUpdatePassword(env, localId, newPassword, { validSince = null } = {}) {
-  const body = { localId, password: newPassword };
-  if (Number.isFinite(Number(validSince)) && Number(validSince) > 0) body.validSince = String(Math.floor(Number(validSince)));
-  const res = await fetch(`${adminBase(env)}/accounts:update`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (res.status === 400) throw new HttpError(400, "password_rejected", "Firebase rejected the new password.");
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not update the Firebase password.");
-  return true;
-}
-
-// projects/accounts:update で validSince だけを更新する（全端末ログアウト用）。
-export async function adminRevokeTokensSince(env, localId, validSinceSec) {
-  const res = await fetch(`${adminBase(env)}/accounts:update`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken(env)}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ localId, validSince: String(Math.floor(Number(validSinceSec))) }),
-  });
-  if (res.status === 400 || res.status === 404) return false;
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not revoke the Firebase sessions.");
-  return true;
-}
-
-// ---------- Firebase カスタムトークン（RS256・SA_PRIVATE_KEY） ----------
-// _workers/hub-id と同じ形式。claims に google: true は載せない（招待制プロダクトは Google ログイン限定のまま）。
-export const CUSTOM_TOKEN_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
-export const CUSTOM_TOKEN_LIFETIME_SECONDS = 3600;
 export async function signCustomToken(env, uid, claims) {
   if (typeof env.SA_EMAIL !== "string" || !env.SA_EMAIL) throw new HttpError(503, "firebase_not_configured", "SA_EMAIL is not configured.");
   if (typeof uid !== "string" || !uid) throw new HttpError(400, "invalid_uid", "uid is required.");
@@ -145,98 +198,6 @@ export async function signCustomToken(env, uid, claims) {
     iat: now, exp: now + CUSTOM_TOKEN_LIFETIME_SECONDS, uid,
     claims: claims && typeof claims === "object" ? claims : {},
   });
-}
-
-// ID トークンを Firebase に確かめてもらう（accounts:lookup）。使えないトークンは null。
-// 返り値: { uid, disabled, email, emailVerified, displayName, providers }
-export async function lookupIdToken(env, idToken) {
-  if (typeof env.FIREBASE_API_KEY !== "string" || !env.FIREBASE_API_KEY) {
-    throw new HttpError(503, "firebase_not_configured", "FIREBASE_API_KEY is not configured.");
-  }
-  const url = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken }),
-  });
-  if (res.status === 400 || res.status === 401 || res.status === 403) return null; // 期限切れ・失効・不正
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not verify Firebase ID token.");
-  const data = await res.json().catch(() => ({}));
-  const user = data.users && data.users[0];
-  if (!user || typeof user.localId !== "string" || !user.localId) return null;
-  const providers = (user.providerUserInfo || []).map((p) => p && p.providerId).filter(Boolean);
-  return {
-    uid: user.localId,
-    disabled: !!user.disabled,
-    email: typeof user.email === "string" ? user.email : "",
-    emailVerified: !!user.emailVerified,
-    displayName: typeof user.displayName === "string" ? user.displayName : "",
-    providers,
-  };
-}
-
-// dual verify（Step 2）: Bearer のトークンを確かめて、使う人の情報を返す（だめなら null）。
-//   返り値: { uid, disabled, email, emailVerified, displayName, providers, signInProvider, source: "auth" | "firebase" }
-//   ・新 Auth のアクセストークン（ES256）… verifyAnyToken。sub は既存の sk_uid。displayName は持たない（空）
-//   ・Firebase の ID トークン（RS256）… 今までどおり lookupIdToken（accounts:lookup。期限・失効・無効化も見る）＋ jwtPayload
-//     （sign_in_provider。署名は accounts:lookup が確かめている）
-export async function verifyBearerToken(env, idToken) {
-  const head = peekHeader(idToken);
-  if (head && head.alg === "ES256") {
-    const p = await verifyAnyToken(env, idToken);
-    if (!p) return null;
-    return {
-      uid: p.uid,
-      disabled: false, // 新 Auth のトークンには disabled の印が無い
-      email: p.email,
-      emailVerified: p.emailVerified === true,
-      displayName: "",
-      providers: [],
-      signInProvider: p.loginProvider === "hub_id" ? "password" : (p.loginProvider === "google" ? "google.com" : p.loginProvider),
-      source: "auth"
-    };
-  }
-  const user = await lookupIdToken(env, idToken);
-  if (!user) return null;
-  const payload = jwtPayload(idToken);
-  const signInProvider = String((payload && payload.firebase && payload.firebase.sign_in_provider) || "");
-  return { ...user, signInProvider, source: "firebase" };
-}
-
-// 署名検証は accounts:lookup に任せ、ここでは sign_in_provider を読むためだけに payload をデコードする
-export function jwtPayload(idToken) {
-  try {
-    const part = String(idToken).split(".")[1];
-    if (!part) return null;
-    const padded = part.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (part.length % 4)) % 4);
-    const raw = atob(padded);
-    const bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    return JSON.parse(dec.decode(bytes));
-  } catch {
-    return null;
-  }
-}
-
-// SK Hub ID（メール＋パスワード）の検証。Identity Toolkit の accounts:signInWithPassword に照合する。
-// 成功: { ok:true, localId } / 資格情報の誤り: { ok:false } / 通信・設定異常: HttpError(5xx)
-// パスワード・ID トークンは返さない・保存しない・ログに出さない。
-export async function signInWithPassword(env, email, password) {
-  if (typeof env.FIREBASE_API_KEY !== "string" || !env.FIREBASE_API_KEY) {
-    throw new HttpError(503, "firebase_not_configured", "FIREBASE_API_KEY is not configured.");
-  }
-  if (typeof email !== "string" || !email || typeof password !== "string" || !password) return { ok: false };
-  const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, returnSecureToken: true }),
-  });
-  if (res.status === 400 || res.status === 401 || res.status === 403) return { ok: false };
-  if (!res.ok) throw new HttpError(502, "firebase_unavailable", "Could not verify credentials.");
-  const data = await res.json().catch(() => ({}));
-  const localId = typeof data.localId === "string" ? data.localId : "";
-  return localId ? { ok: true, localId } : { ok: false };
 }
 
 // ---------- データ参照（Phase 5-A: data.sk-hub.jp の内部 API） ----------

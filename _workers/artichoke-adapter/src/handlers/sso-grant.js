@@ -1,14 +1,15 @@
 // POST /v1/shadow/sso-grant（ブラウザ公開口。CORS・Origin は index.js で完全一致だけ許可）
 //
 // SK にログイン済みのブラウザが、Artichoke 中央へ Cookie SSO（artichoke_sso）を確立するための短寿命の grant を発行する。
-//   1. Authorization: Bearer <Firebase ID トークン> を accounts:lookup で確かめる（期限・失効・無効化も見る）
+//   1. Authorization: Bearer <新 Auth（auth.sk-hub.jp）の ES256 アクセストークン> を検証する（ES256 専用）
 //   2. /v1/shadow/from-firebase と同じ手順で sk_uid を解決し、shadow_accounts と shadow_firebase_links を upsert する
 //   3. grant = base64url(JSON payload) + "." + base64url(HMAC-SHA256(SERIES_SECRET_SK, base64url(JSON payload)))
-//      payload = { series_id: "sk", id: shadow_id, sub: firebase_uid, iat, exp: iat + 60（Unix 秒）, nonce（18 バイト乱数 base64url） }
+//      payload = { series_id: "sk", id: shadow_id, sub: <uid>, iat, exp: iat + 60（Unix 秒）, nonce（18 バイト乱数 base64url） }
 //   呼び出し側は { series_id: "sk", id, grant } を中央 POST https://artichoke-account.artichoke-dg.workers.dev/v1/sso/bootstrap に送る。
 //
 // - grant は 60 秒だけ有効。中央側で nonce を単回消費する（使い回せない）。
-// - ID トークンは保存しない・ログに出さない。grant も保存しない（その場で作って返すだけ）。
+// - アクセストークンは保存しない・ログに出さない。grant も保存しない（その場で作って返すだけ）。
+// - 旧 Firebase の ID トークン（RS256）は Phase 6 PR 6-17-A で受け付けなくなった（ES256 専用）。
 import { HttpError, json } from "../http.js";
 import { verifyBearerToken } from "../firebase.js";
 import { b64url, hmacSha256, randomBytes, seriesSecret } from "../hmac.js";
@@ -24,10 +25,10 @@ export function bearerToken(request) {
 
 export async function handleShadowSsoGrant(request, env) {
   const idToken = bearerToken(request);
-  if (!idToken) throw new HttpError(401, "invalid_token", "Firebase ID token is required.");
+  if (!idToken) throw new HttpError(401, "invalid_token", "Access token is required.");
 
   const user = await verifyBearerToken(env, idToken);
-  if (!user) throw new HttpError(401, "invalid_token", "Firebase ID token is invalid.");
+  if (!user) throw new HttpError(401, "invalid_token", "Access token is invalid.");
   if (user.disabled) throw new HttpError(403, "account_disabled", "This account is disabled.");
 
   const signInProvider = user.signInProvider;

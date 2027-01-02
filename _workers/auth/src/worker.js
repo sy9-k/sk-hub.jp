@@ -46,6 +46,12 @@
 //   POST /auth/liff（/auth/line/liff）… LINE ミニアプリのアクセストークンを LINE で確かめ、auth_identities(line, userId) の
 //                                   アカウントでセッションを発行（旧 sk-api の POST /auth/liff の置き換え。自動でアカウントは作らない）
 //
+// Phase 6 PR 6-17-A（サービス間の内部 API。中身は src/internal-api.js。X-Internal-Key = INTERNAL_KEY 必須）:
+//   POST /internal/password/verify     … Artichoke SK 系列アダプタ用のパスワード照合（PBKDF2。auth_credentials）
+//   POST /internal/account/password    … 現在のパスワード照合 → 新パスワードへ更新 → その人のセッションを全失効
+//   POST /internal/sessions/revoke-all … account_uid の auth_sessions を全失効
+//   ※ 公開ルート（CORS・IP の回数制限あり）とは別に、handle() が /internal/… を直接 handleInternal へ回す
+//
 // Phase 6 PR 6-11（アカウント管理。中身は src/account-api.js。Firebase Auth との機能差を埋める）:
 //   POST   /auth/password/signup / /auth/email/verify / /auth/email/resend
 //   POST   /auth/password/reset/request / /auth/password/reset/confirm / /auth/password/change
@@ -109,6 +115,7 @@ import {
   handlePasskeyRegisterOptions, handlePasskeyRegisterVerify, handlePasskeyLoginOptions, handlePasskeyLoginVerify, handlePasskeyDelete
 } from "./passkey.js";
 import { handleLiffSignIn } from "./liff.js";
+import { handleInternal } from "./internal-api.js";
 
 export { REFRESH_COOKIE };
 
@@ -760,6 +767,10 @@ async function handle(request, env) {
 
   // 公開の JWKS は Origin を問わず返す（公開の鍵だけ）
   if (path === "/.well-known/jwks.json") return handleJwks(request, env);
+
+  // Phase 6 PR 6-17-A: サービス間の内部 API（X-Internal-Key 必須。artichoke-adapter が使う）。
+  //   サーバー間専用なので、ブラウザ用の CORS（Origin）確認と IP ごとの回数制限は通さない（守りは INTERNAL_KEY）。
+  if (path.startsWith("/internal/")) return handleInternal(request, env, path);
 
   const allowed = allowedOrigins(env);
   // Origin があるのに許可外なら断る（CORS ヘッダーも付けない）。Origin なし（curl・サーバー間）は CORS ヘッダーなしで通す

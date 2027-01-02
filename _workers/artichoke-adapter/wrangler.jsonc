@@ -20,8 +20,11 @@
     }
   ],
   // Phase 5-A: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key はシークレット）
+  // Phase 6 PR 6-17-A: 新 Auth（auth.sk-hub.jp・sk-hub-auth）の内部 API（/internal/password/verify・/internal/account/password・
+  //   /internal/sessions/revoke-all）もサービスバインディングで呼ぶ（X-Internal-Key は同じ INTERNAL_KEY の値）
   "services": [
-    { "binding": "DATA", "service": "sk-hub-data" }
+    { "binding": "DATA", "service": "sk-hub-data" },
+    { "binding": "AUTH", "service": "sk-hub-auth" }
   ],
   "vars": {
     // 系列 ID（固定）
@@ -30,18 +33,19 @@
     "SERIES_TIMESTAMP_TOLERANCE_MS": "300000",
     // ブラウザ公開口（/v1/shadow/from-firebase）と CORS で反射する許可 Origin（完全一致のみ）
     "ALLOWED_ORIGINS": "https://sk-hub.jp,https://account.sk-hub.jp,https://yeorm.sk-hub.jp,https://obang.sk-hub.jp",
-    // ウェブ用の API キー（_workers/sso と同じ。公開してよい値）
-    "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
-    "FIREBASE_PROJECT": "y-filter-systems",
-    // サービスアカウント（_workers/sso と同じ。鍵 private_key はシークレット SA_PRIVATE_KEY）
+    // サービスアカウント（_workers/sso と同じ）。Phase 6 PR 6-17-A で Firebase Identity Toolkit・Admin REST の呼び出しは撤去した。
+    //   PR-A2（Phase 6 PR 6-17-B）までは /v1/sk/firebase-token の Firebase カスタムトークン署名（signCustomToken）の iss / sub だけに使う
+    //   （PR-A2 で新 Auth のセッション発行に置き換えたら、この vars と SA_PRIVATE_KEY も削除する）
     "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com"
   },
   // シークレット（npx wrangler secret put …）:
   //   SERIES_SECRET_SK      -- 系列専用の共有シークレット（優先・32 文字以上）
   //   SERIES_AUTH_SECRET    -- 共有シークレット（SERIES_SECRET_SK が無いときのフォールバック）
   //   STORAGE_MASTER_KEY    -- ストレージ暗号化鍵（32 バイト base64url か 32 文字以上）
-  //   SA_PRIVATE_KEY        -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso と同じ）
-  //   INTERNAL_KEY          -- data.sk-hub.jp の内部 API 用（sk-hub-data と同じ値を入れる。Phase 5-A）
+  //   INTERNAL_KEY          -- sk-hub-data の内部 API（Phase 5-A）と sk-hub-auth の内部 API（Phase 6 PR 6-17-A）用。
+  //                            sk-hub-data・sk-hub-auth と同じ値を入れる（同じ共有シークレットを X-Internal-Key で送る）
+  //   SA_PRIVATE_KEY        -- サービスアカウントの秘密鍵。PR-A2（Phase 6 PR 6-17-B）まで /v1/sk/firebase-token の
+  //                            カスタムトークン署名にだけ使う（Firebase 照合・Admin REST 用には使わない）
   // IP ごとの回数制限（1 分に 30 回）
   "ratelimits": [
     { "name": "RATE_LIMIT", "namespace_id": "2005", "simple": { "limit": 30, "period": 60 } }

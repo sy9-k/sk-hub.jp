@@ -1,17 +1,19 @@
 // POST /v1/shadow/from-firebase（ブラウザ公開口。CORS・Origin は index.js で完全一致だけ許可）
-// Firebase の ID トークンを accounts:lookup で確かめ、その Firebase ユーザーが属する SK Hub Account（sk_uid）を解決して、
+// 新 Auth（auth.sk-hub.jp）の ES256 アクセストークンを確かめ、その人が持つ SK Hub Account（sk_uid）を解決して、
 // shadow_accounts（id = "sk_" + lowercase(sk_uid)）と shadow_firebase_links を upsert する。
+// ※ Phase 6 PR 6-17-A で旧 Firebase の ID トークン（RS256）は受け付けない（ES256 専用）。
+//   パスの名前 from-firebase とリンク表 shadow_firebase_links の列名 firebase_uid はレガシー（中身は新 Auth の uid）。
 //
 // uid 解決（PLAN.md §3.2）:
-//   (a) accounts/{uid} が実在 → その uid が sk_uid（Google / GitHub / カスタムトークン等）
-//   (b) sign_in_provider == "password" → Firestore hub_identities/{uid}.accountUid を読む
+//   (a) accounts/{uid} が実在 → その uid が sk_uid（新 Auth のトークンの sub は sk_uid）
+//   (b) sign_in_provider == "password"（新 Auth では login_provider = hub_id）→ hub-data の hub_identities/{uid}.accountUid を読む
 //   どちらでもなければ 409 account_not_linked（shadow は作らない）
 //
 // - lowercase 衝突（sk_ + lowercase が同じで別 sk_uid）は 409 shadow_id_conflict で止める（PLAN §6⑩）
 // - 同じメールの別 shadow_id は 409 shadow_email_conflict（PLAN §7①）
-// - 表のパスワードは Firebase 側にある。裏アカウント用に、アカウント作成時に完全ランダムなパスワードを
-//   PBKDF2 でハッシュ化して shadow_credentials に保存する（設計ドキュメント「SK系列」・誰も知らない・返さない）
-// - ID トークンは保存しない・ログに出さない
+// - 裏アカウント用に、アカウント作成時に完全ランダムなパスワードを PBKDF2 でハッシュ化して shadow_credentials に保存する
+//   （設計ドキュメント「SK系列」・誰も知らない・返さない）
+// - アクセストークンは保存しない・ログに出さない
 import { HttpError, json, normalizeId } from "../http.js";
 import { accountExists, readHubIdentityAccountUid, verifyBearerToken } from "../firebase.js";
 import { ensureShadowCredential } from "../shadow-password.js";
@@ -27,10 +29,10 @@ export async function handleShadowFromFirebase(request, env) {
   }
   if (!body || typeof body !== "object") throw new HttpError(400, "invalid_json", "Invalid JSON.");
   const idToken = typeof body.idToken === "string" ? body.idToken : "";
-  if (!idToken) throw new HttpError(401, "invalid_token", "Firebase ID token is required.");
+  if (!idToken) throw new HttpError(401, "invalid_token", "Access token is required.");
 
   const user = await verifyBearerToken(env, idToken);
-  if (!user) throw new HttpError(401, "invalid_token", "Firebase ID token is invalid.");
+  if (!user) throw new HttpError(401, "invalid_token", "Access token is invalid.");
   if (user.disabled) throw new HttpError(403, "account_disabled", "This account is disabled.");
 
   const signInProvider = user.signInProvider;
@@ -42,7 +44,7 @@ export async function handleShadowFromFirebase(request, env) {
   );
 }
 
-// Firebase ID トークン（検証済み user）から sk_uid を解決し、shadow_id を作って upsert する。
+// 検証済みのアクセストークンの user から sk_uid を解決し、shadow_id を作って upsert する。
 // /v1/shadow/from-firebase と /v1/shadow/sso-grant の共通部分。
 export async function ensureShadowForFirebaseUser(env, user, signInProvider = "") {
   // (a) accounts/{uid} が実在 → その uid が sk_uid
@@ -50,7 +52,7 @@ export async function ensureShadowForFirebaseUser(env, user, signInProvider = ""
   if (await accountExists(env, user.uid)) {
     skUid = user.uid;
   } else if (signInProvider === "password") {
-    // (b) SK Hub ID（別 Firebase UID の identity_uid）→ hub_identities/{uid}.accountUid
+    // (b) SK Hub ID（login_provider = hub_id）→ hub-data の hub_identities/{uid}.accountUid
     const accountUid = await readHubIdentityAccountUid(env, user.uid);
     if (accountUid && await accountExists(env, accountUid)) skUid = accountUid;
   }

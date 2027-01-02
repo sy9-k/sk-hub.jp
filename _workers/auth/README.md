@@ -76,6 +76,20 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 **OAuth の `GET /auth/:provider/callback` の失敗は JSON ではなく `302` で `return_to`（許可オリジンのみ。無ければ `https://account.sk-hub.jp/`）へ戻し、`#sk-auth-error=<理由>&sk-auth-provider=<provider>` で理由を伝える**（アカウントのページが日本語の文言で知らせる。`/start` と `/link` の失敗は JSON のまま）。
 トークン・鍵・メールアドレスの値はログにもレスポンスにも出しません（エラーの種類だけ）。
 
+### Phase 6 PR 6-17-A（サービス間の内部 API。中身は `src/internal-api.js`）
+
+Artichoke SK 系列アダプタ（`sk-artichoke`）が、Firebase の `accounts:signInWithPassword`・Admin REST（`projects/accounts:update`）の代わりに使う 3 本です。サーバー間専用で、共有シークレット `INTERNAL_KEY` を `X-Internal-Key` ヘッダーで送ります（hub-data の `/internal/…` と同じ値・同じ方式）。
+
+| メソッド・パス | 中身 |
+|---|---|
+| `POST /internal/password/verify` | `{ account_uid?, email?, password }`。`auth_credentials` を email（小文字。無ければ `account_uid` と同じ uid）で引き、PBKDF2-HMAC-SHA-256 で照合。`200 { ok:true, result: "matched" | "invalid" | "password_not_set", identity_uid, account_uid }`。資格情報が無い人（Google などの OAuth だけ）は `password_not_set`。`matched` のときだけ hub-data の内部 API で sk_uid を解決して `account_uid` に返す |
+| `POST /internal/account/password` | `{ account_uid?, email?, current_password, new_password }`。現在のパスワードを照合 → 新しいパスワード（8–128 文字・メールと同じは不可）の PBKDF2 ハッシュに差し替え → その人の `auth_sessions` を全失効（旧 Firebase の `validSince` と同じ扱い）。`account_uid` が渡されたときは資格情報の人の sk_uid と一致するときだけ変更。`200 { ok:true, changed:true, revoked_sessions }` / `409 password-not-set` / `401 invalid-credentials` / `400 invalid-request | invalid-password` |
+| `POST /internal/sessions/revoke-all` | `{ account_uid }`。その uid の有効な `auth_sessions` を全部失効（`200 { ok:true, revoked_sessions }`） |
+
+- 守り: `INTERNAL_KEY` 未設定は `503 not-configured`（閉じる）／`X-Internal-Key` が無い・不一致は `403 forbidden`（定数時間比較）。POST 以外は `405 method`、未知のパスは `404 not-found`。
+- `/internal/…` は公開ルートと別扱いで、ブラウザ用の CORS（Origin）確認・IP ごとの回数制限（`RATE_LIMIT`）は通さない（サーバー間呼び出しが IP 不明の 1 バケットで 429 にならないため）。
+- 新しい D1 テーブルはなし（既存の `auth_credentials`・`auth_sessions` だけを使う）。パスワード・メール・uid・キーの値はログにもレスポンスにも出さない。
+
 ### CORS・CSRF
 
 - `Origin` は完全一致の許可リストだけ（`https://sk-hub.jp`・`www.sk-hub.jp`・`account.sk-hub.jp`・`admin.sk-hub.jp`・`support.sk-hub.jp`・`yeorm.sk-hub.jp`・`obang.sk-hub.jp`・地域ホスト `kr` / `cn` / `tw` / `eu` / `global.sk-hub.jp`・`develop.sk-hub.jp`。`wrangler.jsonc` の `ALLOWED_ORIGINS` で上書き可。コードの既定値と同じ並び）。許可外の `Origin` は 403（CORS ヘッダーなし）。`Origin` のないリクエスト（curl・サーバー間）は CORS ヘッダーなしで通す。
@@ -210,6 +224,8 @@ dual verify・health・JWKS・CORS・`/session/exchange`・`/session/refresh`（
 回数制限・設定不足（鍵・D1 なし）を確かめます（外には出ません）。
 
 Phase 6 PR 6-11 の追加分（`test.mjs` の末尾の節・assert 324 文）: サインアップ→メール確認→ログイン、確認メール再送、パスワード再設定（列挙防止・期限切れ・単回消費・同時確定の CAS・全セッション失効）、パスワード変更（現在のパスワード / 最近の再認証・`revoke_others`）、メールアドレス変更（新メールへの確認リンク）、再認証（`auth_time` 更新と新アクセストークン）、セッション一覧・個別失効・全失効（`keep_current`）、ログイン手段の一覧・解除（`409 last-method`）、アカウント削除（再認証必須・5 表を 1 回の batch で削除）、メール未設定・送信障害時の fail-closed、メール単位の回数制限、秘密値・トークン・パスワードがログと応答に出ないことを確かめます（Resend と Firebase `accounts:lookup`（email）は fetch の差し替え）。
+
+Phase 6 PR 6-17-A の追加分（`test.mjs` の末尾の節）: 内部 API 3 本（`/internal/password/verify`・`/internal/account/password`・`/internal/sessions/revoke-all`）の `X-Internal-Key`（ヘッダー無し・不一致 → `403 forbidden`、`INTERNAL_KEY` 未設定 → `503 not-configured`）・GET 405・未知のパス 404・JSON 不正 400・大きすぎ 413・IP の回数制限（`RATE_LIMIT`）を通さないこと・応答にキーを反射しないこと、照合（`matched` / `invalid` / `password_not_set` / `account_uid` だけ / 移行前の identity_uid→hub_identities で sk_uid 解決 / hub-data 障害 502）、パスワード変更（誤り 401・ポリシー 400・新しいパスワードで照合できる・古いパスワードは不可・`source` 引き継ぎ・その人のセッションだけ全失効・別アカウントの資格情報は 401 で不変）、全失効（件数・冪等・別ユーザーのセッションは不変）を確かめます。
 
 ## パスキー / LIFF（Phase 6 PR 6-12-D）
 
