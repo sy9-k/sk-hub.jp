@@ -18,7 +18,7 @@ import {
   json, readJson, isValidUid, isBoundedString, byteLength, rateLimitKey
 } from "./http.js";
 import { isDeveloper, checkInternal } from "./auth.js";
-import { verifiedGoogle, myEmail, isValidEmailString } from "./phase4d-core.js";
+import { verifiedGoogle, myEmail, isValidEmailString, mcpTablesPresent } from "./phase4d-core.js";
 
 // Firestore ルールと対応する列挙（assets/hub/account.js の REGIONS・PROFILE_COLORS・SERVICES と同じ）
 export const REGIONS = ["jp", "kr", "cn", "tw", "eu", "global"];
@@ -368,6 +368,12 @@ export async function handleDeleteMyAccount({ env, origin, principal }) {
     const email = myEmail(principal);
     if (isValidEmailString(email)) stmts.push(env.DB.prepare("DELETE FROM timetable_inbox WHERE email = ?").bind(email));
   }
+  // MCP（sk-hub-mcp）の行。同じ uid で再登録しても古いトークン・預けた鍵・監査ログが生き残らないように
+  //   （mcp_* 表は _workers/mcp/schema.sql。適用済みのときだけ 1 batch に足す）
+  const mcp = await mcpTablesPresent(env.DB);
+  if (mcp.has("mcp_tokens")) stmts.push(env.DB.prepare("DELETE FROM mcp_tokens WHERE uid = ?").bind(uid));
+  if (mcp.has("mcp_toolbox_keys")) stmts.push(env.DB.prepare("DELETE FROM mcp_toolbox_keys WHERE uid = ?").bind(uid));
+  if (mcp.has("mcp_audit_logs")) stmts.push(env.DB.prepare("DELETE FROM mcp_audit_logs WHERE uid = ?").bind(uid));
   // 最後に accounts。これがあるので、2 回目の削除は 404 no-account になる。
   stmts.push(env.DB.prepare("DELETE FROM accounts WHERE uid = ?").bind(uid));
   await env.DB.batch(stmts);

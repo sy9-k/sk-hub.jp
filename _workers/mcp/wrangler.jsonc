@@ -1,0 +1,50 @@
+// SK Hub MCP（mcp.sk-hub.jp）— SK+ 必須・Phase 1（パーソナルトークン＋SK's Toolbox／SK Study の 17 ツール）。手順は README.md
+// ・D1 は既存の sk-hub-data に直接バインド（同じ database_id）。mcp_* の 3 表だけ schema.sql で足す（既存 61 表は触らない）
+// ・公開ドメイン mcp.sk-hub.jp は custom domain（DNS は deploy で自動作成）。workers_dev は切る。
+//   本番切替は SK さんの確認後（WAF のルール・レート制限・Bot Fight Mode の設定と合わせて。DESIGN.md §10）
+// ・シークレット（npx wrangler secret put MCP_KEY_WRAP_SECRET）: 32 バイト base64。Toolbox のデータ鍵を AES-GCM で包む封筒用。
+//   値はリポジトリ・vars に書かない。未設定のあいだ鍵あずけは 503 not-configured、Toolbox ツールは toolbox_key_required 相当で止まる
+// ・レート制限の namespace_id は Worker ごとに別（使用済み: 2001〜2009。mcp は 2010・2011）
+// ・AUTH / DATA のサービスバインディングは将来用に宣言だけ（Phase 1 は呼ばない。認証は auth/src/verify.js を import した dual verify、DB は D1 を直接読む）
+{
+  "name": "sk-hub-mcp",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // 本番切替時: この custom domain を有効にして deploy する（いまは SK さんの確認後に）
+  "routes": [
+    { "pattern": "mcp.sk-hub.jp", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "services": [
+    { "binding": "AUTH", "service": "sk-hub-auth" },
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sk-hub-data",
+      "database_id": "b179836a-6720-45b9-95ee-970d7d6655dd"
+    }
+  ],
+  "vars": {
+    // dual verify（_workers/auth/src/verify.js の既定値と同じ）
+    "AUTH_ISSUER": "https://auth.sk-hub.jp",
+    "AUTH_AUDIENCE": "sk-hub",
+    "FIREBASE_PROJECT": "y-filter-systems",
+    // MCP の接続先（案内・PRM 用）
+    "MCP_SERVER_URL": "https://mcp.sk-hub.jp/mcp",
+    // /api/me/*（アカウント画面・Toolbox 設定からの呼び出し）専用の許可 Origin。完全一致のみ。/mcp は Origin があれば常に 403
+    "MCP_ALLOWED_ORIGINS": "https://account.sk-hub.jp,https://sk-hub.jp,https://www.sk-hub.jp",
+    // SK Study の静的ファイル（sets.json・courses.json・courses/*.json）を取りに行く先
+    "STUDY_ORIGIN": "https://sk-hub.jp"
+  },
+  // シークレット: MCP_KEY_WRAP_SECRET（32 バイト base64）
+  // レート制限: /mcp は 1 uid 60 秒に 120 回（RATE_LIMIT）、書き込みツールは 20 回（WRITE_LIMIT）
+  "ratelimits": [
+    { "name": "RATE_LIMIT", "namespace_id": "2010", "simple": { "limit": 120, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "2011", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // mcp_audit_logs の期限切れ（365 日）を毎日 04:15 UTC に消す（1 回 400 行まで）
+  "triggers": { "crons": ["15 4 * * *"] },
+  "observability": { "enabled": true }
+}

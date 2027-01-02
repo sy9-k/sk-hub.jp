@@ -30,6 +30,7 @@ ok(accountCspBlock, "_build/build.py に ACCOUNT_CSP がある");
 const sourceConnect = directive(cspOf(accountCspBlock[1]), "connect-src");
 ok(sourceConnect.includes("https://data.sk-hub.jp"), "ACCOUNT_CSP の connect-src に data.sk-hub.jp がある");
 ok(sourceConnect.includes("https://auth.sk-hub.jp"), "ACCOUNT_CSP の connect-src に auth.sk-hub.jp がある");
+ok(sourceConnect.includes("https://mcp.sk-hub.jp"), "ACCOUNT_CSP の connect-src に mcp.sk-hub.jp がある（AI 連携（MCP）のトークン管理）");
 ok(sourceConnect.includes("'self'"), "connect-src に 'self' がある");
 eq(sourceConnect.filter((t) => t === "https://data.sk-hub.jp" || t === "https://auth.sk-hub.jp").length, 2, "data/auth は重複させない");
 
@@ -51,6 +52,7 @@ for (const rel of pages) {
   const connect = directive(csp, "connect-src");
   ok(connect.includes("https://data.sk-hub.jp"), `${rel}: connect-src に data.sk-hub.jp`);
   ok(connect.includes("https://auth.sk-hub.jp"), `${rel}: connect-src に auth.sk-hub.jp`);
+  ok(connect.includes("https://mcp.sk-hub.jp"), `${rel}: connect-src に mcp.sk-hub.jp`);
   eq(connect, sourceConnect, `${rel}: connect-src はビルドの元（ACCOUNT_CSP）と同じ（再ビルドで巻き戻らない）`);
 }
 
