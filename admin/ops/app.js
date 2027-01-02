@@ -1,7 +1,8 @@
 // SK Hub 管理コンソール（https://admin.sk-hub.jp/ops/）— 非公開・noindex
 //
-// ログインは Firebase Auth（y-filter-systems）の Google プロバイダだけ。取得した ID トークンを
-// Authorization: Bearer <token> で Worker（https://pickle-bridge.sk-hub.jp）へ送る。
+// ログインは新 Auth（auth.sk-hub.jp）の Google だけ（Phase 6 PR 6-14-B）。Google の画面へページごと移動し、
+// 戻ってきたら HttpOnly Cookie のセッションを GET /session/me で確かめる（Firebase Authentication SDK は読み込まない）。
+// 取得したアクセストークンを Authorization: Bearer <token> で Worker（https://pickle-bridge.sk-hub.jp）へ送る。
 // 許可されたメールかどうかの判定は Worker 側（/api/messages が 403 を返す）。403 なら履歴は出さずログアウトする。
 //
 // ・未ログイン時は Google ログインボタンだけ（履歴・API レスポンスは一切見せない）
@@ -16,11 +17,7 @@
 //   送信者ラベルは部屋ごとのエージェント名（「bot 名 (アプリ名)」）。名称を変えるときは Worker の BOT_NAMES / APP_LABEL だけ
 //   切替はヘッダー直下のタブ。履歴・未返信数・入力中表示（agentStatus）はチャンネルごとに独立し、
 //   検索・引用・添付は切替時にクリア、下書きテキストはチャンネル別に保持。URL ハッシュ（#main / #cue）で開く部屋を保つ
-import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { firebaseConfig } from "/y-filter/firebase-config.js";
+import { consoleSessionUser, consoleAccessToken, consoleSignIn, consoleSignOut, authErrorFromHash } from "/assets/hub/console-auth.js";
 
 // 本番の Worker は pickle-bridge.sk-hub.jp。ローカル（localhost / 127.0.0.1）では
 // 同じオリジンの /api/* を使う（テスト用の静的サーバーが Worker へ中継する）
@@ -28,7 +25,6 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 const API_BASE = LOCAL_HOSTS.includes(location.hostname) ? "" : "https://pickle-bridge.sk-hub.jp";
 const POLL_MS = 30000;
 const MAX_TEXT = 4000;
-const APP_NAME = "pickle-bridge";
 const CHANNELS = ["main", "cue"];
 // 表示名は「bot 名 (アプリ名)」。正は Worker の BOT_NAMES / APP_LABEL（API の channels で届く）。ここは初期値・フォールバック
 const BOT_NAMES = { main: "ピクル", cue: "Awe" };
@@ -74,9 +70,6 @@ const quoteCancel = $("quote-cancel");
 const attachPreview = $("attach-preview");
 const attachBtn = $("attach-btn");
 const fileInput = $("file-input");
-
-const app = getApps().find((a) => a.name === APP_NAME) || initializeApp(firebaseConfig, APP_NAME);
-const auth = getAuth(app);
 
 let currentUser = null;
 let pollTimer = null;
@@ -360,7 +353,8 @@ function loadAttachmentUrl(id) {
   if (attachmentUrlCache.has(id)) return attachmentUrlCache.get(id);
   const p = (async () => {
     if (!currentUser) throw Object.assign(new Error("not-signed-in"), { code: "not-signed-in" });
-    const token = await currentUser.getIdToken();
+    const token = await consoleAccessToken();
+    if (!token) throw Object.assign(new Error("unauthorized"), { code: "unauthorized", status: 401 });
     const res = await fetch(`${API_BASE}/api/attachments/${encodeURIComponent(id)}?channel=${encodeURIComponent(currentChannel)}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -701,11 +695,12 @@ function renderMessages() {
   else if (stick) scrollToBottom();
 }
 
-// ---------- API（Firebase ID トークンを Bearer で送る） ----------
+// ---------- API（新 Auth のアクセストークンを Bearer で送る） ----------
 
 async function apiFetch(path, { method = "GET", body } = {}) {
   if (!currentUser) throw Object.assign(new Error("not-signed-in"), { code: "not-signed-in" });
-  const token = await currentUser.getIdToken();
+  const token = await consoleAccessToken();
+  if (!token) throw Object.assign(new Error("unauthorized"), { code: "unauthorized", status: 401 });
   const headers = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res;
@@ -735,15 +730,12 @@ async function handleAuthFailure(code) {
   stopPolling();
   clearMessages();
   try {
-    await signOut(auth);
+    await consoleSignOut();
   } catch {
     /* 画面だけログインに戻す */
   }
-  if (currentUser) {
-    // signOut の通知（onAuthStateChanged）が来なかったときの保険
-    currentUser = null;
-    showLogin();
-  }
+  currentUser = null;
+  showLogin();
 }
 
 async function refreshMessages({ manual = false } = {}) {
@@ -1076,52 +1068,52 @@ document.addEventListener("visibilitychange", () => {
 
 // ---------- ログイン・ログアウト ----------
 
-loginBtn.addEventListener("click", async () => {
+loginBtn.addEventListener("click", () => {
   if (loginBusy) return;
   loginBusy = true;
   loginBtn.disabled = true;
   hideLoginError();
   try {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    await signInWithPopup(auth, provider);
-    // 成功したら onAuthStateChanged が画面を切り替える
+    // 新 Auth の Google ログインへページごと移動する（成功したらこのページに戻ってきて checkSession が画面を切り替える）
+    consoleSignIn(location.href);
   } catch (err) {
-    const code = err && err.code ? String(err.code) : "";
-    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-      // 自分で閉じただけ。何も出さない
-    } else if (code === "auth/popup-blocked") {
-      setLoginError("ログインのポップアップを開けませんでした。ポップアップを許可して、もう一度お試しください。");
-    } else {
-      setLoginError("ログインできませんでした。もう一度お試しください。");
-    }
-  } finally {
     loginBusy = false;
     loginBtn.disabled = false;
+    setLoginError("ログインできませんでした。もう一度お試しください。");
   }
 });
 
 logoutBtn.addEventListener("click", async () => {
   hideLoginError();
   stopPolling();
-  try { await signOut(auth); } catch { showLogin(); }
+  await consoleSignOut();
+  currentUser = null;
+  clearMessages();
+  showLogin();
 });
 
-onAuthStateChanged(auth, (user) => {
+// 起動時: 新 Auth のセッション（HttpOnly Cookie）を確かめて画面を切り替える
+async function checkSession() {
+  // OAuth から戻ったときのエラー（#sk-auth-error=…）を読んで、URL のハッシュからは消す
+  const authError = authErrorFromHash(location.hash);
+  if (authError) history.replaceState(history.state, "", location.pathname + location.search);
+  const user = await consoleSessionUser();
   if (user) {
     hideLoginError();
-    currentUser = user;
+    currentUser = { uid: user.uid, email: user.email };
     clearMessages();
     showChat();
     refreshMessages();
     startPolling();
-  } else {
-    currentUser = null;
-    stopPolling();
-    clearMessages();
-    showLogin();
+    return;
   }
-});
+  currentUser = null;
+  stopPolling();
+  clearMessages();
+  setLoginError(authError ? "ログインできませんでした。管理者の Google アカウントでもう一度お試しください。" : "");
+  showLogin();
+}
+checkSession();
 
 // ---------- 送信 ----------
 
