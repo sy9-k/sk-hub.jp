@@ -44,19 +44,19 @@ ok(/if \(isAuthClientV2\(\)\) \{\s*session = null;\s*return await authClientLogo
 ok(!/\bAUTH_CLIENT_V2\b/.test(dataApiCode), "data-api.js は定数を直接読まず isAuthClientV2() を通す（テストで ON/OFF を確かめられる）");
 
 // ---------- 2. 定数・切替フラグ ----------
-eq(AUTH_CLIENT_V2, false, "切替フラグ AUTH_CLIENT_V2 は既定 OFF");
-eq(isAuthClientV2(), false, "isAuthClientV2() は既定 OFF");
+eq(AUTH_CLIENT_V2, true, "切替フラグ AUTH_CLIENT_V2 は本番 ON（2027-01-02 切替）");
+eq(isAuthClientV2(), true, "isAuthClientV2() は既定 ON");
 setAuthClientV2ForTests(true);
 eq(isAuthClientV2(), true, "テスト用の上書きで ON");
 setAuthClientV2ForTests(false);
 eq(isAuthClientV2(), false, "テスト用の上書きで OFF");
 setAuthClientV2ForTests(null);
-eq(isAuthClientV2(), false, "null で既定（定数の値）に戻る");
+eq(isAuthClientV2(), true, "null で既定（定数の値・ON）に戻る");
 resetAuthClientState();
-setAuthClientV2ForTests(true);
+setAuthClientV2ForTests(false);
 resetAuthClientState();
-eq(isAuthClientV2(), false, "resetAuthClientState でも上書きは消える（既定 OFF に戻る）");
-eq(AUTH_CLIENT_V2, false, "定数 AUTH_CLIENT_V2 は変わらない");
+eq(isAuthClientV2(), true, "resetAuthClientState でも上書きは消える（既定 ON に戻る）");
+eq(AUTH_CLIENT_V2, true, "定数 AUTH_CLIENT_V2 は変わらない");
 eq(AUTH_ORIGIN, "https://auth.sk-hub.jp", "AUTH_ORIGIN");
 eq(OAUTH_PROVIDERS, ["google", "github", "microsoft"], "OAUTH_PROVIDERS");
 eq([PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, RECENT_AUTH_SECONDS], [8, 128, 240], "パスワードの条件・再認証の秒数はサーバーと同じ");

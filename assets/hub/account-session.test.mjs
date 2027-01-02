@@ -223,7 +223,7 @@ ok(!/^\s*import\s/m.test(sessionSrc), "account-session.js は import を持た�
   ok(getTokenStart >= 0 && v2Branch > getTokenStart, "getAccessToken に V2 の分岐がある");
   ok(v2Branch < exchangeCall && v2Branch < fbFallback, "V2 の分岐は exchange・Firebase フォールバックより前（return で抜ける）");
   const authSrc = readFileSync(join(here, "auth-client.js"), "utf8");
-  ok(/export const AUTH_CLIENT_V2 = false;/.test(authSrc), "auth-client.js の AUTH_CLIENT_V2 は既定 false");
+  ok(/export const AUTH_CLIENT_V2 = true;/.test(authSrc), "auth-client.js の AUTH_CLIENT_V2 は本番 ON（2027-01-02 切替）");
   ok(authSrc.includes("export function isAuthClientV2()"), "auth-client.js に isAuthClientV2() がある");
 }
 

@@ -4,7 +4,7 @@
 //   ・console-auth.js の実行テスト（auth-client.js の fetch を差し替えて、refresh → /session/me → getIdToken・ログアウトまで）
 //   ・コンソールのソース検査（Firebase Authentication SDK のログインを使わない・console-auth.js を通す）
 //   ・admin/ops/index.html の独自 CSP の検査（auth.sk-hub.jp を許可・Firebase のオリジンを残さない）
-//   ・OAuth の return_to の許可（admin.sk-hub.jp・sk-hub.jp）と AUTH_CLIENT_V2 = false の維持
+//   ・OAuth の return_to の許可（admin.sk-hub.jp・sk-hub.jp）と AUTH_CLIENT_V2 = true（2027-01-02 本番切替）
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -25,9 +25,9 @@ function eq(a, b, name) { assert.deepEqual(a, b, name); passed++; }
 const read = (rel) => readFileSync(join(repo, rel), "utf8");
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-// ---------- 1. 静的な作り（Firebase を読み込まない・フラグは既定 OFF のまま） ----------
+// ---------- 1. 静的な作り（Firebase を読み込まない・フラグは本番 ON） ----------
 {
-  eq(AUTH_CLIENT_V2, false, "AUTH_CLIENT_V2 は false のまま（6-14-B では変えない）");
+  eq(AUTH_CLIENT_V2, true, "AUTH_CLIENT_V2 は本番 ON（2027-01-02 切替）");
   const src = read("assets/hub/console-auth.js");
   const code = stripComments(src);
   ok(!/firebasejs|gstatic\.com|firebase-config\.js|firebase-app\.js|firebase-auth\.js/.test(code), "console-auth.js は Firebase SDK の URL・設定を参照しない（コード部分）");
