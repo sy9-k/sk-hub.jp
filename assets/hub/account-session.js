@@ -155,3 +155,78 @@ export function sessionUserFromMe(meData, { getToken, refresh } = {}) {
   };
   return user;
 }
+
+// ---------- 概要の「ログイン方法」の数（2027-01-02 表示バグ修正） ----------
+// 新 Auth の GET /auth/methods が返す methods（[{ provider, email?, linked_at? }]）→ 概要の「ログイン方法」に並べるキー
+//   provider は password（SK Hub ID）・google・github・microsoft・line・kakao。password も 1 つのログイン方法として数える
+//   （パスキーは methods には入らず passkeys に分かれて返るので、ここでは除く）
+//   methods をまだ読めていない（null・配列でない）ときは null。呼び出し側は、いま分かっている分のままにする
+export function loginKeysFromMethods(methods) {
+  if (!Array.isArray(methods)) return null;
+  const keys = [];
+  for (const m of methods) {
+    const provider = m && typeof m.provider === "string" ? m.provider : "";
+    if (!provider || provider === "passkey" || keys.includes(provider)) continue;
+    keys.push(provider);
+  }
+  return keys;
+}
+
+// そのセッションの providerData（Firebase の UserInfo と同じ形）→ 概要の「ログイン方法」のキー
+//   providerId は Firebase の綴り（google.com など）。"password" は SK Hub ID（メール＋パスワード）
+//   新 Auth のセッションでは login_provider を 1 件に直したものなので、GET /auth/methods を読む前は今回のログイン方法 1 つだけになる
+const LOGIN_KEY_BY_PROVIDER_ID = {
+  "google.com": "google",
+  "github.com": "github",
+  "microsoft.com": "microsoft",
+  "password": "password",
+  "line": "line",
+  "kakao": "kakao",
+  "passkey": "passkey"
+};
+export function loginKeysFromProviderData(providerData) {
+  const keys = [];
+  for (const p of Array.isArray(providerData) ? providerData : []) {
+    const key = LOGIN_KEY_BY_PROVIDER_ID[String((p && p.providerId) || "")];
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+// 概要の「ログイン方法」に並べるキー（チップとその数）。1 つの方法は 1 つと数える（パスキーは何個登録していても 1 つ）
+//   ・isNewAuthSession（V2 の新 Auth のセッション）: GET /auth/methods の methods（password を含む）＋登録しているパスキーが正
+//     methods をまだ読めていない（null）ときは、いま分かっている分（providerData ＝ 今回のログイン方法）のまま崩れないようにする
+//   ・旧 Firebase のセッション: legacyKeys（loginsOf(user)。LINE・Kakao・パスキーは loadExternalLogins のあとに足される）
+export function loginKeysForOverview({ isNewAuthSession = false, methods = null, passkeys = null, providerData = null, legacyKeys = [] } = {}) {
+  if (!isNewAuthSession) return Array.isArray(legacyKeys) ? legacyKeys.slice() : [];
+  const keys = loginKeysFromMethods(methods) || loginKeysFromProviderData(providerData);
+  if (Array.isArray(passkeys) && passkeys.length > 0 && !keys.includes("passkey")) keys.push("passkey");
+  return keys;
+}
+
+// ---------- ログアウトの寄り道（2027-01-02 表示バグ修正） ----------
+// Firebase Authentication の旧セッションはオリジンごと（IndexedDB）に保存されるので、account.sk-hub.jp で signOut(auth) しても
+//   sk-hub.jp に残った分は消えない。account.sk-hub.jp からログアウトしたときだけ、sk-hub.jp/login/?signout=1&from=account に
+//   1 回寄り道して、sk-hub.jp 側の signOut(auth) も行う。
+//   ・寄り道するのは account.sk-hub.jp からだけ。寄り道先は sk-hub.jp なので、そこからは寄り道しない（行き来は最大 1 回・ループしない）
+//   ・from=account が付いていたら寄り道しない（届いた URL に付いている印でも止める）
+//   ・ホーム画面のアプリ（PWA）では、別のホストに移るとアプリの外が開いてしまうので寄り道しない
+//   ・next は https の絶対 URL のときだけ渡す（寄り道先でのログアウトのあと、その URL に戻る）。signout を含む URL には戻さない
+export const SIGN_OUT_RELAY_FROM_ACCOUNT = "https://sk-hub.jp/login/?signout=1&from=account";
+export function signOutRelayTarget({ hostname = "", standalone = false, arrivedFromPeer = false, next = "" } = {}) {
+  if (standalone || arrivedFromPeer) return "";
+  if (hostname !== "account.sk-hub.jp") return "";
+  const back = String(next || "");
+  if (!/^https:\/\//.test(back) || /[?&]signout=/.test(back)) return SIGN_OUT_RELAY_FROM_ACCOUNT;
+  return SIGN_OUT_RELAY_FROM_ACCOUNT + "&next=" + encodeURIComponent(back);
+}
+
+// もう一方のオリジン（sk-hub.jp）からの寄り道で届いたページか（?signout=1&from=account）
+export function isSignOutRelayArrival(search = "") {
+  try {
+    const q = new URLSearchParams(String(search || ""));
+    return q.has("signout") && q.get("from") === "account";
+  } catch (e) {
+    return false;
+  }
+}

@@ -50,7 +50,7 @@ import {
   listPasskeys as authClientListPasskeys, deletePasskey as authClientDeletePasskey,
   signInWithLiff as authClientSignInWithLiff
 } from "./auth-client.js";
-import { sessionUserFromMe, usesNewAuthLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback } from "./account-session.js";
+import { sessionUserFromMe, usesNewAuthLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback, signOutRelayTarget, isSignOutRelayArrival } from "./account-session.js";
 
 export const ACCOUNT_NAME = "SK Hub Account";
 // アカウント規約（/policies/docs/sk-hub-account.txt）の版。変えると、次に使うときに同意し直してもらう
@@ -1070,7 +1070,12 @@ export async function unlinkLogin(user, key) {
 // SK's Toolbox のオンライン同期の、この端末の設定（暗号化の鍵を含む）。ログアウトしたら消す
 const TOOLBOX_SYNC_KEY = "sk_toolbox_sync";
 
-export async function signOutAccount() {
+// options（省略可）
+//   relay: false … 別オリジン（sk-hub.jp）への寄り道をしない（寄り道から届いたページ・呼び出し側が止めたいとき）
+//   next … 寄り道先（sk-hub.jp/login/?signout=1&from=account）でのログアウトが終わったあとに戻る URL（account-page.js の ?signout=1 から渡す）
+export async function signOutAccount(options = {}) {
+  const relay = !(options && options.relay === false);
+  const back = options && typeof options.next === "string" ? options.next : "";
   // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のときは、新 Auth のセッション（auth.sk-hub.jp の HttpOnly Cookie）を
   //   POST /session/logout で失効させ、手元（メモリ）のセッションも消す（authLogout は auth-client.js の logout に任せる）。
   //   Firebase の signOut・account.sk-hub.jp へのログアウトの移動はしない（新しいセッションは Cookie が共通なので、それだけで終わる）
@@ -1081,6 +1086,16 @@ export async function signOutAccount() {
     // Phase 6 PR 6-14（併用移行）: 新 Auth のセッションと、Firebase の従来セッション（LINE・Kakao・パスキー等）の両方をログアウトする
     await authLogout().catch(() => {});
     await signOut(auth).catch(() => {});
+    // 2027-01-02 表示バグ修正: Firebase の旧セッションはオリジンごと（IndexedDB）に保存されるので、いまのオリジンで signOut しても
+    //   もう一方のオリジンに残った分は消えない。account.sk-hub.jp からログアウトしたときだけ、sk-hub.jp/login/?signout=1&from=account に
+    //   1 回寄り道して、sk-hub.jp 側の signOut(auth) も行う（寄り道先は sk-hub.jp なので、そこからは寄り道しない ＝ ループしない）
+    const target = relay ? signOutRelayTarget({
+      hostname: typeof location !== "undefined" ? location.hostname : "",
+      standalone: isStandalonePwa(),
+      arrivedFromPeer: isSignOutRelayArrival(typeof location !== "undefined" ? location.search : ""),
+      next: back
+    }) : "";
+    if (target) { location.assign(target); return new Promise(() => {}); }
     return;
   }
   // 引き継ぎが有効なサイトか（止める前に確かめる）。ログアウトを始めたら、account のログアウトが終わるまで、引き継ぎの同期は止める
