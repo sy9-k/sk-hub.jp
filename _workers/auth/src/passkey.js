@@ -19,7 +19,7 @@ import { json, readJson } from "./http.js";
 import { randomToken } from "./sessions.js";
 import { b64url, b64urlDecode } from "./jwt.js";
 import { isValidUid, isNewAuthAccountUid, LOGIN_PROVIDERS } from "./claims.js";
-import { lookupFirebaseAccountByUid } from "./account-status.js";
+import { lookupAccountStatusByUid } from "./account-status.js";
 import { authenticate, REAUTH_WINDOW_SECONDS, passkeyPidOf } from "./account-api.js";
 import { verifyPasskeyRegistration, verifyPasskeyAssertion } from "./webauthn.js";
 import { issueSessionResponse } from "./session-issue.js";
@@ -97,17 +97,18 @@ async function takeChallenge(env, ticket, kind, now) {
   return row;
 }
 
-// Firebase Auth で無効化（disabled）されたアカウントにはセッションを出さない（OAuth callback と同じ扱い）
-//   新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は Firebase に問い合わせない
+// 無効化（disabled）されたアカウントにはセッションを出さない（OAuth callback と同じ扱い）
+//   Phase 6 PR 6-15: Firebase の accounts:lookup ではなく hub-data の hub_identities.status を見る
+//   新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は確認を飛ばす
 async function accountActive(env, uid) {
   if (isNewAuthAccountUid(uid)) return { ok: true };
-  const status = await lookupFirebaseAccountByUid(env, uid);
+  const status = await lookupAccountStatusByUid(env, uid);
   if (!status.ok) {
     if (status.error === "not-configured") return { ok: false, status: 503, error: "not-configured" };
     if (status.error === "invalid-token") return { ok: false, status: 403, error: "disabled" };
     return { ok: false, status: 502, error: "upstream" };
   }
-  if (!status.found || status.disabled) return { ok: false, status: 403, error: "disabled" };
+  if (status.disabled) return { ok: false, status: 403, error: "disabled" };
   return { ok: true };
 }
 

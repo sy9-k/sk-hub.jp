@@ -41,9 +41,8 @@ import {
   CREDENTIAL_SOURCE_SIGNUP_PENDING, CREDENTIAL_SOURCE_SIGNUP
 } from "./credentials.js";
 import { resolveSkUid } from "./identity.js";
-import { readHubIdentity, firestoreAccountExists, hasFirestoreAccess } from "./firestore.js";
+import { hasDataAccess, readHubIdentity, hubAccountExists } from "./hub-data.js";
 import { listAuthIdentitiesByAccountUid, findAuthIdentityByAccountAndProvider, findAuthIdentityByEmail } from "./identities.js";
-import { lookupFirebaseAccountByEmail } from "./account-status.js";
 import {
   issueEmailToken, findEmailTokenByHash, consumeEmailToken, invalidateEmailToken,
   isEmailTokenFormat, EMAIL_TOKEN_PURPOSES
@@ -107,17 +106,18 @@ export async function authenticate(request, env, origin) {
   return { principal, session, now };
 }
 
-// SK Hub ID の identity_uid → sk_uid（_workers/hub-id の /exchange と同じ規則）。Firestore の読み取りが要る
+// SK Hub ID の identity_uid → sk_uid（_workers/hub-id の /exchange と同じ規則）。hub-data の内部 API（INTERNAL_KEY）が要る
+//   Phase 6 PR 6-15: Firestore の読み取り（Firestore REST + SA）から hub-data の内部 API に置き換えた
 //   戻り値: { ok: true, accountUid: "" | uid } | { ok: false, error: "upstream" }
-//   SA が無い環境では解決できないので空（allow fallback）を返す
+//   INTERNAL_KEY が無い環境では解決できないので空（allow fallback）を返す
 async function resolveAccountUidForIdentity(env, identityUid) {
-  if (!hasFirestoreAccess(env)) return { ok: true, accountUid: "" };
+  if (!hasDataAccess(env)) return { ok: true, accountUid: "" };
   try {
     const identity = await readHubIdentity(env, identityUid);
     let accountExists = false;
     let ownAccountExists = false;
-    if (identity && identity.accountUid) accountExists = await firestoreAccountExists(env, identity.accountUid);
-    else ownAccountExists = await firestoreAccountExists(env, identityUid);
+    if (identity && identity.accountUid) accountExists = await hubAccountExists(env, identity.accountUid);
+    else ownAccountExists = await hubAccountExists(env, identityUid);
     const resolved = resolveSkUid({ identityUid, identity, accountExists, ownAccountExists });
     if (resolved.action === "sign-in" && resolved.accountUid) return { ok: true, accountUid: resolved.accountUid };
     return { ok: true, accountUid: "" };
@@ -138,13 +138,13 @@ async function credentialForSession(env, session) {
   if (!credential) return { credential: null };
   if (credential.uid === session.uid) return { credential };
   if (session.provider === LOGIN_PROVIDERS.HUB_ID) return { credential };
-  if (!hasFirestoreAccess(env)) return { credential: null };
+  if (!hasDataAccess(env)) return { credential: null };
   try {
     const identity = await readHubIdentity(env, credential.uid);
     let accountExists = false;
     let ownAccountExists = false;
-    if (identity && identity.accountUid) accountExists = await firestoreAccountExists(env, identity.accountUid);
-    else ownAccountExists = await firestoreAccountExists(env, credential.uid);
+    if (identity && identity.accountUid) accountExists = await hubAccountExists(env, identity.accountUid);
+    else ownAccountExists = await hubAccountExists(env, credential.uid);
     const resolved = resolveSkUid({ identityUid: credential.uid, identity, accountExists, ownAccountExists });
     if (resolved.action === "sign-in" && resolved.accountUid === session.uid) return { credential };
   } catch (e) {
@@ -153,15 +153,11 @@ async function credentialForSession(env, session) {
   return { credential: null };
 }
 
-// そのメールがすでに使われているか（D1 の資格情報＋OAuth の対応表＋移行期間中は Firebase Auth も見る。Firebase の失敗は無視）
+// そのメールがすでに使われているか（D1 の資格情報＋OAuth の対応表。Phase 6 PR 6-15: Firebase Auth の照合はやめた）
 async function emailInUse(env, email) {
   if (await findCredentialByEmail(env, email)) return true;
   // Phase 6 PR 6-16: Google など OAuth の対応表に同じメールがあれば使用中（SK Hub ID の新規サインアップ・メール変更で重複させない）
   if (await findAuthIdentityByEmail(env, email)) return true;
-  if (hasFirestoreAccess(env)) {
-    const fb = await lookupFirebaseAccountByEmail(env, email);
-    if (fb.ok && fb.found) return true;
-  }
   return false;
 }
 
@@ -194,16 +190,11 @@ export async function handleSignup(request, env, origin) {
     return json(200, { ok: true }, origin);
   }
 
-  // 移行期間中は Firebase Auth 側にも同じメールが無いか確かめる（あれば作らない）
-  let firebaseExists = false;
-  if (hasFirestoreAccess(env)) {
-    const fb = await lookupFirebaseAccountByEmail(env, email);
-    if (!fb.ok) return fb.error === "not-configured" ? json(503, { error: "not-configured" }, origin) : json(502, { error: "upstream" }, origin);
-    firebaseExists = fb.found === true;
-  }
-  // Phase 6 PR 6-16: Google など OAuth の対応表に同じメールがあれば作らない（同じ人の SK Hub Account が 2 つできないように）
+  // Phase 6 PR 6-15: Firebase Auth 側のメール重複確認（lookupFirebaseAccountByEmail）はやめた。
+  //   移行対象のアカウントはすでに D1 の auth_credentials にあるので、D1（auth_credentials）と auth_identities を正とする。
+  //   Phase 6 PR 6-16: Google など OAuth の対応表に同じメールがあれば作らない（同じ人の SK Hub Account が 2 つできないように）
   const identityExists = !!(await findAuthIdentityByEmail(env, email));
-  if (existing || identityExists || firebaseExists) {
+  if (existing || identityExists) {
     // すでにあるメールでも 200 を返す（列挙防止）。本人には「登録済み」の知らせを送る（送れなくても応答は同じ 200）
     await sendAuthMail(env, { to: email, ...buildAccountExistsMail({ link: `${linkBase(env)}/account/id/reset/` }) });
     return json(200, { ok: true }, origin);
