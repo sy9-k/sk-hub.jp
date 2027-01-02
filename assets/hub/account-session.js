@@ -1,5 +1,5 @@
 // Phase 6 PR 6-13-B: AUTH_CLIENT_V2 が true のとき、assets/hub/account.js のセッションの源を新しい認証基盤（auth.sk-hub.jp）にするための部品
-//   GET /session/me の応答（{ uid, email, email_verified, login_provider, auth_time, expires_at, source }）を、
+//   GET /session/me の応答（{ uid, email, email_verified, login_provider, auth_time, expires_at, source, display_name, photo_url }）を、
 //   account.js の呼び出し側（account/account-page.js・admin・study など）が期待する Firebase の User と同じ形にそろえる。
 //   DOM・Firebase・ネットワークは読み込まない（純粋な関数だけ。Node のテストからそのまま import できる）。
 //
@@ -84,11 +84,39 @@ export function providerIdForLoginProvider(loginProvider) {
   return PROVIDER_IDS[String(loginProvider || "")] || "";
 }
 
+// ---------- 表示用の名前・アイコン（GET /session/me の display_name / photo_url） ----------
+//   OAuth のログインで auth_identities に取り込んだ値を、ユーザー（Firebase の User）の displayName / photoURL に入れる。
+//   ・account ページ側（account-page.js の profileOf）は、本人が決めた accounts.profile の名前・アイコンの選択を優先する
+//     （p.name || user.displayName ・ avatar === "letter" なら user.photoURL は使わない）。ここは Firebase の User.displayName / photoURL と同じ位置づけ
+//   ・画面に入れる前にここでもサニタイズする（サーバーでも同じに切りそろえている。js の URL を img.src に入れないための二重のガード）
+export const DISPLAY_NAME_MAX = 100;
+export const PHOTO_URL_MAX = 512;
+export function safeDisplayName(value) {
+  if (typeof value !== "string") return "";
+  const cleaned = value.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const chars = Array.from(cleaned);
+  return chars.length <= DISPLAY_NAME_MAX ? cleaned : chars.slice(0, DISPLAY_NAME_MAX).join("").trim();
+}
+export function safePhotoUrl(value) {
+  if (typeof value !== "string") return "";
+  const raw = value.trim();
+  if (!raw || raw.length > PHOTO_URL_MAX) return "";
+  let u;
+  try { u = new URL(raw); } catch (e) { return ""; }
+  if (u.protocol !== "https:") return "";
+  if (u.username || u.password) return "";
+  if (!u.hostname) return "";
+  const out = u.toString();
+  return out.length > PHOTO_URL_MAX ? "" : out;
+}
+
 // providerData の 1 件（Firebase の UserInfo と同じ項目）。分からないログイン方法なら空配列
-export function providerDataFromLoginProvider(loginProvider) {
+//   profile … { displayName, photoURL }（GET /session/me の表示用の名前・アイコン。省略なら空）
+export function providerDataFromLoginProvider(loginProvider, { displayName = "", photoURL = "" } = {}) {
   const id = providerIdForLoginProvider(loginProvider);
   if (!id) return [];
-  return [{ providerId: id, uid: "", displayName: "", email: "", phoneNumber: "", photoURL: "" }];
+  return [{ providerId: id, uid: "", displayName: safeDisplayName(displayName), email: "", phoneNumber: "", photoURL: safePhotoUrl(photoURL) }];
 }
 
 // GET /session/me の応答 → アクセストークンのクレームと同じ形
@@ -117,13 +145,15 @@ export function sessionUserFromMe(meData, { getToken, refresh } = {}) {
     if (typeof getToken !== "function") return "";
     try { return (await getToken()) || ""; } catch (e) { return ""; }
   };
+  const displayName = safeDisplayName(data.display_name);
+  const photoURL = safePhotoUrl(data.photo_url);
   const user = {
     uid: data.uid,
     email: typeof data.email === "string" ? data.email : "",
     emailVerified: data.email_verified === true,
-    displayName: "",
-    photoURL: "",
-    providerData: providerDataFromLoginProvider(data.login_provider),
+    displayName,
+    photoURL,
+    providerData: providerDataFromLoginProvider(data.login_provider, { displayName, photoURL }),
     loginProvider: typeof data.login_provider === "string" ? data.login_provider : "",
     claims: claimsFromMe(data),
     isNewAuthSession: true,
@@ -148,7 +178,9 @@ export function sessionUserFromMe(meData, { getToken, refresh } = {}) {
       data = next;
       user.email = typeof next.email === "string" ? next.email : "";
       user.emailVerified = next.email_verified === true;
-      user.providerData = providerDataFromLoginProvider(next.login_provider);
+      user.displayName = safeDisplayName(next.display_name);
+      user.photoURL = safePhotoUrl(next.photo_url);
+      user.providerData = providerDataFromLoginProvider(next.login_provider, { displayName: user.displayName, photoURL: user.photoURL });
       user.loginProvider = typeof next.login_provider === "string" ? next.login_provider : "";
       user.claims = claimsFromMe(next);
     }

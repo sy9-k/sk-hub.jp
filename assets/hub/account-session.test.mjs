@@ -9,7 +9,8 @@ import { dirname, join } from "node:path";
 import {
   sessionUserFromMe, claimsFromMe, providerIdForLoginProvider, providerDataFromLoginProvider,
   usesNewAuthLogin, isFirebaseKeptLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback,
-  loginKeysFromMethods, loginKeysFromProviderData, loginKeysForOverview, signOutRelayTarget, isSignOutRelayArrival
+  loginKeysFromMethods, loginKeysFromProviderData, loginKeysForOverview, signOutRelayTarget, isSignOutRelayArrival,
+  DISPLAY_NAME_MAX, PHOTO_URL_MAX, safeDisplayName, safePhotoUrl
 } from "./account-session.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -37,8 +38,8 @@ eq(sessionUserFromMe("x"), null, "オブジェクトでないものは null");
   let tokenCalls = 0;
   const user = sessionUserFromMe(ME_GOOGLE, { getToken: async () => { tokenCalls++; return "at-" + tokenCalls; } });
   eq([user.uid, user.email, user.emailVerified], ["u1", "sakuei@example.com", true], "uid・email・emailVerified");
-  eq(user.displayName, "", "displayName は空（新しいセッションは名前を持たない）");
-  eq(user.photoURL, "", "photoURL は空");
+  eq(user.displayName, "", "displayName は応答に display_name が無ければ空");
+  eq(user.photoURL, "", "photoURL は応答に photo_url が無ければ空");
   eq(user.loginProvider, "google", "loginProvider");
   eq(user.isNewAuthSession, true, "新しいセッションのユーザーだと分かる印");
   eq(user.providerData.map((p) => p.providerId), ["google.com"], "providerData は login_provider から直した 1 件（loginsOf が使える）");
@@ -114,6 +115,57 @@ eq(sessionUserFromMe("x"), null, "オブジェクトでないものは null");
   const failing = sessionUserFromMe(fresh[0], { refresh: async () => { throw new Error("network"); } });
   await failing.reload();
   eq(failing.emailVerified, false, "refresh が失敗しても元の値のまま");
+}
+
+// ---------- 表示用の名前・アイコン（GET /session/me の display_name / photo_url → displayName / photoURL） ----------
+{
+  // 取り込んだ名前・https のアイコンがそのまま user.displayName / user.photoURL と providerData に入る
+  const withProfile = sessionUserFromMe({
+    ...ME_GOOGLE, display_name: " 亥榮 SK ", photo_url: "https://lh3.googleusercontent.com/a/profile1"
+  });
+  eq(withProfile.displayName, "亥榮 SK", "display_name が displayName に入る（前後の空白は落とす）");
+  eq(withProfile.photoURL, "https://lh3.googleusercontent.com/a/profile1", "photo_url が photoURL に入る");
+  eq(withProfile.providerData[0].displayName, "亥榮 SK", "providerData にも名前を渡す");
+  eq(withProfile.providerData[0].photoURL, "https://lh3.googleusercontent.com/a/profile1", "providerData にもアイコンを渡す");
+
+  // photo_url は https:// だけ。javascript:・data:・http: などは空にする（img.src に入れない）
+  for (const bad of ["javascript:alert(1)", "data:image/png;base64,AAAA", "http://example.com/p.png", "//example.com/p.png", "not a url", 123, null]) {
+    eq(sessionUserFromMe({ ...ME_GOOGLE, display_name: "SK", photo_url: bad }).photoURL, "", "https 以外の photo_url は空: " + String(bad));
+  }
+  for (const bad of ["javascript:alert(document.cookie)", "vbscript:msgbox(1)", "  JaVaScRiPt:alert(1)"]) {
+    eq(safePhotoUrl(bad), "", "safePhotoUrl は javascript: 系を弾く: " + bad);
+  }
+  eq(sessionUserFromMe({ ...ME_GOOGLE, photo_url: "https://example.com/p.png" }).photoURL, "https://example.com/p.png", "https は通る");
+  eq(sessionUserFromMe({ ...ME_GOOGLE, photo_url: "https://user:pass@example.com/p.png" }).photoURL, "", "資格情報付きの https URL は弾く");
+  eq(sessionUserFromMe({ ...ME_GOOGLE, photo_url: "https://example.com/" + "a".repeat(500) }).photoURL, "", "512 文字を超える URL は弾く");
+
+  // 名前は 100 文字まで・制御文字は空白に・文字列以外は空
+  eq(DISPLAY_NAME_MAX, 100, "DISPLAY_NAME_MAX");
+  eq(PHOTO_URL_MAX, 512, "PHOTO_URL_MAX");
+  eq(safeDisplayName("a".repeat(150)), "a".repeat(100), "100 文字までに切る");
+  eq(safeDisplayName("😀".repeat(120)), "😀".repeat(100), "サロゲートペアを分割しない");
+  eq(safeDisplayName("SK\n\tHub"), "SK Hub", "制御文字は空白に・連続する空白は 1 つに");
+  eq(safeDisplayName("   \n "), "", "空白だけは空");
+  eq(safeDisplayName(null), "", "文字列以外は空");
+  eq(sessionUserFromMe({ ...ME_GOOGLE, display_name: 123 }).displayName, "", "数値の display_name は空");
+
+  // reload でも displayName / photoURL を入れ替える（同じ uid のときだけ）
+  const first = { uid: "u1", email: "a@example.com", email_verified: true, login_provider: "google", display_name: "古い名前", photo_url: "https://example.com/old.png" };
+  const second = { uid: "u1", email: "a@example.com", email_verified: true, login_provider: "google", display_name: "新しい名前", photo_url: "https://example.com/new.png" };
+  const u = sessionUserFromMe(first, { refresh: async () => second });
+  eq([u.displayName, u.photoURL], ["古い名前", "https://example.com/old.png"], "はじめの名前・アイコン");
+  await u.reload();
+  eq([u.displayName, u.photoURL], ["新しい名前", "https://example.com/new.png"], "reload で名前・アイコンも入れ替える");
+  eq(u.providerData[0].displayName, "新しい名前", "reload で providerData の名前も入れ替える");
+  const other = sessionUserFromMe(first, { refresh: async () => ({ ...second, uid: "u-other", display_name: "他人", photo_url: "https://example.com/other.png" }) });
+  await other.reload();
+  eq([other.displayName, other.photoURL], ["古い名前", "https://example.com/old.png"], "別の uid が返ってきたら名前・アイコンも入れ替えない");
+
+  // 既存の accounts.profile の優先ルール（assets/hub/account.js の profileOf）は変えていない:
+  //   p.name || user.displayName・avatar === "letter" なら user.photoURL は使わない
+  const accountSrc = readFileSync(join(here, "account.js"), "utf8");
+  ok(accountSrc.includes("const name = (p.name || user.displayName || \"\").trim();"), "profileOf は本人の名前（accounts.profile.name）を user.displayName より優先する");
+  ok(accountSrc.includes("const photo = p.avatar !== \"letter\" && user.photoURL ? user.photoURL : \"\";"), "profileOf は avatar=letter なら user.photoURL を使わない");
 }
 
 // 純粋な対応表

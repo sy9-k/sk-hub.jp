@@ -15,6 +15,7 @@
 //                                   新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid。Phase 6 PR 6-16 / 6-16-B）はこの確認を呼ばない
 //   POST /session/logout          … セッションを失効させ、Cookie を消す
 //   GET  /session/me              … アクセストークン（Bearer）で、ログインしている人（uid・email・email_verified・login_provider 等）を返す
+//                                   display_name・photo_url は OAuth のログインで auth_identities に取り込んだ表示用の名前・アイコン（https:// の URL だけ。無ければ ""）
 //   POST /auth/password/login     … SK Hub ID（メール＋パスワード。案A lazy migration）: D1 auth_credentials があればそこで照合、
 //                                   無ければ（FIREBASE_API_KEY がある間だけ）Firebase accounts:signInWithPassword で照合 → PBKDF2-SHA-256 で D1 に保存 →
 //                                   hub_identities / accounts/{uid} の規則で sk_uid を引き継ぎ新しいセッションを発行
@@ -93,7 +94,7 @@ import {
   isOAuthProviderConfigured, validateReturnTo, newOAuthRequest, signOAuthState, verifyOAuthState,
   buildAuthorizeUrl, completeOAuthProfile, constantTimeEqualString, canCreateFirstAccount
 } from "./oauth.js";
-import { findAuthIdentity, updateAuthIdentityEmail, findAuthIdentityByEmail, findAuthIdentityByAccountAndProvider, insertAuthIdentity, newOAuthAccountUid } from "./identities.js";
+import { findAuthIdentity, updateAuthIdentityEmail, findAuthIdentityByEmail, findAuthIdentityByAccountAndProvider, insertAuthIdentity, newOAuthAccountUid, updateAuthIdentityProfile, readAccountProfile } from "./identities.js";
 import {
   REFRESH_COOKIE, corsHeaders, json, withSecurityHeaders, readCookie, refreshCookie, readJson
 } from "./http.js";
@@ -341,7 +342,9 @@ async function handleMe(request, env, origin) {
   if (!hasSigningKey(env)) return json(503, { error: "not-configured" }, origin);
   const principal = await verifyAuthToken(env, token, { jwks: await localPublicJwks(env) });
   if (!principal) return json(401, { error: "invalid-token" }, origin);
-  return json(200, publicPrincipal(principal), origin);
+  // 表示用の名前・アイコン（auth_identities に保存した最新のもの。列がまだ無い D1 や未設定でも空で返し、200 のまま）
+  const profile = await readAccountProfile(env, principal.uid);
+  return json(200, { ...publicPrincipal(principal), display_name: profile.displayName, photo_url: profile.photoUrl }, origin);
 }
 
 // ---------- POST /auth/password/login（SK Hub ID: メール＋パスワード。案A lazy migration） ----------
@@ -686,6 +689,16 @@ async function handleOAuthCallback(request, env, origin, provider) {
   const expiresAt = now + rTtl;
   const loginProvider = OAUTH_LOGIN_PROVIDERS[provider] || "";
   if (!loginProvider) return fail("invalid-provider");
+
+  // 表示用の名前・アイコンを取り込む（auth_identities の display_name / photo_url）。
+  //   ・空の値では既存の保存値を消さない（COALESCE(NULLIF(?, ''), display_name)）。UPDATE の WHERE は provider と subject だけ
+  //   ・別のログイン手段で入った名前・アイコンは /session/me が account_uid でまとめて読む
+  //   ・列がまだ無い D1（ALTER TABLE 前）や保存の失敗でもログインは止めない（セッションはそのまま発行する）
+  try {
+    await updateAuthIdentityProfile(env, provider, profile.subject, { displayName: profile.displayName, photoUrl: profile.photoUrl, now });
+  } catch (e) {
+    // 表示用の保存に失敗してもログインは続ける
+  }
 
   await createSession(env, {
     sid, uid, refreshHash, provider: loginProvider,

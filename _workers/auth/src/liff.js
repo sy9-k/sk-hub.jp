@@ -16,10 +16,11 @@
 // ・旧 sk-api は create: true で新しい uid を作っていたが、新 Auth は自動でアカウントを作らない（OAuth の not-linked と同じ方針）。
 //   LINE だけの新規作成は対象外（Google / GitHub の初回アカウント作成と同じ扱いにそろえる）。
 // ・アクセストークンの値・userId・プロフィールはログにもレスポンスにも出さない（名前・アイコンも返さない）。
+//   プロフィールの名前・アイコン（displayName / pictureUrl）は表示用として auth_identities の display_name / photo_url に保存し、GET /session/me で返す。
 
 import { json, readJson } from "./http.js";
-import { isValidUid, isNewAuthAccountUid, LOGIN_PROVIDERS } from "./claims.js";
-import { findAuthIdentity } from "./identities.js";
+import { isValidUid, isNewAuthAccountUid, LOGIN_PROVIDERS, sanitizeDisplayName, sanitizePhotoUrl } from "./claims.js";
+import { findAuthIdentity, updateAuthIdentityProfile } from "./identities.js";
 import { lookupAccountStatusByUid } from "./account-status.js";
 import { issueSessionResponse } from "./session-issue.js";
 
@@ -38,7 +39,7 @@ export function liffChannelIds(env) {
 
 // LIFF のアクセストークンを LINE で確かめ、プロフィールの userId（= LINE の sub）を返す。だめなら null
 //   1) GET https://api.line.me/oauth2/v2.1/verify?access_token=… … client_id が許可チャネル・expires_in > 0
-//   2) GET https://api.line.me/v2/profile（Bearer）… userId
+//   2) GET https://api.line.me/v2/profile（Bearer）… userId と表示用の displayName / pictureUrl（サニタイズして返す）
 export async function verifyLiffAccessToken(env, accessToken) {
   if (typeof accessToken !== "string" || !TOKEN_RE.test(accessToken)) return null;
   const allowed = liffChannelIds(env);
@@ -62,7 +63,11 @@ export async function verifyLiffAccessToken(env, accessToken) {
   const prof = await p.json().catch(() => ({}));
   const userId = prof && typeof prof.userId === "string" ? prof.userId : "";
   if (!userId || userId.length > 255) return null;
-  return { userId };
+  return {
+    userId,
+    displayName: sanitizeDisplayName(prof && prof.displayName),
+    pictureUrl: sanitizePhotoUrl(prof && prof.pictureUrl)
+  };
 }
 
 // 無効化（disabled）されたアカウントにはセッションを出さない（OAuth callback と同じ扱い）
@@ -92,6 +97,15 @@ export async function handleLiffSignIn(request, env, origin) {
   if (!isValidUid(uid)) return json(403, { error: "not-linked" }, origin);
   const active = await accountActive(env, uid);
   if (!active.ok) return json(active.status, { error: active.error }, origin);
+
+  // 表示用の名前・アイコンを取り込む（OAuth callback と同じ。空なら既存の保存値を消さないし、列がまだ無い D1 でもログインは止めない）
+  try {
+    await updateAuthIdentityProfile(env, "line", who.userId, {
+      displayName: who.displayName, photoUrl: who.pictureUrl, now: Math.floor(Date.now() / 1000)
+    });
+  } catch (e) {
+    // 表示用の保存に失敗してもログインは続ける
+  }
 
   return issueSessionResponse(env, origin, {
     uid, email: "", emailVerified: false,
