@@ -1954,6 +1954,10 @@ console.log("auth claims: all tests passed");
       const qs = p.toString();
       return call(`/auth/${provider}/callback${qs ? "?" + qs : ""}`, { method: "GET", env, cookie });
     };
+    // Phase 6 残件: callback の失敗は return_to へ 302 で戻る（Location のハッシュ #sk-auth-error=<理由>&sk-auth-provider=<provider>）
+    const cbHash = (res) => new URLSearchParams((res.headers.get("location") || "").split("#")[1] || "");
+    const cbError = (res) => cbHash(res).get("sk-auth-error") || "";
+    const cbProvider = (res) => cbHash(res).get("sk-auth-provider") || "";
 
     // ===== Google =====
     db.identities.set("google:google-sub-1", {
@@ -2073,34 +2077,34 @@ console.log("auth claims: all tests passed");
     let rowsBefore = db.rows.size;
     let callsBefore = oauthMock.googleTokenCalls;
     res = await callbackCall("google", { state: flipFirst(gState), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(db.rows.size, rowsBefore);
     assert.equal(oauthMock.googleTokenCalls, callsBefore);
 
     // Cookie なし・改ざん・期限切れ・別プロバイダの Cookie → 400 invalid-state
     res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: "" });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${tamperCookie(gCookie)}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     const expiredStateCookie = await signOAuthState(wEnv, { p: "google", s: gState, n: gNonce, v: "v".repeat(43), r: DEFAULT_OAUTH_RETURN_TO, e: nowSec - 1 });
     res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${expiredStateCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     res = await callbackCall("github", { state: gState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
 
     // code なし → 400 invalid-request ／ プロバイダが error を返した → 400 oauth-denied
     res = await callbackCall("google", { state: gState, code: undefined, cookie: `__Host-sk_auth_oauth=${gCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-request");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-request");
     res = await call(`/auth/google/callback?error=access_denied&state=${encodeURIComponent(gState)}`, { method: "GET", cookie: `__Host-sk_auth_oauth=${gCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "oauth-denied");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "oauth-denied");
 
     // id_token の検証: nonce 違い → 400 invalid-nonce ／ email_verified=false → 403 email-not-verified ／
     //   aud 違い・署名違い・期限切れ → 401 invalid-id-token。どの失敗でもセッションは作らず Cookie は削除
@@ -2120,8 +2124,8 @@ console.log("auth claims: all tests passed");
       rowsBefore = db.rows.size;
       oauthMock.googleIdToken = googleTokenWith(over);
       res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
-      assert.equal(res.status, status, JSON.stringify(over));
-      assert.equal((await res.json()).error, error, JSON.stringify(over));
+      assert.equal(res.status, 302, JSON.stringify(over));
+      assert.equal(cbError(res), error, JSON.stringify(over));
       assert.equal(hasClearedOAuthCookie(res), true, JSON.stringify(over));
       assert.equal(db.rows.size, rowsBefore, JSON.stringify(over));
     }
@@ -2131,8 +2135,8 @@ console.log("auth claims: all tests passed");
       sub: "google-sub-1", email: "sakuei@example.com", email_verified: true, nonce: gNonce
     }, { kid: "google-kid-1", key: wrongFbPair.privateKey });
     res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
 
     // Phase 6 PR 6-16-B: auth_identities に無い subject でも、Google のメール確認済みプロフィールは初回の SK Hub Account を作ってセッションを出す
     //   （以前は 403 not-linked。詳しい確認はこのあとの「Phase 6 PR 6-16-B」の節）
@@ -2157,8 +2161,8 @@ console.log("auth claims: all tests passed");
     // トークン交換の障害 → 502 upstream
     oauthMock.googleTokenStatus = 500;
     res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 502);
-    assert.equal((await res.json()).error, "upstream");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
     oauthMock.googleTokenStatus = 200;
 
     // プロバイダの未設定（client_id / client_secret なし）・DB・署名鍵なしは 503 not-configured
@@ -2167,13 +2171,13 @@ console.log("auth claims: all tests passed");
     assert.equal(gr.status, 503);
     assert.equal((await gr.json()).error, "not-configured");
     res = await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}`, env: noGoogleEnv });
-    assert.equal(res.status, 503);
-    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "not-configured");
     assert.equal((await startCall("google", { env: { ...wEnv, GOOGLE_OAUTH_CLIENT_SECRET: "" } })).status, 503);
     assert.equal((await startCall("github", { env: { ...wEnv, GITHUB_OAUTH_CLIENT_SECRET: "" } })).status, 503);
     assert.equal((await startCall("google", { env: { ...wEnv, DB: null } })).status, 503);
     assert.equal((await startCall("google", { env: { ...wEnv, AUTH_SIGNING_JWK: "" } })).status, 503);
-    assert.equal((await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}`, env: { ...wEnv, DB: null } })).status, 503);
+    assert.equal((await callbackCall("google", { state: gState, code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${gCookie}`, env: { ...wEnv, DB: null } })).status, 302);
 
     // 知らないプロバイダ・メソッド・プリフライト
     assert.equal((await call("/auth/twitter/start", { method: "GET" })).status, 404);
@@ -2241,15 +2245,15 @@ console.log("auth claims: all tests passed");
 
     // GitHub: state 不一致
     res = await callbackCall("github", { state: flipFirst(ghState), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
 
     // GitHub: primary かつ verified のメールが無い → 403 email-not-verified
     oauthMock.githubEmails = [{ email: "unverified@example.com", primary: true, verified: false }];
     rowsBefore = db.rows.size;
     res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
-    assert.equal(res.status, 403);
-    assert.equal((await res.json()).error, "email-not-verified");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "email-not-verified");
     assert.equal(db.rows.size, rowsBefore);
     oauthMock.githubEmails = [
       { email: "other@example.com", primary: false, verified: true },
@@ -2259,18 +2263,19 @@ console.log("auth claims: all tests passed");
     // GitHub: /user/emails が失敗 → 502 upstream／/user が失敗 → 502 upstream
     oauthMock.githubEmailsStatus = 500;
     res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
-    assert.equal(res.status, 502);
-    assert.equal((await res.json()).error, "upstream");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
     oauthMock.githubEmailsStatus = 200;
     oauthMock.githubUserStatus = 500;
     res = await callbackCall("github", { state: ghState, code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
-    assert.equal(res.status, 502);
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
     oauthMock.githubUserStatus = 200;
 
     // GitHub: 認可コードが違う（プロバイダがエラーを返す）→ 502 upstream
     res = await callbackCall("github", { state: ghState, code: "wrong-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
-    assert.equal(res.status, 502);
-    assert.equal((await res.json()).error, "upstream");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
 
     // ===== Microsoft =====
     // 未設定（Azure アプリ登録待ち）は 503 not-configured
@@ -2278,8 +2283,8 @@ console.log("auth claims: all tests passed");
     assert.equal(gr.status, 503);
     assert.equal((await gr.json()).error, "not-configured");
     res = await callbackCall("microsoft", { state: "x", code: "c", cookie: "__Host-sk_auth_oauth=x", env: wEnv });
-    assert.equal(res.status, 503);
-    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "not-configured");
     assert.equal(oauthMock.microsoftTokenCalls, 0);
 
     // 設定済み（テスト用 env。実物の Azure 登録はまだ）
@@ -2363,8 +2368,8 @@ console.log("auth claims: all tests passed");
       rowsBefore = db.rows.size;
       oauthMock.microsoftIdToken = msTokenWith(over);
       res = await callbackCall("microsoft", { state: msState, code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${msCookie}`, env: msEnv });
-      assert.equal(res.status, status, JSON.stringify(over));
-      assert.equal((await res.json()).error, error, JSON.stringify(over));
+      assert.equal(res.status, 302, JSON.stringify(over));
+      assert.equal(cbError(res), error, JSON.stringify(over));
       assert.equal(hasClearedOAuthCookie(res), true, JSON.stringify(over));
       assert.equal(db.rows.size, rowsBefore, JSON.stringify(over));
     }
@@ -2383,8 +2388,8 @@ console.log("auth claims: all tests passed");
     oauthMock.microsoftIdToken = msTokenWith({ nonce: msUrl.searchParams.get("nonce") });
     rowsBefore = db.rows.size;
     res = await callbackCall("microsoft", { state: msUrl.searchParams.get("state"), code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}`, env: msFixedTenantEnv });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
     assert.equal(db.rows.size, rowsBefore);
 
     // ===== LINE（Phase 6 PR 6-12-B） =====
@@ -2478,8 +2483,8 @@ console.log("auth claims: all tests passed");
     }, { kid: "line-kid-1", key: otherEcPair.privateKey });
     rowsBefore = db.rows.size;
     res = await callbackCall("line", { state: lineUrl3.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
     assert.equal(db.rows.size, rowsBefore);
 
     // LINE: id_token の検証失敗（nonce 違い → 400 invalid-nonce、それ以外は 401 invalid-id-token）。セッションは作らず Cookie は削除
@@ -2495,44 +2500,44 @@ console.log("auth claims: all tests passed");
       rowsBefore = db.rows.size;
       oauthMock.lineIdToken = lineTokenWith(over);
       res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-      assert.equal(res.status, status, "line " + JSON.stringify(over));
-      assert.equal((await res.json()).error, error, "line " + JSON.stringify(over));
+      assert.equal(res.status, 302, "line " + JSON.stringify(over));
+      assert.equal(cbError(res), error, "line " + JSON.stringify(over));
       assert.equal(hasClearedOAuthCookie(res), true, "line " + JSON.stringify(over));
       assert.equal(db.rows.size, rowsBefore, "line " + JSON.stringify(over));
     }
     // 署名違い: 別の秘密での HS256／alg none／alg に RS256 を名乗る HS256 → 401 invalid-id-token
     oauthMock.lineIdToken = lineTokenWith({}, "another-secret-" + "x".repeat(20));
     res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
     const lineHead = b64u(JSON.stringify({ typ: "JWT", alg: "none" }));
     const lineBody = b64u(JSON.stringify({ iss: "https://access.line.me", aud: wEnv.LINE_LOGIN_CHANNEL_ID, exp: nowSec + 3600, sub: lineSub, nonce: lineNonce }));
     oauthMock.lineIdToken = `${lineHead}.${lineBody}.`;
     res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
     const fakeRsHead = b64u(JSON.stringify({ typ: "JWT", alg: "RS256", kid: "line-kid-1" }));
     const fakeRsSig = crypto.createHmac("sha256", wEnv.LINE_LOGIN_CHANNEL_SECRET).update(`${fakeRsHead}.${lineBody}`).digest();
     oauthMock.lineIdToken = `${fakeRsHead}.${lineBody}.${b64u(fakeRsSig)}`;
     res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
 
     // LINE: state 不一致・改ざん・別プロバイダの Cookie → 400 invalid-state（トークン交換もしない）
     rowsBefore = db.rows.size;
     let lineCallsBefore = oauthMock.lineTokenCalls;
     res = await callbackCall("line", { state: flipFirst(lineState), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(oauthMock.lineTokenCalls, lineCallsBefore);
     assert.equal(db.rows.size, rowsBefore);
     res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${tamperCookie(lineCookie)}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${ghCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
 
     // LINE: auth_identities に無い subject → 403 not-linked（自動で作らない）
     const lineSubUnknown = "U" + "f".repeat(32);
@@ -2544,10 +2549,9 @@ console.log("auth claims: all tests passed");
     }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
     rowsBefore = db.rows.size;
     res = await callbackCall("line", { state: lineUrl4.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 403);
-    const lineNotLinked = await res.json();
-    assert.equal(lineNotLinked.error, "not-linked");
-    assert.equal(lineNotLinked.reason, "unlinked");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "not-linked");
+    assert.equal(cbProvider(res), "line");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(db.rows.size, rowsBefore);
 
@@ -2561,16 +2565,16 @@ console.log("auth claims: all tests passed");
     }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
     rowsBefore = db.rows.size;
     res = await callbackCall("line", { state: lineUrl5.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 403);
-    assert.equal((await res.json()).error, "disabled");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "disabled");
     assert.equal(db.rows.size, rowsBefore);
     fbDisabledUids.delete("uid-line-acct-1");
 
     // LINE: トークン交換の障害 → 502 upstream／認可コードが違う → 502 upstream
     oauthMock.lineTokenStatus = 500;
     res = await callbackCall("line", { state: lineUrl5.searchParams.get("state"), code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 502);
-    assert.equal((await res.json()).error, "upstream");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
     oauthMock.lineTokenStatus = 200;
     gr = await startCall("line");
     const lineUrl6 = new URL(gr.headers.get("location"));
@@ -2579,8 +2583,8 @@ console.log("auth claims: all tests passed");
       sub: lineSub, nonce: lineUrl6.searchParams.get("nonce")
     }, wEnv.LINE_LOGIN_CHANNEL_SECRET);
     res = await callbackCall("line", { state: lineUrl6.searchParams.get("state"), code: "wrong-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 502);
-    assert.equal((await res.json()).error, "upstream");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
 
     // LINE: secret 未設定は fail-closed（start・callback とも 503 not-configured。認可 URL も Cookie も出さない）
     const noLineSecretEnv = { ...wEnv, LINE_LOGIN_CHANNEL_SECRET: "" };
@@ -2592,14 +2596,14 @@ console.log("auth claims: all tests passed");
     assert.equal(setCookies(gr).some((c) => c.startsWith("__Host-sk_auth_oauth=")), false);
     assert.equal(gr.headers.get("location"), null);
     res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}`, env: noLineSecretEnv });
-    assert.equal(res.status, 503);
-    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "not-configured");
     assert.equal(oauthMock.lineTokenCalls, lineCallsBefore);
     assert.equal(db.rows.size, rowsBefore);
     assert.equal((await startCall("line", { env: { ...wEnv, LINE_LOGIN_CHANNEL_ID: "" } })).status, 503);
     assert.equal((await startCall("line", { env: { ...wEnv, DB: null } })).status, 503);
     assert.equal((await startCall("line", { env: { ...wEnv, AUTH_SIGNING_JWK: "" } })).status, 503);
-    assert.equal((await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}`, env: { ...wEnv, DB: null } })).status, 503);
+    assert.equal((await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}`, env: { ...wEnv, DB: null } })).status, 302);
 
     // ===== Kakao（Phase 6 PR 6-12-B） =====
     // Kakao の sub は会員番号（数字）。id_token は RS256（JWKS https://kauth.kakao.com/.well-known/jwks.json）
@@ -2684,38 +2688,38 @@ console.log("auth claims: all tests passed");
       rowsBefore = db.rows.size;
       oauthMock.kakaoIdToken = kakaoTokenWith(over);
       res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
-      assert.equal(res.status, status, "kakao " + JSON.stringify(over));
-      assert.equal((await res.json()).error, error, "kakao " + JSON.stringify(over));
+      assert.equal(res.status, 302, "kakao " + JSON.stringify(over));
+      assert.equal(cbError(res), error, "kakao " + JSON.stringify(over));
       assert.equal(hasClearedOAuthCookie(res), true, "kakao " + JSON.stringify(over));
       assert.equal(db.rows.size, rowsBefore, "kakao " + JSON.stringify(over));
     }
     // Kakao: 別の鍵で署名（JWKS に無い鍵と同名の kid）→ 401 invalid-id-token／alg none → 401
     oauthMock.kakaoIdToken = kakaoTokenWith({}, { kid: "kakao-kid-1", key: wrongFbPair.privateKey });
     res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
     const kakaoHead = b64u(JSON.stringify({ typ: "JWT", alg: "none" }));
     const kakaoBody = b64u(JSON.stringify({ iss: "https://kauth.kakao.com", aud: wEnv.KAKAO_REST_API_KEY, exp: nowSec + 3600, sub: kakaoSub, nonce: kakaoNonce }));
     oauthMock.kakaoIdToken = `${kakaoHead}.${kakaoBody}.`;
     res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
-    assert.equal(res.status, 401);
-    assert.equal((await res.json()).error, "invalid-id-token");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-id-token");
 
     // Kakao: state 不一致・改ざん・別プロバイダの Cookie → 400 invalid-state（トークン交換もしない）
     rowsBefore = db.rows.size;
     let kakaoCallsBefore = oauthMock.kakaoTokenCalls;
     res = await callbackCall("kakao", { state: flipFirst(kakaoState), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(oauthMock.kakaoTokenCalls, kakaoCallsBefore);
     assert.equal(db.rows.size, rowsBefore);
     res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${tamperCookie(kakaoCookie)}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
     res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, "invalid-state");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "invalid-state");
 
     // Kakao: auth_identities に無い subject → 403 not-linked（自動で作らない）
     const kakaoSubUnknown = "9999999999";
@@ -2724,10 +2728,9 @@ console.log("auth claims: all tests passed");
     oauthMock.kakaoIdToken = kakaoTokenWith({ sub: kakaoSubUnknown, nonce: kakaoUrl2.searchParams.get("nonce") });
     rowsBefore = db.rows.size;
     res = await callbackCall("kakao", { state: kakaoUrl2.searchParams.get("state"), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 403);
-    const kakaoNotLinked = await res.json();
-    assert.equal(kakaoNotLinked.error, "not-linked");
-    assert.equal(kakaoNotLinked.reason, "unlinked");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "not-linked");
+    assert.equal(cbProvider(res), "kakao");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(db.rows.size, rowsBefore);
 
@@ -2738,16 +2741,16 @@ console.log("auth claims: all tests passed");
     oauthMock.kakaoIdToken = kakaoTokenWith({ nonce: kakaoUrl3.searchParams.get("nonce") });
     rowsBefore = db.rows.size;
     res = await callbackCall("kakao", { state: kakaoUrl3.searchParams.get("state"), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-    assert.equal(res.status, 403);
-    assert.equal((await res.json()).error, "disabled");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "disabled");
     assert.equal(db.rows.size, rowsBefore);
     fbDisabledUids.delete("uid-kakao-acct-1");
 
     // Kakao: トークン交換の障害 → 502 upstream
     oauthMock.kakaoTokenStatus = 500;
     res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
-    assert.equal(res.status, 502);
-    assert.equal((await res.json()).error, "upstream");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "upstream");
     oauthMock.kakaoTokenStatus = 200;
 
     // Kakao: secret 未設定は fail-closed（start・callback とも 503 not-configured。認可 URL も Cookie も出さない）
@@ -2760,14 +2763,14 @@ console.log("auth claims: all tests passed");
     assert.equal(setCookies(gr).some((c) => c.startsWith("__Host-sk_auth_oauth=")), false);
     assert.equal(gr.headers.get("location"), null);
     res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}`, env: noKakaoSecretEnv });
-    assert.equal(res.status, 503);
-    assert.equal((await res.json()).error, "not-configured");
+    assert.equal(res.status, 302);
+    assert.equal(cbError(res), "not-configured");
     assert.equal(oauthMock.kakaoTokenCalls, kakaoCallsBefore);
     assert.equal(db.rows.size, rowsBefore);
     assert.equal((await startCall("kakao", { env: { ...wEnv, KAKAO_REST_API_KEY: "" } })).status, 503);
     assert.equal((await startCall("kakao", { env: { ...wEnv, DB: null } })).status, 503);
     assert.equal((await startCall("kakao", { env: { ...wEnv, AUTH_SIGNING_JWK: "" } })).status, 503);
-    assert.equal((await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}`, env: { ...wEnv, DB: null } })).status, 503);
+    assert.equal((await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}`, env: { ...wEnv, DB: null } })).status, 302);
 
     // LINE / Kakao: 秘密値・認可コード・id_token がログとレスポンスに出ない
     const loggedLineKakao = [];
@@ -2776,18 +2779,24 @@ console.log("auth claims: all tests passed");
     try {
       oauthMock.lineIdToken = "line-leaky-id-token-SHOULD-NOT-APPEAR";
       res = await callbackCall("line", { state: lineState, code: "line-auth-code", cookie: `__Host-sk_auth_oauth=${lineCookie}` });
-      assert.equal(res.status, 401);
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "invalid-id-token");
       let failText = await res.text();
-      assert.equal(failText.includes("line-leaky-id-token"), false);
-      assert.equal(failText.includes("line-auth-code"), false);
-      assert.equal(failText.includes(wEnv.LINE_LOGIN_CHANNEL_SECRET), false);
+      assert.equal(failText, "", "失敗の応答は本文なし（302 で戻す）");
+      const lineFailLoc = res.headers.get("location") || "";
+      assert.equal(lineFailLoc.includes("line-leaky-id-token"), false);
+      assert.equal(lineFailLoc.includes("line-auth-code"), false);
+      assert.equal(lineFailLoc.includes(wEnv.LINE_LOGIN_CHANNEL_SECRET), false);
       oauthMock.kakaoIdToken = "kakao-leaky-id-token-SHOULD-NOT-APPEAR";
       res = await callbackCall("kakao", { state: kakaoState, code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${kakaoCookie}` });
-      assert.equal(res.status, 401);
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "invalid-id-token");
       failText = await res.text();
-      assert.equal(failText.includes("kakao-leaky-id-token"), false);
-      assert.equal(failText.includes("kakao-auth-code"), false);
-      assert.equal(failText.includes(wEnv.KAKAO_CLIENT_SECRET), false);
+      assert.equal(failText, "");
+      const kakaoFailLoc = res.headers.get("location") || "";
+      assert.equal(kakaoFailLoc.includes("kakao-leaky-id-token"), false);
+      assert.equal(kakaoFailLoc.includes("kakao-auth-code"), false);
+      assert.equal(kakaoFailLoc.includes(wEnv.KAKAO_CLIENT_SECRET), false);
       // 正常系の応答にもプロバイダのトークン・id_token を出さない
       gr = await startCall("line");
       const luOk = new URL(gr.headers.get("location"));
@@ -2930,7 +2939,7 @@ console.log("auth claims: all tests passed");
       sessions616b = db.rows.size;
       res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
       assert.equal(res.status, 302);
-      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=link-needed");
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=link-needed&sk-auth-provider=google");
       assert.equal(hasClearedOAuthCookie(res), true);
       assert.equal(cookieValueOf(res), "", "link-needed ではリフレッシュトークン（セッション）を出さない");
       assert.equal(await res.text(), "");
@@ -2943,7 +2952,7 @@ console.log("auth claims: all tests passed");
       oauthMock.googleIdToken = googleToken616b("google-sub-616b-dup2", "taken-616b@example.com", u616b.searchParams.get("nonce"));
       res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
       assert.equal(res.status, 302);
-      assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login#sk-auth-error=link-needed");
+      assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login#sk-auth-error=link-needed&sk-auth-provider=google");
       assert.equal(res.headers.get("location").includes("taken-616b"), false);
       assert.equal(db.identities.has("google:google-sub-616b-dup2"), false);
       // GitHub でも同じ（同じメールの行が既にあれば link-needed）
@@ -2952,7 +2961,7 @@ console.log("auth claims: all tests passed");
       gr = await startCall("github");
       res = await callbackCall("github", { state: new URL(gr.headers.get("location")).searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
       assert.equal(res.status, 302);
-      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=link-needed");
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=link-needed&sk-auth-provider=github");
       assert.equal(db.identities.has("github:6160003"), false);
 
       // 5) メール未確認のプロフィール → 作成しない（403 email-not-verified。行もセッションも作らない）
@@ -2961,8 +2970,8 @@ console.log("auth claims: all tests passed");
       oauthMock.googleIdToken = googleToken616b("google-sub-616b-unverified", "unverified-616b@example.com", u616b.searchParams.get("nonce"), { email_verified: false });
       sessions616b = db.rows.size;
       res = await callbackCall("google", { state: u616b.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-      assert.equal(res.status, 403);
-      assert.equal((await res.json()).error, "email-not-verified");
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "email-not-verified");
       assert.equal(hasClearedOAuthCookie(res), true);
       assert.equal(db.identities.has("google:google-sub-616b-unverified"), false);
       assert.equal(db.rows.size, sessions616b);
@@ -2970,8 +2979,8 @@ console.log("auth claims: all tests passed");
       oauthMock.githubEmails = [{ email: "unverified-gh-616b@example.com", primary: true, verified: false }];
       gr = await startCall("github");
       res = await callbackCall("github", { state: new URL(gr.headers.get("location")).searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-      assert.equal(res.status, 403);
-      assert.equal((await res.json()).error, "email-not-verified");
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "email-not-verified");
       assert.equal(db.identities.has("github:6160004"), false);
       assert.equal(db.rows.size, sessions616b);
 
@@ -2982,10 +2991,9 @@ console.log("auth claims: all tests passed");
       oauthMock.microsoftIdToken = msTokenWith({ oid: msUnknownOid616b, email: "ms-616b-new@example.com", nonce: u616b.searchParams.get("nonce") });
       sessions616b = db.rows.size;
       res = await callbackCall("microsoft", { state: u616b.searchParams.get("state"), code: "microsoft-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}`, env: msEnv });
-      assert.equal(res.status, 403);
-      const msNL616b = await res.json();
-      assert.equal(msNL616b.error, "not-linked");
-      assert.equal(msNL616b.reason, "unlinked");
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "not-linked");
+      assert.equal(cbProvider(res), "microsoft");
       assert.equal(db.identities.has(`microsoft:${msUnknownOid616b}`), false);
       assert.equal(db.rows.size, sessions616b);
 
@@ -3032,6 +3040,173 @@ console.log("auth claims: all tests passed");
       ];
     }
 
+    // ===== Phase 6 V2 前の残件: 後付けリンク（GET /auth/:provider/link）と callback のエラー戻し =====
+    {
+      const linkUid = "sk_" + "L".repeat(22);
+      const linkRt = "rt_" + "K".repeat(43);
+      db.rows.set("sid-link-1", {
+        sid: "sid-link-1", uid: linkUid, refresh_hash: await sha256Hex(linkRt), provider: "hub_id",
+        email: "link-user@example.com", email_verified: 1, auth_time: nowSec, created_at: nowSec, last_refreshed_at: nowSec,
+        expires_at: nowSec + 3600, revoked_at: null
+      });
+      const linkCall = (provider, { returnTo, cookie = `__Host-sk_auth_rt=${linkRt}`, env = wEnv } = {}) => {
+        const qs = returnTo !== undefined ? `?return_to=${encodeURIComponent(returnTo)}` : "";
+        return call(`/auth/${provider}/link${qs}`, { method: "GET", cookie, env });
+      };
+
+      // 1) リンク開始: リフレッシュ Cookie のセッションを確かめ、state Cookie に u（つなぐ先の uid）を入れて Google の認可画面へ 302
+      gr = await linkCall("google", { returnTo: "https://account.sk-hub.jp/" });
+      assert.equal(gr.status, 302);
+      const linkAuthUrl = new URL(gr.headers.get("location"));
+      assert.equal(linkAuthUrl.origin + linkAuthUrl.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+      const linkCookie = oauthCookieValueOf(gr);
+      assert.ok(linkCookie.length > 40);
+      const linkPlain = await verifyOAuthState(wEnv, linkCookie);
+      assert.equal(linkPlain.p, "google");
+      assert.equal(linkPlain.u, linkUid, "state Cookie にリンク先の uid を入れる");
+      assert.equal(linkPlain.r, "https://account.sk-hub.jp/");
+      assert.equal(linkPlain.s, linkAuthUrl.searchParams.get("state"));
+      assert.match(setCookies(gr).find((c) => c.startsWith("__Host-sk_auth_oauth=")), /Max-Age=600$/);
+
+      // 2) リンク callback（成功）: auth_identities に 1 行足して #sk-auth-linked=google で戻す。セッションは作らない
+      const linkSub = "google-sub-link-1";
+      const linkNonce1 = linkPlain.n;
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: linkSub, email: "Link-New@Example.com", email_verified: true, nonce: linkNonce1
+      }, { kid: "google-kid-1" });
+      const rowsBeforeLink = db.rows.size;
+      const identitiesBeforeLink = db.identities.size;
+      res = await callbackCall("google", { state: linkAuthUrl.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${linkCookie}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-linked=google");
+      assert.equal(cbError(res), "");
+      assert.equal(hasClearedOAuthCookie(res), true);
+      assert.equal(cookieValueOf(res), "", "リンクではリフレッシュトークンを出さない（もとのセッションのまま）");
+      assert.equal(await res.text(), "", "callback の本文にトークンを出さない");
+      assert.equal(db.rows.size, rowsBeforeLink, "セッションを作らない");
+      assert.equal(db.identities.size, identitiesBeforeLink + 1);
+      const linkRow = db.identities.get(`google:${linkSub}`);
+      assert.ok(linkRow);
+      assert.equal(linkRow.account_uid, linkUid, "ログイン中のアカウント（uid）に紐付ける");
+      assert.equal(linkRow.email, "link-new@example.com");
+      assert.equal(linkRow.created_at, linkRow.updated_at);
+
+      // 3) 同じ (provider, subject) をもう一度リンクしても成功（行は増えない・既存の行はそのまま）
+      gr = await linkCall("google");
+      const linkUrl2 = new URL(gr.headers.get("location"));
+      const linkCookie2 = oauthCookieValueOf(gr);
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: linkSub, email: "link-new@example.com", email_verified: true, nonce: linkUrl2.searchParams.get("nonce")
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: linkUrl2.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${linkCookie2}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-linked=google");
+      assert.equal(db.identities.size, identitiesBeforeLink + 1, "行は増やさない");
+      assert.equal(db.identities.get(`google:${linkSub}`).account_uid, linkUid);
+
+      // 4) リンク先のアカウントに別の Google アカウントがすでにある → already-linked（行は増やさない）
+      gr = await linkCall("google");
+      const linkUrl3 = new URL(gr.headers.get("location"));
+      const linkCookie3 = oauthCookieValueOf(gr);
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: "google-sub-link-other", email: "other-link@example.com", email_verified: true, nonce: linkUrl3.searchParams.get("nonce")
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: linkUrl3.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${linkCookie3}` });
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "already-linked");
+      assert.equal(cbProvider(res), "google");
+      assert.equal(hasClearedOAuthCookie(res), true);
+      assert.equal(res.headers.get("location").startsWith("https://account.sk-hub.jp/#"), true);
+      assert.equal(db.identities.has("google:google-sub-link-other"), false, "行を足さない");
+
+      // 5) その Google アカウントがほかの SK Hub Account につながっている → in-use（自動で付け替えない）
+      db.identities.set("google:google-sub-link-taken", {
+        provider: "google", subject: "google-sub-link-taken", account_uid: "uid-other-link", email: "taken-link@example.com", created_at: nowSec - 50, updated_at: nowSec - 50
+      });
+      gr = await linkCall("google");
+      const linkUrl4 = new URL(gr.headers.get("location"));
+      const linkCookie4 = oauthCookieValueOf(gr);
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: "google-sub-link-taken", email: "taken-link@example.com", email_verified: true, nonce: linkUrl4.searchParams.get("nonce")
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: linkUrl4.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${linkCookie4}` });
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "in-use");
+      assert.equal(cbProvider(res), "google");
+      assert.equal(db.identities.get("google:google-sub-link-taken").account_uid, "uid-other-link", "ほかのアカウントの行を書き換えない");
+      assert.equal(db.rows.size, rowsBeforeLink);
+
+      // 6) GitHub でもリンクできる（return_to があればそこへ #sk-auth-linked=github）
+      gr = await linkCall("github", { returnTo: "https://sk-hub.jp/account/?tab=login" });
+      const linkGhUrl = new URL(gr.headers.get("location"));
+      const linkGhCookie = oauthCookieValueOf(gr);
+      oauthMock.githubUser = { id: 7770001, login: "gh-link" };
+      oauthMock.githubEmails = [{ email: "Gh-Link@Example.com", primary: true, verified: true }];
+      res = await callbackCall("github", { state: linkGhUrl.searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${linkGhCookie}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login#sk-auth-linked=github");
+      assert.equal(db.identities.get("github:7770001").account_uid, linkUid);
+      assert.equal(db.identities.get("github:7770001").email, "gh-link@example.com");
+      oauthMock.githubUser = { id: 1234567, login: "sk-test" };
+      oauthMock.githubEmails = [
+        { email: "other@example.com", primary: false, verified: true },
+        { email: "ghuser@example.com", primary: true, verified: true }
+      ];
+
+      // 7) リンク開始の失敗: 未ログイン（Cookie なし・失効・期限切れ）は 401 no-session／不正な return_to は 400
+      assert.equal((await linkCall("google", { cookie: "" })).status, 401);
+      assert.equal((await (await linkCall("google", { cookie: "" })).json()).error, "no-session");
+      assert.equal((await linkCall("google", { cookie: `__Host-sk_auth_rt=${"rt_" + "Z".repeat(43)}` })).status, 401);
+      assert.equal((await linkCall("google", { cookie: "not-a-token" })).status, 401);
+      db.rows.get("sid-link-1").revoked_at = nowSec - 1;
+      assert.equal((await linkCall("google")).status, 401);
+      db.rows.get("sid-link-1").revoked_at = null;
+      const badLink = await linkCall("google", { returnTo: "https://evil.example/" });
+      assert.equal(badLink.status, 400);
+      assert.equal((await badLink.json()).error, "invalid-return-to");
+      assert.equal((await linkCall("microsoft")).status, 503);
+
+      // 8) callback のエラー戻し: state がない・壊れているときは既定の account.sk-hub.jp へ（open redirect しない）
+      res = await callbackCall("google", { state: "x", code: "c", cookie: "" });
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "invalid-state");
+      assert.equal(cbProvider(res), "google");
+      assert.equal(res.headers.get("location"), "https://account.sk-hub.jp/#sk-auth-error=invalid-state&sk-auth-provider=google");
+      assert.equal(hasClearedOAuthCookie(res), true);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+
+      // 9) リンク用の state（u 付き）でも、期限切れなら invalid-state で戻して行を足さない
+      const expiredLinkState = await signOAuthState(wEnv, {
+        p: "google", s: "s".repeat(43), n: "n".repeat(43), v: "v".repeat(43), r: "https://account.sk-hub.jp/", e: nowSec - 1, u: linkUid
+      });
+      const beforeExpired = db.identities.size;
+      res = await callbackCall("google", { state: "s".repeat(43), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${expiredLinkState}` });
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "invalid-state");
+      assert.equal(db.identities.size, beforeExpired);
+
+      // 10) リンクの失敗も return_to があればそこへ戻す（例: in-use を account.sk-hub.jp 以外の許可オリジンへ）
+      gr = await linkCall("google", { returnTo: "https://sk-hub.jp/account/?tab=login" });
+      const linkUrl5 = new URL(gr.headers.get("location"));
+      const linkCookie5 = oauthCookieValueOf(gr);
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: "google-sub-link-taken", email: "taken-link@example.com", email_verified: true, nonce: linkUrl5.searchParams.get("nonce")
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: linkUrl5.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${linkCookie5}` });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login#sk-auth-error=in-use&sk-auth-provider=google");
+      // 次の節のために使用済みのテスト行を片付ける
+      db.identities.delete("google:google-sub-link-taken");
+      db.identities.delete("google:google-sub-link-1");
+      db.identities.delete("github:7770001");
+      db.rows.delete("sid-link-1");
+    }
+
     // ===== 秘密値・認可コード・トークンがログとレスポンスに出ない =====
     const loggedOAuth = [];
     const origError2 = console.error;
@@ -3052,11 +3227,14 @@ console.log("auth claims: all tests passed");
       const lu2 = new URL(gr.headers.get("location"));
       oauthMock.googleIdToken = "leaky-id-token-value-SHOULD-NOT-APPEAR";
       const failRes = await callbackCall("google", { state: lu2.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
-      assert.equal(failRes.status, 401);
+      assert.equal(failRes.status, 302);
+      assert.equal(cbError(failRes), "invalid-id-token");
       const failText = await failRes.text();
-      assert.equal(failText.includes("leaky-id-token-value"), false);
-      assert.equal(failText.includes("google-auth-code"), false);
-      assert.equal(failText.includes(wEnv.GOOGLE_OAUTH_CLIENT_SECRET), false);
+      assert.equal(failText, "", "失敗の応答は本文なし（302 で戻す）");
+      const failLoc = failRes.headers.get("location") || "";
+      assert.equal(failLoc.includes("leaky-id-token-value"), false);
+      assert.equal(failLoc.includes("google-auth-code"), false);
+      assert.equal(failLoc.includes(wEnv.GOOGLE_OAUTH_CLIENT_SECRET), false);
     } finally {
       console.error = origError2;
     }

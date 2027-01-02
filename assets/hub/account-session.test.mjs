@@ -243,7 +243,11 @@ ok(!/^\s*import\s/m.test(sessionSrc), "account-session.js は import を持た�
   ok(/export async function deleteHubId\(user\) \{[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession\) \{[\s\S]*?await authClientDeleteAccount\(/.test(src), "deleteHubId は V2 の新しいセッションで新 Auth の DELETE /auth/account を呼ぶ");
   ok(/export async function newAuthMethods\(\) \{[\s\S]*?return await authClientListMethods\(\);/.test(src), "newAuthMethods は新 Auth の GET /auth/methods");
   ok(/export async function unlinkLogin\(user, key\) \{[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession && !isExternal\(key\)\) \{[\s\S]*?await authClientUnlinkMethod\(key\);/.test(src), "unlinkLogin は V2 の新しいセッションで新 Auth の DELETE /auth/methods/:provider");
-  ok(/export function linkLogin\(user, key\) \{\s*\/\/ Phase 6 PR 6-14: 新 Auth のセッションには[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession\) \{/.test(src), "linkLogin は V2 の新しいセッションでは準備中（sk/hub-id-link-unavailable）を返す");
+  ok(/export function linkLogin\(user, key\) \{[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession\) \{[\s\S]*?if \(key === "passkey"\) return registerPasskey\(user\);\s*if \(usesNewAuthLogin\(key\)\) \{\s*authClientRedirectOAuthLink\(key, typeof location !== "undefined" \? location\.href : undefined\);\s*return new Promise\(\(\) => \{\}\);\s*\}/.test(src), "linkLogin は V2 の新しいセッションで Google / GitHub / Microsoft を GET /auth/:provider/link へ（パスキーは従来どおり registerPasskey）");
+  ok(src.includes('redirectToOAuthLink as authClientRedirectOAuthLink'), "account.js は auth-client.js の redirectToOAuthLink を使う");
+  ok(/export async function unlinkLogin\(user, key\) \{[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession && !isExternal\(key\)\) \{[\s\S]*?await authClientUnlinkMethod\(key\);/.test(src), "unlinkLogin は V2 の新しいセッションで新 Auth の DELETE /auth/methods/:provider");
+  ok(src.indexOf('if (isAuthClientV2() && user && user.isNewAuthSession && !isExternal(key)) {', src.indexOf('export async function unlinkLogin')) < src.indexOf('if (loginsOf(user).length <= 1)', src.indexOf('export async function unlinkLogin')), "unlinkLogin の V2 分岐は loginsOf の最後の 1 手段ガードより前（新しいセッションはサーバーが数える）");
+  ok(/const provider = hash\.get\("sk-auth-provider"\) \|\| "";[\s\S]*?if \(error\) return \{ error, provider \};/.test(src), "externalResult は #sk-auth-error と #sk-auth-provider を読む");
   ok(/export async function confirmIdentity\(user, returnTo = location\.href\) \{[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession\) \{/.test(src), "confirmIdentity は V2 の新しいセッションで最近のログイン（auth_time）で確かめる");
   ok(/export async function deleteLogin\(user\) \{[\s\S]*?if \(isAuthClientV2\(\) && user && user\.isNewAuthSession\) \{[\s\S]*?await authClientDeleteAccount\(/.test(src), "deleteLogin は V2 の新しいセッションで新 Auth のアカウント削除を呼ぶ");
 
@@ -251,8 +255,13 @@ ok(!/^\s*import\s/m.test(sessionSrc), "account-session.js は import を持た�
   const pageSrc = readFileSync(join(here, "..", "..", "account", "account-page.js"), "utf8");
   ok(pageSrc.includes("if (res && res.viaNewAuth) { watchAccount(render); return; }"), "account-page.js は新 Auth の SK Hub ID ログイン成功後に watchAccount(render) で画面を出し直す");
   ok(pageSrc.includes("const newAuthSession = !!(user && user.isNewAuthSession);"), "renderLogins は新 Auth のセッションを区別する");
-  ok(pageSrc.includes('(!on && newAuthSession)'), "新 Auth のセッションではログイン方法の「追加」を出さない（準備中）");
-  ok(pageSrc.includes('if (code === "sk/hub-id-link-unavailable")'), "errText に新 Auth のエラー文言がある");
+  ok(pageSrc.includes("newAuthSession && Array.isArray(newAuthMethodsList)"), "renderLogins は V2 で GET /auth/methods の methods からつないでいる手段を並べる");
+  ok(pageSrc.includes("if (newAuthSession) await loadNewAuthMethods(current.user);"), "V2 の解除・リンクのあとは loadNewAuthMethods で一覧を読み直す");
+  ok(pageSrc.includes("const linkReady = !newAuthSession || usesNewAuthLogin(key);"), "新 Auth のセッションでも Google / GitHub の「追加」を出す（LINE / Kakao は準備中）");
+  ok(pageSrc.includes('import { usesNewAuthLogin } from "/assets/hub/account-session.js";'), "account-page.js は usesNewAuthLogin を使う");
+  ok(pageSrc.includes('const provider = hash.get("sk-auth-linked");') && pageSrc.includes('linkedNow = provider;'), "account-page.js は #sk-auth-linked=<provider> を読んで「つなぎました」を知らせる");
+  ok(pageSrc.includes('"not-linked": "この {name} アカウントは、まだ SK Hub Account とつながっていません。') && pageSrc.includes('"invalid-state": "時間がたちすぎました。もう一度お試しください。"'), "RETURN_ERRORS に OAuth callback の失敗（not-linked・invalid-state など）の日本語文言がある");
+  ok(/if \(code === "sk\/hub-id-link-unavailable"\)/.test(pageSrc), "errText に新 Auth のエラー文言がある");
 
   // 4-2b. パスキーのログインUI（A案の中央モーダル）と、V2 アカウント画面のパスキー一覧・追加・解除
   ok(/export async function newAuthPasskeys\(\) \{[\s\S]*?return await authClientListPasskeys\(\);/.test(src), "newAuthPasskeys は新 Auth の GET /auth/methods の passkeys");

@@ -21,12 +21,17 @@
 //                                   Firebase を引かずに identity_uid を sk_uid にしてセッションを出す（初回アカウント作成の受け皿。
 //                                   規約同意はクライアントが POST /me/account で行う）。同じメールが OAuth の対応表にあれば 409 link-needed
 //   GET  /auth/:provider/start    … Google / GitHub / Microsoft / LINE / Kakao の OAuth 2.0 開始（state・nonce・PKCE S256 を署名 Cookie に保存して 302）
+//   GET  /auth/:provider/link     … ログイン中の SK Hub Account に、あとから別のプロバイダをつなぐ OAuth の開始
+//                                   （__Host-sk_auth_rt のセッションで本人を確かめ、state Cookie に u = つなぐ先の uid を入れて 302）
 //   GET  /auth/:provider/callback … state 検証（Cookie 即削除）→ code 交換 → プロフィール検証 → auth_identities(provider, subject) →
-//                                   account_uid が無ければ 403 not-linked（自動で作らない）→ セッション発行 → return_to へ 302
+//                                   account_uid が無ければ not-linked（自動で作らない）→ セッション発行 → return_to へ 302
 //                                   Phase 6 PR 6-16-B: Google / GitHub のメール確認済みの未登録プロフィールに限り、初回の SK Hub Account
 //                                   （sk_… の sk_uid）を発行して auth_identities に 1 行足し、セッションを出す。同じメールが別アカウントに
 //                                   既にあれば作らず return_to へ #sk-auth-error=link-needed を付けて 302（自動リンクしない）。
-//                                   LINE / Kakao / Microsoft とメール未確認は従来どおり 403 not-linked
+//                                   失敗は生 JSON ではなく return_to（許可オリジンだけ。無ければ account.sk-hub.jp）へ
+//                                   #sk-auth-error=<理由>&sk-auth-provider=<provider> を付けて 302 で戻す（画面が日本語で知らせる）
+//                                   state Cookie に u があれば後付けリンク: auth_identities に 1 行足して return_to へ
+//                                   #sk-auth-linked=<provider> で戻す（セッションは新しく作らない。ほかのアカウントの行なら in-use）
 //                                   （LINE / Kakao はメールを取らないので email は空・email_verified は false でセッションを作る）
 //
 // Phase 6 PR 6-12-D（パスキー / LIFF。中身は src/passkey.js・src/liff.js・src/webauthn.js）:
@@ -79,11 +84,11 @@ import { resolveSkUid } from "./identity.js";
 import { readHubIdentity, firestoreAccountExists, hasFirestoreAccess } from "./firestore.js";
 import { firebaseSignInWithPassword } from "./firebase-auth.js";
 import {
-  OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE,
+  OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE, DEFAULT_OAUTH_RETURN_TO,
   isOAuthProviderConfigured, validateReturnTo, newOAuthRequest, signOAuthState, verifyOAuthState,
   buildAuthorizeUrl, completeOAuthProfile, constantTimeEqualString, canCreateFirstAccount
 } from "./oauth.js";
-import { findAuthIdentity, updateAuthIdentityEmail, findAuthIdentityByEmail, insertAuthIdentity, newOAuthAccountUid } from "./identities.js";
+import { findAuthIdentity, updateAuthIdentityEmail, findAuthIdentityByEmail, findAuthIdentityByAccountAndProvider, insertAuthIdentity, newOAuthAccountUid } from "./identities.js";
 import {
   REFRESH_COOKIE, corsHeaders, json, withSecurityHeaders, readCookie, refreshCookie, readJson
 } from "./http.js";
@@ -501,20 +506,36 @@ async function handleOAuthStart(request, env, origin, provider) {
 
 // ---------- GET /auth/:provider/callback（state 検証 → code 交換 → プロフィール検証 → セッション発行 → 302） ----------
 //   ・state は署名 Cookie と定数時間比較し、成否にかかわらず Cookie を即削除する（Max-Age=0）
-//   ・認証できた人でも auth_identities(provider, subject) に無ければ 403 not-linked（新規アカウントを自動で作らない・自動リンクしない）
+//   ・認証できた人でも auth_identities(provider, subject) に無ければ not-linked で戻す（新規アカウントを自動で作らない・自動リンクしない）
 //     Phase 6 PR 6-16-B: Google / GitHub のメール確認済みの未登録プロフィールだけは、初回の SK Hub Account（sk_… の sk_uid）を
 //     作って auth_identities に 1 行足し、セッションを出す。同じメールが別アカウントの行に既にあるときは作らず、
 //     自動リンクもしない（return_to へ #sk-auth-error=link-needed を付けて 302。アカウントのページが既存の文言で知らせる）
+//   ・失敗はすべて return_to（許可オリジンだけ。無ければ account.sk-hub.jp）へ #sk-auth-error=<理由>&sk-auth-provider=<provider> の 302 で戻す
+//   ・state Cookie に u（GET /auth/:provider/link で入れたつなぐ先の uid）があるときは後付けリンク（セッションは作らない）
 //   ・成功時はリフレッシュトークン（__Host-sk_auth_rt）を HttpOnly Cookie で付けて return_to へ 302（URL にトークンを載せない）
 //     アクセストークンはクライアントが POST /session/refresh で受け取る
 //   ・秘密値・認可コード・id_token・プロバイダのアクセストークンはログにもレスポンスにも出さない
 
-// Phase 6 PR 6-16-B: 初回アカウントを作らない理由を return_to のハッシュで返す（LINE / Kakao の戻りと同じ #sk-auth-error=<理由>）。
-//   理由の種類だけを載せ、メール・subject・トークンは URL に載せない
-function authErrorReturnUrl(returnTo, error) {
+// Phase 6 PR 6-16-B: 失敗の理由を return_to のハッシュで返す（LINE / Kakao の戻りと同じ #sk-auth-error=<理由>）。
+//   理由の種類とプロバイダ名だけを載せ、メール・subject・トークンは URL に載せない
+function authErrorReturnUrl(returnTo, error, provider = "") {
   try {
     const u = new URL(returnTo);
-    u.hash = "sk-auth-error=" + encodeURIComponent(error);
+    const params = new URLSearchParams({ "sk-auth-error": String(error || "") });
+    if (provider) params.set("sk-auth-provider", provider);
+    u.hash = params.toString();
+    return u.toString();
+  } catch (e) {
+    return returnTo;
+  }
+}
+
+// 後付けリンクが成功したときの戻り先（#sk-auth-linked=<provider>）。アカウントのページが「つなぎました」と知らせる
+function authLinkedReturnUrl(returnTo, provider) {
+  try {
+    const u = new URL(returnTo);
+    const params = new URLSearchParams({ "sk-auth-linked": String(provider || "") });
+    u.hash = params.toString();
     return u.toString();
   } catch (e) {
     return returnTo;
@@ -524,58 +545,86 @@ function authErrorReturnUrl(returnTo, error) {
 async function handleOAuthCallback(request, env, origin, provider) {
   const url = new URL(request.url);
   const clearOAuth = oauthCookie("", 0);
-  const reply = (status, body) => json(status, body, origin, { "Set-Cookie": clearOAuth });
-
-  if (!isOAuthProviderConfigured(env, provider)) return reply(503, { error: "not-configured" });
-  if (!env.DB || !hasSigningKey(env)) return reply(503, { error: "not-configured" });
-
   const now = Math.floor(Date.now() / 1000);
   const saved = await verifyOAuthState(env, readCookie(request, OAUTH_COOKIE));
+  // 戻す先は署名付き Cookie の return_to（許可オリジンだけ）を再確認して使う。無ければ既定の account.sk-hub.jp
+  const rt = saved && typeof saved.r === "string" ? validateReturnTo(saved.r, allowedOrigins(env)) : { ok: false, value: DEFAULT_OAUTH_RETURN_TO };
+  const back = rt.ok ? rt.value : DEFAULT_OAUTH_RETURN_TO;
+
+  // callback の失敗は生 JSON ではなく、画面（return_to）へ #sk-auth-error=<理由>&sk-auth-provider=<provider> を付けて 302 で戻す
+  const redirectTo = (location) => {
+    const headers = new Headers({ Location: location, "Cache-Control": "no-store", Vary: "Origin" });
+    headers.append("Set-Cookie", clearOAuth);
+    if (origin) for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
+    return new Response(null, { status: 302, headers });
+  };
+  const fail = (error) => redirectTo(authErrorReturnUrl(back, error, provider));
+
+  if (!isOAuthProviderConfigured(env, provider)) return fail("not-configured");
+  if (!env.DB || !hasSigningKey(env)) return fail("not-configured");
+
   if (!saved || saved.p !== provider
     || typeof saved.s !== "string" || !saved.s
     || typeof saved.n !== "string" || !saved.n
     || typeof saved.v !== "string" || !saved.v
     || typeof saved.e !== "number" || !(saved.e > now)) {
-    return reply(400, { error: "invalid-state" });
+    return fail("invalid-state");
   }
   if (!constantTimeEqualString(url.searchParams.get("state") || "", saved.s)) {
-    return reply(400, { error: "invalid-state" });
+    return fail("invalid-state");
   }
-  if (url.searchParams.get("error")) return reply(400, { error: "oauth-denied" });
+  if (!rt.ok) return fail("invalid-return-to");
+  const returnTo = rt.value;
+  if (url.searchParams.get("error")) return fail("oauth-denied");
 
   const code = url.searchParams.get("code") || "";
-  if (!code || code.length > 4096) return reply(400, { error: "invalid-request" });
+  if (!code || code.length > 4096) return fail("invalid-request");
 
   let result;
   try {
     result = await completeOAuthProfile(env, provider, { code, verifier: saved.v, nonce: saved.n });
   } catch (e) {
     console.error("auth-failed", String((e && e.message) || e).slice(0, 80));
-    return reply(502, { error: "upstream" });
+    return fail("upstream");
   }
-  if (!result.ok) return reply(result.status, { error: result.error });
+  if (!result.ok) return fail(result.error);
   const profile = result.profile;
 
-  // リダイレクト先は Cookie の return_to を許可オリジンで再確認（改ざんは署名で防いでいるが、念のため）
-  const rt = validateReturnTo(typeof saved.r === "string" ? saved.r : "", allowedOrigins(env));
-  if (!rt.ok) return reply(400, { error: "invalid-return-to" });
+  // 後付けリンク（GET /auth/:provider/link から始めたとき）: state Cookie の u = つなぐ先の account_uid。
+  //   セッションは新しく作らず、auth_identities(provider, subject) に 1 行足して return_to へ #sk-auth-linked=<provider> で戻す
+  //   ・同じ (provider, subject) がほかのアカウントにある → in-use ／ つなぐ先に別の同じプロバイダがある → already-linked
+  if (typeof saved.u === "string" && saved.u) {
+    const linkUid = saved.u;
+    if (!isValidUid(linkUid)) return fail("invalid-state");
+    const existing = await findAuthIdentity(env, provider, profile.subject);
+    if (existing) {
+      if (existing.account_uid !== linkUid) return fail("in-use");
+      return redirectTo(authLinkedReturnUrl(returnTo, provider));
+    }
+    if (await findAuthIdentityByAccountAndProvider(env, provider, linkUid)) return fail("already-linked");
+    const email = normalizeEmail(profile.email);
+    try {
+      await insertAuthIdentity(env, { provider, subject: profile.subject, accountUid: linkUid, email, now });
+    } catch (e) {
+      // 同じ (provider, subject) を同時に処理した callback が先に書いたとき → 読み直して同じ相手なら成功、別の相手なら in-use
+      const again = await findAuthIdentity(env, provider, profile.subject);
+      if (!again) return fail("server");
+      if (again.account_uid !== linkUid) return fail("in-use");
+    }
+    return redirectTo(authLinkedReturnUrl(returnTo, provider));
+  }
 
   // auth_identities(provider, subject) → account_uid（sk_uid）。既存の行はそのまま使う（メール一致で自動リンクしない）
   //   Phase 6 PR 6-16-B: 行が無い場合、Google / GitHub のメール確認済みプロフィールに限り、初回の SK Hub Account を作る
   //     ・同じメールが auth_identities の別アカウントに既にあるときは作らない（二重の SK Hub Account を作らない）
   //       → return_to へ #sk-auth-error=link-needed を付けて 302（セッションは出さない・自動リンクしない）
-  //     ・LINE / Kakao / Microsoft と、メール未確認・有効なメールなしのプロフィールは従来どおり 403 not-linked
+  //     ・LINE / Kakao / Microsoft と、メール未確認・有効なメールなしのプロフィールは not-linked で戻す
   const identity = await findAuthIdentity(env, provider, profile.subject);
   let uid = identity && typeof identity.account_uid === "string" ? identity.account_uid : "";
   if (!identity) {
-    if (!canCreateFirstAccount(provider, profile)) return reply(403, { error: "not-linked", reason: "unlinked" });
+    if (!canCreateFirstAccount(provider, profile)) return fail("not-linked");
     const email = normalizeEmail(profile.email);
-    if (await findAuthIdentityByEmail(env, email)) {
-      const headers = new Headers({ Location: authErrorReturnUrl(rt.value, "link-needed"), "Cache-Control": "no-store", Vary: "Origin" });
-      headers.append("Set-Cookie", clearOAuth);
-      if (origin) for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
-      return new Response(null, { status: 302, headers });
-    }
+    if (await findAuthIdentityByEmail(env, email)) return fail("link-needed");
     const candidate = newOAuthAccountUid();
     try {
       await insertAuthIdentity(env, { provider, subject: profile.subject, accountUid: candidate, email, now });
@@ -583,11 +632,11 @@ async function handleOAuthCallback(request, env, origin, provider) {
     } catch (e) {
       // 同じ (provider, subject) を同時に処理した callback が先に勝ったときだけ、読み直した行の account_uid で続ける
       const again = await findAuthIdentity(env, provider, profile.subject);
-      if (!again || !isValidUid(again.account_uid)) return reply(500, { error: "server" });
+      if (!again || !isValidUid(again.account_uid)) return fail("server");
       uid = again.account_uid;
     }
   }
-  if (!isValidUid(uid)) return reply(403, { error: "not-linked", reason: "unlinked" });
+  if (!isValidUid(uid)) return fail("not-linked");
   if (identity && profile.email && normalizeEmail(identity.email) !== profile.email) {
     try {
       await updateAuthIdentityEmail(env, provider, profile.subject, profile.email, now);
@@ -602,11 +651,11 @@ async function handleOAuthCallback(request, env, origin, provider) {
   if (!isNewAuthAccountUid(uid)) {
     const status = await lookupFirebaseAccountByUid(env, uid);
     if (!status.ok) {
-      if (status.error === "not-configured") return reply(503, { error: "not-configured" });
-      if (status.error === "invalid-token") return reply(403, { error: "not-linked", reason: "unlinked" });
-      return reply(502, { error: "upstream" });
+      if (status.error === "not-configured") return fail("not-configured");
+      if (status.error === "invalid-token") return fail("not-linked");
+      return fail("upstream");
     }
-    if (!status.found || status.disabled) return reply(403, { error: "disabled" });
+    if (!status.found || status.disabled) return fail("disabled");
   }
 
   const sid = newSessionId();
@@ -615,7 +664,7 @@ async function handleOAuthCallback(request, env, origin, provider) {
   const rTtl = refreshTtl(env);
   const expiresAt = now + rTtl;
   const loginProvider = OAUTH_LOGIN_PROVIDERS[provider] || "";
-  if (!loginProvider) return reply(400, { error: "invalid-provider" });
+  if (!loginProvider) return fail("invalid-provider");
 
   await createSession(env, {
     sid, uid, refreshHash, provider: loginProvider,
@@ -623,11 +672,50 @@ async function handleOAuthCallback(request, env, origin, provider) {
     authTime: now, createdAt: now, expiresAt
   });
 
-  const headers = new Headers({ Location: rt.value, "Cache-Control": "no-store", Vary: "Origin" });
+  const headers = new Headers({ Location: returnTo, "Cache-Control": "no-store", Vary: "Origin" });
   headers.append("Set-Cookie", clearOAuth);
   headers.append("Set-Cookie", refreshCookie(refreshToken, rTtl));
   if (origin) for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
   return new Response(null, { status: 302, headers });
+}
+
+// ---------- GET /auth/:provider/link（ログイン中の SK Hub Account に、あとから別のプロバイダをつなぐ OAuth 開始） ----------
+//   ・最上位の画面遷移で呼ばれる（Authorization ヘッダは付かない）ので、auth.sk-hub.jp の HttpOnly Cookie
+//     __Host-sk_auth_rt（リフレッシュトークン）のセッションで本人を確かめる
+//   ・state Cookie に u = セッションの uid を入れておき、callback がその account_uid に auth_identities を 1 行足す
+//   ・既存のアカウントをつなぐだけ（新しく作らない）。未ログインは 401 no-session
+async function handleOAuthLinkStart(request, env, origin, provider) {
+  if (!isOAuthProviderConfigured(env, provider)) return json(503, { error: "not-configured" }, origin);
+  if (!env.DB || !hasSigningKey(env)) return json(503, { error: "not-configured" }, origin);
+  const url = new URL(request.url);
+  const rt = validateReturnTo(url.searchParams.get("return_to") || "", allowedOrigins(env));
+  if (!rt.ok) return json(400, { error: "invalid-return-to" }, origin);
+
+  const token = readCookie(request, REFRESH_COOKIE);
+  if (!token || !isRefreshTokenFormat(token)) return json(401, { error: "no-session" }, origin);
+  const now = Math.floor(Date.now() / 1000);
+  const session = await findSessionByRefreshHash(env, await sha256Hex(token));
+  if (!session || session.revoked_at != null || !(Number(session.expires_at) > now) || !isValidUid(session.uid)) {
+    return json(401, { error: "no-session" }, origin);
+  }
+
+  const req = await newOAuthRequest();
+  const cookieValue = await signOAuthState(env, {
+    p: provider, s: req.state, n: req.nonce, v: req.verifier, r: rt.value, e: now + OAUTH_COOKIE_MAX_AGE, u: session.uid
+  });
+  if (!cookieValue) return json(503, { error: "not-configured" }, origin);
+  const location = buildAuthorizeUrl(env, provider, req);
+  if (!location) return json(503, { error: "not-configured" }, origin);
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: location,
+      "Cache-Control": "no-store",
+      "Set-Cookie": oauthCookie(cookieValue, OAUTH_COOKIE_MAX_AGE),
+      ...(origin ? corsHeaders(origin) : { Vary: "Origin" })
+    }
+  });
 }
 
 // ---------- routing ----------
@@ -649,8 +737,8 @@ async function handle(request, env) {
     return json(200, { ok: true, service: "sk-hub-auth" }, origin);
   }
 
-  // OAuth（Google / GitHub / Microsoft / LINE / Kakao）の開始と callback。GET だけ（トップレベル遷移なので CORS ヘッダーは付けない）
-  const oauthRoute = /^\/auth\/([a-z]+)\/(start|callback)$/.exec(path);
+  // OAuth（Google / GitHub / Microsoft / LINE / Kakao）の開始・後付けリンク・callback。GET だけ（トップレベル遷移なので CORS ヘッダーは付けない）
+  const oauthRoute = /^\/auth\/([a-z]+)\/(start|callback|link)$/.exec(path);
   if (oauthRoute) {
     const provider = oauthRoute[1];
     if (!OAUTH_PROVIDERS.includes(provider)) return json(404, { error: "not-found" }, origin);
@@ -659,9 +747,9 @@ async function handle(request, env) {
     }
     if (request.method !== "GET") return json(405, { error: "method" }, origin);
     try {
-      return oauthRoute[2] === "start"
-        ? await handleOAuthStart(request, env, origin, provider)
-        : await handleOAuthCallback(request, env, origin, provider);
+      if (oauthRoute[2] === "start") return await handleOAuthStart(request, env, origin, provider);
+      if (oauthRoute[2] === "link") return await handleOAuthLinkStart(request, env, origin, provider);
+      return await handleOAuthCallback(request, env, origin, provider);
     } catch (e) {
       console.error("auth-failed", String((e && e.message) || e).slice(0, 80));
       return json(500, { error: "server" }, origin);

@@ -39,7 +39,7 @@ import { setFirebaseTokenProvider, authLogout, dataRequest, DATA_API_ENABLED, AP
 //   LINE / Kakao / パスキーは Firebase（api.sk-hub.jp のカスタムトークン等）のまま残し、セッションは新 Auth → Firebase の順で見る
 import {
   isAuthClientV2, me as authClientMe, accessToken as authClientToken,
-  redirectToOAuth as authClientRedirectOAuth, signInWithPassword as authClientSignInWithPassword,
+  redirectToOAuth as authClientRedirectOAuth, redirectToOAuthLink as authClientRedirectOAuthLink, signInWithPassword as authClientSignInWithPassword,
   signUp as authClientSignUp, resendVerification as authClientResendVerification,
   requestPasswordReset as authClientRequestPasswordReset, confirmPasswordReset as authClientConfirmPasswordReset,
   changePassword as authClientChangePassword, requestEmailChange as authClientRequestEmailChange, confirmEmailChange as authClientConfirmEmailChange,
@@ -920,12 +920,13 @@ export const externalResult = (async () => {
   const hash = new URLSearchParams(location.hash.slice(1));
   const code = hash.get("sk-auth"), error = hash.get("sk-auth-error");
   if (!code && !error) return null;
+  const provider = hash.get("sk-auth-provider") || "";
   history.replaceState(history.state, "", location.pathname + location.search);
-  if (error) return { error };
-  let provider;
+  if (error) return { error, provider };
+  let providerName;
   try {
     const res = await api("/auth/exchange", { method: "POST", body: { code } });
-    provider = res.provider;
+    providerName = res.provider;
     if (res.token) {
       const { user } = await signInWithCustomToken(auth, res.token);
       // はじめての人は、LINE・Kakao の名前とアイコンを使う（あとでプロフィールから変えられる）
@@ -935,7 +936,7 @@ export const externalResult = (async () => {
     }
     return { mode: res.mode, provider: res.provider, isNew: !!res.isNew };
   } catch (e) {
-    return { provider, error: e.message === "expired" ? "expired" : "failed" };
+    return { provider: providerName, error: e.message === "expired" ? "expired" : "failed" };
   }
 })();
 // 同じメールアドレスで、別の方法のアカウントがすでにあるとき（例: Google で作った人が Microsoft で入ろうとした）
@@ -1029,11 +1030,15 @@ export async function signInAndLinkPending(existingKey) {
 // ログインの方法を足す・外す（アカウントのページの「サインインとセキュリティ」）。最後の 1 つは外せない
 //   LINE・Kakao をつなぐときは、LINE・Kakao の画面に移動する（戻ってきたら externalResult が { mode: "link" }）
 //   パスキーは、この端末で作って登録する（ページは移動しない）
+// Phase 6 残件: 新 Auth のセッションでも、Google / GitHub（と Microsoft）はあとからつなげる（GET /auth/:provider/link）
 export function linkLogin(user, key) {
-  // Phase 6 PR 6-14: 新 Auth のセッションには、まだログイン方法をあとからつなぐ口が無い（準備中）
-  //   Phase 6 PR 6-12-D: パスキーだけは新 Auth の /passkey/register/* でこの端末に足せる
   if (isAuthClientV2() && user && user.isNewAuthSession) {
     if (key === "passkey") return registerPasskey(user);
+    if (usesNewAuthLogin(key)) {
+      authClientRedirectOAuthLink(key, typeof location !== "undefined" ? location.href : undefined);
+      return new Promise(() => {});
+    }
+    // LINE / Kakao は V2 でも Firebase（api.sk-hub.jp）のログインのままなので、ここではつなげない
     const e = new Error("link-unavailable"); e.code = "sk/hub-id-link-unavailable";
     return Promise.reject(e);
   }
@@ -1042,8 +1047,8 @@ export function linkLogin(user, key) {
   return linkWithPopup(user, provider(key));
 }
 export async function unlinkLogin(user, key) {
-  if (loginsOf(user).length <= 1) { const e = new Error("last-login"); e.code = "sk/last-login"; throw e; }
   // Phase 6 PR 6-14: 新 Auth のセッションでは、新 Auth の DELETE /auth/methods/:provider で外す（最近の再認証が必要）
+  //   最後の 1 手段かどうかはサーバーが数える（新しいセッションの loginsOf はログインに使った 1 つしか返さないため）
   if (isAuthClientV2() && user && user.isNewAuthSession && !isExternal(key)) {
     try {
       const res = await authClientUnlinkMethod(key);
@@ -1053,6 +1058,7 @@ export async function unlinkLogin(user, key) {
       throw hubIdCoded(hubIdCodeFromAuthError(err), "unlink");
     }
   }
+  if (loginsOf(user).length <= 1) { const e = new Error("last-login"); e.code = "sk/last-login"; throw e; }
   if (isExternal(key)) {
     await api(`/logins/${key}`, { method: "DELETE", user });
     externalLogins.list = externalLogins.list.filter((l) => l.provider !== key);

@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import {
   AUTH_ORIGIN, AUTH_CLIENT_V2, isAuthClientV2, setAuthClientV2ForTests, OAUTH_PROVIDERS, PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, RECENT_AUTH_SECONDS, REFRESH_LOCK,
   configureAuthClient, resetAuthClientState, authError, authNetworkError, passwordProblem,
-  oauthStartUrl, redirectToOAuth, signInWithPassword, logout, me, currentSession, hasFreshSession, clearSession, accessToken, refreshSession,
+  oauthStartUrl, redirectToOAuth, oauthLinkStartUrl, redirectToOAuthLink, signInWithPassword, logout, me, currentSession, hasFreshSession, clearSession, accessToken, refreshSession,
   signUp, verifyEmail, resendVerification, requestPasswordReset, confirmPasswordReset,
   changePassword, requestEmailChange, confirmEmailChange, reauthPassword,
   listSessions, revokeSession, revokeAll, listMethods, unlinkMethod, deleteAccount,
@@ -98,6 +98,18 @@ configureAuthClient({ navigate: (u) => { navigated = u; } });
 const navUrl = redirectToOAuth("google", "https://sk-hub.jp/toolbox/");
 eq(navigated, navUrl, "redirectToOAuth は画面を移す");
 eq(navUrl, "https://auth.sk-hub.jp/auth/google/start?return_to=https%3A%2F%2Fsk-hub.jp%2Ftoolbox%2F", "redirectToOAuth の URL");
+// 後付けリンク（Phase 6 V2 前の残件）: GET /auth/:provider/link?return_to=…
+eq(oauthLinkStartUrl("google", "https://account.sk-hub.jp/"), "https://auth.sk-hub.jp/auth/google/link?return_to=https%3A%2F%2Faccount.sk-hub.jp%2F", "Google の後付けリンク開始 URL（return_to 付き）");
+eq(oauthLinkStartUrl("github"), "https://auth.sk-hub.jp/auth/github/link", "GitHub の後付けリンク開始 URL（return_to なし）");
+for (const bad of ["line", "kakao", "passkey", "", "Google"]) {
+  let err = null;
+  try { oauthLinkStartUrl(bad); } catch (x) { err = x; }
+  eq(err && err.code, "sk/auth-invalid-provider", `後付けリンクでも未対応のプロバイダは断る: ${JSON.stringify(bad)}`);
+}
+navigated = "";
+const linkNavUrl = redirectToOAuthLink("github", "https://account.sk-hub.jp/");
+eq(navigated, linkNavUrl, "redirectToOAuthLink は画面を移す（/auth/:provider/link）");
+eq(linkNavUrl, "https://auth.sk-hub.jp/auth/github/link?return_to=https%3A%2F%2Faccount.sk-hub.jp%2F", "redirectToOAuthLink の URL");
 resetAuthClientState();
 
 // ---------- 6. fetch の差し替え ----------
