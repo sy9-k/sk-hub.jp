@@ -290,6 +290,10 @@ body:has(.tbs-dialog-scrim) .RedCheckOSS-info-widget { display: none !important;
 .tsy-note { display: flex; gap: 8px; margin: 0 0 4px; font-size: 12px; line-height: 18px; color: var(--md-on-surface-variant); }
 .tsy-note .msr { font-size: 18px; flex: none; }
 .tsy-more .text-btn { margin-left: -12px; }
+/* AI 連携（MCP）にデータ鍵を預ける */
+.tsy-mcp { display: flex; flex-direction: column; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--md-outline-variant); }
+.tsy-mcp strong { font-size: 14px; font-weight: 500; line-height: 20px; }
+.tsy-mcp__status { margin: 8px 0 0; font-size: 13px; line-height: 19px; color: var(--md-on-surface-variant); }
 /* パスフレーズのダイアログ */
 .tsy-box { width: min(440px, 100%); overflow-y: auto; }
 .tsy-dialog { display: flex; flex-direction: column; gap: 12px; }

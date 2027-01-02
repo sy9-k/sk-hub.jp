@@ -12,6 +12,7 @@ import hubDataWorker from "./hub-data/src/worker.js";
 import hubIdWorker from "./hub-id/src/worker.js";
 import judgeWorker from "./judge/src/worker.js";
 import krWorker from "./kr/src/worker.js";
+import mcpWorker from "./mcp/src/worker.js";
 import obangWorker from "./obang/src/worker.js";
 import pickleBridgeWorker from "./pickle-bridge/src/worker.js";
 import ssoWorker from "./sso/src/worker.js";
@@ -138,6 +139,12 @@ try {
     }), {});
     assert.equal(preflight.status, 204, "auth OPTIONS: status");
     assertSecurityHeaders(preflight, "auth OPTIONS");
+  }
+  {
+    const res = await mcpWorker.fetch(new Request("https://mcp.sk-hub.jp/health"), {});
+    assert.equal(res.status, 200, "mcp: status");
+    assertSecurityHeaders(res, "mcp");
+    await res.text();
   }
 } finally {
   globalThis.fetch = originalFetch;

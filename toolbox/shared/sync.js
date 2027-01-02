@@ -440,6 +440,71 @@
     });
   }
 
+  // ---- AI 連携（MCP）にデータ鍵（32 バイト）を預ける ----
+  //   PUT https://mcp.sk-hub.jp/api/me/toolbox-key に { keyId, key }（この端末の sk_toolbox_sync の値）を送る。
+  //   同期用のパスフレーズは送らない・保存されない。預けているあいだは SK+ の AI 連携（MCP）から Toolbox を読み書きできる
+  var MCP_API = "https://mcp.sk-hub.jp";
+  function mcpCall(path, opts) {
+    opts = opts || {};
+    return import("/assets/hub/data-api.js").then(function (m) { return m.getAccessToken(); }).then(function (tk) {
+      var headers = {};
+      if (tk && tk.token) headers.Authorization = "Bearer " + tk.token;
+      if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+      return fetch(MCP_API + path, { method: opts.method || "GET", headers: headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok) { var e = new Error((data && data.error) || ("mcp-" + res.status)); e.status = res.status; throw e; }
+        return data;
+      });
+    });
+  }
+  function mcpKeyBox(c) {
+    var box = el("div", "tsy-mcp");
+    box.appendChild(el("strong", "", t("AI 連携（MCP）に鍵を預ける")));
+    box.appendChild(el("p", "tsy-lead", t("AI 連携（MCP）用に、Toolbox のデータ鍵だけをサーバーに預けられます。同期用のパスフレーズは送りません・保存しません。預けているあいだは、SK+ の AI 連携から Todo・Memo・Countdown・時間割を読み書きできます。いつでも解除できます。")));
+    var status = el("p", "tsy-mcp__status", t("確認しています…"));
+    var act = el("div", "tsy-actions");
+    box.append(status, act);
+    function render(linked, info) {
+      act.textContent = "";
+      if (linked) {
+        status.textContent = t("預けています（{date}）", { date: info && info.updatedAt ? timeFmt.format(new Date(info.updatedAt)) : "-" });
+        var off = el("button", "text-btn tbs-danger m3-state", t("預け入れを解除"));
+        off.type = "button";
+        off.addEventListener("click", function () {
+          if (!window.confirm(t("AI 連携用のデータ鍵の預け入れを解除しますか？ AI 連携から Toolbox は読めなくなります。"))) return;
+          off.disabled = true;
+          mcpCall("/api/me/toolbox-key", { method: "DELETE" }).then(function () {
+            toast(t("預け入れを解除しました"));
+            render(false, null);
+          }, function () { toast(t("解除できませんでした。時間をおいてもう一度お試しください。")); off.disabled = false; });
+        });
+        act.appendChild(off);
+      } else {
+        status.textContent = t("まだ預けていません。");
+        var put = el("button", "m3-btn m3-btn--tonal m3-state", t("AI 連携用に鍵を預ける"));
+        put.type = "button";
+        put.addEventListener("click", function () {
+          var c2 = cfg();
+          if (!c2) return;
+          put.disabled = true;
+          mcpCall("/api/me/toolbox-key", { method: "PUT", body: { keyId: c2.keyId, key: c2.key } }).then(function (r) {
+            toast(t("データ鍵を預けました"));
+            render(true, r);
+          }, function (e) {
+            toast(e && e.status === 400 ? t("預けられませんでした。同期の設定（パスフレーズ）を確認してください。") : t("預けられませんでした。時間をおいてもう一度お試しください。"));
+            put.disabled = false;
+          });
+        });
+        act.appendChild(put);
+      }
+    }
+    mcpCall("/api/me/toolbox-key").then(function (r) { render(!!(r && r.linked), r); }, function (e) {
+      status.textContent = e && e.status === 401 ? t("ログインすると使えます。") : t("いまは確認できませんでした。");
+    });
+    return box;
+  }
+
   function mount(container) {
     if (!container || container._tsy) return;
     container._tsy = true;
@@ -602,6 +667,9 @@
       nrow.append(nl, nsw);
       nbox.appendChild(nrow);
       container.appendChild(nbox);
+
+      // AI 連携（MCP）にデータ鍵を預ける（同期がオンのときだけ）。同期パスフレーズは送らない
+      container.appendChild(mcpKeyBox(c));
 
       var more = el("div", "tsy-more");
       var note = el("p", "tsy-note");

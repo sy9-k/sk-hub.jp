@@ -43,7 +43,8 @@ export const FEATURES = {
   "hub.priority-support": { plans: ["plus"], label: "サポートの優先対応" },
   "yfilter.remote": { plans: ["yfilter:professional"], label: "離れた場所からの設定変更と通知" },
   "yfilter.report-detail": { plans: ["yfilter:max"], label: "詳細な利用レポート" },
-  "mcp": { plans: ["plus"], regions: ["jp", "kr"], flag: "mcp", label: "AI 連携（MCP）" }
+  // MCP（AI 連携）は SK+ の特典（2027-01-02: 招待の旗 flag:"mcp" を外し、SK+ かつ地域 jp/kr だけで使えるようにした）
+  "mcp": { plans: ["plus"], regions: ["jp", "kr"], label: "AI 連携（MCP）" }
 };
 
 // 数で決まる上限（Free と SK+）。null は上限なし。数字は仮（決まったらここだけ直す）

@@ -198,3 +198,17 @@ export { isUuid, isDocId };
 export function dbMissing(env) {
   return !env || !env.DB || typeof env.DB.prepare !== "function";
 }
+
+// sk-hub-mcp（mcp_* 表）が同じ D1 にあるか。mcp の schema.sql は hub-data の schema.sql とは別ファイルなので、
+// 適用済みのときだけ一緒に消す（表が無い DB・既存のテストで「no such table」にしない）
+export async function mcpTablesPresent(db) {
+  const names = new Set();
+  if (!db || typeof db.prepare !== "function") return names;
+  try {
+    const res = await db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('mcp_tokens', 'mcp_toolbox_keys', 'mcp_audit_logs')"
+    ).all();
+    for (const r of (res && res.results) || []) if (r && typeof r.name === "string") names.add(r.name);
+  } catch { /* 読めない DB では何も消さない */ }
+  return names;
+}

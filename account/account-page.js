@@ -16,7 +16,7 @@ import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArt
 // Phase 5-B: DATA_API_ENABLED が true のときは、accounts・notices の読み書きを data.sk-hub.jp の API へ替える
 // Phase 5-C: STUDY_DATA_API_ENABLED が true のときは、SK Study の件数・削除も data.sk-hub.jp の /me/study/* へ替える
 // Phase 5-D-1: APPS_DATA_API_ENABLED が true のときは、Toolbox・MALU・Nagi・時間割・管理グループの件数・エクスポート・削除も /me/* へ替える
-import { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, APPS_DATA_API_ENABLED, dataRequest } from "/assets/hub/data-api.js";
+import { DATA_API_ENABLED, STUDY_DATA_API_ENABLED, APPS_DATA_API_ENABLED, dataRequest, getAccessToken } from "/assets/hub/data-api.js";
 import * as appsApi from "/assets/hub/apps-api.js";
 import {
   arrayRemove, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, updateDoc, where,
@@ -195,7 +195,7 @@ function showView(name) {
 
 // ---------- 項目の切り替え（左の一覧 → 右の中身。URL の # で開く項目を決める） ----------
 // ヘッダーのメニューの「お知らせ」「データのダウンロード・削除」は /account/#notices・#privacy に来る
-const SECTIONS = ["overview", "profile", "security", "notices", "services", "plan", "settings", "privacy", "developer"];
+const SECTIONS = ["overview", "profile", "security", "notices", "services", "plan", "mcp", "settings", "privacy", "developer"];
 let section = "";
 
 function sectionFromHash() {
@@ -203,6 +203,8 @@ function sectionFromHash() {
   if (!SECTIONS.includes(name)) return "overview";
   // 開発者の項目は、開発者のときだけ
   if (name === "developer" && $('[data-acct-nav="developer"]').hidden) return "overview";
+  // AI 連携（MCP）は SK+ のアカウントだけ（ゲートの確認が済むまでは hidden）
+  if (name === "mcp" && $('[data-acct-nav="mcp"]').hidden) return "overview";
   return name;
 }
 
@@ -232,6 +234,7 @@ const SEARCH_INDEX = [
   ["notices", "お知らせ", "通知 返事 お問い合わせ 未読"],
   ["services", "サービス", "接続 解除 Y-FILTER MALU Nagi Toolbox Study"],
   ["plan", "プラン", "SK+ For Teachers 無料 会員"],
+  ["mcp", "AI 連携（MCP）", "MCP トークン AI Claude 連携 発行 失効"],
   ["settings", "設定", "言語 表示言語 地域 同期 テーマ"],
   ["privacy", "プライバシー", "データ ダウンロード 削除 アカウントの削除 アクセス解析 規約 サポートID ポリシー"],
   ["developer", "開発者", "管理画面 管理者"]
@@ -247,6 +250,7 @@ const SEARCH_INDEX = [
     if (!q) { close(); return; }
     const hits = SEARCH_INDEX.filter(([name, label, words]) => {
       if (name === "developer" && $('[data-acct-nav="developer"]').hidden) return false;
+      if (name === "mcp" && $('[data-acct-nav="mcp"]').hidden) return false;
       return (t(label) + " " + label + " " + words).toLowerCase().includes(q);
     });
     box.replaceChildren(...(hits.length ? hits.map(([name, label]) => {
@@ -490,6 +494,7 @@ function renderView(state) {
   renderServices(user, account);
   renderNotices(user, account);
   renderPlan(user);
+  renderMcp(user);
   renderSettings();
   renderOverview(user, account);
   renderPrivacyTiles();
@@ -1153,6 +1158,173 @@ async function renderPlan(user) {
     $("[data-acct-ov-plan]").textContent = t("確認できませんでした");
   }
 }
+
+// ---------- AI 連携（MCP）: パーソナルトークンの発行・一覧・即失効 ----------
+//   SK+ のアカウントだけに表示する（GET https://mcp.sk-hub.jp/api/me/tokens の gate.ok で判定。サーバーも毎リクエスト判定する）
+//   トークンの平文は発行の応答に 1 回だけ出る（サーバーには SHA-256 だけ保存）
+const MCP_API = "https://mcp.sk-hub.jp";
+let mcpTokens = [];
+let mcpIssued = "";
+
+async function mcpCall(path, { method = "GET", body } = {}) {
+  const { token } = await getAccessToken();
+  const headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(MCP_API + path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const e = new Error((data && data.error) || "mcp-" + res.status);
+    e.status = res.status;
+    e.reason = data && data.reason;
+    throw e;
+  }
+  return data;
+}
+const mcpWhen = (ms) => (ms == null ? "-" : formatDate(new Date(ms)));
+const mcpScopeText = (scopes) => (scopes === "read" ? t("読み取りのみ") : t("読み書き"));
+
+function mcpStatusText(tk) {
+  const expired = tk.expiresAt != null && tk.expiresAt <= Date.now();
+  if (tk.revokedAt != null) return t("失効済み");
+  if (expired) return t("期限切れ");
+  if (tk.expiresAt == null) return t("無期限");
+  return t("{date} まで", { date: mcpWhen(tk.expiresAt) });
+}
+
+function renderMcpTokens() {
+  const box = $("[data-acct-mcp-tokens]");
+  if (!box) return;
+  if (!mcpTokens.length) {
+    const p = document.createElement("p");
+    p.className = "small";
+    p.textContent = t("まだトークンはありません。");
+    box.replaceChildren(p);
+    return;
+  }
+  box.replaceChildren(...mcpTokens.map((tk) => {
+    const row = document.createElement("div");
+    row.className = "dr";
+    const k = document.createElement("span");
+    k.className = "k";
+    k.textContent = tk.name;
+    const v = document.createElement("span");
+    v.className = "v";
+    v.textContent = tk.prefix + "… ・ " + mcpScopeText(tk.scopes) + " ・ " + mcpStatusText(tk) + " ・ " + t("最後に使った日時: {date}", { date: mcpWhen(tk.lastUsedAt) });
+    row.append(k, v);
+    if (tk.revokedAt == null) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lnk lnk-btn";
+      btn.dataset.acctMcpRevoke = tk.id;
+      btn.textContent = t("失効");
+      row.append(btn);
+    } else {
+      const s = document.createElement("span");
+      s.className = "lnk";
+      s.textContent = t("失効済み");
+      row.append(s);
+    }
+    return row;
+  }));
+}
+
+async function refreshMcpTokens() {
+  const data = await mcpCall("/api/me/tokens");
+  mcpTokens = Array.isArray(data && data.tokens) ? data.tokens : [];
+  renderMcpTokens();
+  return data;
+}
+
+async function renderMcp(user) {
+  const nav = root.querySelector('[data-acct-nav="mcp"]');
+  const sec = $('[data-acct-section="mcp"]');
+  if (!nav || !sec) return;
+  const hide = () => {
+    nav.hidden = true;
+    if (section === "mcp") showSection("overview");
+  };
+  try {
+    const data = await refreshMcpTokens();
+    if (current.user?.uid !== user.uid) return;
+    if (!data || !data.gate || data.gate.ok !== true) { hide(); return; }
+    nav.hidden = false;
+    const issue = $("[data-acct-mcp-issue]");
+    if (issue) issue.hidden = false;
+    const gt = $("[data-acct-mcp-gate-text]");
+    if (gt) gt.textContent = t("SK+ の特典で使えます。発行したトークンを、AI クライアント（Claude Code など）の Authorization: Bearer に付けて使います。");
+    if (location.hash === "#mcp") showSection("mcp");
+  } catch (e) {
+    hide();
+  }
+}
+
+// 発行・コピー・失効（画面のボタンは 1 か所で受ける）
+(() => {
+  const sec = $('[data-acct-section="mcp"]');
+  if (!sec) return;
+  const createBtn = $("[data-acct-mcp-create]");
+  const issuedBox = $("[data-acct-mcp-issued]");
+  const issuedValue = $("[data-acct-mcp-token-value]");
+  createBtn?.addEventListener("click", async () => {
+    if (busy) return;
+    const nameInput = $("[data-acct-mcp-name]");
+    const name = (nameInput.value || "").trim();
+    if (!name) { message(t("トークンの名前を入れてください")); nameInput.focus(); return; }
+    const body = { name, scopes: $("[data-acct-mcp-scopes]").value === "read" ? "read" : "read,write" };
+    const exp = $("[data-acct-mcp-expires]").value;
+    if (exp) body.expiresInDays = Number(exp);
+    setBusy(true, createBtn);
+    try {
+      const made = await mcpCall("/api/me/tokens", { method: "POST", body });
+      mcpIssued = made.token;
+      issuedValue.textContent = made.token;
+      issuedBox.hidden = false;
+      nameInput.value = "";
+      message(t("トークンを発行しました。この画面を閉じると、トークンは二度と表示できません。"));
+      await refreshMcpTokens();
+    } catch (err) {
+      if (err.reason === "plan") message(t("SK+ のアカウントで使える機能です。"));
+      else if (err.reason === "region") message(t("この機能は日本と韓国でのみ使えます。"));
+      else if (err.status === 409) message(t("使えるトークンは 10 本までです。使わないものを失効してください。"));
+      else if (err.status === 429) message(t("少し時間をおいてから、もう一度お試しください。"));
+      else message(t("トークンを発行できませんでした。"));
+    } finally {
+      setBusy(false, createBtn);
+    }
+  });
+  $("[data-acct-mcp-copy]")?.addEventListener("click", async () => {
+    if (!mcpIssued) return;
+    try {
+      await navigator.clipboard.writeText(mcpIssued);
+      message(t("トークンをコピーしました"));
+    } catch (e) {
+      message(t("コピーできませんでした。表示されたトークンを選んでコピーしてください。"));
+    }
+  });
+  $("[data-acct-mcp-issued-close]")?.addEventListener("click", () => {
+    mcpIssued = "";
+    issuedValue.textContent = "";
+    issuedBox.hidden = true;
+  });
+  sec.addEventListener("click", async (e) => {
+    const btn = e.target.closest && e.target.closest("[data-acct-mcp-revoke]");
+    if (!btn || busy) return;
+    setBusy(true, btn);
+    try {
+      await mcpCall("/api/me/tokens/" + encodeURIComponent(btn.dataset.acctMcpRevoke), { method: "DELETE" });
+      message(t("トークンを失効しました"));
+      await refreshMcpTokens();
+    } catch (err) {
+      message(t("失効できませんでした。"));
+    } finally {
+      setBusy(false, btn);
+      busyButtons.forEach((b) => { b.disabled = false; });
+      busyButtons.clear();
+      root.classList.remove("is-busy");
+    }
+  });
+})();
 
 function renderOverview(user, account) {
   const p = profileOf(user, account);

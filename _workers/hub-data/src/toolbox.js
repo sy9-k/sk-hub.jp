@@ -12,7 +12,7 @@
 import { json, readJson, rateLimitKey } from "./http.js";
 import {
   dbMissing, onlyKeys, changesOf, b64ToBytes, bytesToB64, toU8, readService,
-  TOOLBOX_LIMITS, TOOLBOX_DOC_IDS, TOOLBOX_KEY_ID, TOOLBOX_ALL_IDS
+  TOOLBOX_LIMITS, TOOLBOX_DOC_IDS, TOOLBOX_KEY_ID, TOOLBOX_ALL_IDS, mcpTablesPresent
 } from "./phase4d-core.js";
 
 const RATE_PREFIX = "toolbox-write";
@@ -171,16 +171,24 @@ export async function handleDeleteMyToolboxDoc({ env, origin, principal, docId }
   return json(200, { ok: true, deleted: changesOf(res) > 0 }, { origin });
 }
 
-// DELETE /me/toolbox → 全部消す（wipe。暗号文も key も消す）
+// DELETE /me/toolbox → 全部消す（wipe。暗号文も key も消す。MCP に預けた鍵も一緒に消す）
 export async function handleWipeMyToolbox({ env, origin, principal }) {
   if (dbMissing(env)) return json(503, { error: "not-configured" }, { origin });
   const blocked = await limited(env, origin, principal);
   if (blocked) return blocked;
-  const [a, b] = await env.DB.batch([
+  const mcp = await mcpTablesPresent(env.DB);
+  const stmts = [
     env.DB.prepare("DELETE FROM toolbox_docs WHERE uid = ?").bind(principal.uid),
     env.DB.prepare("DELETE FROM toolbox_keys WHERE uid = ?").bind(principal.uid)
-  ]);
-  return json(200, { ok: true, docs: changesOf(a), key: changesOf(b) > 0 }, { origin });
+  ];
+  // MCP（sk-hub-mcp）に預けたデータ鍵。鍵が作り直されたら使えなくなるので、wipe では一緒に消す
+  if (mcp.has("mcp_toolbox_keys")) stmts.push(env.DB.prepare("DELETE FROM mcp_toolbox_keys WHERE uid = ?").bind(principal.uid));
+  const results = await env.DB.batch(stmts);
+  const [a, b] = results;
+  return json(200, {
+    ok: true, docs: changesOf(a), key: changesOf(b) > 0,
+    mcp_key: results.length > 2 ? changesOf(results[2]) > 0 : false
+  }, { origin });
 }
 
 export { TOOLBOX_DOC_IDS };
