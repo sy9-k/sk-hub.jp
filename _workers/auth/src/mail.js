@@ -6,6 +6,9 @@
 // ・差出人は vars の AUTH_MAIL_FROM（無ければ "SK Hub Systems <noreply@sk-hub.jp>"）。
 //   リンクの先頭は vars の AUTH_LINK_BASE（無ければ https://account.sk-hub.jp）
 // ・メールの文面は日本語だけ。生のトークンはリンクの中にだけ入れる（ログには出さない）
+// ・HTML は A 案（現行進化・クリーンカード）。共通レイアウトは ./mail-layout.js（招待メール _workers/admin/src/invite-mail.js と共有）
+
+import { MAIL_COLORS, mailEsc as esc, mailDocument, mailActionCard, mailFallbackLink } from "./mail-layout.js";
 
 export const DEFAULT_MAIL_FROM = "SK Hub Systems <noreply@sk-hub.jp>";
 export const DEFAULT_LINK_BASE = "https://account.sk-hub.jp";
@@ -53,26 +56,28 @@ export async function sendAuthMail(env, { to, subject, text, html }) {
   return { ok: true };
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-// SK's Brand のきまりに合わせた、白地に Navy の文字・Navy の丸いボタンだけのメール（招待メールと同じ考え方）
-function mailHtml({ title, heading, paragraphs, link, button, note }) {
-  return `<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title></head>
-<body style="margin:0;padding:0;background:#ffffff">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" style="padding:48px 24px 56px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:'Google Sans Flex','Noto Sans JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif;font-weight:300;color:#051766">
-      <tr><td style="padding:0 0 32px;font-size:20px;font-weight:500">SK</td></tr>
-      <tr><td><h1 style="margin:0 0 20px;font-size:26px;font-weight:300;line-height:1.6">${esc(heading)}</h1>
-      ${paragraphs.map((p) => `<p style="margin:0 0 20px;font-size:15px;line-height:1.95">${esc(p)}</p>`).join("\n      ")}
-      ${link ? `<p style="margin:0 0 28px"><a href="${esc(link)}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#051766;color:#ffffff;font-size:15px;line-height:1;text-decoration:none">${esc(button)}</a></p>` : ""}
-      ${link ? `<p style="margin:0 0 20px;font-size:12px;line-height:1.8;word-break:break-all"><a href="${esc(link)}" style="color:#1d6fb8">${esc(link)}</a></p>` : ""}
-      ${note ? `<p style="margin:0 0 20px;font-size:13px;line-height:1.9;color:#52618f">${esc(note)}</p>` : ""}
-      </td></tr>
-      <tr><td style="padding:24px 0 0;font-size:13px;line-height:1.9;color:#52618f">SK Hub Systems<br><a href="https://sk-hub.jp/" style="color:#1d6fb8">sk-hub.jp</a></td></tr>
-    </table>
-  </td></tr></table>
-</body></html>`;
+// A 案（現行進化・クリーンカード）の認証メール HTML
+//   ・白地に、細い見出し＋短い本文、Wash #e1eff9 の角丸 24px カードに「有効期限 → 丸ボタン → 1px 線 → 注意書き」を 1 枚で集約
+//   ・期限が無いメール（登録済みのお知らせ）は expires を渡さず、期限ブロックを省略する
+//   ・文字はすべて esc（mailEsc）を通す。見た目だけを変え、件名・text 版は呼び出し側のまま
+function mailHtml({ title, preheader, heading, paragraphs, link, button, note, expires, footerEn }) {
+  const c = MAIL_COLORS;
+  // 既存の段落は日本語の続き文なので、見出しの下で 1 つの本文としてつなげる（モックアップ A と同じ見え方）
+  const bodyHtml = `<p style="margin:0 0 26px;font-size:16px;font-weight:300;line-height:1.95;color:${c.navy}">${esc(paragraphs.join(""))}</p>`;
+  const noteLines = Array.isArray(note) ? note : note ? [note] : [];
+  const cardRow = link
+    ? `<tr><td>${mailActionCard({ expiresText: expires || "", href: link, button, note: noteLines })}</td></tr>`
+    : "";
+  const fallbackRow = link ? mailFallbackLink({ href: link }) : "";
+  return mailDocument({
+    title,
+    preheader,
+    label: "SK HUB ID",
+    headingHtml: esc(heading),
+    bodyHtml,
+    rows: [cardRow, fallbackRow].filter(Boolean).join("\n      "),
+    footer: { en: footerEn || "" }
+  });
 }
 
 const FOOTER = ["SK Hub Systems", "https://sk-hub.jp/"];
@@ -93,6 +98,7 @@ export function buildVerifyEmailMail({ link }) {
   ].join("\n");
   const html = mailHtml({
     title: subject,
+    preheader: "SK Hub ID のメールアドレスの確認です。24 時間で期限切れになります。",
     heading: "メールアドレスを確認してください",
     paragraphs: [
       "SK Hub ID のメールアドレスの確認です。",
@@ -100,7 +106,9 @@ export function buildVerifyEmailMail({ link }) {
     ],
     link,
     button: "メールアドレスを確認する",
-    note: "心当たりがないときは、このメールを破棄してください。"
+    note: "心当たりがないときは、このメールを破棄してください。",
+    expires: "24 時間で期限切れになります。",
+    footerEn: "A verification link was requested for your SK Hub ID. This link expires in 24 hours. If you didn't request this, you can safely ignore this email."
   });
   return { subject, text, html };
 }
@@ -121,6 +129,7 @@ export function buildPasswordResetMail({ link }) {
   ].join("\n");
   const html = mailHtml({
     title: subject,
+    preheader: "SK Hub ID のパスワードの再設定です。1 時間で期限切れになります。",
     heading: "パスワードを再設定します",
     paragraphs: [
       "SK Hub ID のパスワードの再設定です。",
@@ -128,7 +137,9 @@ export function buildPasswordResetMail({ link }) {
     ],
     link,
     button: "パスワードを再設定する",
-    note: "このメールに心当たりがないときは、何もしないでください。パスワードは変わりません。"
+    note: ["このメールに心当たりがないときは、何もしないでください。", "パスワードは変わりません。"],
+    expires: "1 時間で期限切れになります。",
+    footerEn: "A password reset was requested for your SK Hub ID. This link expires in 1 hour. If you didn't request this, you can safely ignore this email."
   });
   return { subject, text, html };
 }
@@ -149,6 +160,7 @@ export function buildChangeEmailMail({ link }) {
   ].join("\n");
   const html = mailHtml({
     title: subject,
+    preheader: "SK Hub ID のメールアドレスの変更の確認です。24 時間で期限切れになります。",
     heading: "メールアドレスの変更を確認してください",
     paragraphs: [
       "SK Hub ID のメールアドレスを、このアドレスに変更します。",
@@ -156,7 +168,9 @@ export function buildChangeEmailMail({ link }) {
     ],
     link,
     button: "変更を確定する",
-    note: "心当たりがないときは、このメールを破棄してください。メールアドレスは変わりません。"
+    note: ["心当たりがないときは、このメールを破棄してください。", "メールアドレスは変わりません。"],
+    expires: "24 時間で期限切れになります。",
+    footerEn: "An email change was requested for your SK Hub ID. This link expires in 24 hours. If you didn't request this, you can safely ignore this email."
   });
   return { subject, text, html };
 }
@@ -176,6 +190,7 @@ export function buildAccountExistsMail({ link }) {
   ].join("\n");
   const html = mailHtml({
     title: subject,
+    preheader: "このメールアドレスは、すでに SK Hub ID として登録されています。",
     heading: "すでに登録されています",
     paragraphs: [
       "このメールアドレスは、すでに SK Hub ID として登録されています。",
@@ -183,7 +198,9 @@ export function buildAccountExistsMail({ link }) {
     ],
     link,
     button: "パスワードを再設定する",
-    note: "心当たりがないときは、このメールを破棄してください。"
+    note: "心当たりがないときは、このメールを破棄してください。",
+    expires: "",
+    footerEn: "An account already exists for this email address. You can reset your password from the link above. If you didn't request this, you can safely ignore this email."
   });
   return { subject, text, html };
 }

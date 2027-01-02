@@ -3308,6 +3308,23 @@ console.log("auth claims: all tests passed");
       assert.ok(m.html.includes("<!doctype html>"));
     }
 
+    // ---- A 案（現行進化・クリーンカード）の HTML: 共通レイアウト・期限の有無・エスケープ ----
+    {
+      const reset = buildPasswordResetMail({ link: "https://account.sk-hub.jp/r?token=et_abc" }).html;
+      assert.ok(reset.includes("https://sk-hub.jp/assets/apple-touch-icon.png"), "SK 公式アイコンのヘッダー");
+      assert.ok(reset.includes(">SK HUB ID</td>"), "ヘッダー右の SK HUB ID");
+      assert.ok(reset.includes("background:#e1eff9;border-radius:24px"), "Wash の角丸 24px カード");
+      assert.ok(reset.includes("有効期限") && reset.includes("1 時間で期限切れになります。"), "有効期限ブロック");
+      assert.ok(reset.includes("ボタンが開けないときは、下の URL をブラウザに貼り付けてください。"), "URL の案内");
+      assert.ok(reset.includes("SK Hub Systems") && reset.includes("sk-hub.jp") && reset.includes("A password reset was requested"), "フッターと英語併記");
+      assert.equal(reset.includes("linear-gradient") || reset.includes("box-shadow"), false, "グラデーション・影なし");
+      const exists = buildAccountExistsMail({ link: "https://account.sk-hub.jp/account/id/reset/" }).html;
+      assert.equal(exists.includes("有効期限"), false, "期限の無いメールは期限ブロックを省略");
+      const evil = buildVerifyEmailMail({ link: 'https://account.sk-hub.jp/v?x="><script>alert(1)</script>' }).html;
+      assert.equal(evil.includes("<script>"), false, "リンクの HTML はエスケープする");
+      assert.ok(evil.includes("&quot;&gt;&lt;script&gt;"));
+    }
+
     // ---- ルーティング・CORS（DELETE を含む）・トークンなし・設定不足 ----
     r = await call("/session/abc", { method: "OPTIONS", origin: O1 });
     assert.equal(r.status, 204);
