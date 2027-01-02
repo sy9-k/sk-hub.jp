@@ -9,6 +9,8 @@ import {
   signInWithHubId, currentUser, signInWithSkCustomToken, newAuthPasskeys, removePasskey, newAuthMethods
 } from "/assets/hub/account.js";
 import { usesNewAuthLogin } from "/assets/hub/account-session.js";
+// 2027-01-02 表示バグ修正: 概要の「ログイン方法」の数（新 Auth の /auth/methods ＋パスキー）と、ログアウトの寄り道の判定
+import { isSignOutRelayArrival, loginKeysForOverview } from "/assets/hub/account-session.js";
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
 import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
 // Phase 5-B: DATA_API_ENABLED が true のときは、accounts・notices の読み書きを data.sk-hub.jp の API へ替える
@@ -509,6 +511,8 @@ function renderView(state) {
     renderLogins(user);
     linkFromLine(user);
     $("[data-acct-email-tile]").textContent = user.email || t("なし（{name} でログイン）", { name: loginsOf(user).map((k) => LOGIN_PROVIDERS[k].name).join("・") || "-" });
+    // 2027-01-02 表示バグ修正: 概要の「ログイン方法」の数とチップも、LINE・Kakao・パスキーを読み込んでから描き直す
+    if (current.account) renderOverview(user, current.account);
   });
   // 開発者なら受信箱・記事エディターの項目を出す（config/developers は登録された本人だけが読める）
   (DATA_API_ENABLED
@@ -642,7 +646,8 @@ async function loadNewAuthPasskeys(user) {
   newAuthPasskeyList = Array.isArray(list) ? list : [];
   renderLogins(user);
   renderPasskeyManager(user);
-  if (current.account) renderSafety(user, current.account);
+  // 2027-01-02 表示バグ修正: 概要の「ログイン方法」の数とチップ・安全度も、登録しているパスキーを読み込んでから描き直す
+  if (current.account) renderOverview(user, current.account);
 }
 
 // V2（新 Auth のセッション）: つないでいるログイン手段（GET /auth/methods の methods）を読み直す
@@ -651,6 +656,8 @@ async function loadNewAuthMethods(user) {
   if (current.user !== user) return;
   newAuthMethodsList = Array.isArray(list) ? list : null;
   renderLogins(user);
+  // 2027-01-02 表示バグ修正: 概要の「ログイン方法」の数とチップも、つないでいる手段を読み込んでから描き直す
+  if (current.account) renderOverview(user, current.account);
 }
 
 // 登録しているパスキーの一覧・追加・解除（V2: 新 Auth のセッションのときだけ出す）
@@ -1168,20 +1175,38 @@ function renderOverview(user, account) {
   }));
   stack.hidden = !keys.length;
   $("[data-acct-ov-services-n]").textContent = String(keys.length);
-  const logins = loginsOf(user);
+  const logins = overviewLoginKeys(user);
   $("[data-acct-ov-chips]").replaceChildren(...logins.map((key) => {
     const chip = document.createElement("i");
-    chip.className = "acct-login-logo--" + key;
-    chip.title = LOGIN_PROVIDERS[key].name;
+    if (key === "password") {
+      // SK Hub ID（メール＋パスワード）。ロゴの画像が無いので、鍵のアイコン（ほかのチップと同じ丸）で表す
+      chip.className = "acct-login-logo--password";
+      chip.title = "SK Hub ID";
+      chip.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>';
+    } else {
+      chip.className = "acct-login-logo--" + key;
+      chip.title = LOGIN_PROVIDERS[key]?.name || key;
+    }
     return chip;
   }));
   $("[data-acct-ov-logins-n]").textContent = String(logins.length);
 }
 
+// 概要の「ログイン方法」に並べるキー（チップとその数）。1 つの方法は 1 つと数える（パスキーは何個登録していても 1 つ）
+//  ・V2（新 Auth のセッション）: GET /auth/methods の methods（password を含む）＋登録しているパスキーが正（読み込み前は providerData のまま）
+//  ・旧 Firebase のセッション: これまでどおり loginsOf(user)（LINE・Kakao・パスキーは loadExternalLogins のあとに足される）
+const overviewLoginKeys = (user) => loginKeysForOverview({
+  isNewAuthSession: !!(user && user.isNewAuthSession),
+  methods: newAuthMethodsList,
+  passkeys: newAuthPasskeyList,
+  providerData: user && user.providerData,
+  legacyKeys: loginsOf(user)
+});
+
 // アカウントの安全度: やることの一覧（済んでいるものは ✓、まだのものは「#security」などへのリンク）
 function renderSafety(user, account) {
   const items = [
-    { done: loginsOf(user).length > 0, label: t("ログイン方法を設定済み"), href: "#security" },
+    { done: overviewLoginKeys(user).length > 0, label: t("ログイン方法を設定済み"), href: "#security" },
     { done: !!account.termsAgreedAt, label: t("規約に同意済み"), href: "#privacy" },
     { done: !!regionOf(account), label: t("地域を設定済み"), href: "#settings" }
   ];
@@ -2219,10 +2244,14 @@ async function deleteConsoleData(uid) {
 
 // ヘッダーのメニューの「ログアウト」（/account/?signout=1）
 if (new URLSearchParams(location.search).has("signout")) {
+  // 2027-01-02 表示バグ修正: account.sk-hub.jp からログアウトしたときは、sk-hub.jp に残った旧 Firebase セッションも消すため、
+  //   https://sk-hub.jp/login/?signout=1&from=account に 1 回だけ寄り道する（signOutAccount の中）。
+  //   寄り道して届いたページ（from=account）では寄り道しない（ループしない）
+  const fromPeer = isSignOutRelayArrival(location.search);
   history.replaceState(null, "", location.hostname === "account.sk-hub.jp" ? "/" : I18N.path("/account/")); // account.sk-hub.jp では / がアカウントのページ（/account/ だと二重になる）
   // sk-hub.jp から ?signout=1&next=… で来たとき（ログイン引き継ぎ）は、ログアウトしたあと next に戻す（next は safeNext が許可したものだけ）
   const back = next;
-  signOutAccount().finally(() => { if (back && /^https:/.test(back)) { location.replace(back); return; } watchAccount(render); });
+  signOutAccount({ relay: !fromPeer, next: back }).finally(() => { if (back && /^https:/.test(back)) { location.replace(back); return; } watchAccount(render); });
 } else {
   // Artichoke Account の Cookie SSO: 起動時にリダイレクトの結果を処理 → サイレント SSO → SK セッションへのブリッジ（UID 一致ガード）
   bootArtichokeSso({ getSkUser: currentUser, signInWithCustomToken: signInWithSkCustomToken }).catch(() => {});

@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   sessionUserFromMe, claimsFromMe, providerIdForLoginProvider, providerDataFromLoginProvider,
-  usesNewAuthLogin, isFirebaseKeptLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback
+  usesNewAuthLogin, isFirebaseKeptLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback,
+  loginKeysFromMethods, loginKeysFromProviderData, loginKeysForOverview, signOutRelayTarget, isSignOutRelayArrival
 } from "./account-session.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -156,7 +157,7 @@ ok(/async function hybridCurrentUser\(\) \{\s*const viaNew = await newAuthCurren
 ok(/export function watchMainAuth\(callback\) \{\s*if \(isAuthClientV2\(\)\) \{[\s\S]*?newAuthCurrentUser\(\)\.then\(\(user\) => \{[\s\S]*?if \(user\) \{ callback\(user\); return; \}[\s\S]*?unsub = onAuthStateChanged\(auth, callback\);[\s\S]*?return onAuthStateChanged\(auth, callback\);/.test(src), "watchMainAuth は V2 で新 Auth → Firebase の順（OFF は onAuthStateChanged）");
 ok(src.includes("if (isAuthClientV2()) return watchHybridAuth(callback);"), "watchAccount は V2 で watchHybridAuth（新 Auth → Firebase）");
 ok(src.includes("if (isAuthClientV2()) return backgroundSyncHybrid();"), "backgroundSync は V2 で backgroundSyncHybrid");
-ok(/export async function signOutAccount\(\) \{[\s\S]*?if \(isAuthClientV2\(\)\) \{[\s\S]*?await authLogout\(\)\.catch\(\(\) => \{\}\);[\s\S]*?await signOut\(auth\)\.catch\(\(\) => \{\}\);[\s\S]*?return;[\s\S]*?\}\s*\/\/ 引き継ぎが有効なサイトか/.test(src), "signOutAccount は V2 で新 Auth と Firebase の両方をログアウトする");
+ok(/export async function signOutAccount\(options = \{\}\) \{[\s\S]*?if \(isAuthClientV2\(\)\) \{[\s\S]*?await authLogout\(\)\.catch\(\(\) => \{\}\);[\s\S]*?await signOut\(auth\)\.catch\(\(\) => \{\}\);[\s\S]*?return;[\s\S]*?\}\s*\/\/ 引き継ぎが有効なサイトか/.test(src), "signOutAccount は V2 で新 Auth と Firebase の両方をログアウトする");
 ok(src.includes("export const externalResult = (async () => {") && !src.includes("export const externalResult = isAuthClientV2()"), "externalResult は V2 でも LINE・Kakao の戻り処理を行う");
 ok(src.includes("export const redirectResult = isAuthClientV2() ? Promise.resolve(null) : getRedirectResult(auth)"), "redirectResult は V2 では Firebase を呼ばない");
 ok(/function watchHybridAuth\(callback\) \{\s*let stopped = false, stopFirebase = null;\s*\(async \(\) => \{\s*try \{ await externalResult; \}[\s\S]*?const user = await newAuthCurrentUser\(\);[\s\S]*?if \(user\) \{ handleAuthUser\(user, callback\); return; \}[\s\S]*?stopFirebase = watchAuth\(callback\);/.test(src), "watchHybridAuth は externalResult → 新 Auth → Firebase の順で handleAuthUser／watchAuth につなぐ");
@@ -296,6 +297,97 @@ ok(!/^\s*import\s/m.test(sessionSrc), "account-session.js は import を持た�
   ok(idPage.includes("if (isAuthClientV2()) {\n      const mail = signupEmail || normalizeHubIdEmail"), "initSignup の再送は V2 でメールアドレスを新 Auth に渡す");
   ok(idPage.includes("const needsPass = isAuthClientV2() && idUser.isNewAuthSession;"), "settings のメール変更は V2 で「いまのパスワード」欄を出す");
   ok(idPage.includes("if (mainUser.isNewAuthSession) {\n      setMsg(m, \"SK Hub ID のパスワードを追加するのは、いま準備中です。"), "settings は V2 の新しいセッションでパスワード追加が準備中であることを伝える");
+}
+
+// ---------- 5. 2027-01-02: 表示バグ2件の修正（概要の「ログイン方法」の数／ログアウトの寄り道） ----------
+{
+  const pageSrc = readFileSync(join(here, "..", "..", "account", "account-page.js"), "utf8");
+  // 5-1. 概要の「ログイン方法」のキー（新 Auth の GET /auth/methods の methods ＋ パスキー）
+  eq(loginKeysFromMethods(null), null, "methods をまだ読めていない（null）→ null（呼び出し側は既知値のまま）");
+  eq(loginKeysFromMethods(undefined), null, "methods が undefined → null");
+  eq(loginKeysFromMethods("x"), null, "methods が配列でない → null");
+  eq(loginKeysFromMethods([]), [], "methods が空 → 0 個");
+  eq(loginKeysFromMethods([{ provider: "password" }]), ["password"], "SK Hub ID（password）も 1 つのログイン方法として数える");
+  eq(loginKeysFromMethods([{ provider: "password" }, { provider: "google" }, { provider: "github" }, { provider: "kakao" }]), ["password", "google", "github", "kakao"], "メインアカウントの 4 手段（password・google・github・kakao）");
+  eq(loginKeysFromMethods([{ provider: "google" }, { provider: "google" }]), ["google"], "同じ provider は 1 つにまとめる");
+  eq(loginKeysFromMethods([{ provider: "passkey" }, { provider: "line" }]), ["line"], "methods に passkey が紛れてもキーには入れない（passkeys 側で数える）");
+  eq(loginKeysFromMethods([{}, { provider: "" }, null, { provider: "github" }]), ["github"], "空・壊れた要素は読み飛ばす");
+  eq(loginKeysFromProviderData([{ providerId: "password" }]), ["password"], "providerData の password は SK Hub ID のキー");
+  eq(loginKeysFromProviderData([{ providerId: "google.com" }]), ["google"], "providerData の google.com → google");
+  eq(loginKeysFromProviderData([{ providerId: "password" }, { providerId: "google.com" }]), ["password", "google"], "複数あれば並び順のまま");
+  eq(loginKeysFromProviderData(null), [], "providerData が無ければ空");
+  eq(loginKeysFromProviderData([{ providerId: "unknown" }]), [], "知らない providerId は無視");
+  {
+    // 新 Auth のセッション（/session/me → providerData 1 件）での流れ
+    const sessionUser = sessionUserFromMe({ uid: "u1", login_provider: "hub_id", auth_time: NOW_SEC, expires_at: NOW_SEC + 900 });
+    eq(loginKeysFromProviderData(sessionUser.providerData), ["password"], "SK Hub ID で入った新しいセッションは、methods を読む前でも 1 つ（0 つにならない）");
+    const googleUser = sessionUserFromMe(ME_GOOGLE);
+    eq(loginKeysFromProviderData(googleUser.providerData), ["google"], "Google で入った新しいセッションは、methods を読む前は 1 つ（google）");
+
+    // 概要の「ログイン方法 Nつ」の数（loginKeysForOverview）。読み込みの時点ごとに確かめる
+    const uidAMethods = [{ provider: "password" }, { provider: "google" }, { provider: "github" }, { provider: "kakao" }];
+    const uidAPasskeys = [{ id: "p1", name: "iPhone" }];
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: null, passkeys: null, providerData: googleUser.providerData, legacyKeys: [] }), ["google"], "V2・読み込み前: providerData の 1 つ（既知値のまま。0 つにならない）");
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: null, passkeys: null, providerData: sessionUser.providerData, legacyKeys: [] }), ["password"], "V2・SK Hub ID のログインは読み込み前でも 1 つ（0 つにならない）");
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: null, passkeys: uidAPasskeys, providerData: googleUser.providerData, legacyKeys: [] }), ["google", "passkey"], "V2・パスキーだけ先に読めた: google＋passkey の 2 つ");
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: uidAMethods, passkeys: null, providerData: googleUser.providerData, legacyKeys: [] }), ["password", "google", "github", "kakao"], "V2・methods が読めた（パスキーはまだ）: 4 つ");
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: uidAMethods, passkeys: uidAPasskeys, providerData: googleUser.providerData, legacyKeys: [] }), ["password", "google", "github", "kakao", "passkey"], "V2・両方読めたメインアカウント: password・google・github・kakao・パスキーの 5 つ（以前は 1 つだった）");
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: uidAMethods, passkeys: uidAPasskeys, providerData: googleUser.providerData, legacyKeys: [] }).length, 5, "概要の数字は 5");
+    eq(loginKeysForOverview({ isNewAuthSession: true, methods: [], passkeys: [], providerData: googleUser.providerData, legacyKeys: [] }), [], "methods が空（読めた上で 0 件）なら providerData には戻さない");
+    eq(loginKeysForOverview({ isNewAuthSession: false, methods: uidAMethods, passkeys: uidAPasskeys, providerData: googleUser.providerData, legacyKeys: ["google"] }), ["google"], "旧 Firebase のセッションは legacyKeys（loginsOf）のまま");
+    eq(loginKeysForOverview({ isNewAuthSession: false, legacyKeys: [] }), [], "旧 Firebase で未読み込みなら 0 つ");
+    eq(loginKeysForOverview({ isNewAuthSession: false, legacyKeys: ["line"] }), ["line"], "旧 Firebase・LINE のカスタムトークンは loadExternalLogins のあと 1 つ");
+    eq(loginKeysForOverview(), [], "引数なしでも壊れない");
+  }
+
+  // 5-2. ログアウトの寄り道（account.sk-hub.jp → sk-hub.jp/login/?signout=1&from=account）と、ループしないこと
+  const RELAY = "https://sk-hub.jp/login/?signout=1&from=account";
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp" }), RELAY, "account.sk-hub.jp からは sk-hub.jp/login/?signout=1&from=account へ寄り道する");
+  eq(signOutRelayTarget({ hostname: "sk-hub.jp" }), "", "sk-hub.jp からは寄り道しない（そのまま）");
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp", standalone: true }), "", "ホーム画面のアプリ（PWA）では寄り道しない");
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp", arrivedFromPeer: true }), "", "from=account で届いたページからは寄り道しない");
+  eq(signOutRelayTarget({ hostname: "kr.sk-hub.jp" }), "", "地域のホストからは寄り道しない");
+  eq(signOutRelayTarget({ hostname: "localhost" }), "", "手元からは寄り道しない");
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp", next: "https://sk-hub.jp/y-filter/" }), RELAY + "&next=" + encodeURIComponent("https://sk-hub.jp/y-filter/"), "https の next は寄り道先へ渡す（ログアウトのあと元のページに戻る）");
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp", next: "/y-filter/" }), RELAY, "相対の next は渡さない");
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp", next: "http://sk-hub.jp/" }), RELAY, "http の next は渡さない");
+  eq(signOutRelayTarget({ hostname: "account.sk-hub.jp", next: "https://sk-hub.jp/login/?signout=1" }), RELAY, "signout を含む next には戻さない（ログアウトの繰り返しを防ぐ）");
+  ok(isSignOutRelayArrival("?signout=1&from=account"), "?signout=1&from=account は寄り道で届いたページ");
+  eq(isSignOutRelayArrival("?signout=1"), false, "from の無い ?signout=1 は寄り道ではない（ログアウトを始めたページ）");
+  eq(isSignOutRelayArrival("?from=account"), false, "signout の無い from=account は寄り道ではない");
+  eq(isSignOutRelayArrival(""), false, "クエリ無しは寄り道ではない");
+  {
+    // 寄り道をたどる: account.sk-hub.jp（押したページ）→ 寄り道先（sk-hub.jp）→ そこで止まる。何回繰り返しても 2 ホップを超えない
+    const visit = (url, arrived) => {
+      const u = new URL(url);
+      const peer = isSignOutRelayArrival(u.search) || arrived;
+      return { host: u.hostname, search: u.search, arrived: peer, next: signOutRelayTarget({ hostname: u.hostname, arrivedFromPeer: peer }) };
+    };
+    let cur = visit("https://account.sk-hub.jp/?signout=1", false);
+    ok(cur.next === RELAY, "1 回目: account.sk-hub.jp → sk-hub.jp/login/?signout=1&from=account");
+    let hops = 1;
+    while (cur.next && hops < 10) { cur = visit(cur.next, false); hops++; }
+    ok(hops === 2, "寄り道は 1 回で止まる（行き来しない）");
+    eq(cur.host, "sk-hub.jp", "寄り道先は sk-hub.jp（ログインのページ）");
+    ok(cur.arrived, "寄り道先の URL には from=account が付いている（そこで寄り道を止める印）");
+    ok(cur.next === "", "寄り道先からは次の寄り道をしない");
+  }
+
+  // 5-3. 配線（ソースで確かめる）: account.js と account-page.js
+  ok(src.includes("signOutRelayTarget, isSignOutRelayArrival } from \"./account-session.js\";"), "account.js は account-session.js の signOutRelayTarget・isSignOutRelayArrival を使う");
+  ok(/const target = relay \? signOutRelayTarget\(\{[\s\S]*?hostname: typeof location !== "undefined" \? location\.hostname : "",[\s\S]*?standalone: isStandalonePwa\(\),[\s\S]*?arrivedFromPeer: isSignOutRelayArrival\(typeof location !== "undefined" \? location\.search : ""\),[\s\S]*?next: back[\s\S]*?if \(target\) \{ location\.assign\(target\); return new Promise\(\(\) => \{\}\); \}/.test(src), "signOutAccount は V2 のログアウトのあと、寄り道先があれば location.assign で移る");
+  ok(src.indexOf("await signOut(auth).catch(() => {});", src.indexOf("export async function signOutAccount")) < src.indexOf("location.assign(target)", src.indexOf("export async function signOutAccount")), "寄り道は signOut(auth) のあと（先に手元のセッションを消す）");
+  ok(pageSrc.includes('import { isSignOutRelayArrival, loginKeysForOverview } from "/assets/hub/account-session.js";'), "account-page.js は寄り道の判定とログイン方法のキーの部品を使う");
+  ok(pageSrc.includes('const fromPeer = isSignOutRelayArrival(location.search);'), "account-page.js の ?signout=1 は、寄り道で届いたページ（from=account）かどうかを見る");
+  ok(pageSrc.includes('signOutAccount({ relay: !fromPeer, next: back }).finally('), "account-page.js は寄り道で届いたページからは寄り道しない（relay: !fromPeer）");
+  ok(pageSrc.includes('const logins = overviewLoginKeys(user);'), "renderOverview は loginsOf ではなく overviewLoginKeys（V2 は /auth/methods＋パスキー）で数を出す");
+  ok(/const overviewLoginKeys = \(user\) => loginKeysForOverview\(\{\s*isNewAuthSession: !!\(user && user\.isNewAuthSession\),\s*methods: newAuthMethodsList,\s*passkeys: newAuthPasskeyList,\s*providerData: user && user\.providerData,\s*legacyKeys: loginsOf\(user\)\s*\}\);/.test(pageSrc), "overviewLoginKeys は loginKeysForOverview に methods・passkeys・providerData・loginsOf を渡す");
+  ok(/async function loadNewAuthPasskeys\(user\) \{[\s\S]*?if \(current\.account\) renderOverview\(user, current\.account\);/.test(pageSrc), "loadNewAuthPasskeys の完了後に概要も描き直す");
+  ok(/async function loadNewAuthMethods\(user\) \{[\s\S]*?if \(current\.account\) renderOverview\(user, current\.account\);/.test(pageSrc), "loadNewAuthMethods の完了後に概要も描き直す");
+  ok(/loadExternalLogins\(user\)\.then\(\(\) => \{[\s\S]*?if \(current\.account\) renderOverview\(user, current\.account\);/.test(pageSrc), "loadExternalLogins の完了後にも概要を描き直す（旧 Firebase のフォールバック）");
+  ok(pageSrc.includes('{ done: overviewLoginKeys(user).length > 0, label: t("ログイン方法を設定済み"), href: "#security" }'), "安全度の「ログイン方法を設定済み」も同じキーで判定する（SK Hub ID だけの新しいセッションが未設定にならない）");
+  ok(pageSrc.includes('chip.className = "acct-login-logo--password";'), "SK Hub ID（password）のチップは acct-login-logo--password（鍵のアイコン）で出す");
+  ok(pageSrc.includes('$("[data-acct-ov-logins-n]").textContent = String(logins.length);'), "概要の数はキーの数（logins.length）を出す");
 }
 
 console.log(`account-session tests: ALL PASSED (${passed} checks)`);
