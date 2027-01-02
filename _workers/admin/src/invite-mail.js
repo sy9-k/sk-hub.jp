@@ -8,6 +8,8 @@
 //   ・送れたら { ok: true }。送った日時（hub_invites の mailedAt）は、管理画面が入れる
 import { verifyAnyToken } from "../../auth/src/verify.js";
 import { isDeveloper as dataIsDeveloper, getInvite } from "../../hub-data/src/data-client.js";
+// メールの外枠（ヘッダー・フッター・色定数・区切り線・preheader）は認証メールと同じ A 案の共通部品を使う
+import { MAIL_COLORS, MAIL_CARD_RADIUS, MAIL_ICON_RADIUS, mailEsc as esc, mailDocument } from "../../auth/src/mail-layout.js";
 const EMAIL_RE = /^[^\s@/]{1,64}@[^\s@/]{1,190}\.[^\s@/]{2,}$/;
 
 const PRODUCTS = {
@@ -20,8 +22,6 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
 });
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // 招待のプロダクト（内部 API の素の配列）→ ["study", "office"]（"*" は全プロダクト。知らないキーは除く）
 function productsOf(list) {
@@ -56,67 +56,51 @@ export function inviteMail(email, products) {
     "SK Hub Systems",
     "https://sk-hub.jp/"
   ].join("\n");
-  // SK's Brand（https://sk-hub.jp/brand/）のきまりで、組み直したメール。ライトだけ
+  // SK's Brand（https://sk-hub.jp/brand/）のきまりで、A 案（現行進化・クリーンカード）にそろえたメール。ライトだけ
   //   ・白い面を広くとる（白 60%）。色をつけるのは、見てほしいプロダクトのカードと、ボタンだけ
-  //   ・色: SK Navy #051766（文字・ボタン）・Wash #e1eff9（カード）・Sky #c3e1f5（番号の丸）・Mute #52618f（説明）・Line #d5deee（1px の線）・Link #1d6fb8
-  //   ・文字: 本文 300（行間 1.95）・小見出し 500・見出しも太くしない。日本語は Noto Sans JP（メールは Web フォントが使えないので、端末の日本語の標準のフォントにそろう）
-  //   ・形: カード 24（白い面に 1px の線・影なし）・アイコン 22.4%・ボタンは Navy の丸い錠剤
+  //   ・色・フォント・角丸・ヘッダー（公式アイコン＋SK＋INVITE）・フッター（1px の線・SK Hub Systems・sk-hub.jp・英語併記）は
+  //     ../../auth/src/mail-layout.js の共通部品（認証メール 4 通と同じもの）
+  //   ・形: カード 24（影なし）・アイコン 22.4%・ボタンは Navy の丸い錠剤
   //   ・ことば: です・ます、短く、やさしく、次にすることを伝える。押すところは「」で。日本語と英数字のあいだは半角スペース
   //   ・画像は sk-hub.jp に置いてある PNG（SVG はメールで出ないことがある）
+  const c = MAIL_COLORS;
   const ICONS = { study: "https://sk-hub.jp/study/ico/icon-192.png", office: "https://office.sk-hub.jp/icons/office-logo.png", yfilter: "https://sk-hub.jp/y-filter/shared/icon-128.png" };
-  const FONT = "'Google Sans Flex','Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif";
   const card = (p) => {
     const x = PRODUCTS[p];
     return `
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#e1eff9;border-radius:24px"><tr><td style="padding:24px">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-            <td width="64" valign="top"><img src="${esc(ICONS[p])}" width="48" height="48" alt="" style="display:block;border:0;border-radius:22.4%"></td>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;background:${c.wash};border-radius:${MAIL_CARD_RADIUS}"><tr><td style="padding:24px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="64" valign="top"><img src="${esc(ICONS[p])}" width="48" height="48" alt="" style="display:block;border:0;border-radius:${MAIL_ICON_RADIUS}"></td>
             <td valign="top">
-              <p style="margin:0;font-size:20px;font-weight:500;line-height:1.5;color:#051766">${esc(x.name)}</p>
-              <p style="margin:2px 0 18px;font-size:14px;font-weight:300;line-height:1.8;color:#52618f">${esc(x.what)}</p>
-              <a href="${esc(x.url)}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#051766;color:#ffffff;font-size:15px;font-weight:400;line-height:1;text-decoration:none">${esc(x.name)} を開く</a>
+              <p style="margin:0;font-size:20px;font-weight:500;line-height:1.5;color:${c.navy}">${esc(x.name)}</p>
+              <p style="margin:2px 0 18px;font-size:14px;font-weight:300;line-height:1.8;color:${c.mute}">${esc(x.what)}</p>
+              <a href="${esc(x.url)}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:${c.navy};color:${c.white};font-size:15px;font-weight:400;line-height:1;text-decoration:none">${esc(x.name)} を開く</a>
             </td>
           </tr></table>
         </td></tr></table>`;
   };
   const step = (n, body) => `
         <tr>
-          <td width="40" valign="top" style="padding:0 0 14px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="28" height="28" align="center" valign="middle" style="width:28px;height:28px;border-radius:14px;background:#c3e1f5;font-size:13px;font-weight:500;line-height:28px;color:#051766">${n}</td></tr></table></td>
-          <td valign="top" style="padding:3px 0 14px;font-size:15px;font-weight:300;line-height:1.8;color:#051766">${body}</td>
+          <td width="40" valign="top" style="padding:0 0 14px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="28" height="28" align="center" valign="middle" style="width:28px;height:28px;border-radius:14px;background:${c.sky};font-size:13px;font-weight:500;line-height:28px;color:${c.navy}">${n}</td></tr></table></td>
+          <td valign="top" style="padding:3px 0 14px;font-size:15px;font-weight:300;line-height:1.8;color:${c.navy}">${body}</td>
         </tr>`;
-  const html = `<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title>
-<style>@media (max-width:520px){.sk-pad{padding-left:20px!important;padding-right:20px!important}.sk-h1{font-size:24px!important}}</style></head>
-<body style="margin:0;padding:0;background:#ffffff;font-family:${FONT};font-weight:300;color:#051766">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px">${esc(names)} を使えるようになりました。「開く」を押して、ログインしてください。</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" class="sk-pad" style="padding:48px 24px 56px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-      <tr><td style="padding:0 0 40px">
-        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-          <td valign="middle"><img src="https://sk-hub.jp/assets/apple-touch-icon.png" width="40" height="40" alt="SK" style="display:block;border:0;border-radius:22.4%"></td>
-          <td valign="middle" style="padding-left:12px;font-size:20px;font-weight:500;color:#051766">SK</td>
-        </tr></table>
-      </td></tr>
-      <tr><td>
-        <h1 class="sk-h1" style="margin:0 0 20px;font-size:28px;font-weight:300;line-height:1.6;color:#051766">${esc(names)} に、<br>招待されました。</h1>
-        <p style="margin:0 0 32px;font-size:16px;font-weight:300;line-height:1.95;color:#051766">いまは、招待した人だけが使えます。下の「開く」を押して、ログインすると、はじめられます。</p>${items.map((_, i) => card(products[i])).join("")}
-      </td></tr>
-      <tr><td style="padding:36px 0 0">
-        <p style="margin:0 0 16px;font-size:16px;font-weight:500;line-height:1.6;color:#051766">ログインのしかた</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${step(1, "「開く」を押します。")}${step(2, `ログインの画面で、このメールアドレス（<strong style="font-weight:500">${esc(email)}</strong>）の Google アカウントを選びます。`)}${step(3, "SK Hub Systems のアカウントがまだないときは、ログインの画面から無料で作れます。")}
+  const html = mailDocument({
+    title: subject,
+    preheader: `${names} を使えるようになりました。「開く」を押して、ログインしてください。`,
+    label: "INVITE",
+    headingHtml: `${esc(names)} に、<br>招待されました。`,
+    bodyHtml: `<p style="margin:0 0 32px;font-size:16px;font-weight:300;line-height:1.95;color:${c.navy}">いまは、招待した人だけが使えます。下の「開く」を押して、ログインすると、はじめられます。</p>${items.map((_, i) => card(products[i])).join("")}`,
+    rows: `<tr><td style="padding:36px 0 0">
+        <p style="margin:0 0 16px;font-size:16px;font-weight:500;line-height:1.6;color:${c.navy}">ログインのしかた</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${step(1, "「開く」を押します。")}${step(2, `ログインの画面で、このメールアドレス（<strong style="font-weight:500">${esc(email)}</strong>）の Google アカウントを選びます。`)}${step(3, "SK Hub Systems のアカウントがまだないときは、ログインの画面から無料で作れます。")}
         </table>
-        <p style="margin:6px 0 0;font-size:14px;font-weight:300;line-height:1.9;color:#52618f">GitHub や LINE など、Google 以外のログインでは開けません。</p>
-      </td></tr>
-      <tr><td style="padding:40px 0 0"><div style="height:1px;line-height:1px;font-size:1px;background:#d5deee">&nbsp;</div></td></tr>
-      <tr><td style="padding:24px 0 0;font-size:13px;font-weight:300;line-height:1.9;color:#52618f">
-        心当たりがないときは、このメールを破棄してください。<br>
-        SK は、閲覧履歴や検索語を集めません。<br>
-        <a href="https://sk-hub.jp/" style="color:#1d6fb8;text-decoration:underline">sk-hub.jp</a>
-        <p lang="en" style="margin:16px 0 0;font-size:12px;font-weight:300;line-height:1.8;color:#52618f">You have been invited to ${esc(names)}. Press the buttons above and sign in to your SK Hub Account with the Google account for ${esc(email)}.</p>
-      </td></tr>
-    </table>
-  </td></tr></table>
-</body></html>`;
+        <p style="margin:6px 0 0;font-size:14px;font-weight:300;line-height:1.9;color:${c.mute}">GitHub や LINE など、Google 以外のログインでは開けません。</p>
+      </td></tr>`,
+    footer: {
+      lines: ["心当たりがないときは、このメールを破棄してください。", "SK は、閲覧履歴や検索語を集めません。"],
+      en: `You have been invited to ${names}. Press the buttons above and sign in to your SK Hub Account with the Google account for ${email}.`
+    }
+  });
   return { subject, text, html };
 }
 

@@ -5,7 +5,7 @@
 //   ・Firestore は呼ばない
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
-import { handleInviteMail } from "./src/invite-mail.js";
+import { handleInviteMail, inviteMail } from "./src/invite-mail.js";
 import { signJwt as signAuthJwt, publicJwksList as authPublicJwksList } from "../auth/src/jwt.js";
 
 const BASE = "https://admin.sk-hub.jp/api/invite-mail";
@@ -193,4 +193,17 @@ const post = (token, { email = "invited@example.com", origin = "https://admin.sk
 
 assert.equal(firestoreCalls, 0, "Firestore を呼ばない");
 assert.equal(internalKeyOk, true, "X-Internal-Key が正しい");
+
+// ---------- A 案（現行進化・クリーンカード）の共通レイアウト: 認証メールと同じヘッダー・色・フッター ----------
+{
+  const m = inviteMail("invited@example.com", ["study"]);
+  assert.ok(m.html.includes("https://sk-hub.jp/assets/apple-touch-icon.png"), "SK 公式アイコンのヘッダー");
+  assert.ok(m.html.includes(">INVITE</td>"), "ヘッダー右の INVITE");
+  assert.ok(m.html.includes("background:#e1eff9;border-radius:24px"), "Wash の角丸 24px カード");
+  assert.ok(m.html.includes("SK Hub Systems") && m.html.includes("sk-hub.jp"), "フッターのブランド行");
+  assert.ok(m.html.includes('lang="en"') && m.html.includes("You have been invited to SK Study"), "短い英語併記");
+  assert.equal(m.html.includes("linear-gradient") || m.html.includes("box-shadow"), false, "グラデーション・影なし");
+  const evil = inviteMail('a"><script>@example.com', ["study"]).html;
+  assert.equal(evil.includes("<script>"), false, "メールアドレスなどはエスケープする");
+}
 console.log("admin invite-mail: all tests passed");
