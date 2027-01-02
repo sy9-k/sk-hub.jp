@@ -13,8 +13,12 @@
 //   ※ Phase 6 PR 6-16-B: Google / GitHub のメール確認済みの未登録プロフィールだけは、初回の SK Hub Account を作って
 //     この表に 1 行足す（同じメールの行が既にあれば作らず link-needed）。
 // ・値はすべて引数（bind）で渡し、SQL に埋め込まない
+// ・display_name / photo_url … OAuth のプロフィールから取り込んだ表示用の名前とアイコン（GET /session/me で返す）。
+//   既存の D1 には ALTER TABLE ... ADD COLUMN で足す（_workers/auth/PROFILE-COLUMNS-MIGRATION-SQL.md）。
+//   列がまだ無い環境でもログイン・/session/me を止めないよう、この 2 列を触る関数は失敗を吸収する
 
 import { randomToken } from "./sessions.js";
+import { sanitizeDisplayName, sanitizePhotoUrl } from "./claims.js";
 
 export const AUTH_IDENTITY_COLUMNS = "provider, subject, account_uid, email, created_at, updated_at";
 
@@ -32,6 +36,43 @@ export async function updateAuthIdentityEmail(env, provider, subject, email, now
   await env.DB.prepare(
     "UPDATE auth_identities SET email = ?, updated_at = ? WHERE provider = ? AND subject = ?"
   ).bind(String(email || ""), Math.floor(now), provider, subject).run();
+}
+
+// ---------- 表示用の名前・アイコン（OAuth のプロフィール。display_name / photo_url） ----------
+
+// ログインしたプロバイダの行に、表示用の名前・アイコンを保存する。
+//   ・空の値では既存の保存値を消さない（COALESCE(NULLIF(?, ''), display_name)。再ログインで名前が減っても消さない）
+//   ・UPDATE の WHERE は provider と subject だけ。subject / account_uid / provider の紐付けと email は変えない
+//   ・どちらも空なら書かない（0 を返す）。更新した行数を返す
+//   ・列がまだ無い D1（ALTER TABLE 前）は例外になるので、呼び出し側で握ってログインは続ける
+export async function updateAuthIdentityProfile(env, provider, subject, { displayName = "", photoUrl = "", now } = {}) {
+  if (typeof provider !== "string" || !provider || typeof subject !== "string" || !subject) return 0;
+  const name = sanitizeDisplayName(displayName);
+  const photo = sanitizePhotoUrl(photoUrl);
+  if (!name && !photo) return 0;
+  const res = await env.DB.prepare(
+    "UPDATE auth_identities SET display_name = COALESCE(NULLIF(?, ''), display_name), photo_url = COALESCE(NULLIF(?, ''), photo_url), updated_at = ? WHERE provider = ? AND subject = ?"
+  ).bind(name, photo, Math.floor(now), provider, subject).run();
+  return Number((res && res.meta && res.meta.changes) || 0);
+}
+
+// その SK Hub Account（account_uid = sk_uid）の表示用の名前・アイコン（GET /session/me）。無ければ空文字
+//   ・複数のログイン手段があるときは、名前を持つ行のうち最後に更新されたもの。名前を持つ行が無ければアイコンだけの行
+//   ・保存値をそのまま信じず、ここでもう一度サニタイズする（https:// 以外の photo_url は空で返す）
+//   ・列がまだ無い D1（ALTER TABLE 前）や読み取りの失敗でも落とさない → 空で返す（/session/me は 200 のまま）
+export async function readAccountProfile(env, accountUid) {
+  const empty = { displayName: "", photoUrl: "" };
+  if (!env || !env.DB || typeof accountUid !== "string" || !accountUid) return empty;
+  let row = null;
+  try {
+    row = await env.DB.prepare(
+      "SELECT display_name, photo_url FROM auth_identities WHERE account_uid = ? AND (display_name <> '' OR photo_url <> '') ORDER BY (display_name <> '') DESC, updated_at DESC LIMIT 1"
+    ).bind(accountUid).first();
+  } catch (e) {
+    return empty;
+  }
+  if (!row) return empty;
+  return { displayName: sanitizeDisplayName(row.display_name), photoUrl: sanitizePhotoUrl(row.photo_url) };
 }
 
 // ---------- Phase 6 PR 6-11（ログイン手段の一覧・解除） ----------

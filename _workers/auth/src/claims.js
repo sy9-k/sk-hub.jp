@@ -32,6 +32,32 @@ export function normalizeEmail(email) {
   return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
+// ---------- 表示用の名前・アイコン（OAuth のプロフィールから取り込み、GET /session/me で返す） ----------
+//   ・display_name … 前後の空白と制御文字を落とし、連続する空白は 1 つに。100 文字（コードポイント）まで
+export const DISPLAY_NAME_MAX = 100;
+export function sanitizeDisplayName(value) {
+  if (typeof value !== "string") return "";
+  const cleaned = value.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const chars = Array.from(cleaned);
+  return chars.length <= DISPLAY_NAME_MAX ? cleaned : chars.slice(0, DISPLAY_NAME_MAX).join("").trim();
+}
+
+//   ・photo_url … https:// の URL だけ（javascript:・data:・http:・資格情報付きの URL は空）。512 文字まで
+export const PHOTO_URL_MAX = 512;
+export function sanitizePhotoUrl(value) {
+  if (typeof value !== "string") return "";
+  const raw = value.trim();
+  if (!raw || raw.length > PHOTO_URL_MAX) return "";
+  let u;
+  try { u = new URL(raw); } catch (e) { return ""; }
+  if (u.protocol !== "https:") return "";
+  if (u.username || u.password) return "";
+  if (!u.hostname) return "";
+  const out = u.toString();
+  return out.length > PHOTO_URL_MAX ? "" : out;
+}
+
 export function isValidEmail(email) {
   const e = normalizeEmail(email);
   return e.length <= 254 && EMAIL_RE.test(e);

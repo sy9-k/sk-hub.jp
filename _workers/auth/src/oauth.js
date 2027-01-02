@@ -6,7 +6,9 @@
 //      （Cookie の署名鍵は AUTH_SIGNING_JWK の秘密値 d から HMAC-SHA-256 用の鍵を作る。新しいシークレットは要らない）
 //   2. GET /auth/:provider/callback … Cookie を検証して即削除 → state を定数時間比較 → code をトークンに交換 →
 //      id_token / プロフィールを検証（Google: email_verified / GitHub: primary & verified のメール / Microsoft: oid と xms_edov）→
-//      { subject, email, emailVerified } を返す。auth_identities の参照とセッション発行は worker.js 側。
+//      { subject, email, emailVerified, displayName, photoUrl } を返す。auth_identities の参照とセッション発行は worker.js 側。
+//      displayName / photoUrl は各プロバイダのプロフィール（Google: name/picture・GitHub: name|login/avatar_url・Microsoft: name・
+//      LINE: name/picture・Kakao: nickname/picture）をサニタイズしたもの。表示用で、無ければ空文字。
 //
 // ・プロバイダごとの違い:
 //     google    … OIDC。scope=openid email profile、nonce・PKCE(S256) あり。id_token を Google の JWKS で検証（iss・aud・exp・nonce・email_verified）
@@ -27,7 +29,7 @@
 // ・外部通信は fetch だけ（テストでは globalThis.fetch を差し替える。URL は本物と同じ）。
 
 import { b64url, b64urlDecode, b64urlJson, parseSigningJwk, verifyEs256 } from "./jwt.js";
-import { authIssuer, normalizeEmail, isValidEmail } from "./claims.js";
+import { authIssuer, normalizeEmail, isValidEmail, sanitizeDisplayName, sanitizePhotoUrl } from "./claims.js";
 import { randomToken } from "./sessions.js";
 
 const enc = new TextEncoder();
@@ -436,7 +438,13 @@ function tokenTimesOk(payload, now) {
 }
 
 // ---------- プロフィール検証（プロバイダごと） ----------
-// 返り値: { ok: true, profile: { subject, email, emailVerified } } | { ok: false, status, error }
+// 返り値: { ok: true, profile: { subject, email, emailVerified, displayName, photoUrl } } | { ok: false, status, error }
+//   displayName / photoUrl は表示用（worker.js が auth_identities の display_name / photo_url に保存し、GET /session/me で返す）。
+//   プロバイダごとに項目名が違うので、ここでそろえてサニタイズしてから返す（名前は 100 文字・制御文字なし、URL は https:// だけ）。
+function profileFields({ name, picture } = {}) {
+  return { displayName: sanitizeDisplayName(name), photoUrl: sanitizePhotoUrl(picture) };
+}
+
 export async function completeOAuthProfile(env, provider, { code, verifier, nonce }) {
   const cfg = oauthProviderConfig(env, provider);
   if (!cfg || !cfg.clientId || !cfg.clientSecret) return { ok: false, status: 503, error: "not-configured" };
@@ -461,7 +469,8 @@ export async function completeOAuthProfile(env, provider, { code, verifier, nonc
     if (payload.email_verified !== true || !isValidEmail(email)) {
       return { ok: false, status: 403, error: "email-not-verified" };
     }
-    return { ok: true, profile: { subject, email, emailVerified: true } };
+    // 表示用の名前とアイコン（Google は id_token の name / picture。profile スコープで入る）
+    return { ok: true, profile: { subject, email, emailVerified: true, ...profileFields({ name: payload.name, picture: payload.picture }) } };
   }
 
   if (provider === "github") {
@@ -489,7 +498,14 @@ export async function completeOAuthProfile(env, provider, { code, verifier, nonc
       ? list.find((e) => e && e.primary === true && e.verified === true && typeof e.email === "string" && isValidEmail(e.email))
       : null;
     if (!primary) return { ok: false, status: 403, error: "email-not-verified" };
-    return { ok: true, profile: { subject: id, email: normalizeEmail(primary.email), emailVerified: true } };
+    // 表示用の名前とアイコン（GitHub は /user の name（無ければ login）/ avatar_url）
+    return {
+      ok: true,
+      profile: {
+        subject: id, email: normalizeEmail(primary.email), emailVerified: true,
+        ...profileFields({ name: (user && (str(user.name) || str(user.login))), picture: user && user.avatar_url })
+      }
+    };
   }
 
   if (provider === "microsoft") {
@@ -522,7 +538,8 @@ export async function completeOAuthProfile(env, provider, { code, verifier, nonc
     // Entra ID は email_verified を出さない。xms_edov（メールドメインの所有者確認済み）を確認の根拠にする
     const verified = payload.email_verified === true || payload.xms_edov === true;
     if (!verified) return { ok: false, status: 403, error: "email-not-verified" };
-    return { ok: true, profile: { subject, email, emailVerified: true } };
+    // 表示用の名前（Entra ID の id_token は name を持つ。アイコンは id_token に無いので取れない範囲で空）
+    return { ok: true, profile: { subject, email, emailVerified: true, ...profileFields({ name: payload.name }) } };
   }
 
   if (provider === "line" || provider === "kakao") {
@@ -542,7 +559,14 @@ export async function completeOAuthProfile(env, provider, { code, verifier, nonc
     const subject = typeof payload.sub === "string" ? payload.sub : "";
     if (!subject || subject.length > 255) return { ok: false, status: 401, error: "invalid-id-token" };
     // LINE / Kakao はメールを取らない（scope に email を含めない）。email は空・未確認で扱い、auth_identities のメールは更新しない
-    return { ok: true, profile: { subject, email: "", emailVerified: false } };
+    // 表示用の名前とアイコン: LINE は name / picture（scope=profile）。Kakao は nickname / picture（無ければ properties の中を見る）
+    const props = payload.properties && typeof payload.properties === "object" ? payload.properties : {};
+    const name = provider === "kakao" ? (payload.nickname || props.nickname) : payload.name;
+    const picture = provider === "kakao" ? (payload.picture || props.profile_image) : payload.picture;
+    return {
+      ok: true,
+      profile: { subject, email: "", emailVerified: false, ...profileFields({ name, picture }) }
+    };
   }
 
   return { ok: false, status: 404, error: "not-found" };

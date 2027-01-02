@@ -10,7 +10,7 @@ import {
   normalizeAuthPrincipal, isGoogleLogin,
   publicPrincipal, isValidUid, isValidEmail, normalizeEmail, audMatches,
   authIssuer, authAudience, accessTtl, refreshTtl, DEFAULT_ACCESS_TTL, DEFAULT_REFRESH_TTL,
-  isNewAuthAccountUid
+  isNewAuthAccountUid, DISPLAY_NAME_MAX, PHOTO_URL_MAX, sanitizeDisplayName, sanitizePhotoUrl
 } from "./src/claims.js";
 import { verifyAuthToken, verifyFirebaseToken, verifyAnyToken, peekHeader, bearer } from "./src/verify.js";
 import { isRefreshTokenFormat, sha256Hex } from "./src/sessions.js";
@@ -126,6 +126,30 @@ assert.deepEqual(publicPrincipal({
   source: "auth", uid: "u", email: "a@example.com", emailVerified: true, loginProvider: "google",
   authTime: 10, expiresAt: 20, sid: "secret-sid", claims: { sso: true }
 }), { uid: "u", email: "a@example.com", email_verified: true, login_provider: "google", auth_time: 10, expires_at: 20, source: "auth" });
+
+// 表示用の名前・アイコン（sanitizeDisplayName・sanitizePhotoUrl）: 名前は 100 文字・制御文字なし、アイコンは https:// の URL だけ
+assert.equal(DISPLAY_NAME_MAX, 100);
+assert.equal(PHOTO_URL_MAX, 512);
+assert.equal(sanitizeDisplayName("  SK  "), "SK");
+assert.equal(sanitizeDisplayName("咲榮\n\tSK"), "咲榮 SK", "制御文字は空白に、連続する空白は 1 つに");
+assert.equal(sanitizeDisplayName("a".repeat(150)), "a".repeat(100), "100 文字までに切る");
+assert.equal(sanitizeDisplayName("😀".repeat(120)), "😀".repeat(100), "サロゲートペアを分割しない");
+assert.equal(sanitizeDisplayName("   \n\t "), "");
+assert.equal(sanitizeDisplayName(null), "");
+assert.equal(sanitizeDisplayName(123), "");
+assert.equal(sanitizeDisplayName({ toString: () => "x" }), "");
+assert.equal(sanitizePhotoUrl("https://example.com/p.png"), "https://example.com/p.png");
+assert.equal(sanitizePhotoUrl("  https://example.com/p.png  "), "https://example.com/p.png");
+assert.equal(sanitizePhotoUrl("https://example.com/" + "a".repeat(480)).length <= PHOTO_URL_MAX, true, "512 文字までは通す");
+assert.equal(sanitizePhotoUrl("https://example.com/" + "a".repeat(500)), "", "512 文字を超える URL は空");
+assert.equal(sanitizePhotoUrl("javascript:alert(1)"), "", "javascript: は弾く");
+assert.equal(sanitizePhotoUrl("data:image/png;base64,AAAA"), "", "data: は弾く");
+assert.equal(sanitizePhotoUrl("http://example.com/p.png"), "", "http: は弾く（https だけ）");
+assert.equal(sanitizePhotoUrl("https://user:pass@example.com/p.png"), "", "資格情報付きの URL は弾く");
+assert.equal(sanitizePhotoUrl("//example.com/p.png"), "");
+assert.equal(sanitizePhotoUrl("not a url"), "");
+assert.equal(sanitizePhotoUrl(null), "");
+assert.equal(sanitizePhotoUrl(123), "");
 
 // リフレッシュトークンの形
 assert.equal(isRefreshTokenFormat("rt_" + "a".repeat(43)), true);
@@ -555,6 +579,16 @@ console.log("auth claims: all tests passed");
             if (r) { r.email = email; r.updated_at = updatedAt; }
             return { success: true, meta: { changes: r ? 1 : 0 } };
           }
+          if (q.startsWith("UPDATE auth_identities SET display_name = COALESCE(NULLIF(?, ''), display_name), photo_url = COALESCE(NULLIF(?, ''), photo_url), updated_at = ? WHERE provider = ? AND subject = ?")) {
+            // OAuth のプロフィール（表示用の名前・アイコン）。空の値では既存の保存値を消さない（COALESCE(NULLIF(…, ''), …)）
+            const [displayName, photoUrl, updatedAt, provider, subject] = args;
+            const r = identities.get(`${provider}:${subject}`);
+            if (!r) return { success: true, meta: { changes: 0 } };
+            r.display_name = String(displayName || "") !== "" ? displayName : (r.display_name || "");
+            r.photo_url = String(photoUrl || "") !== "" ? photoUrl : (r.photo_url || "");
+            r.updated_at = updatedAt;
+            return { success: true, meta: { changes: 1 } };
+          }
           // ---------- Phase 6 PR 6-11（auth_email_tokens・セッション管理・アカウント削除） ----------
           if (q.startsWith("UPDATE auth_email_tokens SET used_at = ? WHERE uid = ? AND purpose = ? AND used_at IS NULL")) {
             const [at, uid, purpose] = args;
@@ -741,6 +775,20 @@ console.log("auth claims: all tests passed");
           if (q.includes("FROM auth_identities WHERE provider = ? AND subject = ?")) {
             const r = identities.get(`${args[0]}:${args[1]}`);
             return r ? { ...r } : null;
+          }
+          // 表示用の名前・アイコン（GET /session/me の readAccountProfile）: 名前を持つ行を優先し、その中で最後に更新された行
+          if (q.startsWith("SELECT display_name, photo_url FROM auth_identities WHERE account_uid = ?")) {
+            const list = Array.from(identities.values())
+              .filter((r) => r.account_uid === args[0] && ((r.display_name || "") !== "" || (r.photo_url || "") !== ""));
+            if (!list.length) return null;
+            list.sort((a, b) => {
+              const an = (a.display_name || "") !== "" ? 1 : 0;
+              const bn = (b.display_name || "") !== "" ? 1 : 0;
+              if (an !== bn) return bn - an;
+              return Number(b.updated_at) - Number(a.updated_at);
+            });
+            const r = list[0];
+            return { display_name: r.display_name || "", photo_url: r.photo_url || "" };
           }
           // ---------- Phase 6 PR 6-12-D（auth_passkeys・auth_passkey_challenges） ----------
           if (q.startsWith("DELETE FROM auth_passkey_challenges WHERE ticket = ? RETURNING *")) {
@@ -1391,7 +1439,7 @@ console.log("auth claims: all tests passed");
   body = await r.json();
   assert.deepEqual(body, {
     uid: "uid-1", email: "sakuei@example.com", email_verified: true, login_provider: "google",
-    auth_time: nowSec, expires_at: decoded1.exp, source: "auth"
+    auth_time: nowSec, expires_at: decoded1.exp, source: "auth", display_name: "", photo_url: ""
   });
   assert.equal(JSON.stringify(body).includes("sid"), false);
   r = await call("/session/me", { method: "GET" });
@@ -2112,17 +2160,29 @@ console.log("auth claims: all tests passed");
     assert.equal(gSessions[0].refresh_hash === gRt, false);
     assert.equal(db.identities.get("google:google-sub-1").email, "sakuei@example.com");
     assert.ok(db.identities.get("google:google-sub-1").updated_at > 111);
+    // 表示用の名前（id_token の name）が display_name に入る。picture は無いので空。紐付けは変えない
+    assert.equal(db.identities.get("google:google-sub-1").display_name, "SK");
+    assert.equal(db.identities.get("google:google-sub-1").photo_url, "");
+    assert.equal(db.identities.get("google:google-sub-1").account_uid, "uid-google-acct-1");
 
     // リフレッシュトークンでアクセストークンが取れる（Google ログイン・メール確認済み → google クレーム）
     let rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${gRt}` });
     assert.equal(rr.status, 200);
-    const gAcc = b64urlJson((await rr.json()).access_token.split(".")[1]);
+    const gAccess = (await rr.json()).access_token;
+    const gAcc = b64urlJson(gAccess.split(".")[1]);
     assert.equal(gAcc.sub, "uid-google-acct-1");
     assert.equal(gAcc.login_provider, "google");
     assert.equal(gAcc.google, true);
     assert.equal(gAcc.sso, true);
     assert.equal(gAcc.email, "sakuei@example.com");
     assert.equal(gAcc.email_verified, true);
+
+    // GET /session/me は display_name / photo_url も返す（取り込んだ名前。アイコンは未設定なので空）
+    let gMe = await call("/session/me", { method: "GET", origin: O1, token: gAccess });
+    assert.equal(gMe.status, 200);
+    let gMeBody = await gMe.json();
+    assert.equal(gMeBody.display_name, "SK");
+    assert.equal(gMeBody.photo_url, "");
 
     // return_to が許可オリジンなら、そこへ戻す
     gr = await startCall("google", { returnTo: "https://sk-hub.jp/account/?tab=login" });
@@ -2135,6 +2195,8 @@ console.log("auth claims: all tests passed");
     res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
     assert.equal(res.status, 302);
     assert.equal(res.headers.get("location"), "https://sk-hub.jp/account/?tab=login");
+    // 名前を返さない id_token でログインし直しても、保存済みの display_name は消えない（COALESCE(NULLIF(?, ''), display_name)）
+    assert.equal(db.identities.get("google:google-sub-1").display_name, "SK");
 
     // Phase 6 PR 6-14: 地域ホスト（例: kr.sk-hub.jp）は return_to としても通る（開始は 302・Cookie つき）
     for (const rt of ["https://kr.sk-hub.jp/account/", "https://global.sk-hub.jp/login/", "https://develop.sk-hub.jp/"]) {
@@ -2311,6 +2373,9 @@ console.log("auth claims: all tests passed");
     assert.equal(ghSessions[0].email, "ghuser@example.com");
     assert.equal(ghSessions[0].email_verified, 1);
     assert.equal(db.identities.get("github:1234567").email, "ghuser@example.com");
+    // GitHub は name が無ければ login を display_name に使う（avatar_url も無いので photo_url は空）
+    assert.equal(db.identities.get("github:1234567").display_name, "sk-test");
+    assert.equal(db.identities.get("github:1234567").photo_url, "");
     const ghRt = cookieValueOf(res);
     rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${ghRt}` });
     assert.equal(rr.status, 200);
@@ -2408,6 +2473,9 @@ console.log("auth claims: all tests passed");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(await res.text(), "");
     assert.equal(oauthMock.microsoftTokenCalls, 1);
+    // 表示用の名前は id_token の name。アイコンは id_token に無いので空
+    assert.equal(db.identities.get(`microsoft:${msOid}`).display_name, "MS User");
+    assert.equal(db.identities.get(`microsoft:${msOid}`).photo_url, "");
     const msp = oauthMock.lastMicrosoftParams;
     assert.equal(msp.get("grant_type"), "authorization_code");
     assert.equal(msp.get("client_id"), "ms-client-id");
@@ -2528,6 +2596,9 @@ console.log("auth claims: all tests passed");
     assert.equal(lineSessions[0].email, ""); // LINE はメールを取らない
     assert.equal(lineSessions[0].email_verified, 0);
     assert.equal(db.identities.get(`line:${lineSub}`).email, ""); // auth_identities のメールは空のまま
+    // 表示用の名前・アイコンは id_token の name / picture（https なのでそのまま）
+    assert.equal(db.identities.get(`line:${lineSub}`).display_name, "LINE User");
+    assert.equal(db.identities.get(`line:${lineSub}`).photo_url, "https://profile.line-scdn.net/test");
     const lineRt = cookieValueOf(res);
     assert.equal(isRefreshTokenFormat(lineRt), true);
     rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${lineRt}` });
@@ -2740,6 +2811,9 @@ console.log("auth claims: all tests passed");
     assert.equal(kakaoSessions[0].email, ""); // Kakao もメールを取らない
     assert.equal(kakaoSessions[0].email_verified, 0);
     assert.equal(db.identities.get(`kakao:${kakaoSub}`).email, "");
+    // 表示用の名前・アイコンは id_token の nickname / picture
+    assert.equal(db.identities.get(`kakao:${kakaoSub}`).display_name, "Kakao User");
+    assert.equal(db.identities.get(`kakao:${kakaoSub}`).photo_url, "https://k.kakaocdn.net/test");
     const kakaoRt = cookieValueOf(res);
     assert.equal(isRefreshTokenFormat(kakaoRt), true);
     rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${kakaoRt}` });
@@ -3326,6 +3400,182 @@ console.log("auth claims: all tests passed");
       assert.equal(allLogged.includes(secret), false, "log leak: " + secret);
     }
     assert.equal(JSON.stringify(Array.from(db.rows.values())).includes("provider-access-token"), false, "D1 のセッションにプロバイダのトークンを保存しない");
+
+    // ===== 表示用の名前・アイコン（auth_identities の display_name / photo_url → GET /session/me） =====
+    {
+      // Google: picture 付き・制御文字入りの名前 → サニタイズして保存（名前は前後の空白と制御文字を落とす）
+      const gpSub = "google-sub-profile-1";
+      db.identities.set(`google:${gpSub}`, {
+        provider: "google", subject: gpSub, account_uid: "uid-profile-1", email: "profile1@example.com", created_at: 10, updated_at: 10
+      });
+      gr = await startCall("google");
+      glue = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: gpSub, email: "profile1@example.com", email_verified: true, nonce: glue.searchParams.get("nonce"),
+        name: "  亥榮\n  SK  ", picture: "https://lh3.googleusercontent.com/a/profile1"
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      let gpRow = db.identities.get(`google:${gpSub}`);
+      assert.equal(gpRow.display_name, "亥榮 SK", "制御文字は空白に、前後と連続の空白は落とす");
+      assert.equal(gpRow.photo_url, "https://lh3.googleusercontent.com/a/profile1");
+      assert.equal(gpRow.account_uid, "uid-profile-1", "紐付け（account_uid）は変えない");
+      assert.equal(gpRow.email, "profile1@example.com");
+
+      // そのセッションのアクセストークンで GET /session/me → display_name / photo_url が返る
+      const gpRt = cookieValueOf(res);
+      rr = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${gpRt}` });
+      assert.equal(rr.status, 200);
+      const gpAccess = (await rr.json()).access_token;
+      let meP = await call("/session/me", { method: "GET", origin: O1, token: gpAccess });
+      assert.equal(meP.status, 200);
+      let mePBody = await meP.json();
+      assert.equal(mePBody.display_name, "亥榮 SK");
+      assert.equal(mePBody.photo_url, "https://lh3.googleusercontent.com/a/profile1");
+
+      // 名前・アイコンを返さない id_token でログインし直しても消えない（COALESCE(NULLIF(…, ''), …)）
+      gr = await startCall("google");
+      glue = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: gpSub, email: "profile1@example.com", email_verified: true, nonce: glue.searchParams.get("nonce"),
+        name: "", picture: ""
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      gpRow = db.identities.get(`google:${gpSub}`);
+      assert.equal(gpRow.display_name, "亥榮 SK", "空の名前では保存値を消さない");
+      assert.equal(gpRow.photo_url, "https://lh3.googleusercontent.com/a/profile1", "空のアイコンでは保存値を消さない");
+
+      // 空でない危ない URL（javascript:）は保存しない → 既存の https のアイコンのまま
+      gr = await startCall("google");
+      glue = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: gpSub, email: "profile1@example.com", email_verified: true, nonce: glue.searchParams.get("nonce"),
+        name: "新しい名前", picture: "javascript:alert(1)"
+      }, { kid: "google-kid-1" });
+      res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      gpRow = db.identities.get(`google:${gpSub}`);
+      assert.equal(gpRow.display_name, "新しい名前", "名前はそのまま更新する");
+      assert.equal(gpRow.photo_url, "https://lh3.googleusercontent.com/a/profile1", "javascript: の URL は保存しない（空として扱い、既存の https を保つ）");
+
+      // アイコンがまだ無いアカウントに javascript: / data: / http: の URL が来ても空のまま
+      const gpSub2 = "google-sub-profile-2";
+      db.identities.set(`google:${gpSub2}`, {
+        provider: "google", subject: gpSub2, account_uid: "uid-profile-2", email: "profile2@example.com", created_at: 10, updated_at: 10
+      });
+      for (const badPicture of ["javascript:alert(1)", "data:image/png;base64,AAAA", "http://example.com/p.png"]) {
+        gr = await startCall("google");
+        glue = new URL(gr.headers.get("location"));
+        oauthMock.googleIdToken = signFirebase({
+          iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+          sub: gpSub2, email: "profile2@example.com", email_verified: true, nonce: glue.searchParams.get("nonce"),
+          name: "名前2", picture: badPicture
+        }, { kid: "google-kid-1" });
+        res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+        assert.equal(res.status, 302, badPicture);
+        assert.equal(db.identities.get(`google:${gpSub2}`).photo_url, "", "https 以外は保存しない: " + badPicture);
+      }
+      assert.equal(db.identities.get(`google:${gpSub2}`).display_name, "名前2");
+
+      // GitHub: name と avatar_url（https）を取り込む。name が無ければ login（既存のアサーション）
+      oauthMock.githubUser = { id: 1234567, login: "sk-test", name: "GitHub 太郎", avatar_url: "https://avatars.githubusercontent.com/u/1234567?v=4" };
+      gr = await startCall("github");
+      glue = new URL(gr.headers.get("location"));
+      res = await callbackCall("github", { state: glue.searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(db.identities.get("github:1234567").display_name, "GitHub 太郎", "GitHub は name を優先（無ければ login）");
+      assert.equal(db.identities.get("github:1234567").photo_url, "https://avatars.githubusercontent.com/u/1234567?v=4");
+      // avatar_url が javascript: なら保存しない（前の https のまま）
+      oauthMock.githubUser = { id: 1234567, login: "sk-test", name: "GitHub 太郎", avatar_url: "javascript:alert(1)" };
+      gr = await startCall("github");
+      glue = new URL(gr.headers.get("location"));
+      res = await callbackCall("github", { state: glue.searchParams.get("state"), code: "github-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(db.identities.get("github:1234567").photo_url, "https://avatars.githubusercontent.com/u/1234567?v=4", "javascript: の avatar_url は保存しない");
+      oauthMock.githubUser = { id: 1234567, login: "sk-test" };
+
+      // Kakao: nickname / picture が無ければ properties の中を見る
+      gr = await startCall("kakao");
+      glue = new URL(gr.headers.get("location"));
+      oauthMock.kakaoIdToken = signFirebase({
+        iss: "https://kauth.kakao.com", aud: wEnv.KAKAO_REST_API_KEY, iat: nowSec, exp: nowSec + 3600,
+        sub: kakaoSub, nonce: glue.searchParams.get("nonce"), nickname: undefined, picture: undefined,
+        properties: { nickname: "プロパティ名", profile_image: "https://k.kakaocdn.net/props.png" }
+      }, { kid: "kakao-kid-1" });
+      res = await callbackCall("kakao", { state: glue.searchParams.get("state"), code: "kakao-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}` });
+      assert.equal(res.status, 302);
+      assert.equal(db.identities.get(`kakao:${kakaoSub}`).display_name, "プロパティ名");
+      assert.equal(db.identities.get(`kakao:${kakaoSub}`).photo_url, "https://k.kakaocdn.net/props.png");
+
+      // 複数のログイン手段があるアカウント: 名前を持つ行のうち最後に更新されたものを使う（新しいアイコンだけの行には負けない）
+      db.identities.set("google:multi-a", { provider: "google", subject: "multi-a", account_uid: "uid-profile-multi", email: "", display_name: "古い名前", photo_url: "https://example.com/a.png", created_at: 1, updated_at: 100 });
+      db.identities.set("github:multi-b", { provider: "github", subject: "multi-b", account_uid: "uid-profile-multi", email: "", display_name: "新しい名前", photo_url: "https://example.com/b.png", created_at: 2, updated_at: 200 });
+      db.identities.set("line:multi-c", { provider: "line", subject: "multi-c", account_uid: "uid-profile-multi", email: "", display_name: "", photo_url: "https://example.com/c.png", created_at: 3, updated_at: 300 });
+      const nowP = Math.floor(Date.now() / 1000);
+      const profileToken = (uid) => signJwt(wEnv, buildAccessClaims({
+        uid, email: "p@example.com", emailVerified: true, loginProvider: "google",
+        sid: "sid-" + uid, now: nowP, ttl: 900, issuer: wEnv.AUTH_ISSUER, audience: wEnv.AUTH_AUDIENCE
+      }));
+      const multiToken = await profileToken("uid-profile-multi");
+      let meP2 = await call("/session/me", { method: "GET", origin: O1, token: multiToken });
+      assert.equal(meP2.status, 200);
+      let meP2Body = await meP2.json();
+      assert.equal(meP2Body.display_name, "新しい名前");
+      assert.equal(meP2Body.photo_url, "https://example.com/b.png", "名前を持つ行の組を返す（いちばん新しいアイコンだけの行ではない）");
+
+      // 名前を持つ行が無ければ、いちばん新しいアイコンだけの行
+      db.identities.set("line:multi-d", { provider: "line", subject: "multi-d", account_uid: "uid-profile-photo-only", email: "", display_name: "", photo_url: "https://example.com/d.png", created_at: 4, updated_at: 400 });
+      db.identities.set("line:multi-e", { provider: "line", subject: "multi-e", account_uid: "uid-profile-photo-only", email: "", display_name: "", photo_url: "https://example.com/e.png", created_at: 5, updated_at: 500 });
+      meP2 = await call("/session/me", { method: "GET", origin: O1, token: await profileToken("uid-profile-photo-only") });
+      meP2Body = await meP2.json();
+      assert.equal(meP2Body.display_name, "");
+      assert.equal(meP2Body.photo_url, "https://example.com/e.png");
+
+      // 保存値が https:// でない（壊れた値・古い値）なら空で返す
+      db.identities.set("google:multi-f", { provider: "google", subject: "multi-f", account_uid: "uid-profile-bad", email: "", display_name: "壊れた名前", photo_url: "javascript:alert(1)", created_at: 6, updated_at: 600 });
+      meP2 = await call("/session/me", { method: "GET", origin: O1, token: await profileToken("uid-profile-bad") });
+      meP2Body = await meP2.json();
+      assert.equal(meP2Body.display_name, "壊れた名前");
+      assert.equal(meP2Body.photo_url, "", "保存値でも https 以外は返さない");
+
+      // 列がまだ無い D1（ALTER TABLE 前）でも落ちない: /session/me は空で 200、OAuth callback もログインを成功させる
+      const noColumnDb = {
+        prepare(sql) {
+          if (/display_name|photo_url/.test(String(sql))) throw new Error("D1_ERROR: no such column: display_name");
+          return db.prepare(sql);
+        }
+      };
+      const meNoCol = await call("/session/me", { method: "GET", origin: O1, token: multiToken, env: { ...wEnv, DB: noColumnDb } });
+      assert.equal(meNoCol.status, 200);
+      const meNoColBody = await meNoCol.json();
+      assert.equal(meNoColBody.uid, "uid-profile-multi");
+      assert.equal(meNoColBody.display_name, "", "列が無くても 200・display_name は空");
+      assert.equal(meNoColBody.photo_url, "");
+
+      gr = await startCall("google");
+      glue = new URL(gr.headers.get("location"));
+      oauthMock.googleIdToken = signFirebase({
+        iss: "https://accounts.google.com", aud: wEnv.GOOGLE_OAUTH_CLIENT_ID, iat: nowSec, exp: nowSec + 3600,
+        sub: "google-sub-1", email: "sakuei@example.com", email_verified: true, nonce: glue.searchParams.get("nonce"),
+        name: "列が無いときの名前", picture: "https://example.com/no-col.png"
+      }, { kid: "google-kid-1" });
+      const noColRowBefore = db.identities.get("google:google-sub-1");
+      const noColUpdatedAt = noColRowBefore.updated_at;
+      const noColName = noColRowBefore.display_name;
+      const rowsNoColBefore = db.rows.size;
+      res = await callbackCall("google", { state: glue.searchParams.get("state"), code: "google-auth-code", cookie: `__Host-sk_auth_oauth=${oauthCookieValueOf(gr)}`, env: { ...wEnv, DB: noColumnDb } });
+      assert.equal(res.status, 302);
+      assert.equal(cbError(res), "", "列が無くてもログインは失敗にしない");
+      assert.equal(res.headers.get("location"), DEFAULT_OAUTH_RETURN_TO);
+      assert.equal(isRefreshTokenFormat(cookieValueOf(res)), true, "セッションはそのまま発行する");
+      assert.equal(db.rows.size, rowsNoColBefore + 1);
+      assert.equal(db.identities.get("google:google-sub-1").display_name, noColName, "列が無い環境では保存を見送る（行は変わらない）");
+      assert.equal(db.identities.get("google:google-sub-1").updated_at, noColUpdatedAt);
+    }
   }
 
   // ---------- Phase 6 PR 6-11: アカウント管理 API（サインアップ・メール確認・再設定・変更・再認証・セッション・手段・削除） ----------
@@ -4632,6 +4882,9 @@ console.log("auth claims: all tests passed");
     assert.ok(liffSession);
     assert.equal(liffSession.email, "");
     assert.equal(db.rows.size, liffBefore + 1);
+    // LIFF のプロフィール（/v2/profile の displayName / pictureUrl）も表示用として auth_identities に保存する（レスポンスには返さない）
+    assert.equal(db.identities.get(`line:${liffMock.userId}`).display_name, "LIFFテスト");
+    assert.equal(db.identities.get(`line:${liffMock.userId}`).photo_url, "https://example.com/p.png");
     // 別名 /auth/line/liff も同じ
     r = await call("/auth/line/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
     assert.equal(r.status, 200);

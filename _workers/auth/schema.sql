@@ -95,11 +95,18 @@ CREATE INDEX IF NOT EXISTS idx_auth_email_tokens_expires ON auth_email_tokens(ex
 --   ・初期化は Step 0 の Firebase Auth エクスポートから（users[].localId → account_uid、providerUserInfo[].providerId / rawId → subject）
 --   ・LINE / Kakao の行は旧 sk-api D1 の logins から移す（_workers/auth/LINE-KAKAO-MIGRATION-SQL.md のテンプレート）
 --   ・対応表に無い人は自動でアカウントを作らない・メールが同じだけでは自動リンクしない（403 not-linked）
+--   ・display_name / photo_url … ログインしたプロバイダのプロフィールから取り込んだ表示用の名前とアイコン（2027-01-02 追加）。
+--       GET /session/me の display_name / photo_url になる（空なら保存値を消さない）。photo_url は https:// の URL だけを保存する
+--       既存の D1 には下の 2 行の ALTER TABLE で足す（手順は _workers/auth/PROFILE-COLUMNS-MIGRATION-SQL.md）:
+--         ALTER TABLE auth_identities ADD COLUMN display_name TEXT NOT NULL DEFAULT '';
+--         ALTER TABLE auth_identities ADD COLUMN photo_url TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS auth_identities (
   provider TEXT NOT NULL,                 -- 'google' | 'github' | 'microsoft' | 'line' | 'kakao'
   subject TEXT NOT NULL,                  -- プロバイダの安定なユーザー ID
   account_uid TEXT NOT NULL,              -- SK Hub Account の UID（sk_uid）
   email TEXT NOT NULL DEFAULT '',         -- 小文字（照合用）
+  display_name TEXT NOT NULL DEFAULT '',  -- 表示用の名前（OAuth のプロフィール。100 文字まで・制御文字なし）
+  photo_url TEXT NOT NULL DEFAULT '',     -- 表示用のアイコン URL（https:// だけ・512 文字まで）
   created_at INTEGER NOT NULL,            -- 最初に登録した時刻（秒）
   updated_at INTEGER NOT NULL,            -- 最後に更新した時刻（秒）
   PRIMARY KEY (provider, subject)
