@@ -21,14 +21,13 @@ import {
 const TEST_SECRET_SK = "test-only-dummy-series-secret-sk-0123456789abcdef";
 const TEST_SECRET_SHARED = "test-only-dummy-shared-secret-0123456789abcdef";
 const TEST_STORAGE_KEY = "test-only-dummy-storage-master-key-0123456789abcdef";
-const TEST_FIREBASE_API_KEY = "test-only-dummy-firebase-api-key";
 const TEST_SA_EMAIL = "test-sa@y-filter-systems.iam.gserviceaccount.com";
-const TEST_FIREBASE_PROJECT = "y-filter-systems";
+const TEST_INTERNAL_KEY = "test-internal-key";
 const ALLOWED_ORIGIN_LIST = "https://sk-hub.jp,https://account.sk-hub.jp,https://yeorm.sk-hub.jp,https://obang.sk-hub.jp";
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 
-// テスト用の使い捨て RSA 鍵（SA_PRIVATE_KEY の形を試すためだけ。実在の鍵ではない・外にも出さない）
+// テスト用の使い捨て RSA 鍵（SA_PRIVATE_KEY。PR-A2 まで残る /v1/sk/firebase-token のカスタムトークン署名の形を試すためだけ。実在の鍵ではない・外にも出さない）
 async function makeDummySaKeyPem() {
   const { privateKey } = await crypto.subtle.generateKey(
     { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
@@ -43,13 +42,104 @@ async function makeDummySaKeyPem() {
 }
 const TEST_SA_PRIVATE_KEY = await makeDummySaKeyPem();
 
-// 署名検証は accounts:lookup に任せるので、テストの ID トークンは payload が読めればよい（署名はダミー）
-function fakeIdToken(payload) {
-  const part = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
-  return `${part({ alg: "RS256", kid: "dummy" })}.${part(payload)}.dummy-signature`;
+// ---------- 新 Auth（auth.sk-hub.jp）の ES256 アクセストークン（テスト用の使い捨て鍵） ----------
+const AUTH_JWKS_URL = "https://jwks.test/auth";
+const authEcJwk = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
+const authJwkEnv = { AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk) };
+const authNowSec = () => Math.floor(Date.now() / 1000);
+const authAccessPayload = (over = {}) => {
+  const now = authNowSec();
+  return {
+    iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "es256-sk-uid-1", iat: now, exp: now + 900, auth_time: now,
+    token_use: "access", sid: "sid-1", email: "es256@example.com", email_verified: true, login_provider: "google",
+    sso: true, google: true, ...over
+  };
+};
+const authTokenFor = (over = {}) => signAuthJwt(authJwkEnv, authAccessPayload(over));
+
+// 新 Auth（sk-hub-auth）＋ hub-data のモック（Phase 6 PR 6-17-A）。
+//   ・AUTH_JWKS_URL … ES256 アクセストークンの公開鍵
+//   ・data.sk-hub.jp/internal/… … accounts/{uid} の実在と hub_identities/{uid}.accountUid
+//   ・auth.sk-hub.jp/internal/… … 新 Auth の内部 API（X-Internal-Key を確かめる）
+//       credentials: [{ uid, email, password, accountUid }]（uid は identity_uid、accountUid は sk_uid。auth_credentials の控え）
+//       sessions: [{ sid, uid }]（auth_sessions の控え。revoke で revoked_at が入る）
+//   呼び出しは記録だけ（パスワードは長さだけ残す。値は残さない）
+function newAuthBackend({ accounts = [], identities = {}, credentials = [], sessions = [], failStatus = null } = {}) {
+  const calls = { jwks: 0, data: 0, verify: [], password: [], revokeAll: [] };
+  const handler = async (url, init = {}) => {
+    const header = (name) => {
+      if (init.headers instanceof Headers) return init.headers.get(name) || "";
+      const h = init.headers || {};
+      return h[name] || h[name.toLowerCase()] || "";
+    };
+    if (url === AUTH_JWKS_URL) {
+      calls.jwks += 1;
+      return { status: 200, body: { keys: await authPublicJwksList(authJwkEnv) }, headers: { "Cache-Control": "public, max-age=300" } };
+    }
+    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
+      calls.data += 1;
+      if (header("X-Internal-Key") !== TEST_INTERNAL_KEY) return { status: 403, body: { error: "forbidden" } };
+      const pathname = new URL(url).pathname;
+      let m;
+      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        return { status: 200, body: { uid, account: accounts.includes(uid) ? { uid } : null } };
+      }
+      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
+        const uid = decodeURIComponent(m[1]);
+        const accountUid = identities[uid];
+        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
+        return { status: 200, body: { identityUid: uid, identity } };
+      }
+      return { status: 404, body: { error: "not-found" } };
+    }
+    if (url.startsWith("https://auth.sk-hub.jp/internal/")) {
+      if (header("X-Internal-Key") !== TEST_INTERNAL_KEY) return { status: 403, body: { error: "forbidden" } };
+      const pathname = new URL(url).pathname;
+      const body = JSON.parse(init.body || "{}");
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const accountUid = typeof body.account_uid === "string" ? body.account_uid : "";
+      const findCred = () => (email && credentials.find((c) => c.email === email))
+        || (accountUid && credentials.find((c) => c.uid === accountUid)) || null;
+      const revokeSessions = (uid) => {
+        let n = 0;
+        for (const s of sessions) if (s.uid === uid && !s.revoked_at) { s.revoked_at = Date.now(); n += 1; }
+        return n;
+      };
+      if (pathname === "/internal/password/verify") {
+        calls.verify.push({ email, account_uid: accountUid, passwordLength: typeof body.password === "string" ? body.password.length : 0 });
+        if (failStatus) return { status: failStatus, body: { error: "upstream" } };
+        const cred = findCred();
+        if (!cred) return { status: 200, body: { ok: true, result: "password_not_set", identity_uid: "", account_uid: "" } };
+        if (cred.password !== body.password) return { status: 200, body: { ok: true, result: "invalid", identity_uid: cred.uid, account_uid: "" } };
+        // 照合できたら、その資格情報の人の sk_uid（accountUid）を返す（本物の /internal/password/verify と同じ形）
+        return { status: 200, body: { ok: true, result: "matched", identity_uid: cred.uid, account_uid: cred.accountUid || "" } };
+      }
+      if (pathname === "/internal/account/password") {
+        calls.password.push({ email, account_uid: accountUid, currentPasswordLength: typeof body.current_password === "string" ? body.current_password.length : 0 });
+        if (failStatus) return { status: failStatus, body: { error: "upstream" } };
+        const cred = findCred();
+        if (!cred) return { status: 409, body: { error: "password-not-set" } };
+        if (accountUid && cred.accountUid !== accountUid) return { status: 401, body: { error: "invalid-credentials" } };
+        if (cred.password !== body.current_password) return { status: 401, body: { error: "invalid-credentials" } };
+        cred.password = body.new_password;
+        const revoked = revokeSessions(cred.accountUid);
+        return { status: 200, body: { ok: true, changed: true, revoked_sessions: revoked } };
+      }
+      if (pathname === "/internal/sessions/revoke-all") {
+        calls.revokeAll.push({ account_uid: accountUid });
+        if (failStatus) return { status: failStatus, body: { error: "upstream" } };
+        return { status: 200, body: { ok: true, revoked_sessions: revokeSessions(accountUid) } };
+      }
+      return { status: 404, body: { error: "not-found" } };
+    }
+    throw new Error("unexpected fetch in test: " + url);
+  };
+  return { handler, calls, credentials, sessions };
 }
 
-// globalThis.fetch を差し替えて、外部通信なしで Firebase / Firestore の応答を再現する
+// globalThis.fetch を差し替えて、外部通信なしで新 Auth / hub-data の応答を再現する
 async function withFetch(mock, fn) {
   const original = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -125,11 +215,13 @@ function makeEnv(db, overrides = {}) {
     STORAGE_MASTER_KEY: TEST_STORAGE_KEY,
     SERIES_TIMESTAMP_TOLERANCE_MS: "300000",
     ALLOWED_ORIGINS: ALLOWED_ORIGIN_LIST,
-    FIREBASE_API_KEY: TEST_FIREBASE_API_KEY,
-    FIREBASE_PROJECT: TEST_FIREBASE_PROJECT,
+    INTERNAL_KEY: TEST_INTERNAL_KEY,
+    // 新 Auth（auth.sk-hub.jp）の ES256 公開鍵（サービスバインディング AUTH の代わりに globalThis.fetch を差し替える）
+    AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk),
+    AUTH_JWKS_URL,
+    // PR-A2 まで残る /v1/sk/firebase-token のカスタムトークン署名用
     SA_EMAIL: TEST_SA_EMAIL,
     SA_PRIVATE_KEY: TEST_SA_PRIVATE_KEY,
-    INTERNAL_KEY: "test-internal-key",
     ...overrides,
   };
 }
@@ -532,30 +624,13 @@ await t("verify: パスキー未検証・未登録 ID は 401 invalid_credential
 
 });
 
-// Firebase Identity Toolkit（accounts:signInWithPassword）と Firestore の応答を差し替えるモック
-function identityToolkitMock({ email, password, localId }) {
-  let called = 0;
-  let lastBody = null;
-  const handler = async (url, init) => {
-    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=")) {
-      called += 1;
-      lastBody = JSON.parse(init.body || "{}");
-      if (lastBody.email === email && lastBody.password === password) {
-        return { status: 200, body: { localId, idToken: "dummy-should-not-be-stored", refreshToken: "dummy-refresh" } };
-      }
-      return { status: 400, body: { error: { message: "INVALID_LOGIN_CREDENTIALS" } } };
-    }
-    throw new Error("unexpected fetch in test: " + url);
-  };
-  return { handler, stats: () => ({ called, lastBody }) };
-}
-
-await t("verify: password は Firebase REST で localId を出し shadow_firebase_links 経由で一致すれば active（パスワードは保存しない）", async () => {
+await t("verify: password は新 Auth の内部 API（/internal/password/verify）で照合し、この shadow のものなら active（パスワードは保存しない）", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
-  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_uid1", Date.now()).run();
-  const mock = identityToolkitMock({ email: "sk1@example.com", password: "correct-horse-battery", localId: "identity_uid_1" });
-  const { status, body } = await withFetch(mock.handler, async () => jsonOf(await signed("/v1/artichoke/verify", {
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "correct-horse-battery", accountUid: "UID1" }],
+  });
+  const { status, body } = await withFetch(backend.handler, async () => jsonOf(await signed("/v1/artichoke/verify", {
     id: "sk_uid1", mode: "password", password: "correct-horse-battery",
     token_id: "tok_pw_1", token_hash: "a".repeat(64), issued_at: Date.now(), expires_at: Date.now() + HOUR,
   }, { env })));
@@ -564,26 +639,44 @@ await t("verify: password は Firebase REST で localId を出し shadow_firebas
   assert.equal(body.verified, true);
   assert.equal(body.user.id, "sk_uid1");
   assert.equal(body.token_id, "tok_pw_1");
-  assert.equal(mock.stats().called, 1);
-  assert.equal(mock.stats().lastBody.email, "sk1@example.com");
-  assert.equal(mock.stats().lastBody.returnSecureToken, true);
+  assert.equal(backend.calls.verify.length, 1);
+  assert.equal(backend.calls.verify[0].email, "sk1@example.com");
+  assert.equal(backend.calls.verify[0].account_uid, "UID1");
+  assert.equal(backend.calls.verify[0].passwordLength, "correct-horse-battery".length);
   const row = await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_pw_1").first();
   assert.equal(row.status, "active");
-  // パスワード・ID トークンはどこにも残さない
+  // パスワードはどこにも残さない
   const dump = JSON.stringify(db.dumpAll());
   assert.equal(dump.includes("correct-horse-battery"), false);
-  assert.equal(dump.includes("dummy-should-not-be-stored"), false);
 });
 
-await t("verify: password が誤り・リンクが別 shadow・FIREBASE_API_KEY 未設定は昇格しない（pending を残さない）", async () => {
+await t("verify: password は shadow_firebase_links のリンク（identity_uid）でも一致を認める", async () => {
+  const { db, env } = setup();
+  // shadow_accounts.account_uid は大文字小文字の分からない仮置き（register 直後など）でも、リンクがこの shadow にあれば通る
+  await seedAccount(db, { id: "sk_uid1", accountUid: "uid1", email: "sk1@example.com" });
+  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_uid1", Date.now()).run();
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "correct-horse-battery", accountUid: "UID1" }],
+  });
+  const { status, body } = await withFetch(backend.handler, async () => jsonOf(await signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "correct-horse-battery",
+    token_id: "tok_pw_link_1", token_hash: "a".repeat(64),
+  }, { env })));
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(body.verified, true);
+});
+
+await t("verify: password が誤り・リンクが別 shadow・パスワード未設定・INTERNAL_KEY 未設定は昇格しない（pending を残さない）", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
   await seedAccount(db, { id: "sk_other", accountUid: "OTHERUID", email: "other@example.com" });
   await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_other", Date.now()).run();
   const countAll = async () => (await db.prepare("SELECT COUNT(*) AS n FROM artichoke_tokens").first()).n;
 
-  // 誤ったパスワード（Identity Toolkit 400）
-  const wrong = identityToolkitMock({ email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" });
+  // 誤ったパスワード（新 Auth は result: invalid）
+  const wrong = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "right-password", accountUid: "OTHERUID" }],
+  });
   let res = await withFetch(wrong.handler, () => signed("/v1/artichoke/verify", {
     id: "sk_uid1", mode: "password", password: "wrong-password",
     token_id: "tok_pw_2", token_hash: "b".repeat(64),
@@ -592,8 +685,10 @@ await t("verify: password が誤り・リンクが別 shadow・FIREBASE_API_KEY 
   assert.equal((await res.json()).error.code, "invalid_credentials");
   assert.equal(await countAll(), 0);
 
-  // パスワードは合うが firebase_uid が別の shadow_id に属している
-  const other = identityToolkitMock({ email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" });
+  // パスワードは合うが、その資格情報は別の shadow（hub_identities の accountUid が OTHERUID・リンクも sk_other）
+  const other = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "right-password", accountUid: "OTHERUID" }],
+  });
   res = await withFetch(other.handler, () => signed("/v1/artichoke/verify", {
     id: "sk_uid1", mode: "password", password: "right-password",
     token_id: "tok_pw_3", token_hash: "c".repeat(64),
@@ -601,23 +696,44 @@ await t("verify: password が誤り・リンクが別 shadow・FIREBASE_API_KEY 
   assert.equal(res.status, 401);
   assert.equal(await countAll(), 0);
 
-  // FIREBASE_API_KEY 未設定 → 503（設定不備。資格情報の誤りとして扱わない）
-  const bare = { ...env, FIREBASE_API_KEY: undefined };
+  // 資格情報が無い（Google などの OAuth だけ）→ password_not_set として 401（pending を残さない）
+  const noPassword = newAuthBackend({});
+  res = await withFetch(noPassword.handler, () => signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "right-password",
+    token_id: "tok_pw_5", token_hash: "e".repeat(64),
+  }, { env }));
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error.code, "invalid_credentials");
+  assert.equal(await countAll(), 0);
+
+  // INTERNAL_KEY 未設定 → 503 auth_not_configured（設定不備。資格情報の誤りとして扱わない）
+  const bare = { ...env, INTERNAL_KEY: undefined };
   res = await signed("/v1/artichoke/verify", {
     id: "sk_uid1", mode: "password", password: "right-password",
     token_id: "tok_pw_4", token_hash: "d".repeat(64),
   }, { env: bare });
   assert.equal(res.status, 503);
-  assert.equal((await res.json()).error.code, "firebase_not_configured");
+  assert.equal((await res.json()).error.code, "auth_not_configured");
+  assert.equal(await countAll(), 0);
+
+  // 新 Auth が落ちている（502）→ 503 ではなく 502 auth_unavailable（資格情報の誤りにしない）
+  const failing = newAuthBackend({ failStatus: 500 });
+  res = await withFetch(failing.handler, () => signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "right-password",
+    token_id: "tok_pw_6", token_hash: "f".repeat(64),
+  }, { env }));
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).error.code, "auth_unavailable");
   assert.equal(await countAll(), 0);
 });
 
 await t("verify: both は password と passkey.verified の両方が揃ったときだけ成功する", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
-  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_uid1", Date.now()).run();
-  const mock = identityToolkitMock({ email: "sk1@example.com", password: "both-password", localId: "identity_uid_1" });
-  const both = (tokenId, passkeyVerified) => withFetch(mock.handler, () => signed("/v1/artichoke/verify", {
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "both-password", accountUid: "UID1" }],
+  });
+  const both = (tokenId, passkeyVerified) => withFetch(backend.handler, () => signed("/v1/artichoke/verify", {
     id: "sk_uid1", mode: "both", password: "both-password", passkey: { credential_id: "cred-1", verified: passkeyVerified },
     token_id: tokenId, token_hash: "e".repeat(64),
   }, { env }));
@@ -1056,9 +1172,17 @@ await t("health: /health と /v1/artichoke/health は設定の有無だけを返
   assert.equal(h1.ok, true);
   assert.equal(h1.service, "sk-artichoke");
   assert.equal(h1.series_id, "sk");
-  assert.deepEqual(h1.bindings, { db: true });
-  assert.deepEqual(h1.secretsConfigured, { seriesAuthSecret: true, storageMasterKey: true, saPrivateKey: true });
-  assert.deepEqual(h1.firebaseConfigured, { apiKey: true, project: true, saEmail: true });
+  assert.deepEqual(h1.bindings, { db: true, auth: false });
+  assert.deepEqual(h1.secretsConfigured, { seriesAuthSecret: true, storageMasterKey: true, internalKey: true, saPrivateKey: true });
+  assert.deepEqual(h1.authConfigured, { serviceBinding: false, internalKey: true });
+  assert.equal("firebaseConfigured" in h1, false, "Firebase の設定表示は無くなった");
+
+  // AUTH サービスバインディング（sk-hub-auth）があれば authConfigured.serviceBinding が true
+  const { env: withBinding } = setup({ AUTH: { fetch: async () => new Response("{}") } });
+  const hb = await (await callGet("/v1/artichoke/health", withBinding)).json();
+  assert.deepEqual(hb.bindings, { db: true, auth: true });
+  assert.deepEqual(hb.authConfigured, { serviceBinding: true, internalKey: true });
+  assert.equal(hb.ok, true);
 
   const res2 = await callGet("/v1/artichoke/health", env);
   const text2 = await res2.text();
@@ -1066,7 +1190,7 @@ await t("health: /health と /v1/artichoke/health は設定の有無だけを返
   const h2 = JSON.parse(text2);
   assert.equal(h2.ok, true);
   assert.equal(h2.service, "sk-artichoke");
-  for (const secret of [TEST_SECRET_SK, TEST_SECRET_SHARED, TEST_STORAGE_KEY]) {
+  for (const secret of [TEST_SECRET_SK, TEST_SECRET_SHARED, TEST_STORAGE_KEY, TEST_INTERNAL_KEY]) {
     assert.equal(text1.includes(secret), false);
     assert.equal(text2.includes(secret), false);
   }
@@ -1076,12 +1200,12 @@ await t("health: /health と /v1/artichoke/health は設定の有無だけを返
   // シークレット未設定なら /v1/artichoke/health は ok:false（値は返さない）
   const { env: bare } = setup({
     SERIES_SECRET_SK: undefined, SERIES_AUTH_SECRET: undefined, STORAGE_MASTER_KEY: undefined,
-    SA_PRIVATE_KEY: undefined, FIREBASE_API_KEY: undefined,
+    SA_PRIVATE_KEY: undefined, INTERNAL_KEY: undefined,
   });
   const h3 = await (await callGet("/v1/artichoke/health", bare)).json();
   assert.equal(h3.ok, false);
-  assert.deepEqual(h3.secretsConfigured, { seriesAuthSecret: false, storageMasterKey: false, saPrivateKey: false });
-  assert.deepEqual(h3.firebaseConfigured, { apiKey: false, project: true, saEmail: true });
+  assert.deepEqual(h3.secretsConfigured, { seriesAuthSecret: false, storageMasterKey: false, internalKey: false, saPrivateKey: false });
+  assert.deepEqual(h3.authConfigured, { serviceBinding: false, internalKey: false });
 });
 
 // ===========================================================================
@@ -1140,56 +1264,8 @@ await t("レート制限: RATE_LIMIT バインディングが false を返した
   assert.deepEqual(seen, ["203.0.113.9"]);
 });
 
-// Firebase（accounts:lookup）と Firestore REST のモック
-function firebaseBackend({ tokens = {}, accounts = [], identities = {} } = {}) {
-  const calls = { lookup: 0, firestore: 0, oauth: 0 };
-  const handler = async (url, init) => {
-    if (url.startsWith("https://oauth2.googleapis.com/token")) {
-      calls.oauth += 1;
-      return { status: 200, body: { access_token: "dummy-access-token", expires_in: 3600 } };
-    }
-    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")) {
-      calls.lookup += 1;
-      const parsed = JSON.parse(init.body || "{}");
-      const user = tokens[parsed.idToken];
-      if (!user) return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
-      return { status: 200, body: { users: [user] } };
-    }
-    if (url.startsWith("https://firestore.googleapis.com/")) { throw new Error("firestore should not be called"); }
-    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
-      calls.firestore += 1;
-      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
-      if (key !== "test-internal-key") return { status: 403, body: { error: "forbidden" } };
-      const pathname = new URL(url).pathname;
-      let m;
-      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
-        const uid = decodeURIComponent(m[1]);
-        const has = (accounts).includes(uid);
-        return { status: 200, body: { uid, account: has ? { uid } : null } };
-      }
-      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
-        const uid = decodeURIComponent(m[1]);
-        const accountUid = (identities)[uid];
-        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
-        return { status: 200, body: { identityUid: uid, identity } };
-      }
-      return { status: 404, body: { error: "not-found" } };
-    }
-    throw new Error("unexpected fetch in test: " + url);
-  };
-  return { handler, calls };
-}
-
-function firebaseUser({ uid, email, displayName, providers = ["google.com"], disabled = false }) {
-  return {
-    localId: uid,
-    email,
-    displayName,
-    disabled,
-    providerUserInfo: providers.map((providerId) => ({ providerId })),
-  };
-}
-
+// セクション 7 の from-firebase テストは、新 Auth（auth.sk-hub.jp）の ES256 アクセストークンを使う（Phase 6 PR 6-17-A）。
+// 旧 Firebase の RS256 ID トークン（accounts:lookup で検証していたもの）は受け付けない。
 const shadowPost = (env, { idToken, origin, ip } = {}) =>
   worker.fetch(new Request("https://artichoke.sk-hub.jp/v1/shadow/from-firebase", {
     method: "POST",
@@ -1197,13 +1273,13 @@ const shadowPost = (env, { idToken, origin, ip } = {}) =>
     body: JSON.stringify({ idToken }),
   }), env);
 
-await t("shadow/from-firebase: Origin 不許可は 403、Firebase トークン不正は 401 invalid_token", async () => {
+await t("shadow/from-firebase: Origin 不許可は 403、不正なアクセストークンは 401 invalid_token", async () => {
   const { db, env } = setup();
   const bad = await shadowPost(env, { idToken: "whatever", origin: "https://evil.example" });
   assert.equal(bad.status, 403);
   assert.equal((await bad.json()).error.code, "origin_not_allowed");
 
-  const backend = firebaseBackend({});
+  const backend = newAuthBackend({});
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: "not-a-valid-token", origin: "https://account.sk-hub.jp" }));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error.code, "invalid_token");
@@ -1212,33 +1288,35 @@ await t("shadow/from-firebase: Origin 不許可は 403、Firebase トークン�
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
 });
 
-await t("shadow/from-firebase: 未連携の identity は 409 account_not_linked、disabled は 403", async () => {
+await t("shadow/from-firebase: 旧 Firebase の RS256 ID トークン・alg none は受け付けない（401 invalid_token・JWKS も引きにいかない）", async () => {
   const { db, env } = setup();
-  const token = fakeIdToken({ sub: "identity_uid_9", firebase: { sign_in_provider: "password" } });
-  const backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "identity_uid_9", email: "id9@example.com", providers: ["password"] }) },
-  });
+  const part = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+  const rs256 = `${part({ alg: "RS256", kid: "dummy" })}.${part({ sub: "uid-rs256", email: "r@example.com", firebase: { sign_in_provider: "google.com" } })}.sig`;
+  const none = `${part({ alg: "none", typ: "JWT", kid: "auth-kid-1" })}.${part(authAccessPayload())}.`;
+  const backend = newAuthBackend({ accounts: ["uid-rs256"] });
+  for (const token of [rs256, none]) {
+    const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error.code, "invalid_token");
+  }
+  assert.equal(backend.calls.jwks, 0, "ES256 以外は JWKS を引きにいかない");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
+});
+
+await t("shadow/from-firebase: 未連携の uid は 409 account_not_linked", async () => {
+  const { db, env } = setup();
+  const token = await authTokenFor({ sub: "uid-not-linked-9", email: "id9@example.com" });
+  const backend = newAuthBackend({});
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "account_not_linked");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
-
-  const disabledToken = fakeIdToken({ sub: "uid_disabled", firebase: { sign_in_provider: "google.com" } });
-  const backend2 = firebaseBackend({
-    tokens: { [disabledToken]: firebaseUser({ uid: "uid_disabled", email: "d@example.com", disabled: true }) },
-  });
-  const dis = await withFetch(backend2.handler, () => shadowPost(env, { idToken: disabledToken }));
-  assert.equal(dis.status, 403);
-  assert.equal((await dis.json()).error.code, "account_disabled");
 });
 
 await t("shadow/from-firebase: accounts/{uid} 実在 → shadow_id = sk_ + lowercase(uid)、2回目は created:false", async () => {
   const { db, env } = setup();
-  const token = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
-  const backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "AbC123", email: "Sakuei@Example.com", displayName: "咲榮" }) },
-    accounts: ["AbC123"],
-  });
+  const token = await authTokenFor({ sub: "AbC123", email: "Sakuei@Example.com" });
+  const backend = newAuthBackend({ accounts: ["AbC123"] });
   const first = await withFetch(backend.handler, () => shadowPost(env, { idToken: token, origin: "https://sk-hub.jp" }));
   const firstBody = await first.json();
   assert.equal(first.status, 201);
@@ -1248,7 +1326,7 @@ await t("shadow/from-firebase: accounts/{uid} 実在 → shadow_id = sk_ + lower
   const row = await db.prepare("SELECT * FROM shadow_accounts WHERE id = ?").bind("sk_abc123").first();
   assert.equal(row.account_uid, "AbC123");
   assert.equal(row.email, "sakuei@example.com");
-  assert.equal(row.name, "咲榮");
+  assert.equal(row.name, null, "新 Auth のアクセストークンは表示名を持たない（空）");
   assert.ok(row.last_login_at > 0);
   const link = await db.prepare("SELECT * FROM shadow_firebase_links WHERE firebase_uid = ?").bind("AbC123").first();
   assert.equal(link.shadow_id, "sk_abc123");
@@ -1266,14 +1344,10 @@ await t("shadow/from-firebase: accounts/{uid} 実在 → shadow_id = sk_ + lower
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_firebase_links").first()).n, 1);
 });
 
-await t("shadow/from-firebase: sign_in_provider=password は hub_identities の accountUid に解決して link を張る", async () => {
+await t("shadow/from-firebase: login_provider=hub_id は hub_identities の accountUid に解決して link を張る", async () => {
   const { db, env } = setup();
-  const token = fakeIdToken({ sub: "identity_uid_7", firebase: { sign_in_provider: "password" } });
-  const backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "identity_uid_7", email: "id7@example.com", providers: ["password"] }) },
-    accounts: ["SkUid_7"],
-    identities: { identity_uid_7: "SkUid_7" },
-  });
+  const token = await authTokenFor({ sub: "identity_uid_7", email: "id7@example.com", login_provider: "hub_id", google: false });
+  const backend = newAuthBackend({ accounts: ["SkUid_7"], identities: { identity_uid_7: "SkUid_7" } });
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
   const body = await res.json();
   assert.equal(res.status, 201);
@@ -1294,11 +1368,8 @@ await t("shadow/from-firebase: lowercase 衝突は 409 shadow_id_conflict、同�
   {
     const { db, env } = setup();
     await seedAccount(db, { id: "sk_abc123", accountUid: "AbC123", email: "first@example.com" });
-    const token = fakeIdToken({ sub: "aBc123", firebase: { sign_in_provider: "google.com" } });
-    const backend = firebaseBackend({
-      tokens: { [token]: firebaseUser({ uid: "aBc123", email: "second@example.com" }) },
-      accounts: ["aBc123"],
-    });
+    const token = await authTokenFor({ sub: "aBc123", email: "second@example.com" });
+    const backend = newAuthBackend({ accounts: ["aBc123"] });
     const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
     assert.equal(res.status, 409);
     assert.equal((await res.json()).error.code, "shadow_id_conflict");
@@ -1309,11 +1380,8 @@ await t("shadow/from-firebase: lowercase 衝突は 409 shadow_id_conflict、同�
   {
     const { db, env } = setup();
     await seedAccount(db, { id: "sk_other", accountUid: "OtherUid", email: "same@example.com" });
-    const token = fakeIdToken({ sub: "NewUid", firebase: { sign_in_provider: "google.com" } });
-    const backend = firebaseBackend({
-      tokens: { [token]: firebaseUser({ uid: "NewUid", email: "Same@Example.com" }) },
-      accounts: ["NewUid"],
-    });
+    const token = await authTokenFor({ sub: "NewUid", email: "Same@Example.com" });
+    const backend = newAuthBackend({ accounts: ["NewUid"] });
     const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
     assert.equal(res.status, 409);
     assert.equal((await res.json()).error.code, "shadow_email_conflict");
@@ -1323,12 +1391,8 @@ await t("shadow/from-firebase: lowercase 衝突は 409 shadow_id_conflict、同�
 
 await t("shadow/from-firebase: hub_identities の accountUid 先が存在しない場合も 409、GET は 405", async () => {
   const { env } = setup();
-  const token = fakeIdToken({ sub: "identity_uid_8", firebase: { sign_in_provider: "password" } });
-  const backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "identity_uid_8", email: "id8@example.com", providers: ["password"] }) },
-    accounts: [],
-    identities: { identity_uid_8: "MissingUid" },
-  });
+  const token = await authTokenFor({ sub: "identity_uid_8", email: "id8@example.com", login_provider: "hub_id", google: false });
+  const backend = newAuthBackend({ accounts: [], identities: { identity_uid_8: "MissingUid" } });
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "account_not_linked");
@@ -1339,11 +1403,8 @@ await t("shadow/from-firebase: hub_identities の accountUid 先が存在しな�
 
 await t("shadow/from-firebase: 新規作成時も裏アカウントのランダムパスワードを PBKDF2 でハッシュ保存し、2 回目は作り直さない", async () => {
   const { db, env } = setup();
-  const token = fakeIdToken({ sub: "NewUid9", firebase: { sign_in_provider: "google.com" } });
-  const backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "NewUid9", email: "new9@example.com", displayName: "New" }) },
-    accounts: ["NewUid9"],
-  });
+  const token = await authTokenFor({ sub: "NewUid9", email: "new9@example.com" });
+  const backend = newAuthBackend({ accounts: ["NewUid9"] });
   const first = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
   assert.equal(first.status, 201);
   const cred = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind("sk_newuid9").first();
@@ -1377,11 +1438,8 @@ await t("register: 登録した shadow は verify（passkey）・storage ガー�
 
   // /v1/shadow/from-firebase が本物の UID（元の大文字小文字 AbC123）で来たら同じ shadow に解決し、
   // account_uid を本来の表記へ直して link を張る（資格情報は作り直さない）
-  const token = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
-  const backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "AbC123", email: "Sakuei@Example.com", displayName: "別の表示名" }) },
-    accounts: ["AbC123"],
-  });
+  const token = await authTokenFor({ sub: "AbC123", email: "Sakuei@Example.com" });
+  const backend = newAuthBackend({ accounts: ["AbC123"] });
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
   const body = await res.json();
   assert.equal(res.status, 200);
@@ -1390,7 +1448,7 @@ await t("register: 登録した shadow は verify（passkey）・storage ガー�
   const row = await db.prepare("SELECT account_uid, email, name FROM shadow_accounts WHERE id = ?").bind(id).first();
   assert.equal(row.account_uid, "AbC123");
   assert.equal(row.email, "sakuei@example.com");
-  assert.equal(row.name, "咲榮");
+  assert.equal(row.name, "咲榮", "既存の名前は上書きしない（新 Auth のトークンは表示名を持たない）");
   const link = await db.prepare("SELECT shadow_id FROM shadow_firebase_links WHERE firebase_uid = ?").bind("AbC123").first();
   assert.equal(link.shadow_id, id);
   assert.deepEqual(await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind(id).first(), credBefore);
@@ -1409,76 +1467,6 @@ await t("register: 登録した shadow は verify（passkey）・storage ガー�
 // 8. account 5 エンドポイント（profile / usage / password / logout-all / delete）
 // ===========================================================================
 
-// Firebase Admin REST（projects/accounts:lookup・projects/accounts:update）と Identity Toolkit をまとめたモック
-function firebaseAdminBackend({ idTokens = {}, accounts = [], identities = {}, signIn = null, adminUsers = {}, updateFails = false } = {}) {
-  const calls = { oauth: 0, oauthScopes: [], idLookup: 0, signIn: [], adminLookup: [], adminUpdate: [], data: 0 };
-  const handler = async (url, init = {}) => {
-    if (url.startsWith("https://oauth2.googleapis.com/token")) {
-      calls.oauth += 1;
-      const params = new URLSearchParams(String(init.body || ""));
-      const assertion = params.get("assertion") || "";
-      const payloadPart = assertion.split(".")[1] || "";
-      try { calls.oauthScopes.push(JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8")).scope || ""); } catch { calls.oauthScopes.push(""); }
-      return { status: 200, body: { access_token: "dummy-google-access-token", expires_in: 3600 } };
-    }
-    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")) {
-      calls.idLookup += 1;
-      const parsed = JSON.parse(init.body || "{}");
-      const user = idTokens[parsed.idToken];
-      if (!user) return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
-      return { status: 200, body: { users: [user] } };
-    }
-    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=")) {
-      const parsed = JSON.parse(init.body || "{}");
-      calls.signIn.push({ email: parsed.email, passwordLength: typeof parsed.password === "string" ? parsed.password.length : 0 });
-      let localId = null;
-      if (typeof signIn === "function") localId = signIn(parsed.email, parsed.password);
-      else if (signIn && parsed.email === signIn.email && parsed.password === signIn.password) localId = signIn.localId;
-      if (!localId) return { status: 400, body: { error: { message: "INVALID_LOGIN_CREDENTIALS" } } };
-      return { status: 200, body: { localId, idToken: "dummy-should-not-be-stored", refreshToken: "dummy-refresh" } };
-    }
-    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/projects/")) {
-      const authHeader = (init.headers && (init.headers.Authorization || init.headers.authorization)) || "";
-      // アクセストークンはモジュール内で使い回されるため、以前のテストのダミー（dummy-access-token）も受け付ける
-      if (!/^Bearer dummy-(google-)?access-token$/.test(authHeader)) return { status: 401, body: { error: { message: "UNAUTHENTICATED" } } };
-      const parsed = JSON.parse(init.body || "{}");
-      if (url.endsWith("/accounts:lookup")) {
-        calls.adminLookup.push(Array.isArray(parsed.localId) ? parsed.localId : []);
-        const users = (parsed.localId || []).map((uid) => adminUsers[uid]).filter(Boolean);
-        return { status: 200, body: { users } };
-      }
-      if (url.endsWith("/accounts:update")) {
-        calls.adminUpdate.push(parsed);
-        if (updateFails) return { status: 400, body: { error: { message: "INVALID_PASSWORD" } } };
-        return { status: 200, body: { localId: parsed.localId } };
-      }
-    }
-    if (url.startsWith("https://firestore.googleapis.com/")) { throw new Error("firestore should not be called"); }
-    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
-      calls.data += 1;
-      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
-      if (key !== "test-internal-key") return { status: 403, body: { error: "forbidden" } };
-      const pathname = new URL(url).pathname;
-      let m;
-      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
-        const uid = decodeURIComponent(m[1]);
-        const has = (accounts).includes(uid);
-        return { status: 200, body: { uid, account: has ? { uid } : null } };
-      }
-      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
-        const uid = decodeURIComponent(m[1]);
-        const accountUid = (identities)[uid];
-        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
-        return { status: 200, body: { identityUid: uid, identity } };
-      }
-      return { status: 404, body: { error: "not-found" } };
-    }
-    throw new Error("unexpected fetch in test: " + url);
-  };
-  return { handler, calls };
-}
-
-const adminUser = (uid, providers = ["password"]) => ({ localId: uid, providerUserInfo: providers.map((providerId) => ({ providerId })) });
 const b64urlJson = (part) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
 
 await t("account: 5 エンドポイントすべて署名なしは 401 series_auth_required（404 にならない）", async () => {
@@ -1490,7 +1478,7 @@ await t("account: 5 エンドポイントすべて署名なしは 401 series_aut
   }
 });
 
-await t("account/profile: 取得・更新（shadow_accounts.name だけ。前後空白 trim・80 文字上限・Firebase は触らない）", async () => {
+await t("account/profile: 取得・更新（shadow_accounts.name だけ。前後空白 trim・80 文字上限・新 Auth は触らない）", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com", name: "咲榮" });
   let res = await signed("/v1/artichoke/account/profile", { id: "SK_UID1", action: "get" }, { env });
@@ -1550,18 +1538,16 @@ await t("account/usage: artichoke_storage の合計文字数・件数だけを�
   assert.equal((await res.json()).error.code, "account_not_found");
 });
 
-await t("account/password: 現在のパスワードを Firebase で照合 → Admin accounts:update で変更（validSince 秒）・shadow_credentials は不変・パスワードを残さない", async () => {
+await t("account/password: 新 Auth の内部 API（/internal/account/password）で照合・変更し、shadow_credentials は不変・パスワードを残さない", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
-  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_uid1", Date.now()).run();
   await db.prepare("INSERT INTO shadow_credentials (shadow_id, scheme, iterations, salt, password_hash, created_at) VALUES (?,?,?,?,?,?)")
     .bind("sk_uid1", "pbkdf2-sha256", 100000, "c2FsdA", "aGFzaA", 1).run();
   const credBefore = await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind("sk_uid1").first();
-  const backend = firebaseAdminBackend({
-    signIn: { email: "sk1@example.com", password: "old-password-123", localId: "identity_uid_1" },
-    adminUsers: { identity_uid_1: adminUser("identity_uid_1", ["password"]) },
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "old-password-123", accountUid: "UID1" }],
+    sessions: [{ sid: "sid_uid1_a", uid: "UID1" }, { sid: "sid_uid1_b", uid: "UID1" }, { sid: "sid_other", uid: "UID_OTHER" }],
   });
-  const before = Math.floor(Date.now() / 1000);
   const res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/password", {
     id: "sk_uid1", current_password: "old-password-123", new_password: "new-password-4567",
   }, { env }));
@@ -1569,87 +1555,107 @@ await t("account/password: 現在のパスワードを Firebase で照合 → Ad
   const { status, body } = await jsonOf(res);
   assert.equal(status, 200);
   assert.deepEqual(body, { ok: true, password_changed: true });
-  assert.equal(backend.calls.signIn.length, 1);
-  assert.equal(backend.calls.signIn[0].email, "sk1@example.com");
-  assert.equal(backend.calls.adminUpdate.length, 1);
-  const upd = backend.calls.adminUpdate[0];
-  assert.equal(upd.localId, "identity_uid_1");
-  assert.equal(upd.password, "new-password-4567");
-  assert.equal(typeof upd.validSince, "string");
-  assert.ok(Number(upd.validSince) >= before && Number(upd.validSince) <= before + 5, "validSince は現在時刻（UTC 秒）");
+  assert.equal(backend.calls.password.length, 1);
+  assert.equal(backend.calls.password[0].email, "sk1@example.com");
+  assert.equal(backend.calls.password[0].account_uid, "UID1");
+  assert.equal(backend.calls.password[0].currentPasswordLength, "old-password-123".length);
+  // 新 Auth 側でパスワードが差し替わり、その人のセッションが全失効（別の人のセッションは残る）
+  assert.equal(backend.credentials[0].password, "new-password-4567");
+  assert.ok(backend.sessions[0].revoked_at > 0);
+  assert.ok(backend.sessions[1].revoked_at > 0);
+  assert.equal(backend.sessions[2].revoked_at, undefined);
   // 応答・D1 にパスワードを残さない。shadow_credentials は変更しない
   assert.equal(rawText.includes("old-password-123"), false);
   assert.equal(rawText.includes("new-password-4567"), false);
   const dump = JSON.stringify(db.dumpAll());
   assert.equal(dump.includes("new-password-4567"), false);
   assert.deepEqual(await db.prepare("SELECT * FROM shadow_credentials WHERE shadow_id = ?").bind("sk_uid1").first(), credBefore);
+  // 新しいパスワードで verify（password mode）も通る
+  const verifyRes = await withFetch(backend.handler, () => signed("/v1/artichoke/verify", {
+    id: "sk_uid1", mode: "password", password: "new-password-4567", token_id: "tok_pw_changed_1", token_hash: "a".repeat(64),
+  }, { env }));
+  assert.equal(verifyRes.status, 200);
+  assert.equal((await verifyRes.json()).verified, true);
 });
 
-await t("account/password: 誤りは 401 invalid_current_password、Google のみでパスワード未設定は 409 password_not_set、メールなしも 409、未登録は 404", async () => {
+await t("account/password: 誤りは 401 invalid_current_password、パスワード未設定は 409 password_not_set、メールなしも 409、未登録は 404、短すぎ・同じパスワードは 400", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_pw", accountUid: "UIDP", email: "pw@example.com" });
   await seedAccount(db, { id: "sk_google", accountUid: "UIDG", email: "g@example.com" });
   await seedAccount(db, { id: "sk_nomail", accountUid: "UIDN", email: null });
-  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_p", "sk_pw", Date.now()).run();
-  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_g", "sk_google", Date.now()).run();
 
-  // パスワード誤り（Firebase は 400）→ Admin lookup でパスワードプロバイダあり → 401 invalid_current_password
-  const wrongBackend = firebaseAdminBackend({
-    signIn: { email: "pw@example.com", password: "right-password", localId: "identity_uid_p" },
-    adminUsers: { identity_uid_p: adminUser("identity_uid_p", ["password"]) },
+  // 現在のパスワードが誤り → 401 invalid_current_password（新 Auth は 401 invalid-credentials）
+  const wrongBackend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_p", email: "pw@example.com", password: "right-password", accountUid: "UIDP" }],
   });
   let res = await withFetch(wrongBackend.handler, () => signed("/v1/artichoke/account/password", {
     id: "sk_pw", current_password: "wrong-password", new_password: "new-password-4567",
   }, { env }));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error.code, "invalid_current_password");
-  assert.equal(wrongBackend.calls.adminUpdate.length, 0);
+  assert.equal(wrongBackend.credentials[0].password, "right-password", "パスワードは変わらない");
 
-  // Google のみ（パスワードプロバイダなし）→ 409 password_not_set
-  const googleBackend = firebaseAdminBackend({
-    signIn: null,
-    adminUsers: { identity_uid_g: adminUser("identity_uid_g", ["google.com"]) },
-  });
+  // Google のみ（auth_credentials に資格情報が無い）→ 409 password_not_set
+  const googleBackend = newAuthBackend({});
   res = await withFetch(googleBackend.handler, () => signed("/v1/artichoke/account/password", {
     id: "sk_google", current_password: "anything-12345", new_password: "new-password-4567",
   }, { env }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "password_not_set");
-  assert.equal(googleBackend.calls.adminUpdate.length, 0);
 
-  // メールが無い → Firebase を呼ばずに 409 password_not_set
-  res = await signed("/v1/artichoke/account/password", { id: "sk_nomail", current_password: "anything-12345", new_password: "new-password-4567" }, { env });
+  // メールが無い shadow → email は空のまま account_uid で新 Auth に照会し、資格情報が無ければ 409 password_not_set
+  const nomailBackend = newAuthBackend({});
+  res = await withFetch(nomailBackend.handler, () => signed("/v1/artichoke/account/password", { id: "sk_nomail", current_password: "anything-12345", new_password: "new-password-4567" }, { env }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "password_not_set");
+  assert.equal(nomailBackend.calls.password.length, 1);
+  assert.equal(nomailBackend.calls.password[0].email, "");
+  assert.equal(nomailBackend.calls.password[0].account_uid, "UIDN");
 
   // 未登録 → 404。短すぎ・同じパスワード → 400
   res = await signed("/v1/artichoke/account/password", { id: "sk_missing", current_password: "anything-12345", new_password: "new-password-4567" }, { env });
   assert.equal(res.status, 404);
   assert.equal((await res.json()).error.code, "account_not_found");
-  const backend = firebaseAdminBackend({ signIn: { email: "pw@example.com", password: "right-password", localId: "identity_uid_p" } });
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_p", email: "pw@example.com", password: "right-password", accountUid: "UIDP" }],
+  });
   res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/password", { id: "sk_pw", current_password: "right-password", new_password: "short" }, { env }));
   assert.equal(res.status, 400);
   assert.equal((await res.json()).error.code, "invalid_password");
   res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/password", { id: "sk_pw", current_password: "same-password-1", new_password: "same-password-1" }, { env }));
   assert.equal(res.status, 400);
   assert.equal((await res.json()).error.code, "same_password");
+
+  // 現在のパスワードが空 → 401（新 Auth を呼ばない）
+  const beforeCalls = backend.calls.password.length;
+  res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/password", { id: "sk_pw", current_password: "", new_password: "new-password-4567" }, { env }));
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error.code, "invalid_current_password");
+  assert.equal(backend.calls.password.length, beforeCalls);
+
+  // INTERNAL_KEY 未設定 → 503 auth_not_configured
+  res = await signed("/v1/artichoke/account/password", { id: "sk_pw", current_password: "right-password", new_password: "new-password-4567" }, { env: { ...env, INTERNAL_KEY: undefined } });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error.code, "auth_not_configured");
 });
 
-await t("account/password: 照合した localId が別 shadow に属していたら 401（アカウントを跨がない）", async () => {
+await t("account/password: 別アカウントの資格情報（account_uid が一致しない）は 401（アカウントを跨がない）", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
   await seedAccount(db, { id: "sk_other", accountUid: "OTHER", email: "other@example.com" });
-  await db.prepare("INSERT INTO shadow_firebase_links (firebase_uid, shadow_id, created_at) VALUES (?,?,?)").bind("identity_uid_1", "sk_other", Date.now()).run();
-  const backend = firebaseAdminBackend({ signIn: { email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" } });
+  // 同じメールの資格情報だが、その人の sk_uid は OTHER（別アカウント）
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "right-password", accountUid: "OTHER" }],
+  });
   const res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/password", {
     id: "sk_uid1", current_password: "right-password", new_password: "new-password-4567",
   }, { env }));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error.code, "invalid_current_password");
-  assert.equal(backend.calls.adminUpdate.length, 0);
+  assert.equal(backend.credentials[0].password, "right-password");
 });
 
-await t("account/logout-all: リンクされた全 Firebase UID の validSince を更新し、SK D1 の artichoke_tokens を revoked にする", async () => {
+await t("account/logout-all: 新 Auth のセッション（account_uid）を全失効し、SK D1 の artichoke_tokens を revoked にする", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1" });
   await seedAccount(db, { id: "sk_uid2", accountUid: "UID2", email: "sk2@example.com" });
@@ -1659,22 +1665,21 @@ await t("account/logout-all: リンクされた全 Firebase UID の validSince �
   const tok1 = await storeToken(env, { id: "sk_uid1", tokenId: "tok_la_1" });
   const tok2 = await storeToken(env, { id: "sk_uid1", tokenId: "tok_la_2" });
   const other = await storeToken(env, { id: "sk_uid2", tokenId: "tok_la_other" });
-  const backend = firebaseAdminBackend({});
-  const before = Math.floor(Date.now() / 1000);
+  const backend = newAuthBackend({
+    sessions: [{ sid: "sid_auth_a", uid: "UID1" }, { sid: "sid_auth_b", uid: "UID1" }, { sid: "sid_auth_other", uid: "UID2" }],
+  });
   const res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/logout-all", { id: "sk_uid1" }, { env }));
   const { status, body } = await jsonOf(res);
   assert.equal(status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.revoked_tokens, 2);
-  assert.equal(body.firebase_uids_revoked, 2);
-  assert.equal(backend.calls.adminUpdate.length, 2);
-  const targets = backend.calls.adminUpdate.map((u) => u.localId).sort();
-  assert.deepEqual(targets, ["UID1", "identity_uid_1"]);
-  for (const u of backend.calls.adminUpdate) {
-    assert.equal(u.password, undefined, "パスワードには触らない");
-    assert.equal(typeof u.validSince, "string");
-    assert.ok(Number(u.validSince) >= before && Number(u.validSince) <= before + 5);
-  }
+  assert.equal(body.auth_sessions_revoked, 2);
+  assert.equal("firebase_uids_revoked" in body, false, "Firebase の UID 失効は無くなった");
+  assert.equal(backend.calls.revokeAll.length, 1);
+  assert.equal(backend.calls.revokeAll[0].account_uid, "UID1");
+  assert.ok(backend.sessions[0].revoked_at > 0);
+  assert.ok(backend.sessions[1].revoked_at > 0);
+  assert.equal(backend.sessions[2].revoked_at, undefined, "別ユーザーの新 Auth セッションは残る");
   for (const [id, tokenId] of [["sk_uid1", tok1.tokenId], ["sk_uid1", tok2.tokenId]]) {
     const row = await db.prepare("SELECT status, revoked_at FROM artichoke_tokens WHERE token_id = ?").bind(tokenId).first();
     assert.equal(row.status, "revoked");
@@ -1688,7 +1693,7 @@ await t("account/logout-all: リンクされた全 Firebase UID の validSince �
   assert.equal(d.body.error.code, "token_revoked");
 });
 
-await t("account/delete: パスワード照合 → SK D1 の shadow 関連行・storage・credentials だけを削除（Firebase は変更しない）", async () => {
+await t("account/delete: パスワード照合 → SK D1 の shadow 関連行・storage・credentials だけを削除（新 Auth の資格情報は変更しない）", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
   await seedAccount(db, { id: "sk_uid2", accountUid: "UID2", email: "sk2@example.com" });
@@ -1705,18 +1710,18 @@ await t("account/delete: パスワード照合 → SK D1 の shadow 関連行・
   await db.prepare("INSERT INTO artichoke_storage (user_id, path, value_ciphertext, value_chars, created_at, updated_at) VALUES (?,?,?,?,?,?)")
     .bind("sk_uid2", "keep.txt", "v1.dummy", 3, 1, 1).run();
 
-  // パスワード誤りでは何も消さない（Firebase 照合に失敗・プロバイダあり → 401）
-  const wrong = firebaseAdminBackend({
-    signIn: { email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" },
-    adminUsers: { identity_uid_1: adminUser("identity_uid_1", ["password"]) },
+  // パスワード誤りでは何も消さない（新 Auth の照合に失敗 → 401）
+  const wrong = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "right-password", accountUid: "UID1" }],
   });
   let res = await withFetch(wrong.handler, () => signed("/v1/artichoke/account/delete", { id: "sk_uid1", password: "wrong" }, { env }));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error.code, "invalid_current_password");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 2);
-  assert.equal(wrong.calls.adminUpdate.length, 0);
 
-  const backend = firebaseAdminBackend({ signIn: { email: "sk1@example.com", password: "right-password", localId: "identity_uid_1" } });
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "right-password", accountUid: "UID1" }],
+  });
   res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/delete", { id: "sk_uid1", password: "right-password" }, { env }));
   const { status, body } = await jsonOf(res);
   assert.equal(status, 200);
@@ -1727,7 +1732,8 @@ await t("account/delete: パスワード照合 → SK D1 の shadow 関連行・
   assert.equal(body.deleted_counts.links, 1);
   assert.equal(body.deleted_counts.storage, 1);
   assert.equal(body.deleted_counts.tokens, 1);
-  assert.equal(backend.calls.adminUpdate.length, 0, "Firebase のユーザー・パスワードには触らない");
+  assert.equal(backend.calls.password.length, 0, "パスワード変更の口（/internal/account/password）は呼ばない");
+  assert.equal(backend.credentials[0].password, "right-password", "新 Auth の資格情報には触らない");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts WHERE id = ?").bind("sk_uid1").first()).n, 0);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_credentials WHERE shadow_id = ?").bind("sk_uid1").first()).n, 0);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_firebase_links WHERE shadow_id = ?").bind("sk_uid1").first()).n, 0);
@@ -1738,17 +1744,30 @@ await t("account/delete: パスワード照合 → SK D1 の shadow 関連行・
   assert.equal((await db.prepare("SELECT status FROM artichoke_tokens WHERE token_id = ?").bind("tok_del_keep").first()).status, "active");
 });
 
-await t("account: OAuth スコープに identitytoolkit を含む（SA_PRIVATE_KEY の RS256 署名で OAuth トークンを取得）", async () => {
+await t("account: AUTH サービスバインディング（env.AUTH）があるときは env.AUTH.fetch で新 Auth の内部 API を呼ぶ（globalThis.fetch は使わない）", async () => {
   const { db, env: baseEnv } = setup();
-  // SA_EMAIL を変えてアクセストークンのキャッシュを外す（OAuth の署名リクエストの中身を確かめる）
-  const env = { ...baseEnv, SA_EMAIL: "scope-check-sa@example.com" };
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID1", email: "sk1@example.com" });
-  const backend = firebaseAdminBackend({ adminUsers: { UID1: adminUser("UID1", ["google.com"]) } });
-  const res = await withFetch(backend.handler, () => signed("/v1/artichoke/account/logout-all", { id: "sk_uid1" }, { env }));
+  const backend = newAuthBackend({
+    credentials: [{ uid: "identity_uid_1", email: "sk1@example.com", password: "right-password", accountUid: "UID1" }],
+    sessions: [{ sid: "sid_bind_1", uid: "UID1" }],
+  });
+  const seen = [];
+  const env = {
+    ...baseEnv,
+    AUTH: {
+      fetch: async (url, init) => {
+        seen.push({ url: String(url), key: init.headers["X-Internal-Key"] });
+        const out = await backend.handler(String(url), init);
+        return new Response(JSON.stringify(out.body), { status: out.status, headers: { "Content-Type": "application/json" } });
+      },
+    },
+  };
+  const res = await signed("/v1/artichoke/account/logout-all", { id: "sk_uid1" }, { env });
   assert.equal(res.status, 200);
-  assert.ok(backend.calls.oauth >= 1, "OAuth トークンを取得した");
-  assert.match(backend.calls.oauthScopes[0], /https:\/\/www\.googleapis\.com\/auth\/identitytoolkit/);
-  assert.doesNotMatch(backend.calls.oauthScopes[0], /datastore/, "Firestore 用スコープは不要になった");
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://auth.sk-hub.jp/internal/sessions/revoke-all");
+  assert.equal(seen[0].key, TEST_INTERNAL_KEY);
+  assert.equal((await res.json()).auth_sessions_revoked, 1);
 });
 
 // ===========================================================================
@@ -1761,11 +1780,8 @@ await t("shadow/from-firebase: 非空の新しいメールに更新する（名�
   await seedAccount(db, { id: "sk_other", accountUid: "OtherUid", email: "taken@example.com", name: "別" });
 
   // 新しいメールに更新（大文字は小文字化）。名前は既存を保つ
-  const token = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
-  let backend = firebaseBackend({
-    tokens: { [token]: firebaseUser({ uid: "AbC123", email: "NewMail@Example.com", displayName: "新しい表示名" }) },
-    accounts: ["AbC123"],
-  });
+  const token = await authTokenFor({ sub: "AbC123", email: "NewMail@Example.com" });
+  let backend = newAuthBackend({ accounts: ["AbC123"] });
   let res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token }));
   assert.equal(res.status, 200);
   let row = await db.prepare("SELECT email, name FROM shadow_accounts WHERE id = ?").bind("sk_abc123").first();
@@ -1773,11 +1789,8 @@ await t("shadow/from-firebase: 非空の新しいメールに更新する（名�
   assert.equal(row.name, "元の名前");
 
   // 別 shadow が使っているメールには変えられない（409・既存のまま）
-  const conflictToken = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
-  backend = firebaseBackend({
-    tokens: { [conflictToken]: firebaseUser({ uid: "AbC123", email: "taken@example.com", displayName: "新しい表示名" }) },
-    accounts: ["AbC123"],
-  });
+  const conflictToken = await authTokenFor({ sub: "AbC123", email: "taken@example.com" });
+  backend = newAuthBackend({ accounts: ["AbC123"] });
   res = await withFetch(backend.handler, () => shadowPost(env, { idToken: conflictToken }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "shadow_email_conflict");
@@ -1785,11 +1798,8 @@ await t("shadow/from-firebase: 非空の新しいメールに更新する（名�
   assert.equal(row.email, "newmail@example.com");
 
   // メールが空のトークンでは既存のメールを消さない
-  const noEmailToken = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
-  backend = firebaseBackend({
-    tokens: { [noEmailToken]: firebaseUser({ uid: "AbC123", email: "", displayName: "" }) },
-    accounts: ["AbC123"],
-  });
+  const noEmailToken = await authTokenFor({ sub: "AbC123", email: "" });
+  backend = newAuthBackend({ accounts: ["AbC123"] });
   res = await withFetch(backend.handler, () => shadowPost(env, { idToken: noEmailToken }));
   assert.equal(res.status, 200);
   row = await db.prepare("SELECT email, name FROM shadow_accounts WHERE id = ?").bind("sk_abc123").first();
@@ -1830,21 +1840,20 @@ await t("sso-grant: 認証なしは 401、不許可 Origin は 403、GET は 405
   res = await ssoGrantPost(env, { method: "GET" });
   assert.equal(res.status, 405);
 
-  const token = fakeIdToken({ sub: "BadToken", firebase: { sign_in_provider: "google.com" } });
-  const backend = firebaseAdminBackend({ idTokens: {} });
+  // 別の鍵で署名した ES256 トークン（同じ kid）→ JWKS の鍵で検証できず 401 invalid_token
+  const otherEnv = { AUTH_SIGNING_JWK: JSON.stringify({ ...generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
+  const token = await signAuthJwt(otherEnv, authAccessPayload({ sub: "BadToken" }));
+  const backend = newAuthBackend({ accounts: ["BadToken"] });
   res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: token }));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error.code, "invalid_token");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
 });
 
-await t("sso-grant: 有効な ID トークンで shadow を upsert し、検証できる短寿命 grant（SERIES_SECRET_SK の HMAC）を返す", async () => {
+await t("sso-grant: 有効なアクセストークンで shadow を upsert し、検証できる短寿命 grant（SERIES_SECRET_SK の HMAC）を返す", async () => {
   const { db, env } = setup();
-  const token = fakeIdToken({ sub: "AbC123", firebase: { sign_in_provider: "google.com" } });
-  const backend = firebaseAdminBackend({
-    idTokens: { [token]: firebaseUser({ uid: "AbC123", email: "Sakuei@Example.com", displayName: "咲榮" }) },
-    accounts: ["AbC123"],
-  });
+  const token = await authTokenFor({ sub: "AbC123", email: "Sakuei@Example.com" });
+  const backend = newAuthBackend({ accounts: ["AbC123"] });
   const before = Math.floor(Date.now() / 1000);
   let res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: token, origin: "https://sk-hub.jp" }));
   const { status, body } = await jsonOf(res);
@@ -1892,39 +1901,25 @@ await t("sso-grant: 有効な ID トークンで shadow を upsert し、検証�
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 1);
 });
 
-await t("sso-grant: SK Hub ID（password プロバイダ）は hub_identities で解決、未連携は 409 account_not_linked、disabled は 403", async () => {
+await t("sso-grant: SK Hub ID（login_provider=hub_id）は hub_identities で解決、未連携は 409 account_not_linked", async () => {
   const { db, env } = setup();
-  const token = fakeIdToken({ sub: "identity_uid_7", firebase: { sign_in_provider: "password" } });
-  const backend = firebaseAdminBackend({
-    idTokens: { [token]: firebaseUser({ uid: "identity_uid_7", email: "id7@example.com", providers: ["password"] }) },
-    accounts: ["SkUid_7"],
-    identities: { identity_uid_7: "SkUid_7" },
-  });
+  const token = await authTokenFor({ sub: "identity_uid_7", email: "id7@example.com", login_provider: "hub_id", google: false });
+  const backend = newAuthBackend({ accounts: ["SkUid_7"], identities: { identity_uid_7: "SkUid_7" } });
   let res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: token }));
   const { status, body } = await jsonOf(res);
   assert.equal(status, 200);
   assert.equal(body.id, "sk_skuid_7");
   assert.equal(b64urlJson(body.grant.split(".")[0]).id, "sk_skuid_7");
 
-  const unlinkedToken = fakeIdToken({ sub: "identity_uid_9", firebase: { sign_in_provider: "password" } });
-  const backend2 = firebaseAdminBackend({
-    idTokens: { [unlinkedToken]: firebaseUser({ uid: "identity_uid_9", email: "id9@example.com", providers: ["password"] }) },
-  });
+  const unlinkedToken = await authTokenFor({ sub: "identity_uid_9", email: "id9@example.com", login_provider: "hub_id", google: false });
+  const backend2 = newAuthBackend({});
   res = await withFetch(backend2.handler, () => ssoGrantPost(env, { idToken: unlinkedToken }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "account_not_linked");
-
-  const disabledToken = fakeIdToken({ sub: "uid_disabled", firebase: { sign_in_provider: "google.com" } });
-  const backend3 = firebaseAdminBackend({
-    idTokens: { [disabledToken]: firebaseUser({ uid: "uid_disabled", email: "d@example.com", disabled: true }) },
-  });
-  res = await withFetch(backend3.handler, () => ssoGrantPost(env, { idToken: disabledToken }));
-  assert.equal(res.status, 403);
-  assert.equal((await res.json()).error.code, "account_disabled");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 1);
 });
 
-await t("data /v1/sk/firebase-token: SK 所有 shadow に account_uid のカスタムトークン（sso・artichoke・email・email_verified、google なし、3600 秒）を返し、保存しない", async () => {
+await t("data /v1/sk/firebase-token: SK 所有 shadow に account_uid のカスタムトークン（sso・artichoke・email・email_verified、google なし、3600 秒）を返し、保存しない（PR-A2 までの残置）", async () => {
   const { db, env } = setup();
   await seedAccount(db, { id: "sk_uid1", accountUid: "UID_Case1", email: "sk1@example.com" });
   const tok = await storeToken(env, { id: "sk_uid1", tokenId: "tok_fb_1" });
@@ -2005,76 +2000,27 @@ await t("data /v1/sk/firebase-token: 他系列ユーザーは 403 series_account
 });
 
 // ===========================================================================
-// 11. dual verify（Step 2）: 新 Auth（auth.sk-hub.jp）の ES256 アクセストークン
+// 11. 新 Auth（auth.sk-hub.jp）の ES256 アクセストークン（Phase 6 PR 6-17-A で Firebase トークンの枝は撤去）
 // ===========================================================================
-const AUTH_JWKS_URL = "https://jwks.test/auth";
-const authEcJwk = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
-const authSigningJwk = { ...authEcJwk, kid: "auth-kid-1", alg: "ES256", use: "sig" };
-const authJwkEnv = { AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk) };
-const nowAuthSec = Math.floor(Date.now() / 1000);
-const authPayload = (over = {}) => ({
-  iss: "https://auth.sk-hub.jp", aud: "sk-hub", sub: "es256-sk-uid-1", iat: nowAuthSec, exp: nowAuthSec + 900, auth_time: nowAuthSec,
-  token_use: "access", sid: "sid-1", email: "es256@example.com", email_verified: true, login_provider: "google",
-  sso: true, google: true, ...over
-});
-const authTokenFor = (over = {}) => signAuthJwt(authJwkEnv, authPayload(over));
 
-// 新 Auth 用のモック: AUTH の JWKS・SA のアクセストークン・Firestore（accounts の実在）
-function authBackend({ accounts = [] } = {}) {
-  const calls = { jwks: 0, lookup: 0, firestore: 0 };
-  const handler = async (url, init = {}) => {
-    if (url === AUTH_JWKS_URL) {
-      calls.jwks += 1;
-      return { status: 200, body: { keys: await authPublicJwksList(authJwkEnv) }, headers: { "Cache-Control": "public, max-age=300" } };
-    }
-    if (url.startsWith("https://oauth2.googleapis.com/token")) return { status: 200, body: { access_token: "dummy-access-token", expires_in: 3600 } };
-    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")) {
-      calls.lookup += 1;
-      return { status: 400, body: { error: { message: "INVALID_ID_TOKEN" } } };
-    }
-    if (url.startsWith("https://firestore.googleapis.com/")) { throw new Error("firestore should not be called"); }
-    if (url.startsWith("https://data.sk-hub.jp/internal/")) {
-      calls.firestore += 1;
-      const key = init.headers && typeof init.headers.get === "function" ? init.headers.get("X-Internal-Key") : (init.headers && init.headers["X-Internal-Key"]);
-      if (key !== "test-internal-key") return { status: 403, body: { error: "forbidden" } };
-      const pathname = new URL(url).pathname;
-      let m;
-      if ((m = /^\/internal\/accounts\/([^/]+)$/.exec(pathname))) {
-        const uid = decodeURIComponent(m[1]);
-        const has = (accounts).includes(uid);
-        return { status: 200, body: { uid, account: has ? { uid } : null } };
-      }
-      if ((m = /^\/internal\/identities\/([^/]+)$/.exec(pathname))) {
-        const uid = decodeURIComponent(m[1]);
-        const accountUid = ({})[uid];
-        const identity = accountUid ? { identityUid: uid, kind: "hub_id", email: "", emailVerified: true, accountUid, status: "active", createdAt: null, updatedAt: null, lastSignInAt: null } : null;
-        return { status: 200, body: { identityUid: uid, identity } };
-      }
-      return { status: 404, body: { error: "not-found" } };
-    }
-    throw new Error("unexpected fetch in test: " + url);
-  };
-  return { handler, calls };
-}
-
-await t("dual verify: shadow/from-firebase は新 Auth の ES256 トークンでも shadow を作れる（accounts:lookup を呼ばない）", async () => {
-  const { db, env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
-  const backend = authBackend({ accounts: ["es256-sk-uid-1"] });
+await t("ES256: shadow/from-firebase は新 Auth の ES256 トークンで shadow を作れる（Firebase の accounts:lookup は呼ばない）", async () => {
+  const { db, env } = setup();
+  const backend = newAuthBackend({ accounts: ["es256-sk-uid-1"] });
   const token = await authTokenFor();
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: token, origin: "https://account.sk-hub.jp" }));
   const body = await res.json();
   assert.equal(res.status, 201, JSON.stringify(body));
   assert.equal(body.shadow_id, "sk_es256-sk-uid-1");
   assert.equal(body.created, true);
-  assert.equal(backend.calls.lookup, 0);
+  assert.equal(backend.calls.data >= 1, true, "hub-data の内部 API で accounts/{uid} の実在を確かめた");
   const row = await db.prepare("SELECT account_uid, email FROM shadow_accounts WHERE id = ?").bind("sk_es256-sk-uid-1").first();
   assert.equal(row.account_uid, "es256-sk-uid-1");
   assert.equal(row.email, "es256@example.com");
 });
 
-await t("dual verify: sso-grant は新 Auth の ES256 トークン（google / hub_id）でも grant を返す", async () => {
-  const { env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
-  const backend = authBackend({ accounts: ["es256-sk-uid-1", "es256-hub-uid"] });
+await t("ES256: sso-grant は新 Auth の ES256 トークン（google / hub_id）でも grant を返す", async () => {
+  const { env } = setup();
+  const backend = newAuthBackend({ accounts: ["es256-sk-uid-1", "es256-hub-uid"] });
   const googleTok = await authTokenFor();
   let res = await withFetch(backend.handler, () => ssoGrantPost(env, { idToken: googleTok, origin: "https://account.sk-hub.jp" }));
   let body = await res.json();
@@ -2089,29 +2035,29 @@ await t("dual verify: sso-grant は新 Auth の ES256 トークン（google / hu
   body = await res.json();
   assert.equal(res.status, 200, JSON.stringify(body));
   assert.equal(body.id, "sk_es256-hub-uid");
-  assert.equal(backend.calls.lookup, 0);
 });
 
-await t("dual verify: 新 Auth の ES256 トークンで未連携は 409 account_not_linked", async () => {
-  const { env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
-  const backend = authBackend({ accounts: [] });
+await t("ES256: 未連携は 409 account_not_linked", async () => {
+  const { env } = setup();
+  const backend = newAuthBackend({ accounts: [] });
   const unlinkedTok = await authTokenFor({ sub: "not-linked-uid" });
   const res = await withFetch(backend.handler, () => shadowPost(env, { idToken: unlinkedTok, origin: "https://account.sk-hub.jp" }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, "account_not_linked");
 });
 
-await t("dual verify: 不正な ES256 トークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none・匿名）は 401 invalid_token", async () => {
-  const { db, env } = setup({ AUTH_SIGNING_JWK: JSON.stringify(authSigningJwk), AUTH_JWKS_URL });
-  const backend = authBackend({ accounts: ["es256-sk-uid-1"] });
+await t("ES256: 不正なトークン（改ざん・期限切れ・別鍵・aud 違い・refresh 用・alg none・匿名・of8）は 401 invalid_token", async () => {
+  const { db, env } = setup();
+  const backend = newAuthBackend({ accounts: ["es256-sk-uid-1"] });
   const good = await authTokenFor();
   const [h, p, sat] = good.split(".");
+  const nowSec = authNowSec();
   const tampered = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(p, "base64url").toString()), sub: "someone-else" })).toString("base64url");
   const otherKey = { AUTH_SIGNING_JWK: JSON.stringify({ ...generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: "auth-kid-1", alg: "ES256", use: "sig" }) };
   const bads = [
     `${h}.${tampered}.${sat}`,
-    await authTokenFor({ iat: nowAuthSec - 3600, exp: nowAuthSec - 1 }),
-    await signAuthJwt(otherKey, authPayload()),
+    await authTokenFor({ iat: nowSec - 3600, exp: nowSec - 1 }),
+    await signAuthJwt(otherKey, authAccessPayload()),
     await authTokenFor({ aud: "other" }),
     await authTokenFor({ token_use: "refresh" }),
     `${Buffer.from(JSON.stringify({ alg: "none", typ: "JWT", kid: "auth-kid-1" })).toString("base64url")}.${p}.`,
@@ -2127,8 +2073,6 @@ await t("dual verify: 不正な ES256 トークン（改ざん・期限切れ・
     assert.equal((await res.json()).error.code, "invalid_token");
   }
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM shadow_accounts").first()).n, 0);
-  // alg none（ES256 ではない）は従来どおり Firebase の accounts:lookup に渡り、400 で 401 になる（2 回 = shadow と sso-grant）
-  assert.equal(backend.calls.lookup, 2);
 });
 
 // ===========================================================================

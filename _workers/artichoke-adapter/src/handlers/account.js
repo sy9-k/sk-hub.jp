@@ -6,13 +6,17 @@
 //   POST /v1/artichoke/account/logout-all  { id }
 //   POST /v1/artichoke/account/delete      { id, password }
 //
-// SK 系列の正は Firebase（SK Hub Account）と SK の Firestore。ここは Artichoke 側の shadow（shadow_accounts）と
+// SK 系列の正は SK Hub Account（data.sk-hub.jp）と新 Auth（auth.sk-hub.jp）。ここは Artichoke 側の shadow（shadow_accounts）と
 // SK アダプタ D1 の artichoke_storage / artichoke_tokens だけを扱う。
-// - パスワードは Firebase の現在のパスワードを accounts:signInWithPassword で照合し、Firebase Admin REST（projects/accounts:update）で変更する。
-//   shadow_credentials（誰も知らない乱数の PBKDF2 ハッシュ）は変更しない。パスワードは保存しない・ログに出さない。
-// - 削除では Firebase ユーザーと Firestore 本体は絶対に消さない（消すのは SK アダプタ D1 の shadow 関連行だけ）。
+// - パスワード照合・変更・全端末ログアウトは新 Auth の内部 API（/internal/password/verify・/internal/account/password・
+//   /internal/sessions/revoke-all。X-Internal-Key = INTERNAL_KEY）に委ねる（Phase 6 PR 6-17-A。Firebase は使わない）。
+//   パスワードの正本は sk-hub-auth の D1（auth_credentials・PBKDF2-HMAC-SHA-256）。shadow_credentials（誰も知らない乱数の PBKDF2）は変えない。
+//   パスワードは保存しない・ログに出さない。
+// - 削除では SK Hub Account と新 Auth の資格情報は絶対に消さない（消すのは SK アダプタ D1 の shadow 関連行だけ）。
 import { HttpError, json, normalizeId } from "../http.js";
-import { adminLookupUser, adminRevokeTokensSince, adminUpdatePassword, signInWithPassword } from "../firebase.js";
+import {
+  verifyAccountPassword, changeAccountPassword, credentialBelongsToShadow, revokeAuthSessions
+} from "../firebase.js";
 
 export const MAX_NAME_CHARS = 80;
 export const MAX_STORAGE_VALUE_CHARS = 100000;
@@ -24,41 +28,30 @@ const PASSWORD_MAX_CHARS = 128;
 const loadShadow = (env, id) =>
   env.DB.prepare("SELECT id, account_uid, email, name FROM shadow_accounts WHERE id = ? LIMIT 1").bind(id).first();
 
-const linkedFirebaseUids = async (env, shadowId) => {
-  const rows = await env.DB.prepare("SELECT firebase_uid FROM shadow_firebase_links WHERE shadow_id = ?").bind(shadowId).all();
-  return (rows.results || []).map((r) => r.firebase_uid).filter((v) => typeof v === "string" && v);
-};
-
-// 現在のパスワードを Firebase で照合する。成功: 照合した localId。
-// - shadow にメールが無い → 409 password_not_set
-// - パスワードが違う → 401 invalid_current_password
-// - 照合に失敗し、リンクされた Firebase ユーザーのどれにもパスワードプロバイダが無い（Google 等だけ）→ 409 password_not_set
+// 現在のパスワードを新 Auth の内部 API で照合する。
+//   - shadow にメールも account_uid も無い → 409 password_not_set
+//   - パスワードが違う → 401 invalid_current_password
+//   - 資格情報が無い（Google などの OAuth だけの人）→ 409 password_not_set
+//   - 照合できたが別の shadow の資格情報 → 401 invalid_current_password
+//   - INTERNAL_KEY 未設定は 503 auth_not_configured、通信異常は 502 auth_unavailable（HttpError のまま投げる）
 async function verifyCurrentPassword(env, { account, password }) {
   const email = typeof account.email === "string" ? account.email : "";
-  if (!email) throw new HttpError(409, "password_not_set", "A password is not set for this account.");
+  const accountUid = typeof account.account_uid === "string" ? account.account_uid : "";
+  if (!email && !accountUid) throw new HttpError(409, "password_not_set", "A password is not set for this account.");
   if (typeof password !== "string" || !password) {
     throw new HttpError(401, "invalid_current_password", "Current password is incorrect.");
   }
-  const result = await signInWithPassword(env, email, password);
-  if (result.ok && result.localId) {
-    const link = await env.DB.prepare("SELECT shadow_id FROM shadow_firebase_links WHERE firebase_uid = ? LIMIT 1")
-      .bind(result.localId).first();
-    if (link && link.shadow_id === account.id) return result.localId;
-    throw new HttpError(401, "invalid_current_password", "Current password is incorrect.");
+  const result = await verifyAccountPassword(env, { email, accountUid, password });
+  if (result.result === "password_not_set") {
+    throw new HttpError(409, "password_not_set", "A password is not set for this account.");
   }
-  // 照合できなかった: パスワードプロバイダがそもそも無いアカウントか確かめる
-  const uids = await linkedFirebaseUids(env, account.id);
-  if (account.account_uid && !uids.includes(account.account_uid)) uids.push(account.account_uid);
-  for (const uid of uids) {
-    const user = await adminLookupUser(env, uid);
-    if (user && user.providers.includes("password")) {
-      throw new HttpError(401, "invalid_current_password", "Current password is incorrect.");
-    }
+  if (result.result === "matched" && (await credentialBelongsToShadow(env, account.id, accountUid, result))) {
+    return result;
   }
-  throw new HttpError(409, "password_not_set", "A password is not set for this account.");
+  throw new HttpError(401, "invalid_current_password", "Current password is incorrect.");
 }
 
-// POST /v1/artichoke/account/profile — shadow_accounts.name の取得・更新（Firebase の displayName は触らない）
+// POST /v1/artichoke/account/profile — shadow_accounts.name の取得・更新（SK Hub Account 側の表示名は触らない）
 export async function handleAccountProfile(env, body) {
   const id = normalizeId(body.id);
   const action = body.action === undefined ? undefined : body.action;
@@ -109,7 +102,7 @@ export async function handleAccountUsage(env, body) {
   });
 }
 
-// POST /v1/artichoke/account/password — 現在のパスワードを Firebase で照合 → Firebase のパスワードを変更（validSince で旧トークン失効）
+// POST /v1/artichoke/account/password — 新 Auth の内部 API で現在のパスワードを照合 → 新しいパスワードに差し替え＋その人のセッションを全失効
 export async function handleAccountPassword(env, body) {
   const id = normalizeId(body.id);
   const currentPassword = typeof body.current_password === "string" ? body.current_password : "";
@@ -123,28 +116,30 @@ export async function handleAccountPassword(env, body) {
   }
   const account = await loadShadow(env, id);
   if (!account) throw new HttpError(404, "account_not_found", "Account not found.");
-  if (!account.email) throw new HttpError(409, "password_not_set", "A password is not set for this account.");
+  const email = typeof account.email === "string" ? account.email : "";
+  const accountUid = typeof account.account_uid === "string" ? account.account_uid : "";
+  if (!email && !accountUid) throw new HttpError(409, "password_not_set", "A password is not set for this account.");
+  if (!currentPassword) throw new HttpError(401, "invalid_current_password", "Current password is incorrect.");
 
-  const localId = await verifyCurrentPassword(env, { account, password: currentPassword });
-  const validSince = Math.floor(Date.now() / 1000);
-  await adminUpdatePassword(env, localId, newPassword, { validSince });
+  const changed = await changeAccountPassword(env, { email, accountUid, currentPassword, newPassword });
+  if (!changed.ok) {
+    if (changed.reason === "password_not_set") {
+      throw new HttpError(409, "password_not_set", "A password is not set for this account.");
+    }
+    throw new HttpError(401, "invalid_current_password", "Current password is incorrect.");
+  }
   // shadow_credentials は変更しない（乱数のまま・照合には使わない）
   return json({ ok: true, password_changed: true });
 }
 
-// POST /v1/artichoke/account/logout-all — 紐づく全 Firebase UID の validSince を更新し、SK D1 の artichoke_tokens を revoked に
+// POST /v1/artichoke/account/logout-all — 新 Auth のセッション（その SK Hub Account の分）を全失効し、SK アダプタ D1 の artichoke_tokens も revoked に
 export async function handleAccountLogoutAll(env, body) {
   const id = normalizeId(body.id);
   const account = await loadShadow(env, id);
   if (!account) throw new HttpError(404, "account_not_found", "Account not found.");
 
-  const uids = await linkedFirebaseUids(env, id);
-  if (account.account_uid && !uids.includes(account.account_uid)) uids.push(account.account_uid);
-  const nowSec = Math.floor(Date.now() / 1000);
-  let firebaseRevoked = 0;
-  for (const uid of uids) {
-    if (await adminRevokeTokensSince(env, uid, nowSec)) firebaseRevoked += 1;
-  }
+  // 新 Auth（auth.sk-hub-auth）の auth_sessions を uid = account_uid で全失効（ログインしていなければ 0 件）
+  const authSessionsRevoked = await revokeAuthSessions(env, { accountUid: account.account_uid });
 
   const now = Date.now();
   const res = await env.DB.prepare(
@@ -153,12 +148,12 @@ export async function handleAccountLogoutAll(env, body) {
   return json({
     ok: true, id,
     revoked_tokens: Number(res && res.meta && res.meta.changes) || 0,
-    firebase_uids_revoked: firebaseRevoked,
+    auth_sessions_revoked: authSessionsRevoked,
   });
 }
 
-// POST /v1/artichoke/account/delete — 現在のパスワードを Firebase で照合 → SK アダプタ D1 の shadow 関連行・storage・credentials を削除。
-// Firebase ユーザーと Firestore 本体（SK Hub Account）は絶対に消さない。
+// POST /v1/artichoke/account/delete — 現在のパスワードを新 Auth で照合 → SK アダプタ D1 の shadow 関連行・storage・credentials を削除。
+// SK Hub Account と新 Auth の資格情報（auth_credentials）は絶対に消さない。
 export async function handleAccountDelete(env, body) {
   const id = normalizeId(body.id);
   const password = typeof body.password === "string" ? body.password : "";
@@ -166,7 +161,7 @@ export async function handleAccountDelete(env, body) {
   const account = await loadShadow(env, id);
   if (!account) throw new HttpError(404, "account_not_found", "Account not found.");
 
-  // 照合だけする（Firebase のユーザー・パスワード・Firestore には触らない）
+  // 照合だけする（SK Hub Account・パスワード・新 Auth のセッションには触らない）
   await verifyCurrentPassword(env, { account, password });
 
   const del = async (sql, param) => Number(((await env.DB.prepare(sql).bind(param).run()) || {}).meta?.changes) || 0;

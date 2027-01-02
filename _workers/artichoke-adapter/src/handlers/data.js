@@ -180,6 +180,7 @@ async function executeRequest(env, userId, request) {
   // Cookie SSO ブリッジ（Artichoke の Cookie でログイン済みのブラウザを SK の Firebase セッションにする）:
   // SK 所有の shadow に限り、account_uid（sk_uid）の Firebase カスタムトークンを 1 時間だけ発行して返す。
   // claims に google: true は載せない（招待制プロダクトは Google ログイン限定のまま）。トークンは保存・ログ出力しない。
+  // ※ Phase 6 PR 6-17-A では残置（PR-A2 / 6-17-B で新 Auth のセッション発行に置き換える）。signCustomToken は firebase.js の残置部分。
   if (path === "/v1/sk/firebase-token") {
     if (method !== "POST") return { status: 405, body: { ok: false, error: { code: "method_not_allowed", message: "Use POST." } } };
     const account = await assertSkOwned(env, userId);

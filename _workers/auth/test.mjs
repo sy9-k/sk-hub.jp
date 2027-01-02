@@ -4934,5 +4934,217 @@ console.log("auth claims: all tests passed");
     assert.equal((await r.json()).error, "not-configured");
   }
 
+  // ---------- Phase 6 PR 6-17-A: サービス間の内部 API（/internal/…。X-Internal-Key = INTERNAL_KEY 必須） ----------
+  //   Artichoke SK 系列アダプタ（sk-artichoke）が、Firebase の signInWithPassword / Admin REST の代わりに使う 3 本。
+  //   ・POST /internal/password/verify      … auth_credentials を PBKDF2 照合（matched / invalid / password_not_set）
+  //   ・POST /internal/account/password     … 現在のパスワード照合 → 新パスワードへ更新 → その人のセッションを全失効
+  //   ・POST /internal/sessions/revoke-all  … account_uid の auth_sessions を全失効
+  {
+    const IK = wEnv.INTERNAL_KEY;
+    const nowSecInt = () => Math.floor(Date.now() / 1000);
+    const P_ENDPOINT = "/internal/password/verify";
+    const PASSWORD_ENDPOINT = "/internal/account/password";
+    const REVOKE_ENDPOINT = "/internal/sessions/revoke-all";
+    const internalPost = (path, payload, { key = IK, env = wEnv, method = "POST", rawBody, origin } = {}) =>
+      authWorker.fetch(new Request("https://auth.sk-hub.jp" + path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          ...(key !== null ? { "X-Internal-Key": key } : {}),
+          ...(origin ? { Origin: origin } : {})
+        },
+        ...(method === "POST" ? { body: rawBody !== undefined ? rawBody : JSON.stringify(payload ?? {}) } : {})
+      }), env);
+    // 資格情報を 1 行入れる（auth_credentials と同じ形。uid は identity_uid）
+    const seedInternalCredential = async (uid, email, password, { source = "signup" } = {}) => {
+      const rec = await hashPassword(password);
+      const at = nowSecInt() - 1000;
+      db.creds.set(uid, { uid, email, scheme: rec.scheme, iterations: rec.iterations, salt: rec.salt, password_hash: rec.passwordHash, source, created_at: at, updated_at: at });
+    };
+    // セッションを 1 行入れる（auth_sessions と同じ形）
+    const seedInternalSession = (sid, uid) => {
+      const at = nowSecInt();
+      db.rows.set(sid, { sid, uid, refresh_hash: "h_" + sid, provider: "hub_id", email: "", email_verified: 1, auth_time: at, created_at: at, last_refreshed_at: at, expires_at: at + 3600, revoked_at: null });
+      return sid;
+    };
+    let rb;
+
+    // ===== 守り: INTERNAL_KEY =====
+    // ヘッダー無し・違うキー → 403 forbidden（3 本とも）
+    for (const ep of [P_ENDPOINT, PASSWORD_ENDPOINT, REVOKE_ENDPOINT]) {
+      r = await internalPost(ep, {}, { key: null });
+      assert.equal(r.status, 403, ep);
+      assert.equal((await r.json()).error, "forbidden", ep);
+      r = await internalPost(ep, {}, { key: "not-the-internal-key" });
+      assert.equal(r.status, 403, ep);
+      assert.equal((await r.json()).error, "forbidden", ep);
+    }
+    // INTERNAL_KEY 未設定 → 503 not-configured（閉じる）
+    r = await internalPost(P_ENDPOINT, { email: "x@example.com", password: "x" }, { env: { ...wEnv, INTERNAL_KEY: "" } });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error, "not-configured");
+    r = await internalPost(REVOKE_ENDPOINT, { account_uid: "uid-any" }, { env: { ...wEnv, INTERNAL_KEY: undefined } });
+    assert.equal(r.status, 503);
+    // METHOD: GET は 405、未知のパスは 404（キーが正しいときだけ届く）
+    r = await internalPost(P_ENDPOINT, {}, { method: "GET" });
+    assert.equal(r.status, 405);
+    r = await internalPost("/internal/not-a-real-api", {});
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, "not-found");
+    // JSON 不正・大きすぎる本文 → 400 / 413
+    r = await internalPost(P_ENDPOINT, {}, { rawBody: "{not json" });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, "invalid-request");
+    r = await internalPost(P_ENDPOINT, {}, { rawBody: JSON.stringify({ email: "a@example.com", password: "x".repeat(20 * 1024) }) });
+    assert.equal(r.status, 413);
+    // IP ごとの回数制限（RATE_LIMIT）は内部 API には掛からない（サーバー間呼び出しが 429 にならない）
+    const limitedEnv = { ...wEnv, RATE_LIMIT: { limit: async () => ({ success: false }) } };
+    r = await internalPost(P_ENDPOINT, { email: "nobody@example.com", password: "whatever-1" }, { env: limitedEnv });
+    assert.equal(r.status, 200);
+    // 応答に INTERNAL_KEY を反射しない
+    assert.equal((await r.text()).includes(IK), false);
+    // Origin 付き（ブラウザから）でもキーが無ければ 403 forbidden（CORS ヘッダーは付かない）
+    r = await internalPost(P_ENDPOINT, {}, { key: null, origin: "https://evil.example" });
+    assert.equal(r.status, 403);
+    assert.equal(r.headers.get("access-control-allow-origin"), null);
+
+    // ===== POST /internal/password/verify =====
+    // 新 Auth のサインアップ（identity_uid == account_uid = hubid_…）: 直接一致で sk_uid を引く（hub-data は呼ばない）
+    const V_UID = "hubid_internalverify0000000001";
+    await seedInternalCredential(V_UID, "verify-int@example.com", "Verify-Passw0rd-1!");
+    const dataCallsBefore = dataMock.calls.length;
+    r = await internalPost(P_ENDPOINT, { email: " Verify-Int@Example.com ", account_uid: V_UID, password: "Verify-Passw0rd-1!" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, result: "matched", identity_uid: V_UID, account_uid: V_UID });
+    assert.equal(dataMock.calls.length, dataCallsBefore, "account_uid と直接一致するときは hub-data を引かない");
+    // パスワード違い → result: invalid（401 ではなく 200 の判定結果）
+    r = await internalPost(P_ENDPOINT, { email: "verify-int@example.com", account_uid: V_UID, password: "wrong-password-xx" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, result: "invalid", identity_uid: V_UID, account_uid: "" });
+    // 資格情報が無い人（Google などの OAuth だけ）→ result: password_not_set
+    r = await internalPost(P_ENDPOINT, { email: "google-only@example.com", account_uid: "uid-google-only", password: "whatever-1234" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, result: "password_not_set", identity_uid: "", account_uid: "" });
+    // account_uid だけでも引ける（uid が account_uid と同じ資格情報）
+    r = await internalPost(P_ENDPOINT, { account_uid: V_UID, password: "Verify-Passw0rd-1!" });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).result, "matched");
+    // リクエストの不備 → 400 invalid-request（パスワードなし・照合先なし）
+    r = await internalPost(P_ENDPOINT, { email: "verify-int@example.com", password: "" });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-request");
+    r = await internalPost(P_ENDPOINT, { password: "Verify-Passw0rd-1!" });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-request");
+    // 移行前の SK Hub ID（identity_uid ≠ sk_uid）: email で照合 → hub-data の hub_identities で sk_uid を解決して account_uid に返す
+    const LEGACY_IDENTITY = "identity-legacy-int-1";
+    const LEGACY_ACCOUNT = "uid-legacy-account-1";
+    await seedInternalCredential(LEGACY_IDENTITY, "legacy-int@example.com", "Legacy-Passw0rd-1!");
+    fsDocs.set(`hub_identities/${LEGACY_IDENTITY}`, fsFields({ accountUid: LEGACY_ACCOUNT, status: "active" }));
+    fsDocs.set(`accounts/${LEGACY_ACCOUNT}`, fsFields({ region: "jp" }));
+    r = await internalPost(P_ENDPOINT, { email: "legacy-int@example.com", account_uid: LEGACY_ACCOUNT, password: "Legacy-Passw0rd-1!" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, result: "matched", identity_uid: LEGACY_IDENTITY, account_uid: LEGACY_ACCOUNT });
+    // hub-data の障害（500）→ 502 upstream（照合はできたのに sk_uid を引けないときは閉じる）
+    dataMode = "http-500";
+    try {
+      r = await internalPost(P_ENDPOINT, { email: "legacy-int@example.com", account_uid: LEGACY_ACCOUNT, password: "Legacy-Passw0rd-1!" });
+    } finally { dataMode = "ok"; }
+    assert.equal(r.status, 502);
+    assert.equal((await r.json()).error, "upstream");
+    // 照合の応答に平文のパスワードを載せない
+    r = await internalPost(P_ENDPOINT, { email: "verify-int@example.com", account_uid: V_UID, password: "Verify-Passw0rd-1!" });
+    rb = await r.text();
+    assert.equal(rb.includes("Verify-Passw0rd-1!"), false);
+    assert.equal(rb.includes(IK), false);
+
+    // ===== POST /internal/account/password =====
+    const P_UID = "hubid_internalpassword00000001";
+    const P_EMAIL = "pw-int@example.com";
+    const OLD_PW = "Old-Passw0rd-1!";
+    const NEW_PW = "New-Passw0rd-2!";
+    await seedInternalCredential(P_UID, P_EMAIL, OLD_PW);
+    seedInternalSession("sid-int-pw-1", P_UID);
+    seedInternalSession("sid-int-pw-2", P_UID);
+    seedInternalSession("sid-int-other", "uid-someone-else");
+
+    // 現在のパスワードが違う → 401 invalid-credentials、ハッシュは変わらず、セッションも残る
+    r = await internalPost(PASSWORD_ENDPOINT, { email: P_EMAIL, account_uid: P_UID, current_password: "wrong-password-xx", new_password: NEW_PW });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "invalid-credentials");
+    assert.equal(await verifyPassword(OLD_PW, db.creds.get(P_UID)), true, "ハッシュは変わらない");
+    assert.equal(db.rows.get("sid-int-pw-1").revoked_at, null);
+    // 不正な新パスワード（短い・メールと同じ）→ 400 invalid-password
+    r = await internalPost(PASSWORD_ENDPOINT, { email: P_EMAIL, account_uid: P_UID, current_password: OLD_PW, new_password: "short" });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-password");
+    r = await internalPost(PASSWORD_ENDPOINT, { email: P_EMAIL, account_uid: P_UID, current_password: OLD_PW, new_password: P_EMAIL });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-password");
+    // 必須項目が欠けている → 400 invalid-request
+    r = await internalPost(PASSWORD_ENDPOINT, { email: P_EMAIL, account_uid: P_UID, new_password: NEW_PW });
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-request");
+
+    // 正常: 200 { ok:true, changed:true, revoked_sessions: 2 }。ハッシュが新しいパスワードに差し替わり、その人のセッションだけ全失効
+    r = await internalPost(PASSWORD_ENDPOINT, { email: P_EMAIL, account_uid: P_UID, current_password: OLD_PW, new_password: NEW_PW });
+    assert.equal(r.status, 200);
+    rb = await r.json();
+    assert.equal(rb.ok, true);
+    assert.equal(rb.changed, true);
+    assert.equal(rb.revoked_sessions, 2);
+    assert.equal(JSON.stringify(rb).includes(OLD_PW), false, "応答にパスワードを出さない");
+    assert.equal(JSON.stringify(rb).includes(NEW_PW), false);
+    assert.equal(await verifyPassword(NEW_PW, db.creds.get(P_UID)), true, "新しいパスワードで照合できる");
+    assert.equal(await verifyPassword(OLD_PW, db.creds.get(P_UID)), false, "古いパスワードでは照合できない");
+    assert.equal(JSON.stringify(db.creds.get(P_UID)).includes(NEW_PW), false, "D1 に平文を保存しない");
+    assert.equal(db.creds.get(P_UID).source, "signup", "source は引き継ぐ");
+    assert.ok(db.rows.get("sid-int-pw-1").revoked_at > 0);
+    assert.ok(db.rows.get("sid-int-pw-2").revoked_at > 0);
+    assert.equal(db.rows.get("sid-int-other").revoked_at, null, "別の人のセッションは残る");
+    // 新しいパスワードで verify も matched になる
+    r = await internalPost(P_ENDPOINT, { email: P_EMAIL, account_uid: P_UID, password: NEW_PW });
+    assert.equal((await r.json()).result, "matched");
+
+    // 資格情報が無い → 409 password-not-set
+    r = await internalPost(PASSWORD_ENDPOINT, { email: "nopassword@example.com", account_uid: "uid-nopassword", current_password: "whatever-1234", new_password: NEW_PW });
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).error, "password-not-set");
+
+    // 別アカウントの資格情報（account_uid が一致しない）→ 401 invalid-credentials で変更しない
+    const OTHER_UID = "hubid_internalpassword00000002";
+    await seedInternalCredential(OTHER_UID, "other-pw-int@example.com", "Other-Old-Pass-1!");
+    const beforeOtherCred = { ...db.creds.get(OTHER_UID) };
+    r = await internalPost(PASSWORD_ENDPOINT, { email: "other-pw-int@example.com", account_uid: "uid-victim-account", current_password: "Other-Old-Pass-1!", new_password: "Hijack-Passw0rd-9!" });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).error, "invalid-credentials");
+    assert.deepEqual(db.creds.get(OTHER_UID), beforeOtherCred, "別アカウントのハッシュは変わらない");
+    // verify は所有の確認をしない（account_uid が一致しなくても照合できた事実と identity_uid を返す。所有の確認は adapter が行う）
+    r = await internalPost(P_ENDPOINT, { email: "other-pw-int@example.com", account_uid: "uid-victim-account", password: "Other-Old-Pass-1!" });
+    rb = await r.json();
+    assert.equal(rb.result, "matched");
+    assert.equal(rb.identity_uid, OTHER_UID);
+    assert.equal(rb.account_uid, "", "account_uid と一致しない資格情報の sk_uid は解決しない");
+
+    // ===== POST /internal/sessions/revoke-all =====
+    const R_UID = "uid-revoke-all-int-1";
+    seedInternalSession("sid-int-rev-1", R_UID);
+    seedInternalSession("sid-int-rev-2", R_UID);
+    seedInternalSession("sid-int-rev-3", R_UID);
+    seedInternalSession("sid-int-rev-keep", "uid-someone-else-2");
+    r = await internalPost(REVOKE_ENDPOINT, { account_uid: R_UID });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, revoked_sessions: 3 });
+    for (const sid of ["sid-int-rev-1", "sid-int-rev-2", "sid-int-rev-3"]) assert.ok(db.rows.get(sid).revoked_at > 0);
+    assert.equal(db.rows.get("sid-int-rev-keep").revoked_at, null);
+    // 2 回目は 0 件（冪等）。別の人のセッションには触らない
+    r = await internalPost(REVOKE_ENDPOINT, { account_uid: R_UID });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, revoked_sessions: 0 });
+    // 知らない uid でも 200 で 0 件
+    r = await internalPost(REVOKE_ENDPOINT, { account_uid: "uid-no-sessions-here" });
+    assert.deepEqual(await r.json(), { ok: true, revoked_sessions: 0 });
+    // account_uid が無い・不正 → 400 invalid-request
+    r = await internalPost(REVOKE_ENDPOINT, {});
+    assert.equal(r.status, 400); assert.equal((await r.json()).error, "invalid-request");
+    r = await internalPost(REVOKE_ENDPOINT, { account_uid: "a/b" });
+    assert.equal(r.status, 400);
+  }
+
   console.log("auth worker: all tests passed");
 }

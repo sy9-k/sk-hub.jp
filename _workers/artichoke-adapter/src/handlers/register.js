@@ -9,12 +9,12 @@
 //                   503 series_auth_unavailable、413 request_too_large、400 invalid_json、405 method_not_allowed
 //
 // SK 系列の設計（千太郎さんの設計ドキュメント「SK系列」2026-12-20）:
-//   - 表の認証は引き続き Firebase（SK Hub Account / SK Hub ID）。ログインは Firebase のまま。
+//   - 表の認証は SK Hub Account（新 Auth / sk-hub-auth のセッション。Phase 6 PR 6-17-A までは Firebase）。ログインは新 Auth のまま。
 //   - register は「裏アカウント（shadow_accounts: id = sk_ + lowercase(sk_uid)）の作成」口。
 //     アカウント作成時に完全ランダムなパスワードを生成し、PBKDF2-HMAC-SHA-256 + ランダム salt で
 //     ハッシュ化して shadow_credentials に保存する（平文は保存しない・返さない・ログに出さない）。
-//   - リクエストの password は中央の契約上 8–128 文字で送られてくるが、SK は Firebase 認証なので
-//     資格情報としては使わない（保存もハッシュ化もしない。値があれば中央と同じ規則で形式だけ検査する）。
+//   - リクエストの password は中央の契約上 8–128 文字で送られてくるが、SK の資格情報としては使わない
+//     （保存もハッシュ化もしない。値があれば中央と同じ規則で形式だけ検査する）。
 //   - 同じ id が既に shadow_accounts にあれば 409 id_exists（既存の行・資格情報は変更しない＝再送しても安全）。
 //
 // ID 長について（中央 artichoke-account との整合）:

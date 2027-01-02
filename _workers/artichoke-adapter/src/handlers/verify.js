@@ -2,7 +2,7 @@
 // 手順（SK_SERIES_SPEC.md §3.1 / PLAN.md §3.2）:
 //   1. id 正規化
 //   2. artichoke_tokens に token_id が無ければ pending で仮登録（409 token_conflict / token_revoked）
-//   3. mode ごとの資格情報検証（verify-modes.js。passkey / password（Firebase REST）/ both）
+//   3. mode ごとの資格情報検証（verify-modes.js。passkey / password（新 Auth の内部 API 照合）/ both）
 //   4. 失敗 → pending 行を削除して 401 invalid_credentials
 //   5. 成功 → active に更新し { ok:true, verified:true, user:{id,name}, token_id }
 import { HttpError, json, normalizeId, timestampOr } from "../http.js";

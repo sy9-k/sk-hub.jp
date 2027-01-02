@@ -75,6 +75,7 @@
   //   AUTH_SIGNING_JWK            -- ES256 の署名鍵（秘密 JWK の JSON）
   //   INTERNAL_KEY                -- Phase 6 PR 6-15: data.sk-hub.jp の内部 API 用（sk-hub-data と同じ値。_workers/hub-id・sso・billing 等と同じ）。
   //                                  未投入のあいだ、/auth/password/login の移行前 SK Hub ID・/session/refresh・OAuth callback などの disabled 確認は 503 not-configured
+  //                                  Phase 6 PR 6-17-A: 自 Worker の内部 API（/internal/…）を守る X-Internal-Key も同じ値（sk-artichoke の INTERNAL_KEY と同じ値が要る）
   //   SA_PRIVATE_KEY              -- 旧: サービスアカウントの秘密鍵（Firestore REST 読み取り用）。Phase 6 PR 6-15 以降はこの Worker では使わない
   //                                  （Firebase の鍵の失効・削除は後始末 PR で行う）
   //   GOOGLE_OAUTH_CLIENT_SECRET  -- Google OAuth の client secret（作成済み・vault 保存済み）
