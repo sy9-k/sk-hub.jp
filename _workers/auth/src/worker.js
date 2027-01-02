@@ -95,7 +95,7 @@ import {
   handleMethods, handleMethodUnlink, handleAccountDelete
 } from "./account-api.js";
 import {
-  handlePasskeyRegisterOptions, handlePasskeyRegisterVerify, handlePasskeyLoginOptions, handlePasskeyLoginVerify
+  handlePasskeyRegisterOptions, handlePasskeyRegisterVerify, handlePasskeyLoginOptions, handlePasskeyLoginVerify, handlePasskeyDelete
 } from "./passkey.js";
 import { handleLiffSignIn } from "./liff.js";
 
@@ -697,10 +697,12 @@ async function handle(request, env) {
     "/auth/line/liff": { POST: handleLiffSignIn }
   };
   const route = routes[path];
-  // 動的ルート: DELETE /session/:sid と DELETE /auth/methods/:provider（sid・provider は base64url 風の短い文字列）
+  // 動的ルート: DELETE /session/:sid と DELETE /auth/methods/:provider（sid・provider は base64url 風の短い文字列）と
+  //   DELETE /passkey/:pid（pid は GET /auth/methods の passkeys[].id = 16 桁の 16 進数）
   const sidMatch = route ? null : /^\/session\/([A-Za-z0-9_-]{1,64})$/.exec(path);
   const methodMatch = route || sidMatch ? null : /^\/auth\/methods\/([a-z]+)$/.exec(path);
-  if (!route && !sidMatch && !methodMatch) return json(404, { error: "not-found" }, origin);
+  const passkeyMatch = route || sidMatch || methodMatch ? null : /^\/passkey\/([0-9a-f]{16})$/.exec(path);
+  if (!route && !sidMatch && !methodMatch && !passkeyMatch) return json(404, { error: "not-found" }, origin);
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: origin ? corsHeaders(origin) : { Vary: "Origin" } });
@@ -714,10 +716,14 @@ async function handle(request, env) {
     if (request.method !== "DELETE") return json(405, { error: "method" }, origin);
     const sid = sidMatch[1];
     handler = (req, e, o) => handleSessionRevoke(req, e, o, sid);
-  } else {
+  } else if (methodMatch) {
     if (request.method !== "DELETE") return json(405, { error: "method" }, origin);
     const provider = methodMatch[1];
     handler = (req, e, o) => handleMethodUnlink(req, e, o, provider);
+  } else {
+    if (request.method !== "DELETE") return json(405, { error: "method" }, origin);
+    const pid = passkeyMatch[1];
+    handler = (req, e, o) => handlePasskeyDelete(req, e, o, pid);
   }
 
   if (request.method === "POST" && env.RATE_LIMIT) {

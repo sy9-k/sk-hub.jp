@@ -63,8 +63,9 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `GET /session/list` | Bearer。自分の有効なセッション一覧（`sid`・`provider`・`email`・`email_verified`・`auth_time`・`created_at`・`last_refreshed_at`・`expires_at`・`current`。`refresh_hash` は出さない） |
 | `DELETE /session/:sid` | Bearer。自分の 1 セッションを失効（他人のものは `404 not-found`・冪等。今のセッションなら Cookie を消す） |
 | `POST /session/revoke-all` | Bearer。`{ keep_current?: true }`。既定は全セッション失効（Cookie も消す）。`keep_current: true` は今のセッションだけ残す |
-| `GET /auth/methods` | Bearer。ログイン手段の一覧（`password` / `google` / `github` / `microsoft` / `line` / `kakao`・メール・`linked_at`） |
+| `GET /auth/methods` | Bearer。ログイン手段の一覧（`password` / `google` / `github` / `microsoft` / `line` / `kakao`・メール・`linked_at`）と、登録しているパスキーの一覧（`passkeys`・`passkey_count`。`id` は削除用の短いハッシュ、`name`・`transports`・`created_at`・`last_used_at`。credential ID・公開鍵は返さない） |
 | `DELETE /auth/methods/:provider` | Bearer。ログイン手段の解除（最近の再認証が必要）。**最後の 1 手段は `409 last-method`**（条件付き 1 本の DELETE で原子的に判定）。その手段のセッションを失効。Phase 6 PR 6-12-B で `line`・`kakao` も解除できるようにした |
+| `DELETE /passkey/:pid` | Bearer。登録したパスキーを 1 つ外す（`pid` = `GET /auth/methods` の `passkeys[].id` = credential ID の SHA-256 の先頭 16 桁）。最近の再認証が必要（`403 reauth-required`）。ほかの人のパスキーは `404 not-found`、**最後の 1 つのログイン方法は `409 last-method`**（ほかにパスキー・パスワード・OAuth の連携が無いとき） |
 | `DELETE /auth/account` | Bearer。**最近の再認証が必要**。Auth D1 の `auth_refresh_history` / `auth_sessions` / `auth_email_tokens` / `auth_identities` / `auth_credentials` を 1 回の `env.DB.batch`（5 文）で削除（hub-data のアカウント本体は消さない） |
 
 ログイン中の API は Bearer のアクセストークンに加えて、そのセッション（`auth_sessions`）が D1 で有効（未失効・期限内・`uid` 一致）であることを確かめます（`401 session-revoked` / `session-expired` / `invalid-token`）。
@@ -224,4 +225,5 @@ Phase 6 PR 6-11 の追加分（`test.mjs` の末尾の節・assert 324 文）: �
 - テーブル（`schema.sql` に追加）: `auth_passkeys`・`auth_passkey_challenges`。既存の D1 には `schema.sql` をもう一度流す（`CREATE TABLE IF NOT EXISTS`）。
 - 旧 `sk-api` の `passkeys` 2 行（rp_id は両方 `sk-hub.jp`・公開鍵は COSE の base64url・カウンタ 0）は、[`PASSKEY-LIFF-MIGRATION-SQL.md`](PASSKEY-LIFF-MIGRATION-SQL.md) のテンプレートで `auth_passkeys` へ移す（**この PR では実行しない**）。
 - フロント（`assets/hub/account.js`・`assets/hub/auth-client.js`）は `AUTH_CLIENT_V2 = true` のときだけ新 Auth の `/passkey/*`・`/auth/line/liff` を使う（既定 `false` のあいだは従来の Firebase / `api.sk-hub.jp` のまま）。
-- 未対応・別 PR: `/auth/methods` の一覧・解除（`DELETE /auth/methods/passkey`）へのパスキー追加、`line/center.js` の表示名・アイコン（新 Auth のセッションは名前・写真を持たない）、`sk-api` 側ログイン口の停止。
+- 未対応・別 PR: `line/center.js` の表示名・アイコン（新 Auth のセッションは名前・写真を持たない）、`sk-api` 側ログイン口の停止。
+- パスキーの管理（追加 PR）: `GET /auth/methods` に `passkeys`（削除用の `id`・名前・登録日・最後に使った日）と `passkey_count` を追加し、`DELETE /passkey/:pid`（最近の再認証・最後の 1 つは `409 last-method`）を足した。フロントは V2（新 Auth のセッション）のとき、アカウント画面の「サインインとセキュリティ」に一覧・追加・解除を出す（`account/account-page.js` の `renderPasskeyManager`）。ログイン前の「パスキー」は A案の中央モーダル（`dialog.acct-pk`）を開き、「パスキーで続ける」で `signIn("passkey")`（V2 なら `/passkey/login/options`・`verify`、`AUTH_CLIENT_V2 = false` では従来どおり `api.sk-hub.jp`）を呼ぶ。

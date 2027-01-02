@@ -20,7 +20,7 @@ import { randomToken } from "./sessions.js";
 import { b64url, b64urlDecode } from "./jwt.js";
 import { isValidUid, isNewAuthAccountUid, LOGIN_PROVIDERS } from "./claims.js";
 import { lookupFirebaseAccountByUid } from "./account-status.js";
-import { authenticate } from "./account-api.js";
+import { authenticate, REAUTH_WINDOW_SECONDS, passkeyPidOf } from "./account-api.js";
 import { verifyPasskeyRegistration, verifyPasskeyAssertion } from "./webauthn.js";
 import { issueSessionResponse } from "./session-issue.js";
 
@@ -212,6 +212,55 @@ export async function handlePasskeyLoginOptions(request, env, origin) {
     return json(503, { error: "not-configured" }, origin);
   }
   return json(200, { ticket, options }, origin);
+}
+
+// ---------- DELETE /passkey/:pid ----------
+// 登録したパスキーを 1 つ外す（pid は GET /auth/methods の passkeys[].id = credential ID の SHA-256 の先頭 16 桁）。
+//   ・ログイン中の人（Bearer）だけ。ほかの人のパスキーは 404 not-found（あることを漏らさない）
+//   ・最近の再認証（auth_time から 4 分以内）が要る（403 reauth-required）
+//   ・最後の 1 つのログイン方法（ほかにパスキー・パスワード・OAuth の連携が無い）は外せない（409 last-method）
+export async function handlePasskeyDelete(request, env, origin, pid) {
+  const auth = await authenticate(request, env, origin);
+  if (auth.response) return auth.response;
+  const { principal, session, now } = auth;
+  if (!env.DB) return json(503, { error: "not-configured" }, origin);
+  const authTime = Number(session.auth_time);
+  if (!(Number.isFinite(authTime) && now - authTime <= REAUTH_WINDOW_SECONDS)) return json(403, { error: "reauth-required" }, origin);
+  if (typeof pid !== "string" || !/^[0-9a-f]{16}$/.test(pid)) return json(404, { error: "not-found" }, origin);
+
+  let rows;
+  try {
+    const res = await env.DB.prepare(
+      "SELECT id, name, transports, created_at, used_at FROM auth_passkeys WHERE uid = ? ORDER BY created_at ASC"
+    ).bind(principal.uid).all();
+    rows = (res && Array.isArray(res.results)) ? res.results : [];
+  } catch (e) {
+    return json(503, { error: "not-configured" }, origin);
+  }
+  let target = null;
+  for (const r of rows) {
+    if ((await passkeyPidOf(r.id)) === pid) { target = r; break; }
+  }
+  if (!target) return json(404, { error: "not-found" }, origin);
+
+  // ほかにログイン手段が残るか（パスキー・パスワード・OAuth の連携のどれか 1 つ以上）。数えられないときは外さない
+  let credN = 0, identN = 0;
+  try {
+    const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM auth_credentials WHERE uid = ?").bind(principal.uid).first();
+    credN = Number((c && c.n) || 0);
+    const i = await env.DB.prepare("SELECT COUNT(*) AS n FROM auth_identities WHERE account_uid = ?").bind(principal.uid).first();
+    identN = Number((i && i.n) || 0);
+  } catch (e) {
+    return json(503, { error: "not-configured" }, origin);
+  }
+  if (rows.length - 1 + credN + identN <= 0) return json(409, { error: "last-method" }, origin);
+
+  try {
+    await env.DB.prepare("DELETE FROM auth_passkeys WHERE id = ? AND uid = ?").bind(target.id, principal.uid).run();
+  } catch (e) {
+    return json(503, { error: "not-configured" }, origin);
+  }
+  return json(200, { ok: true, id: pid }, origin);
 }
 
 // ---------- POST /passkey/login/verify ----------

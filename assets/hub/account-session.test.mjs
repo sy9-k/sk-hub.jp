@@ -254,6 +254,27 @@ ok(!/^\s*import\s/m.test(sessionSrc), "account-session.js は import を持た�
   ok(pageSrc.includes('(!on && newAuthSession)'), "新 Auth のセッションではログイン方法の「追加」を出さない（準備中）");
   ok(pageSrc.includes('if (code === "sk/hub-id-link-unavailable")'), "errText に新 Auth のエラー文言がある");
 
+  // 4-2b. パスキーのログインUI（A案の中央モーダル）と、V2 アカウント画面のパスキー一覧・追加・解除
+  ok(/export async function newAuthPasskeys\(\) \{[\s\S]*?return await authClientListPasskeys\(\);/.test(src), "newAuthPasskeys は新 Auth の GET /auth/methods の passkeys");
+  ok(/export async function removePasskey\(user, pid\) \{[\s\S]*?await authClientDeletePasskey\(pid\);/.test(src), "removePasskey は新 Auth の DELETE /passkey/:pid");
+  ok(pageSrc.includes('const pkDialog = document.querySelector("[data-acct-passkey-dialog]");'), "account-page.js はパスキーのモーダル（data-acct-passkey-dialog・.acct の外にあるので document から）を使う");
+  ok(pageSrc.includes('pkDialog.querySelector("[data-acct-pk-continue]")'), "「パスキーで続ける」はモーダルの中から探す");
+  ok(pageSrc.includes('if (key === "passkey") { openPasskeyDialog(btn); return; }'), "ログイン前の「パスキー」は、いきなり OS を呼ばず、モーダルを開く");
+  ok(pageSrc.includes('await signIn("passkey");'), "モーダルの「パスキーで続ける」は signIn(\"passkey\")（V2 なら新 Auth の /passkey/login/*・false なら従来）");
+  ok(pageSrc.includes('pkMsg.textContent = err?.code === "sk/cancelled"'), "キャンセル・失敗はモーダルの中で知らせる");
+  ok(pageSrc.includes('function renderPasskeyManager(user)'), "V2 のパスキー一覧・追加・解除の UI（renderPasskeyManager）がある");
+  ok(pageSrc.includes('await linkLogin(current.user, "passkey");'), "パスキーの追加は linkLogin(user, \"passkey\")（新 Auth の /passkey/register/*）");
+  ok(pageSrc.includes('await removePasskey(current.user, pk.id);'), "パスキーの解除は removePasskey(user, id)");
+  ok(pageSrc.includes('/data-acct-pk-mgr/') || pageSrc.includes('data-acct-pk-mgr'), "パスキー管理の差し込み先（data-acct-pk-mgr）を使う");
+  {
+    const acctHtml = readFileSync(join(here, "..", "..", "account", "index.html"), "utf8");
+    ok(acctHtml.includes('data-acct-passkey-dialog'), "account/index.html にパスキーのモーダルがある");
+    ok(acctHtml.includes('パスキーで続ける') && acctHtml.includes('別の方法でログイン'), "モーダルに「パスキーで続ける」「別の方法でログイン」がある");
+    ok(acctHtml.includes('data-acct-pk-mgr'), "account/index.html にパスキー管理の差し込み先（data-acct-pk-mgr）がある");
+    const loginHtml = readFileSync(join(here, "..", "..", "login", "index.html"), "utf8");
+    ok(loginHtml.includes('data-acct-passkey-dialog'), "login/index.html にも同じモーダルがある（account.html と同じ中身）");
+  }
+
   // 4-3. id-page.js: /account/id/verify/・reset の token・settings の change_email_token・V2 の切り替え
   const idPage = readFileSync(join(here, "..", "..", "account", "id", "id-page.js"), "utf8");
   ok(idPage.includes('import { isAuthClientV2, verifyEmail as authClientVerifyEmail, resendVerification as authClientResendVerification } from "/assets/hub/auth-client.js";'), "id-page.js は auth-client の verifyEmail・resendVerification を使う");

@@ -11,7 +11,8 @@ import {
   signUp, verifyEmail, resendVerification, requestPasswordReset, confirmPasswordReset,
   changePassword, requestEmailChange, confirmEmailChange, reauthPassword,
   listSessions, revokeSession, revokeAll, listMethods, unlinkMethod, deleteAccount,
-  passkeyLoginOptions, verifyPasskeyLogin, passkeyRegisterOptions, verifyPasskeyRegistration, signInWithLiff
+  passkeyLoginOptions, verifyPasskeyLogin, passkeyRegisterOptions, verifyPasskeyRegistration, signInWithLiff,
+  listPasskeys, deletePasskey
 } from "./auth-client.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -422,6 +423,26 @@ configureAuthClient({ fetch: testFetch, now: () => clock });
   const rv = await verifyPasskeyRegistration({ ticket: "tkt-r", response: { id: "cred-2" }, name: "iPhone・Safari" });
   eq(rv, { ok: true }, "verifyPasskeyRegistration の戻り値");
   eq([calls[0].headers.Authorization, calls[0].body], ["Bearer at-pk", { ticket: "tkt-r", response: { id: "cred-2" }, name: "iPhone・Safari" }], "verifyPasskeyRegistration は Bearer 付きで POST /passkey/register/verify");
+
+  // 13-2b. パスキーの管理: GET /auth/methods の passkeys と DELETE /passkey/:pid（どちらも Bearer）
+  calls = [];
+  handler = (c) => {
+    if (c.url.endsWith("/auth/methods")) return { status: 200, body: { methods: [], count: 0, passkeys: [{ id: "0123456789abcdef", name: "iPhone・Safari", created_at: 1, last_used_at: 2 }], passkey_count: 1 } };
+    if (c.url.endsWith("/passkey/0123456789abcdef") && c.method === "DELETE") return { status: 200, body: { ok: true, id: "0123456789abcdef" } };
+    return { status: 500, body: { error: "unexpected" } };
+  };
+  const pks = await listPasskeys();
+  eq([pks.length, pks[0].id, pks[0].name], [1, "0123456789abcdef", "iPhone・Safari"], "listPasskeys は GET /auth/methods の passkeys を返す");
+  eq([calls.at(-1).method, calls.at(-1).url.replace("https://auth.sk-hub.jp", ""), calls.at(-1).headers.Authorization], ["GET", "/auth/methods", "Bearer at-pk"], "listPasskeys は Bearer 付きで GET /auth/methods");
+  calls = [];
+  const dp = await deletePasskey("0123456789abcdef");
+  eq(dp, { ok: true, id: "0123456789abcdef" }, "deletePasskey の戻り値");
+  eq([calls[0].method, calls[0].url.replace("https://auth.sk-hub.jp", ""), calls[0].headers.Authorization], ["DELETE", "/passkey/0123456789abcdef", "Bearer at-pk"], "DELETE /passkey/:pid（Bearer）");
+  handler = (c) => c.url.endsWith("/auth/methods") ? { status: 200, body: { methods: [], count: 0 } } : { status: 409, body: { error: "last-method" } };
+  eq(await listPasskeys(), [], "passkeys が無い応答では空の配列");
+  let thrownPk = null;
+  try { await deletePasskey("0123456789abcdef"); } catch (x) { thrownPk = x; }
+  eq([thrownPk.status, thrownPk.code], [409, "sk/auth-last-method"], "最後の 1 つは 409 last-method（sk/auth-last-method）");
 
   // 13-3. LIFF: POST /auth/line/liff → line のセッション
   calls = [];

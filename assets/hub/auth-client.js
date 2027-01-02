@@ -385,7 +385,7 @@ export async function verifyPasskeyLogin({ ticket, response, expectUid = "" } = 
   return { uid: data.uid || next.uid || "", loginProvider: data.login_provider || "passkey" };
 }
 
-// 登録は Bearer（ログイン中の新 Auth のアクセストークン）が要る
+// POST /passkey/register/options … token が要る（ログイン中の新 Auth のアクセストークン）。{ ticket, options }
 export async function passkeyRegisterOptions({ userName = "", displayName = "" } = {}) {
   const data = await bearerCall("/passkey/register/options", { method: "POST", body: { userName, displayName } });
   return { ticket: data.ticket || "", options: data.options || {} };
@@ -393,6 +393,18 @@ export async function passkeyRegisterOptions({ userName = "", displayName = "" }
 
 export async function verifyPasskeyRegistration({ ticket, response, name = "" } = {}) {
   return await bearerCall("/passkey/register/verify", { method: "POST", body: { ticket, response, name } });
+}
+
+// GET /auth/methods の passkeys（登録しているパスキーの一覧）。credential ID は返らず、削除用の短い id・名前・登録日・最後に使った日だけ
+//   戻り値 [{ id, name, transports, created_at, last_used_at }]
+export async function listPasskeys() {
+  const data = await bearerCall("/auth/methods");
+  return Array.isArray(data.passkeys) ? data.passkeys : [];
+}
+
+// DELETE /passkey/:pid。登録したパスキーを 1 つ外す（最近の再認証が要る。最後の 1 つは 409 last-method）
+export async function deletePasskey(pid) {
+  return await bearerCall("/passkey/" + encodeURIComponent(String(pid || "")), { method: "DELETE" });
 }
 
 // ---------- LIFF（LINE ミニアプリ）Phase 6 PR 6-12-D ----------
