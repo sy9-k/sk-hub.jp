@@ -29,6 +29,8 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
 | `test.mjs` | 単体テスト（外部通信なし。`node _workers/auth/test.mjs`） |
 | `PHASE6-11-DESIGN.md` | Phase 6 PR 6-11（アカウント管理 API）の設計書。API 契約・スキーマ・セキュリティ配慮・本番適用の注意 |
 | `LINE-KAKAO-MIGRATION-SQL.md` | Phase 6 PR 6-12-B: 旧 `sk-api` D1 の `logins`（line 4 行・kakao 1 行）を `sk-hub-auth` の `auth_identities` へ移す SQL テンプレート（**実行は 6-12-C。この PR では書き込まない**） |
+| `HUB-ID-RESET-MIGRATION.md` | Phase 6 PR 6-16-C: 移行前 SK Hub ID 2 人を再設定メールで引き継ぐ手順（仮 credential の SQL・reset/request の呼び方・確認・ロールバック・旧 0F8 のみ 1 アカウントのアーカイブ方針）（**実行は SK の承認後。この PR では書き込まない**） |
+| `scripts/hub-id-reset-seed-sql.mjs` | 仮 credential の `INSERT OR IGNORE` 文を読み取り専用で作るスクリプト（D1 へは書かない） |
 
 ## API
 
@@ -92,6 +94,7 @@ Firebase Authentication の移行（Step 1）に向けた、Cloudflare Workers �
   2. 無ければ `FIREBASE_API_KEY` で Firebase の `accounts:signInWithPassword` に照合し、返った ID トークンを `verifyFirebaseToken` で確かめて（`password` プロバイダ・`email_verified`・`localId` 一致）、成功したら PBKDF2 で `auth_credentials` に保存。
   3. `hub_identities/{identity_uid}.accountUid` → `accounts/{accountUid}` が実在すればその sk_uid、無ければ `accounts/{identity_uid}` が実在すれば `identity_uid`（`_workers/hub-id` の `/exchange` と同じ規則）。未連携は `403 not-linked`（`reason`: `unlinked` | `create-account` | `relink`）、`status: disabled` は `403 disabled`。
   3'. **Phase 6 PR 6-16（新規サインアップの受け皿）**: `source = signup`（新 Auth の `POST /auth/password/signup` → `POST /auth/email/verify` 済み）の人は 3 の Firebase の読み取りをせず、`identity_uid` をそのまま sk_uid にする（旧 hub-id broker の `/create-account` と同じ `identity_uid == sk_uid` の規則）。まだ `accounts/{uid}` の行が無くてもセッションを出し、クライアントが未登録（`GET /me/account` が `account: null`）として規約同意の画面を出し、`POST /me/account`（data.sk-hub.jp）で `accounts` の行を作る。同じメールが `auth_identities`（Google など）に別アカウントとしてあれば `409 link-needed` でセッションを作らない（`account_uid` が同じ行は除く）。
+  3''. **Phase 6 PR 6-16-C（移行前 SK Hub ID の「作成途中」の受け皿）**: `firebase_lazy` の人で 3 の結果が `not-linked / create-account`（`hub_identities.accountUid == identity_uid` だが `accounts/{identity_uid}` がまだ無い）のときも、認証は済んでいるので同じく `identity_uid` を sk_uid にしたセッション（`new_account: true`）を出し、`/account/` の規約同意 → `POST /me/account` で `accounts` の行を作れるようにする（別アカウントの同じメールは `409 link-needed`）。再設定メールでパスワードを新 Auth へ移した人（Firebase には新しいパスワードが無い）が従来の Firebase 経路に戻れず締め出されるのを防ぐ。移行手順は [`HUB-ID-RESET-MIGRATION.md`](HUB-ID-RESET-MIGRATION.md)。
   4. 新しいセッションを発行（`login_provider: "hub_id"`・`hub_id: true`・`sso: true`）。
 - メール単位の回数制限は `RATE_LIMIT` を `pw:<SHA-256(email)>` のキーでも呼ぶ（IP 単位は POST 共通の 30 回/分）。パスワード・メール・鍵・トークンの値はログにもレスポンスにも出さない。
 - 必要な環境: `DB`・`AUTH_SIGNING_JWK`。移行前の SK Hub ID（`firebase_lazy`）と D1 に無い人の Firebase 照合には、これまでどおり `SA_EMAIL`・`SA_PRIVATE_KEY`（secret。`hub_identities` / `accounts` の Firestore 読み取り）・`FIREBASE_API_KEY` が要り、欠けると `503 not-configured`（外部へは問い合わせない）。**新 Auth の新規サインアップ（`signup` / `signup_pending`）は SA も Firebase も無しでログインまで進める（6-16）**。
@@ -199,6 +202,7 @@ dual verify・health・JWKS・CORS・`/session/exchange`・`/session/refresh`（
 **Phase 6 PR 6-16（新規サインアップの受け皿）: Firebase も SA も無い環境で サインアップ → メール確認 → ログイン（`uid` が `hubid_…` の identity_uid、`new_account: true`、Firebase の照合を呼ばない）・2 回目も同じ sk_uid・確認前は 403 email-not-verified・誤ったパスワードは 401、OAuth の対応表に同じメールがあれば サインアップで資格情報を作らず登録済みの知らせだけ・ログインは `409 link-needed`（同じ `account_uid` の行は除く）・メール変更の request は一致するメールに送らない、移行前の `firebase_lazy` は SA が無いと 503 not-configured のまま**、
 **OAuth（Google / GitHub / Microsoft）の start（認可 URL・state/nonce/PKCE S256・署名 Cookie・不正 return_to の拒否・未設定 503）と callback（正常系・PKCE verifier と challenge の一致・auth_identities の account_uid 引き継ぎ・state 不一致・改ざん・期限切れ・別プロバイダ・nonce 違い・email_verified / xms_edov なし・aud/iss/署名/期限切れの id_token 拒否・未連携 403 not-linked（LINE / Kakao / Microsoft）・トークン交換障害 502 upstream・秘密値/コード/トークンがログとレスポンスに出ない）**、
 **Phase 6 PR 6-16-B（Google / GitHub の未登録ユーザーの初回アカウント作成: `canCreateFirstAccount` の対象判定、Google / GitHub のメール確認済みの新規作成（`sk_…` の account_uid・auth_identities に 1 行・セッション・claims・`/session/me`）、2 回目は同じ account_uid で行を増やさない・return_to へ戻す、同じメールが既存 → `#sk-auth-error=link-needed` の 302 で行もセッションも作らない・既存行を書き換えない（Google / GitHub・return_to 付き）、メール未確認 → 403 email-not-verified で作らない、Microsoft は対象外で 403 not-linked、同時挿入の負けは読み直した account_uid で続ける、新 Auth だけで作った uid（`sk_…` / `hubid_…`）は `/session/refresh` で Firebase の disabled 確認を呼ばずに更新できる）**、
+**Phase 6 PR 6-16-C（移行前 SK Hub ID の仮 credential から再設定メール → confirm → ログイン: 仮 credential のあいだは Firebase を呼ばず 401・再設定で `source`/`created_at` はそのまま本物のハッシュに差し替わる・`create-account` の人は 200 `new_account: true` でセッション・同じメールが別アカウントの `auth_identities` にあれば 409 link-needed・仮 credential の SQL を作る `scripts/hub-id-reset-seed-sql.mjs` の単体テスト）**、
 **Phase 6 PR 6-12-B の LINE / Kakao（start の 302・redirect_uri・state・nonce・scope・PKCE S256・署名 Cookie、secret 未設定の fail-closed 503、callback の正常系（LINE: HS256 / ES256、Kakao: RS256 のモック JWKS・モック token 応答）→ auth_identities の account_uid でセッション → refresh で login_provider line/kakao・skLogin・sso、state 不一致・別プロバイダ Cookie・nonce 不一致・aud/iss/exp/alg/署名不正・sub なし・not-linked・disabled・token 交換障害 502・秘密値が出ない）**、
 回数制限・設定不足（鍵・D1 なし）を確かめます（外には出ません）。
 

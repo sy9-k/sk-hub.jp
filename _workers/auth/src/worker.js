@@ -339,6 +339,10 @@ async function handleMe(request, env, origin) {
 //      初回アカウント作成の受け皿にする（同じメールが OAuth の対応表にあれば 409 link-needed）
 //   ④ 移行前の SK Hub ID（firebase_lazy）は hub_identities / accounts/{uid} の規則（_workers/hub-id の /exchange と同じ）で
 //      sk_uid を引き継ぎ、新しいセッションを発行
+//   ④' Phase 6 PR 6-16-C: ④ で SK Hub Account がまだ無い「作成途中」の人（hub_identities.accountUid == identity_uid だが
+//      accounts/{identity_uid} が無い）は、③ と同じく identity_uid を sk_uid にしてセッションを出し（new_account: true）、
+//      クライアントが /account/ の規約同意から POST /me/account で accounts の行を作る（旧 hub-id broker の /create-account と同じ規則）。
+//      同じメールがほかのログイン手段（auth_identities）に使われていたら 409 link-needed
 //   200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated, new_account } ＋ Set-Cookie（refresh）
 //   400 invalid-request / 401 invalid-credentials / 403 disabled・email-not-verified・not-linked / 409 link-needed /
 //   429 rate-limited / 502 upstream / 503 not-configured（DB・署名鍵・移行前の SK Hub ID は SA_PRIVATE_KEY も未設定）
@@ -423,10 +427,23 @@ async function handlePasswordLogin(request, env, origin) {
     if (resolved.action === "deny") {
       return json(403, { error: resolved.reason === "disabled" ? "disabled" : "not-linked" }, origin);
     }
-    if (resolved.action !== "sign-in" || !isValidUid(resolved.accountUid)) {
+    if (resolved.action === "not-linked" && resolved.reason === "create-account") {
+      // ④' Phase 6 PR 6-16-C: 旧 hub-id 時代に SK Hub Account を作り終えていない人（hub_identities.accountUid == identity_uid だが
+      //   accounts/{identity_uid} がまだ無い）。パスワードは正しいので、新規サインアップ（③）と同じく identity_uid を
+      //   sk_uid にしてセッションを出し、クライアントが /account/ の規約同意から POST /me/account で accounts の行を作る
+      //   （旧 hub-id broker の /create-account と同じ規則: identity_uid == sk_uid）。
+      //   ・同じメールがほかのログイン手段（auth_identities）に使われていたら、二重のアカウントを作らず 409 link-needed
+      //     （自分のアカウントに繋がっている行（account_uid が identity_uid と同じ）は除く）
+      //   ・これが無いと、パスワード再設定で D1 に移した人（Firebase には新しいパスワードが無い）が 403 not-linked のあと
+      //     従来の Firebase 経路にも戻れず、SK Hub Account を作れないまま締め出される
+      if (await findAuthIdentityByEmail(env, email, { excludeAccountUid: identityUid })) return json(409, { error: "link-needed" }, origin);
+      accountUid = identityUid;
+      newAccount = true;
+    } else if (resolved.action !== "sign-in" || !isValidUid(resolved.accountUid)) {
       return json(403, { error: "not-linked", reason: resolved.reason || "unlinked" }, origin);
+    } else {
+      accountUid = resolved.accountUid;
     }
-    accountUid = resolved.accountUid;
   }
 
   const sid = newSessionId();

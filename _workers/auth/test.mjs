@@ -39,6 +39,7 @@ import { newOAuthAccountUid } from "./src/identities.js";
 import { decodeCbor, derToRawEcdsa, coseToVerifyKey, verifyPasskeyRegistration, verifyPasskeyAssertion } from "./src/webauthn.js";
 import { PASSKEY_MAX, passkeyRpId, passkeyOrigins, passkeyRelyingParty, countPasskeys, listPasskeys } from "./src/passkey.js";
 import { liffChannelIds, verifyLiffAccessToken } from "./src/liff.js";
+import { buildSeedStatements } from "./scripts/hub-id-reset-seed-sql.mjs";
 
 // ---------- 純粋な関数（claims.js） ----------
 assert.equal(normalizeEmail("  Sakuei@Example.COM "), "sakuei@example.com");
@@ -169,6 +170,36 @@ assert.deepEqual(resolveSkUid({ identityUid: "id-1", identity: { accountUid: nul
 // ①（対応表）が優先で、本体が無ければ ②（accounts/{identity_uid}）には落ちない
 assert.deepEqual(resolveSkUid({ identityUid: "id-1", identity: { accountUid: "acc-1" }, accountExists: false, ownAccountExists: true }), { action: "not-linked", reason: "relink" });
 assert.equal(resolveSkUid({ identityUid: "" }).action, "deny");
+
+// ---------- Phase 6 PR 6-16-C: 移行前 SK Hub ID の仮 credential を置く SQL（scripts/hub-id-reset-seed-sql.mjs） ----------
+{
+  const fixedSalt = () => new Uint8Array(16).fill(7);
+  const fixedHash = () => new Uint8Array(32).fill(9);
+  const ids = [
+    { identity_uid: "id-hub-a", account_uid: "id-hub-a", kind: "hub_id", email: "HubA@Example.com", email_verified: 1, status: "active" },
+    { identity_uid: "id-hub-b", account_uid: "id-hub-b", kind: "hub_id", email: "hub-b@example.com", email_verified: 1, status: "disabled" },
+    { identity_uid: "id-hub-c", account_uid: "id-hub-c", kind: "hub_id", email: "hub-c@example.com", email_verified: 1, status: "active" },
+    { identity_uid: "id-goog-d", account_uid: "id-goog-d", kind: "google", email: "goog-d@example.com", email_verified: 1, status: "active" }
+  ];
+  const { statements, skipped } = buildSeedStatements({ identities: ids, credentials: [{ uid: "id-hub-c", email: "hub-c@example.com" }], now: 1700000000, salt: fixedSalt, hash: fixedHash });
+  assert.equal(statements.length, 1);
+  assert.equal(statements[0].uid, "id-hub-a");
+  assert.equal(statements[0].email, "huba@example.com", "メールは小文字で入れる");
+  assert.equal(statements[0].sql.startsWith("INSERT OR IGNORE INTO auth_credentials (uid, email, scheme, iterations, salt, password_hash, source, created_at, updated_at) VALUES"), true);
+  assert.ok(statements[0].sql.includes("'id-hub-a', 'huba@example.com', 'pbkdf2-sha256', 100000, "));
+  assert.ok(statements[0].sql.includes(", 'firebase_lazy', 1700000000, 1700000000);"));
+  // salt 16 バイト・hash 32 バイトの base64url（22 文字・43 文字）で、どのパスワードとも一致しない
+  const tuple = statements[0].sql.slice(statements[0].sql.indexOf("VALUES (") + 8);
+  const vals = tuple.slice(0, -2).split(", ").map((v) => v.replace(/^'|'$/g, ""));
+  assert.equal(vals.length, 9);
+  assert.equal(b64urlDecode(vals[4]).length, 16, "salt は 16 バイト");
+  assert.equal(b64urlDecode(vals[5]).length, 32, "password_hash は 32 バイト");
+  assert.equal(skipped.map((s) => s.reason).sort().join(","), ["credential-exists", "disabled", "not-hub-id"].sort().join(","));
+  // すでに同じメールの credential がある人（別 uid）には作らない
+  const noDup = buildSeedStatements({ identities: [ids[0]], credentials: [{ uid: "other", email: "HUBA@example.com" }], now: 1700000000 });
+  assert.equal(noDup.statements.length, 0);
+  assert.equal(noDup.skipped[0].reason, "email-credential-exists");
+}
 
 // ---------- パスワードのハッシュ（PBKDF2-HMAC-SHA-256・100,000 回・16 バイト salt・32 バイト導出） ----------
 {
@@ -1640,13 +1671,47 @@ console.log("auth claims: all tests passed");
     assert.equal(lb.error, "not-linked");
     assert.equal(lb.reason, "relink");
 
+    // 6-b) Phase 6 PR 6-16-C: 作成途中（hub_identities.accountUid == identity_uid・accounts がまだ無い）は、
+    //      パスワードが正しければ新規サインアップ（③）と同じく identity_uid を sk_uid にしたセッションを出し、
+    //      /account/ の規約同意 → POST /me/account で accounts の行を作れるようにする
     setFbOk({ uid: "uid-hub5", email: "hub5@example.com", emailVerified: true });
     setFs({ "hub_identities/uid-hub5": { accountUid: "uid-hub5", status: "active" } });
     r2 = await loginCall({ email: "hub5@example.com", password: PW });
-    assert.equal(r2.status, 403);
+    assert.equal(r2.status, 200);
     lb = await r2.json();
-    assert.equal(lb.error, "not-linked");
-    assert.equal(lb.reason, "create-account");
+    assert.equal(lb.uid, "uid-hub5");
+    assert.equal(lb.login_provider, "hub_id");
+    assert.equal(lb.migrated, true);
+    assert.equal(lb.new_account, true);
+    const h5Claims = b64urlJson(lb.access_token.split(".")[1]);
+    assert.equal(h5Claims.sub, "uid-hub5");
+    assert.equal(h5Claims.login_provider, "hub_id");
+    assert.equal(h5Claims.hub_id, true);
+    assert.equal(db.rows.get(h5Claims.sid).uid, "uid-hub5");
+    const h5Rt = cookieValueOf(r2);
+    // 2 回目（D1 経路）も同じ uid で 200、refresh も通る
+    r2 = await loginCall({ email: "hub5@example.com", password: PW });
+    assert.equal(r2.status, 200);
+    lb = await r2.json();
+    assert.equal(lb.uid, "uid-hub5");
+    assert.equal(lb.migrated, false);
+    assert.equal(lb.new_account, true);
+    r2 = await call("/session/refresh", { origin: O1, cookie: `__Host-sk_auth_rt=${h5Rt}` });
+    assert.equal(r2.status, 200);
+    assert.equal(b64urlJson((await r2.json()).access_token.split(".")[1]).sub, "uid-hub5");
+    // 同じメールが別アカウントのログイン手段（auth_identities）に使われていたら 409 link-needed（セッションは増やさない）
+    const h5Sessions = Array.from(db.rows.values()).filter((row) => row.uid === "uid-hub5").length;
+    db.identities.set("google:sub-hub5-other", { provider: "google", subject: "sub-hub5-other", account_uid: "uid-other-hub5", email: "hub5@example.com", created_at: Math.floor(Date.now() / 1000), updated_at: Math.floor(Date.now() / 1000) });
+    r2 = await loginCall({ email: "hub5@example.com", password: PW });
+    assert.equal(r2.status, 409);
+    assert.equal((await r2.json()).error, "link-needed");
+    assert.equal(Array.from(db.rows.values()).filter((row) => row.uid === "uid-hub5").length, h5Sessions);
+    // 自分のアカウントに繋がっている行（account_uid が同じ）なら link-needed にしない
+    db.identities.set("google:sub-hub5-other", { provider: "google", subject: "sub-hub5-other", account_uid: "uid-hub5", email: "hub5@example.com", created_at: Math.floor(Date.now() / 1000), updated_at: Math.floor(Date.now() / 1000) });
+    r2 = await loginCall({ email: "hub5@example.com", password: PW });
+    assert.equal(r2.status, 200);
+    assert.equal((await r2.json()).uid, "uid-hub5");
+    db.identities.delete("google:sub-hub5-other");
 
     // 7) disabled の hub_identities は 403 disabled
     setFbOk({ uid: "uid-hub6", email: "hub6@example.com", emailVerified: true });
@@ -1746,6 +1811,96 @@ console.log("auth claims: all tests passed");
     }
     assert.equal(logged.some((line) => line.includes("Zz-Log-Leak-Check-9911") || line.includes("logcheck@example.com")), false);
     assert.equal((await r2.text()).includes("Zz-Log-Leak-Check-9911"), false);
+
+    // 16) Phase 6 PR 6-16-C: 移行前 SK Hub ID の「再設定メール方式」（案A）の引き継ぎ
+    //     仮 credential（source=firebase_lazy・どのパスワードとも一致しないランダムな salt / hash）を先に置いてから
+    //     再設定メール → confirm → ログイン、まで通ることを確かめる（Firebase の照合は呼ばない）
+    {
+      const NOW = Math.floor(Date.now() / 1000);
+      const seedPlaceholder = (uid, email) => {
+        db.creds.set(uid, {
+          uid, email, scheme: "pbkdf2-sha256", iterations: 100000,
+          salt: b64url(crypto.randomBytes(16)), password_hash: b64url(crypto.randomBytes(32)), source: "firebase_lazy",
+          created_at: NOW - 60, updated_at: NOW - 60
+        });
+      };
+      const resetTokenFromLastMail = () => {
+        const m = mailMock.calls[mailMock.calls.length - 1];
+        const link = /token=([A-Za-z0-9_-]+)/.exec(m.body.text);
+        assert.ok(link);
+        assert.ok(m.body.text.includes("https://account.sk-hub.jp/account/id/reset/?token="));
+        return link[1];
+      };
+
+      // #2 型: hub_identities（accountUid == identity_uid）と accounts が実在する人
+      seedPlaceholder("uid-hubmig2", "hubmig2@example.com");
+      setFs({
+        "hub_identities/uid-hubmig2": { accountUid: "uid-hubmig2", status: "active" },
+        "accounts/uid-hubmig2": { region: "jp" }
+      });
+      // 仮 credential のあいだは、どのパスワードでも D1 の照合で 401（Firebase には問い合わせない）
+      fbSignInCalls = 0;
+      r2 = await loginCall({ email: "hubmig2@example.com", password: "Old-Passw0rd-1!" });
+      assert.equal(r2.status, 401);
+      assert.equal((await r2.json()).error, "invalid-credentials");
+      assert.equal(fbSignInCalls, 0, "D1 に仮 credential があるあいだは Firebase の照合を呼ばない");
+      // 再設定メール（存在するメール → 200 で 1 通。トークンは reset_password・1 時間・account_uid は解決済みの sk_uid）
+      mailMock.calls.length = 0;
+      r2 = await call("/auth/password/reset/request", { origin: O1, body: { email: "hubmig2@example.com" } });
+      assert.equal(r2.status, 200);
+      assert.deepEqual(await r2.json(), { ok: true });
+      assert.equal(mailMock.calls.length, 1);
+      assert.deepEqual(mailMock.calls[0].body.to, ["hubmig2@example.com"]);
+      assert.match(mailMock.calls[0].body.subject, /パスワードの再設定/);
+      const mToken = resetTokenFromLastMail();
+      assert.equal(isEmailTokenFormat(mToken), true);
+      const mRow = db.emailTokens.get(await sha256Hex(mToken));
+      assert.equal(mRow.purpose, "reset_password");
+      assert.equal(mRow.uid, "uid-hubmig2");
+      assert.equal(mRow.account_uid, "uid-hubmig2");
+      assert.equal(mRow.expires_at - mRow.created_at, 3600);
+      // confirm で新しいパスワードに差し替わる（source は firebase_lazy のまま・created_at は残る）
+      r2 = await call("/auth/password/reset/confirm", { origin: O1, body: { token: mToken, new_password: "Migrated-Pass-1!" } });
+      assert.equal(r2.status, 200);
+      assert.deepEqual(await r2.json(), { ok: true });
+      const mCred = db.creds.get("uid-hubmig2");
+      assert.equal(mCred.source, "firebase_lazy");
+      assert.equal(mCred.created_at, NOW - 60, "created_at は仮 credential のときの値を残す");
+      assert.equal(await verifyPassword("Migrated-Pass-1!", mCred), true);
+      assert.equal(await verifyPassword("Old-Passw0rd-1!", mCred), false);
+      // 新しいパスワードでログインできる（D1 だけで照合。Firebase には問い合わせない）
+      fbSignInCalls = 0;
+      r2 = await loginCall({ email: "hubmig2@example.com", password: "Migrated-Pass-1!" });
+      assert.equal(r2.status, 200);
+      lb = await r2.json();
+      assert.equal(lb.uid, "uid-hubmig2");
+      assert.equal(lb.login_provider, "hub_id");
+      assert.equal(lb.migrated, false);
+      assert.equal(lb.new_account, false);
+      assert.equal(fbSignInCalls, 0);
+
+      // #1 型: accounts の行がまだ無い「作成途中」（hub_identities.accountUid == identity_uid）
+      seedPlaceholder("uid-hubmig1", "hubmig1@example.com");
+      setFs({ "hub_identities/uid-hubmig1": { accountUid: "uid-hubmig1", status: "active" } });
+      mailMock.calls.length = 0;
+      r2 = await call("/auth/password/reset/request", { origin: O1, body: { email: "hubmig1@example.com" } });
+      assert.equal(r2.status, 200);
+      assert.equal(mailMock.calls.length, 1);
+      const mToken1 = resetTokenFromLastMail();
+      r2 = await call("/auth/password/reset/confirm", { origin: O1, body: { token: mToken1, new_password: "Migrated-Pass-2!" } });
+      assert.equal(r2.status, 200);
+      r2 = await loginCall({ email: "hubmig1@example.com", password: "Migrated-Pass-2!" });
+      assert.equal(r2.status, 200);
+      lb = await r2.json();
+      assert.equal(lb.uid, "uid-hubmig1");
+      assert.equal(lb.login_provider, "hub_id");
+      assert.equal(lb.new_account, true, "accounts の行が無くても本人の uid でセッションを出し、/account/ で規約同意→作成へ");
+      assert.equal(db.rows.get(b64urlJson(lb.access_token.split(".")[1]).sid).uid, "uid-hubmig1");
+      // このセッションで /auth/methods が使える（password 1 件）
+      r2 = await call("/auth/methods", { method: "GET", origin: O1, token: lb.access_token });
+      assert.equal(r2.status, 200);
+      assert.deepEqual((await r2.json()).methods.map((m) => m.provider), ["password"]);
+    }
   }
 
   // ---------- OAuth 2.0（Google / GitHub / Microsoft） ----------
