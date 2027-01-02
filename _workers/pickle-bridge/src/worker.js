@@ -1,7 +1,8 @@
 // ピクくん専用 Web チャットの Worker（https://pickle-bridge.sk-hub.jp/）
 //
-// フロント（https://admin.sk-hub.jp/ops/）は Firebase Auth（y-filter-systems）の Google ログインで得た ID トークンを
-// Authorization: Bearer <ID トークン> で送る。Worker は Firebase の公開鍵（JWKS）で RS256 署名を確かめ、
+// フロント（https://admin.sk-hub.jp/ops/）は新 Auth（auth.sk-hub.jp）の Google ログインで得たアクセストークン
+// （Phase 6 PR 6-14-B）を Authorization: Bearer <アクセストークン> で送る（移行中の Firebase ID トークンも下の dual verify で受ける）。
+// Worker は Firebase の公開鍵（JWKS）で RS256 署名を確かめ、
 // aud・iss・有効期限に加えて email_verified === true・firebase.sign_in_provider === "google.com"・
 // email が ALLOWED_EMAILS にあることを要求する（未検証・別メール・トークン無しは 401 / 403）。
 //
@@ -12,7 +13,7 @@
 //   ※ エージェント API のチャンネルは Bearer トークンだけで決まる。ボディやクエリの channel 指定は無視する。
 //   ※ 別チャンネルのメッセージ id を指定した ack / reply / react / attachment GET は 404（何も起きない）。
 //
-//   ユーザー向け（Firebase ID トークン必須・CORS は ALLOWED_ORIGINS の完全一致のみ）
+//   ユーザー向け（新 Auth のアクセストークン／Firebase ID トークン必須・CORS は ALLOWED_ORIGINS の完全一致のみ）
 //     GET  /api/messages?channel=main|cue → 200 { messages, agentStatus, channel, channels: [{ id, label, pendingCount }] }
 //     POST /api/send                 body: { channel?, text?, replyTo?|reply_to?, images?: [{ mime, data(base64) }] } → 201 { message }
 //     POST /api/react                body: { channel?, messageId, emoji } → 200 { ok, added, reactions }（トグル）

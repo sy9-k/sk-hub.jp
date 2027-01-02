@@ -5,15 +5,17 @@
 // ブロックリスト（カテゴリ）は読むだけ（カテゴリの選択肢に使う）。編集は開発者の PC だけで動く
 // y-filter リポジトリの systems/blocklist-editor で行い、この管理コンソールには置かない。
 // データ構造・権限は y-filter リポジトリの systems/firestore.rules を参照。
+// Phase 6 PR 6-14-B: ログインは新 Auth（auth.sk-hub.jp）の Google OAuth だけ（Firebase Authentication SDK のログインは使わない）。
+//   auth.sk-hub.jp の /auth/google/start へページごと移動し、戻ってきたら HttpOnly Cookie のセッションを
+//   GET /session/me で確かめる（assets/hub/console-auth.js）。data.sk-hub.jp の API は Authorization: Bearer で送る
+//   （data-api.js が Cookie のセッションで更新する。AUTH_CLIENT_V2 = false のままでも新 Auth のセッションで動く）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   Timestamp, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getFirestore,
   increment, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { consoleSessionUser, consoleSignIn, consoleSignOut, authErrorFromHash } from "/assets/hub/console-auth.js";
 import { NEWTAB_MODES, REMOTE_SETTING_KEYS, buildDefaultSettings, localDateKey, normalizeSettings } from "./shared/settings-schema.js";
 import { hashAccessCode, validateNewAccessCode } from "./shared/access-code.js";
 import "./shared/time-rules.js"; // globalThis.YFilterTime（ルールの説明文に使う）
@@ -43,7 +45,6 @@ if (!configured) {
 }
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
 const db = getFirestore(app);
 
 const state = {
@@ -157,18 +158,29 @@ function usageText(d) {
 
 const OS_LABEL = { win: "Windows", mac: "Mac", cros: "Chromebook", linux: "Linux", android: "Android" };
 
-// ---------- ログイン ----------
+// ---------- ログイン（新 Auth: auth.sk-hub.jp。Google だけ） ----------
 
-$("signin-btn").addEventListener("click", async () => {
+$("signin-btn").addEventListener("click", () => {
   $("signin-msg").textContent = "";
   try {
-    await signInWithPopup(auth, new GoogleAuthProvider());
+    // 新 Auth の Google ログインへページごと移動する（成功したらこのページに戻ってきて startSession が画面を切り替える）
+    consoleSignIn(location.href);
   } catch (e) {
     $("signin-msg").textContent = `ログインできませんでした（${errText(e)}）`;
   }
 });
-// ヘッダーのアカウントのメニューの「ログアウト」（console-header.js）。ヘッダーのログイン表示も一緒に消す
-document.addEventListener("skconsole:signout", () => signOutAccount());
+// ヘッダーのアカウントのメニューの「ログアウト」（console-header.js）。新 Auth のセッションを失効させてから、アカウントのログアウトへ
+document.addEventListener("skconsole:signout", async () => {
+  await consoleSignOut();
+  try {
+    await signOutAccount();
+  } catch (e) {
+    /* 手元のログアウトが失敗しても画面はログインに戻す */
+  }
+  // ログイン引き継ぎのあるホストでは signOutAccount が account のログアウトへ移動する（ここへは戻らない）
+  $("signin-msg").textContent = "";
+  await applySessionUser(null);
+});
 
 // ヘッダーの「管理コンソールとの接続を解除」: アカウントとの接続だけを外す（管理グループ・端末は残る）。
 // データも消したいときは、アカウントのページの「サービス」から
@@ -188,7 +200,10 @@ function showConsoleMenus(visible) {
   document.querySelectorAll("[data-console-only]").forEach((el) => { el.hidden = !visible; });
 }
 
-onAuthStateChanged(auth, async (user) => {
+// ---------- ログインの状態（新 Auth。sessionUserFromMe で Firebase の User と同じ形にそろえる） ----------
+
+// 画面の切り替え。user は Firebase の User と同じ形のセッションユーザー、または null
+async function applySessionUser(user) {
   state.userUnsubs.forEach((fn) => fn());
   state.userUnsubs = [];
   clearTeamSubscriptions();
@@ -211,7 +226,24 @@ onAuthStateChanged(auth, async (user) => {
   selectTeam(user.uid);
   subscribeTeams();
   loadCategories();
-});
+}
+
+// 起動時: OAuth から戻ったときのエラー（#sk-auth-error=…）を読み、新 Auth のセッションを確かめて画面を切り替える
+async function startSession() {
+  const authError = authErrorFromHash(location.hash);
+  if (authError) {
+    history.replaceState(history.state, "", location.pathname + location.search);
+    $("signin-msg").textContent = `ログインできませんでした（${authError}）`;
+  }
+  const user = await consoleSessionUser();
+  if (!user && authError) {
+    show("signin", true);
+    show("app", false);
+    return;
+  }
+  await applySessionUser(user);
+}
+startSession();
 
 // SK Hub Systems アカウントを作っていない（規約に同意していない）・管理コンソールに接続していないときは、
 // アカウントのページで同意・接続してもらってから戻ってくる（/account/?connect=yfilter&next=/y-filter/）
