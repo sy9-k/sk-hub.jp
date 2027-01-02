@@ -47,6 +47,13 @@
     //   リダイレクト URI は https://auth.sk-hub.jp/auth/kakao/callback（Kakao Developers の Redirect URI に追加するのは 6-12-C）。
     //   secret は KAKAO_CLIENT_SECRET（未設定のあいだ /auth/kakao/* は 503 not-configured）。vars は KAKAO_CLIENT_ID でも読める
     "KAKAO_REST_API_KEY": "70bc7b223690981d5e94604f3a3492e2",
+    // パスキー（WebAuthn。Phase 6 PR 6-12-D）: RP ID と許可する Origin（公開値。旧 sk-api の登録は rp_id = "sk-hub.jp" なので変えない）
+    "PASSKEY_RP_ID": "sk-hub.jp",
+    "PASSKEY_ORIGINS": "https://sk-hub.jp,https://account.sk-hub.jp",
+    // LIFF（LINE ミニアプリ。Phase 6 PR 6-12-D）: アクセストークンの発行元として許可する LINE のチャネル ID（公開値）。
+    //   旧 sk-api の LIFF_CHANNEL_IDS と同じ 4 つ（2011967990/91/92 = ツールボックス、2012009401 = アカウントセンター）。
+    //   未設定なら LINE_LOGIN_CHANNEL_ID だけを許可する
+    "LINE_LIFF_CHANNEL_IDS": "2011967990,2011967991,2011967992,2012009401",
     // アクセストークン 15 分・リフレッシュ 30 日（更新のたびに延びる）
     "AUTH_ACCESS_TTL": "900",
     "AUTH_REFRESH_TTL": "2592000",

@@ -93,7 +93,7 @@ function isRecentAuth(session, now) {
 
 // アクセストークン（Bearer）を確かめ、そのセッションが D1 で有効なことも確かめる
 //   戻り値: { response } または { principal, session, now }
-async function authenticate(request, env, origin) {
+export async function authenticate(request, env, origin) {
   if (!env.DB || !hasSigningKey(env)) return { response: json(503, { error: "not-configured" }, origin) };
   const token = bearer(request);
   if (!token) return { response: json(401, { error: "no-token" }, origin) };

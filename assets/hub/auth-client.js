@@ -366,3 +366,41 @@ export async function deleteAccount() {
   session = null;
   return data;
 }
+
+// ---------- パスキー（WebAuthn）Phase 6 PR 6-12-D ----------
+// 準備（options）と検証（verify）の 2 段。ブラウザの navigator.credentials を呼ぶのは account.js 側。
+// ログイン: POST /passkey/login/options → 認証器で署名 → POST /passkey/login/verify（成功でセッションが入る）
+//   主なエラー: 401 invalid-challenge / invalid-signature / invalid-counter・404 unknown-passkey・403 disabled・409 mismatch・400 expired
+export async function passkeyLoginOptions() {
+  const data = await call("/passkey/login/options", { method: "POST", body: {} });
+  return { ticket: data.ticket || "", options: data.options || {} };
+}
+
+export async function verifyPasskeyLogin({ ticket, response, expectUid = "" } = {}) {
+  const payload = { ticket, response };
+  if (expectUid) payload.expectUid = expectUid;
+  const data = await call("/passkey/login/verify", { method: "POST", body: payload });
+  const next = remember(data);
+  if (!next) throw authError(502, { error: "invalid-response" });
+  return { uid: data.uid || next.uid || "", loginProvider: data.login_provider || "passkey" };
+}
+
+// 登録は Bearer（ログイン中の新 Auth のアクセストークン）が要る
+export async function passkeyRegisterOptions({ userName = "", displayName = "" } = {}) {
+  const data = await bearerCall("/passkey/register/options", { method: "POST", body: { userName, displayName } });
+  return { ticket: data.ticket || "", options: data.options || {} };
+}
+
+export async function verifyPasskeyRegistration({ ticket, response, name = "" } = {}) {
+  return await bearerCall("/passkey/register/verify", { method: "POST", body: { ticket, response, name } });
+}
+
+// ---------- LIFF（LINE ミニアプリ）Phase 6 PR 6-12-D ----------
+// POST /auth/line/liff { accessToken }。成功でセッション（login_provider: "line"）が入る
+//   主なエラー: 401 bad-token・403 not-linked・403 disabled・403 origin・503 not-configured
+export async function signInWithLiff(accessToken) {
+  const data = await call("/auth/line/liff", { method: "POST", body: { accessToken: String(accessToken || "") } });
+  const next = remember(data);
+  if (!next) throw authError(502, { error: "invalid-response" });
+  return { uid: data.uid || next.uid || "", loginProvider: data.login_provider || "line" };
+}

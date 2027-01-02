@@ -43,7 +43,11 @@ import {
   signUp as authClientSignUp, resendVerification as authClientResendVerification,
   requestPasswordReset as authClientRequestPasswordReset, confirmPasswordReset as authClientConfirmPasswordReset,
   changePassword as authClientChangePassword, requestEmailChange as authClientRequestEmailChange, confirmEmailChange as authClientConfirmEmailChange,
-  listMethods as authClientListMethods, unlinkMethod as authClientUnlinkMethod, deleteAccount as authClientDeleteAccount
+  listMethods as authClientListMethods, unlinkMethod as authClientUnlinkMethod, deleteAccount as authClientDeleteAccount,
+  // Phase 6 PR 6-12-D: パスキー（WebAuthn）と LIFF を新 Auth へ（AUTH_CLIENT_V2 = true のときだけ使う）
+  passkeyLoginOptions as authClientPasskeyLoginOptions, verifyPasskeyLogin as authClientVerifyPasskeyLogin,
+  passkeyRegisterOptions as authClientPasskeyRegisterOptions, verifyPasskeyRegistration as authClientVerifyPasskeyRegistration,
+  signInWithLiff as authClientSignInWithLiff
 } from "./auth-client.js";
 import { sessionUserFromMe, usesNewAuthLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback } from "./account-session.js";
 
@@ -399,6 +403,17 @@ async function goExternal(key, mode, returnTo = location.href, user = null) {
 // LINE の中では LINE ログインの画面に移動しない。LIFF のアクセストークンを api.sk-hub.jp に送って、LINE ログインと同じアカウントに入る
 //   create … つながったアカウントがないとき、新しく作るか（false なら code sk/not-linked で断られる）
 export async function signInWithLiff(accessToken, create = false) {
+  // Phase 6 PR 6-12-D: 新 Auth（V2）では auth.sk-hub.jp の /auth/line/liff でセッションを張る（自動でアカウントは作らない）
+  if (isAuthClientV2()) {
+    try {
+      await authClientSignInWithLiff(accessToken);
+    } catch (err) {
+      const e = new Error((err && err.message) || "liff");
+      e.code = err && err.code === "sk/auth-not-linked" ? "sk/not-linked" : (err && err.code) || "sk/passkey-failed";
+      throw e;
+    }
+    return { user: await newAuthCurrentUser(), isNew: false };
+  }
   const res = await api("/auth/liff", { method: "POST", body: { accessToken, create } });
   const { user } = await signInWithCustomToken(auth, res.token);
   if (!user.displayName && (res.name || res.picture)) {
@@ -811,8 +826,60 @@ async function passkeyToken(expectUid) {
   return token;
 }
 
+// Phase 6 PR 6-12-D: 新 Auth（V2）のパスキー。AuthApiError → 画面（account-page.js の errText）が知っているコードに直す
+function passkeyAuthError(err) {
+  const code = err && err.code;
+  const e = new Error((err && err.message) || "passkey");
+  e.status = err && err.status;
+  if (code === "sk/auth-unknown-passkey") e.code = "sk/unknown-passkey";
+  else if (code === "sk/auth-in-use") e.code = "sk/passkey-exists";
+  else if (code === "sk/auth-disabled") e.code = "sk/hub-id-disabled";
+  else if (code === "sk/auth-not-linked") e.code = "sk/hub-id-not-linked";
+  else if (code === "sk/auth-mismatch") e.code = "sk/passkey-failed";
+  else if (code === "sk/auth-invalid-signature" || code === "sk/auth-invalid-counter" || code === "sk/auth-invalid-challenge" || code === "sk/auth-invalid-origin" || code === "sk/auth-expired" || code === "sk/auth-network") e.code = "sk/passkey-failed";
+  else e.code = code || "sk/passkey-failed";
+  return e;
+}
+
+// 新 Auth のパスキーでログインする（V2）。成功すると auth-client のセッション（メモリ＋HttpOnly Cookie）が入る
+async function passkeyLoginNewAuth(expectUid) {
+  let cred;
+  try {
+    const { ticket, options } = await authClientPasskeyLoginOptions();
+    try {
+      cred = await navigator.credentials.get({ publicKey: { ...options, challenge: fromB64url(options.challenge), allowCredentials: credList(options.allowCredentials) } });
+    } catch (err) {
+      throw passkeyError(err);
+    }
+    await authClientVerifyPasskeyLogin({ ticket, response: credentialJSON(cred), expectUid });
+  } catch (err) {
+    if (err && (err.code === "sk/cancelled" || err.code === "sk/passkey-exists" || err.code === "sk/passkey-failed")) throw err;
+    throw passkeyAuthError(err);
+  }
+  return { user: await newAuthCurrentUser() };
+}
+
 // いまのアカウントに、この端末のパスキーを足す
 async function registerPasskey(user) {
+  // Phase 6 PR 6-12-D: 新 Auth（V2）のセッションでは /passkey/register/*（Bearer）に登録する
+  if (isAuthClientV2() && user && user.isNewAuthSession) {
+    let cred;
+    try {
+      const { ticket, options } = await authClientPasskeyRegisterOptions({ userName: user.email || user.displayName || "", displayName: user.displayName || "" });
+      try {
+        cred = await navigator.credentials.create({
+          publicKey: { ...options, challenge: fromB64url(options.challenge), user: { ...options.user, id: fromB64url(options.user.id) }, excludeCredentials: credList(options.excludeCredentials) }
+        });
+      } catch (err) {
+        throw passkeyError(err);
+      }
+      await authClientVerifyPasskeyRegistration({ ticket, response: credentialJSON(cred), name: deviceLabel() });
+    } catch (err) {
+      if (err && (err.code === "sk/cancelled" || err.code === "sk/passkey-exists" || err.code === "sk/passkey-failed")) throw err;
+      throw passkeyAuthError(err);
+    }
+    return;
+  }
   const { ticket, options } = await api("/passkey/register/options", { method: "POST", user, body: { userName: user.email || user.displayName || "", displayName: user.displayName || "" } });
   let cred;
   try {
@@ -895,6 +962,7 @@ export async function signIn(key = "google") {
     authClientRedirectOAuth(key, typeof location !== "undefined" ? location.href : undefined);
     return new Promise(() => {});
   }
+  if (key === "passkey" && isAuthClientV2()) return passkeyLoginNewAuth();
   if (key === "passkey") return signInWithCustomToken(auth, await passkeyToken());
   if (isExternal(key)) return goExternal(key, "signin");
   // iPhone・iPad の PWA（ホーム画面のアプリ）では、window.open が開かないので、ポップアップでのログインができない
@@ -942,7 +1010,9 @@ export async function signInAndLinkPending(existingKey) {
 //   パスキーは、この端末で作って登録する（ページは移動しない）
 export function linkLogin(user, key) {
   // Phase 6 PR 6-14: 新 Auth のセッションには、まだログイン方法をあとからつなぐ口が無い（準備中）
+  //   Phase 6 PR 6-12-D: パスキーだけは新 Auth の /passkey/register/* でこの端末に足せる
   if (isAuthClientV2() && user && user.isNewAuthSession) {
+    if (key === "passkey") return registerPasskey(user);
     const e = new Error("link-unavailable"); e.code = "sk/hub-id-link-unavailable";
     return Promise.reject(e);
   }
