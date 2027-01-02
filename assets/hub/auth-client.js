@@ -3,7 +3,7 @@
 //   ログイン・サインアップ・パスワード再設定・再認証・アカウント削除をしていた。ここはその置き換え先で、
 //   auth.sk-hub.jp の HTTP API（PR 6-11 までに用意した 20 本）だけを fetch で呼ぶ。
 //
-//  ・切替フラグ AUTH_CLIENT_V2（既定 false）
+//  ・切替フラグ AUTH_CLIENT_V2（2027-01-02 本番切替で true）
 //      false のあいだは、どの画面もこのモジュールをログインに使わない（data-api.js も従来どおり Firebase の ID トークンと /session/exchange を使う）。
 //      true にすると data-api.js の getAccessToken がこのクライアントのセッションだけを使い、Firebase へのフォールバック（/session/exchange・Firebase ID トークンのまま送る）をやめる。
 //      画面（account/account-page.js・account/id/id-page.js・login/・admin/ops/app.js・y-filter/console.js）をこのクライアントに付け替えるのは次の段（PR 6-13-B / 6-14）。
@@ -19,10 +19,10 @@ import { AUTH_ORIGIN, authUrl, requestInit, isFresh, sessionFromTokenResponse } 
 
 export { AUTH_ORIGIN };
 
-// 切替フラグ（既定 OFF）。true で data-api.js・account.js がこのクライアントのセッションだけを使う。ロールバックはこの 1 行を false に戻すだけ
-export const AUTH_CLIENT_V2 = false;
-// 上の定数を読む関数。通常は定数の値（false）。テストで ON/OFF の両方を確かめるときだけ setAuthClientV2ForTests で上書きする
-//   （本番では誰も上書きしないので、常に AUTH_CLIENT_V2 の値＝既定 OFF）
+// 切替フラグ（本番 ON: 2027-01-02 本番切替）。true で data-api.js・account.js がこのクライアントのセッションだけを使う。ロールバックはこの 1 行を false に戻すだけ
+export const AUTH_CLIENT_V2 = true;
+// 上の定数を読む関数。通常は定数の値（true）。テストで ON/OFF の両方を確かめるときだけ setAuthClientV2ForTests で上書きする
+//   （本番では誰も上書きしないので、常に AUTH_CLIENT_V2 の値）
 let authClientV2Override = null;
 export function isAuthClientV2() {
   return authClientV2Override === null ? AUTH_CLIENT_V2 : authClientV2Override;

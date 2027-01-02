@@ -71,6 +71,10 @@ eq(vp, { title: "T", note: "N", items: [{ type: "html", docId: "d1" }], expiresA
 eq(viewPageFromApi({ title: "x" }).expiresAt, null, "expiresAt なしは null");
 
 // ---------- 6. クライアント（fetch 差し替え） ----------
+// 6-1〜9 は従来経路（Firebase 併用・OFF 時）の検査なので、フラグを OFF に固定してから始める
+//   （2027-01-02 の本番切替で定数の既定は true。テスト用の上書きで false にする）
+authClient.setAuthClientV2ForTests(false);
+
 function response(status, body) {
   return {
     ok: status >= 200 && status < 300,
@@ -375,6 +379,10 @@ function mockFetch(handler) {
   eq(bad.status, 403, "許可外 Origin は 403");
 }
 
+// 10 節からは V2（ON）の検査。上書きを外して定数の既定（true）に戻す
+authClient.setAuthClientV2ForTests(null);
+eq(authClient.isAuthClientV2(), true, "10 節の前: フラグは定数の既定（ON）");
+
 // ---------- 10. AUTH_CLIENT_V2 が ON のとき（PR 6-13-B）: auth-client のセッションだけを使い、③④ を通らない ----------
 {
   const plain = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
@@ -513,10 +521,10 @@ function mockFetch(handler) {
   eq(authClient.currentSession(), null, "V2: auth-client のセッションも消える");
   eq(calls4.filter((c) => c.url === AUTH_ORIGIN + "/session/exchange").length, 0, "V2: logout でも exchange は呼ばない");
 
-  // 後始末: フラグを既定 OFF に戻す
+  // 後始末: フラグを既定（定数の値・ON）に戻す
   authClient.resetAuthClientState();
   resetDataApiState();
-  eq(authClient.isAuthClientV2(), false, "後始末: フラグは既定 OFF に戻った");
+  eq(authClient.isAuthClientV2(), true, "後始末: フラグは既定（ON）に戻った");
 }
 
 resetDataApiState();
