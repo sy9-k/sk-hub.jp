@@ -234,6 +234,28 @@ export function redirectToOAuth(provider, returnTo = typeof location !== "undefi
   return url;
 }
 
+// 後付けリンク（ログイン中のアカウントに、あとから別のプロバイダをつなぐ）の開始 URL。
+//   GET /auth/:provider/link?return_to=…。auth.sk-hub.jp の HttpOnly Cookie（__Host-sk_auth_rt）のセッションで本人を確かめる
+export function oauthLinkStartUrl(provider, returnTo = "") {
+  if (!OAUTH_PROVIDERS.includes(provider)) {
+    const e = new Error("invalid-provider");
+    e.name = "AuthApiError";
+    e.status = 0;
+    e.code = "sk/auth-invalid-provider";
+    throw e;
+  }
+  const url = authUrl("/auth/" + provider + "/link");
+  return returnTo ? url + "?return_to=" + encodeURIComponent(returnTo) : url;
+}
+
+// 後付けリンクの画面へ移動する（成功したら returnTo へ #sk-auth-linked=<provider> で戻る）
+export function redirectToOAuthLink(provider, returnTo = typeof location !== "undefined" ? location.href : "") {
+  const url = oauthLinkStartUrl(provider, returnTo);
+  if (navigateImpl) navigateImpl(url);
+  else if (typeof location !== "undefined") location.assign(url);
+  return url;
+}
+
 // ---------- ログイン・ログアウト・いまのユーザー ----------
 // POST /auth/password/login（SK Hub ID: メール＋パスワード）。成功でセッション（アクセストークンはメモリ・リフレッシュ Cookie）が入る
 //   戻り値 { uid, loginProvider, migrated }

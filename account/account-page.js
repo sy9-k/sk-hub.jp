@@ -6,8 +6,9 @@ import {
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
   redirectResult, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
-  signInWithHubId, currentUser, signInWithSkCustomToken, newAuthPasskeys, removePasskey
+  signInWithHubId, currentUser, signInWithSkCustomToken, newAuthPasskeys, removePasskey, newAuthMethods
 } from "/assets/hub/account.js";
+import { usesNewAuthLogin } from "/assets/hub/account-session.js";
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
 import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
 // Phase 5-B: DATA_API_ENABLED が true のときは、accounts・notices の読み書きを data.sk-hub.jp の API へ替える
@@ -91,6 +92,8 @@ let current = { status: "loading", user: null, account: null };
 let busy = false;
 // V2（新 Auth のセッション）のときの、登録しているパスキーの一覧（GET /auth/methods の passkeys）。読めていなければ null
 let newAuthPasskeyList = null;
+// V2（新 Auth のセッション）のときの、つないでいるログイン手段（GET /auth/methods の methods）。読めていなければ null
+let newAuthMethodsList = null;
 
 const errText = (err) => {
   const code = err?.code || "";
@@ -332,7 +335,18 @@ const RETURN_ERRORS = {
   "already-linked": "このアカウントには、すでに別の {name} アカウントがつながっています。外してから、もう一度つないでください。",
   mismatch: "このアカウントにつながっている {name} アカウントで確認してください。",
   // Phase 6 PR 6-16-B: Google / GitHub の初回ログインで、同じメールの SK Hub Account がほかのログイン方法ですでにあったとき
-  "link-needed": "このメールアドレスの SK Hub Account がすでにあります。新しく作らず、前に使った方法（Google や GitHub など）でログインしてください。"
+  "link-needed": "このメールアドレスの SK Hub Account がすでにあります。新しく作らず、前に使った方法（Google や GitHub など）でログインしてください。",
+  // Phase 6 V2 前の残件: 新 Auth の OAuth callback が return_to へ #sk-auth-error=<理由>&sk-auth-provider=<provider> で戻す失敗
+  "not-linked": "この {name} アカウントは、まだ SK Hub Account とつながっていません。先に SK Hub Account を作ってから、もう一度お試しください。",
+  "disabled": "このアカウントは、いま使えない状態になっています。",
+  "email-not-verified": "{name} のメールアドレスが確認できませんでした。確認してから、もう一度お試しください。",
+  "oauth-denied": "ログインをやめました。",
+  "invalid-state": "時間がたちすぎました。もう一度お試しください。",
+  "invalid-request": "ログインの手順に問題がありました。もう一度お試しください。",
+  "invalid-return-to": "ログインの手順に問題がありました。もう一度お試しください。",
+  "not-configured": "このログインの方法は、まだ使えません。",
+  "upstream": "時間をおいて、もう一度お試しください。",
+  "server": "うまくいきませんでした。時間をおいて、もう一度お試しください。"
 };
 externalResult.then((res) => {
   if (!res) return;
@@ -341,6 +355,23 @@ externalResult.then((res) => {
   if (res.mode === "link" || res.error === "in-use" || res.error === "already-linked") history.replaceState(null, "", "#security");
   if (res.mode === "reauth" || res.error === "mismatch") history.replaceState(null, "", "#privacy");
 });
+
+// 新 Auth の後付けリンク（GET /auth/:provider/link）から戻ってきたとき（#sk-auth-linked=<provider>）。画面を出したあとに 1 回だけ知らせる
+let linkedNow = "";
+{
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const provider = hash.get("sk-auth-linked");
+  if (provider) {
+    linkedNow = provider;
+    history.replaceState(history.state, "", location.pathname + location.search + "#security");
+  }
+}
+function showLinked(status) {
+  if (!linkedNow || status !== "ready") return;
+  const name = LOGIN_PROVIDERS[linkedNow]?.name || "";
+  linkedNow = "";
+  if (name) message(t("{name} をつなぎました。次から {name} でもログインできます。", { name }));
+}
 function showReturned(status) {
   const res = returned;
   if (!res) return;
@@ -383,6 +414,7 @@ function render(state) {
   }
   renderView(state);
   showReturned(state.status);
+  showLinked(state.status);
 }
 
 function renderView(state) {
@@ -461,10 +493,12 @@ function renderView(state) {
   renderPrivacyTiles();
   renderLogins(user);
   renderHubIdSecurity(user);
-  // V2（新 Auth のセッション）では、登録しているパスキーの一覧を新 Auth（GET /auth/methods）から取って並べる
+  // V2（新 Auth のセッション）では、登録しているパスキーの一覧とログイン手段を新 Auth（GET /auth/methods）から取って並べる
   if (user && user.isNewAuthSession) {
     newAuthPasskeyList = null;
+    newAuthMethodsList = null;
     loadNewAuthPasskeys(user);
+    loadNewAuthMethods(user);
   } else {
     newAuthPasskeyList = null;
     renderPasskeyManager(user);
@@ -515,9 +549,12 @@ async function renderHubIdSecurity(user) {
 function renderLogins(user) {
   const box = $("[data-acct-logins]");
   if (!box) return;
-  const linked = loginsOf(user);
-  // Phase 6 PR 6-14: 新 Auth のセッションには、あとからログイン方法をつなぐ口がまだ無い（解除は新 Auth の DELETE /auth/methods/:provider）
+  // V2（新 Auth のセッション）では、つないでいる手段を GET /auth/methods の methods（password を含む）から取る
   const newAuthSession = !!(user && user.isNewAuthSession);
+  const methodProviders = newAuthSession && Array.isArray(newAuthMethodsList) ? newAuthMethodsList.map((m) => m.provider) : null;
+  const linked = methodProviders ? methodProviders.filter((p) => LOGIN_PROVIDERS[p] && p !== "passkey") : loginsOf(user);
+  // 最後の 1 手段かどうか（サーバーの数え方と同じく password も 1 つと数える）
+  const linkedTotal = methodProviders ? methodProviders.length : linked.length;
   const keys = availableLogins().concat(linked.filter((k) => !availableLogins().includes(k)));
   box.replaceChildren(...keys.map((key) => {
     const info = LOGIN_PROVIDERS[key];
@@ -567,8 +604,10 @@ function renderLogins(user) {
     btn.type = "button";
     btn.className = "pill sm" + (on ? "" : " solid");
     btn.textContent = on ? t("解除") : t("追加");
-    btn.disabled = (on && linked.length <= 1) || (!on && newAuthSession);
-    if (btn.disabled) btn.title = (!on && newAuthSession) ? t("ログインの方法を追加するのは、いま準備中です。") : t("ログインの方法は、少なくとも 1 つ残す必要があります。");
+    // V2 では Google / GitHub（と Microsoft）の後付けリンクに対応（GET /auth/:provider/link）。LINE / Kakao は従来のまま準備中
+    const linkReady = !newAuthSession || usesNewAuthLogin(key);
+    btn.disabled = (on && linkedTotal <= 1) || (!on && !linkReady);
+    if (btn.disabled) btn.title = (!on && !linkReady) ? t("ログインの方法を追加するのは、いま準備中です。") : t("ログインの方法は、少なくとも 1 つ残す必要があります。");
     btn.addEventListener("click", async () => {
       if (busy) return;
       if (on && !confirm(key === "passkey"
@@ -579,7 +618,8 @@ function renderLogins(user) {
         if (on) await unlinkLogin(current.user, key);
         else await linkLogin(current.user, key);
         await current.user.reload();
-        renderLogins(current.user);
+        if (newAuthSession) await loadNewAuthMethods(current.user);
+        else renderLogins(current.user);
         message(on ? t("{name} を外しました", { name: info.name })
           : key === "passkey" ? t("この端末のパスキーを登録しました。次からパスキーでもログインできます。")
           : t("{name} をつなぎました。次から {name} でもログインできます。", { name: info.name }));
@@ -603,6 +643,14 @@ async function loadNewAuthPasskeys(user) {
   renderLogins(user);
   renderPasskeyManager(user);
   if (current.account) renderSafety(user, current.account);
+}
+
+// V2（新 Auth のセッション）: つないでいるログイン手段（GET /auth/methods の methods）を読み直す
+async function loadNewAuthMethods(user) {
+  const list = await newAuthMethods();
+  if (current.user !== user) return;
+  newAuthMethodsList = Array.isArray(list) ? list : null;
+  renderLogins(user);
 }
 
 // 登録しているパスキーの一覧・追加・解除（V2: 新 Auth のセッションのときだけ出す）
