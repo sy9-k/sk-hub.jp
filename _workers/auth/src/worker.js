@@ -10,13 +10,16 @@
 //   POST /session/refresh         … リフレッシュトークン（Cookie か body.refresh_token）でアクセストークンを更新し、リフレッシュトークンを付け替える
 //                                   付け替えは CAS（WHERE sid = ? AND refresh_hash = ? AND revoked_at IS NULL AND expires_at > ?）で 1 行だけ。
 //                                   付け替え済みの旧トークンの再利用・CAS 負けは 401 refresh-token-reused でセッションを失効、
-//                                   Firebase Auth で disabled（または削除）のアカウントは 403 disabled でセッションも失効（SA で accounts:lookup）。
-//                                   新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid。Phase 6 PR 6-16 / 6-16-B）は Firebase に問い合わせない
+//                                   disabled のアカウントは 403 disabled でセッションも失効（Phase 6 PR 6-15: Firebase の accounts:lookup ではなく
+//                                   hub-data の内部 API で hub_identities.status を見る。INTERNAL_KEY 未設定は 503 not-configured、障害は 502 upstream）。
+//                                   新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid。Phase 6 PR 6-16 / 6-16-B）はこの確認を呼ばない
 //   POST /session/logout          … セッションを失効させ、Cookie を消す
 //   GET  /session/me              … アクセストークン（Bearer）で、ログインしている人（uid・email・email_verified・login_provider 等）を返す
 //   POST /auth/password/login     … SK Hub ID（メール＋パスワード。案A lazy migration）: D1 auth_credentials があればそこで照合、
-//                                   無ければ Firebase accounts:signInWithPassword で照合 → PBKDF2-SHA-256 で D1 に保存 →
+//                                   無ければ（FIREBASE_API_KEY がある間だけ）Firebase accounts:signInWithPassword で照合 → PBKDF2-SHA-256 で D1 に保存 →
 //                                   hub_identities / accounts/{uid} の規則で sk_uid を引き継ぎ新しいセッションを発行
+//                                   Phase 6 PR 6-15: sk_uid の解決は Firestore ではなく hub-data の内部 API（GET /internal/identities/:identityUid・
+//                                   GET /internal/accounts/:uid）で行う。FIREBASE_API_KEY が未設定なら D1 に無いメールは 401 invalid-credentials
 //                                   Phase 6 PR 6-16: 新 Auth の新規サインアップ（source=signup・メール確認済み）は
 //                                   Firebase を引かずに identity_uid を sk_uid にしてセッションを出す（初回アカウント作成の受け皿。
 //                                   規約同意はクライアントが POST /me/account で行う）。同じメールが OAuth の対応表にあれば 409 link-needed
@@ -54,9 +57,11 @@
 // ・リフレッシュトークンの生の値は D1 に保存しない（SHA-256 だけ）。refresh のたびに付け替える（前のは使えなくなる）。
 // ・環境: DB（D1: sk-hub-auth）・RATE_LIMIT（namespace 2008）・AUTH_SIGNING_JWK（secret）・FIREBASE_PROJECT・
 //         AUTH_ISSUER / AUTH_AUDIENCE / AUTH_ACCESS_TTL / AUTH_REFRESH_TTL・AUTH_JWKS_URL / FIREBASE_JWKS_URL（検証用・任意）・
-//         FIREBASE_API_KEY（SK Hub ID の照合。未設定なら D1 に無い人は 503 not-configured）・
-//         SA_EMAIL / SA_PRIVATE_KEY（secret。hub_identities・accounts の読み取りと disabled の確認（identitytoolkit scope）。
-//         未設定なら /auth/password/login・/session/refresh・OAuth callback は 503 not-configured）・
+//         INTERNAL_KEY（secret。hub-data の内部 API 用。Phase 6 PR 6-15。DATA サービスバインディングで sk-hub-data を呼ぶ。
+//         未設定なら /auth/password/login の移行前 SK Hub ID・/session/refresh・OAuth callback などの disabled 確認は 503 not-configured）・
+//         FIREBASE_API_KEY（移行ブリッジ /session/exchange の disabled 確認と、D1 に無いメールの Firebase 照合にだけ使う。
+//         未設定なら D1 に無いメールは 401 invalid-credentials）・
+//         SA_EMAIL / SA_PRIVATE_KEY（secret。Phase 6 PR 6-15 以降は使わない。旧 Firestore 読み取りの残り。vars は後始末で消す）・
 //         GOOGLE_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_ID / MICROSOFT_OAUTH_CLIENT_ID / MICROSOFT_OAUTH_TENANT（vars・公開）・
 //         GOOGLE_OAUTH_CLIENT_SECRET / GITHUB_OAUTH_CLIENT_SECRET / MICROSOFT_OAUTH_CLIENT_SECRET（secret）・
 //         LINE_LOGIN_CHANNEL_ID / KAKAO_REST_API_KEY（vars・公開。Kakao は旧名 KAKAO_CLIENT_ID でも可）・
@@ -75,13 +80,13 @@ import {
   recordRotatedRefreshHash, findRotatedSessionByRefreshHash,
   revokeSessionByRefreshHash, revokeSessionBySid
 } from "./sessions.js";
-import { lookupFirebaseAccountByIdToken, lookupFirebaseAccountByUid } from "./account-status.js";
+import { lookupFirebaseAccountByIdToken, lookupAccountStatusByUid } from "./account-status.js";
 import { hashPassword, verifyPassword, PASSWORD_MAX_LENGTH } from "./password.js";
 import {
   findCredentialByEmail, saveCredential, CREDENTIAL_SOURCE_FIREBASE_LAZY, CREDENTIAL_SOURCE_SIGNUP_PENDING, CREDENTIAL_SOURCE_SIGNUP
 } from "./credentials.js";
 import { resolveSkUid } from "./identity.js";
-import { readHubIdentity, firestoreAccountExists, hasFirestoreAccess } from "./firestore.js";
+import { hasDataAccess, readHubIdentity, hubAccountExists } from "./hub-data.js";
 import { firebaseSignInWithPassword } from "./firebase-auth.js";
 import {
   OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE, DEFAULT_OAUTH_RETURN_TO,
@@ -250,17 +255,19 @@ async function handleRefresh(request, env, origin) {
   if (row.revoked_at) return json(401, { error: "session-revoked" }, origin);
   if (!(Number(row.expires_at) > now)) return json(401, { error: "session-expired" }, origin);
 
-  // Firebase Auth で無効化（disabled）されたアカウント・もう無いアカウントは更新させない（セッションも失効させる）
-  //   Phase 6 PR 6-16-B: 新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は Firebase に対応するアカウントが無い。
-  //   問い合わせると「アカウントが無い」＝ disabled 扱いになり、初回アカウントのセッションが更新できなくなるので飛ばす
+  // 無効化（disabled）されたアカウントは更新させない（セッションも失効させる）
+  //   Phase 6 PR 6-15: Firebase の accounts:lookup は呼ばず、hub-data の内部 API で hub_identities.status を見る
+  //   （SA_PRIVATE_KEY は要らない。INTERNAL_KEY 未設定は 503 not-configured、hub-data の障害は 502 upstream で閉じる）
+  //   Phase 6 PR 6-16-B: 新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は Firebase に対応するアカウントが無く、
+  //   hub_identities にも行が無いので、確認自体を飛ばす
   if (!isNewAuthAccountUid(row.uid)) {
-    const status = await lookupFirebaseAccountByUid(env, row.uid);
+    const status = await lookupAccountStatusByUid(env, row.uid);
     if (!status.ok) {
       if (status.error === "not-configured") return json(503, { error: "not-configured" }, origin);
       if (status.error === "invalid-token") return json(401, { error: "invalid-refresh-token" }, origin);
       return json(502, { error: "upstream" }, origin);
     }
-    if (!status.found || status.disabled) {
+    if (status.disabled) {
       await revokeSessionBySid(env, row.sid, now);
       return json(403, { error: "disabled" }, origin, { "Set-Cookie": refreshCookie("", 0) });
     }
@@ -339,18 +346,20 @@ async function handleMe(request, env, origin) {
 
 // ---------- POST /auth/password/login（SK Hub ID: メール＋パスワード。案A lazy migration） ----------
 //   ① D1 auth_credentials に同じメールの行があれば、そこで照合（PBKDF2-HMAC-SHA-256・定数時間比較）
-//   ② 無ければ FIREBASE_API_KEY で Firebase accounts:signInWithPassword に照合し、成功したら PBKDF2 で D1 に保存
+//   ② 無ければ FIREBASE_API_KEY がある間だけ Firebase accounts:signInWithPassword に照合し、成功したら PBKDF2 で D1 に保存
 //   ③ Phase 6 PR 6-16: 新 Auth の新規サインアップ（source=signup）は Firebase を引かずに identity_uid を sk_uid にして
 //      初回アカウント作成の受け皿にする（同じメールが OAuth の対応表にあれば 409 link-needed）
-//   ④ 移行前の SK Hub ID（firebase_lazy）は hub_identities / accounts/{uid} の規則（_workers/hub-id の /exchange と同じ）で
-//      sk_uid を引き継ぎ、新しいセッションを発行
+//   ④ 移行前の SK Hub ID（firebase_lazy）は hub_identities / accounts の規則（_workers/hub-id の /exchange と同じ）で
+//      sk_uid を引き継ぎ、新しいセッションを発行。Phase 6 PR 6-15: 対応表と accounts の実在確認は Firestore ではなく
+//      hub-data の内部 API（GET /internal/identities/:identityUid・GET /internal/accounts/:uid）で行う
 //   ④' Phase 6 PR 6-16-C: ④ で SK Hub Account がまだ無い「作成途中」の人（hub_identities.accountUid == identity_uid だが
 //      accounts/{identity_uid} が無い）は、③ と同じく identity_uid を sk_uid にしてセッションを出し（new_account: true）、
 //      クライアントが /account/ の規約同意から POST /me/account で accounts の行を作る（旧 hub-id broker の /create-account と同じ規則）。
 //      同じメールがほかのログイン手段（auth_identities）に使われていたら 409 link-needed
 //   200 { token_type, access_token, expires_in, uid, login_provider: "hub_id", migrated, new_account } ＋ Set-Cookie（refresh）
+//   ② は FIREBASE_API_KEY がある間だけ。未設定（Firebase 切り離し後）は D1 に無いメールを 503 ではなく 401 invalid-credentials にする
 //   400 invalid-request / 401 invalid-credentials / 403 disabled・email-not-verified・not-linked / 409 link-needed /
-//   429 rate-limited / 502 upstream / 503 not-configured（DB・署名鍵・移行前の SK Hub ID は SA_PRIVATE_KEY も未設定）
+//   429 rate-limited / 502 upstream / 503 not-configured（DB・署名鍵・移行前の SK Hub ID は INTERNAL_KEY（hub-data）も未設定）
 // パスワード・メール・鍵・トークンの値はログにもレスポンスにも出さない。
 async function handlePasswordLogin(request, env, origin) {
   if (!env.DB || !hasSigningKey(env)) return json(503, { error: "not-configured" }, origin);
@@ -377,16 +386,21 @@ async function handlePasswordLogin(request, env, origin) {
     // ① D1 に保存済み（lazy migration 後 / 新規サインアップ）: D1 だけで照合する。間違っていても Firebase には問い合わせない
     const source = credential.source;
     const newSignup = source === CREDENTIAL_SOURCE_SIGNUP || source === CREDENTIAL_SOURCE_SIGNUP_PENDING;
-    // 移行前の SK Hub ID（firebase_lazy）は sk_uid の解決に hub_identities / accounts の読み取り（SA）が要る。
-    // Phase 6 PR 6-16: 新 Auth の新規サインアップ（signup / signup_pending）は Firebase も SA も使わずにログインまで進める
-    if (!newSignup && !hasFirestoreAccess(env)) return json(503, { error: "not-configured" }, origin);
+    // 移行前の SK Hub ID（firebase_lazy）は sk_uid の解決に hub-data の内部 API（INTERNAL_KEY）が要る。
+    // Phase 6 PR 6-15: SA_PRIVATE_KEY（Firebase）はもう要らない。
+    // Phase 6 PR 6-16: 新 Auth の新規サインアップ（signup / signup_pending）は hub-data も使わずにログインまで進める
+    if (!newSignup && !hasDataAccess(env)) return json(503, { error: "not-configured" }, origin);
     if (!(await verifyPassword(password, credential))) return json(401, { error: "invalid-credentials" }, origin);
     // Phase 6 PR 6-11: 新規サインアップでメール確認がまだの人にはセッションを出さない（正しいパスワードのときだけこの 403）
     if (source === CREDENTIAL_SOURCE_SIGNUP_PENDING) return json(403, { error: "email-not-verified" }, origin);
     identityUid = typeof credential.uid === "string" ? credential.uid : "";
   } else {
-    // ② まだ D1 に無い人: Firebase で照合し、成功したら PBKDF2 で D1 に保存（案A）
-    if (!hasFirestoreAccess(env)) return json(503, { error: "not-configured" }, origin);
+    // ② まだ D1 に無い人: FIREBASE_API_KEY がある間だけ Firebase で照合し、成功したら PBKDF2 で D1 に保存（案A）
+    //    Phase 6 PR 6-15: Firebase 未設定なら照合先が無いので、アカウントが無いのと同じ 401 invalid-credentials を返す
+    //    （503 not-configured だとメールが登録済みかどうかを漏らすし、Firebase 切り離し後は常に 503 になってしまう）
+    if (typeof env.FIREBASE_API_KEY !== "string" || !env.FIREBASE_API_KEY) {
+      return json(401, { error: "invalid-credentials" }, origin);
+    }
     const fb = await firebaseSignInWithPassword(env, email, password);
     if (!fb.ok) {
       if (fb.error === "not-configured") return json(503, { error: "not-configured" }, origin);
@@ -420,13 +434,19 @@ async function handlePasswordLogin(request, env, origin) {
     newAccount = true;
   } else {
     // ④ 移行前の SK Hub ID（firebase_lazy）: hub_identities / accounts の規則で sk_uid を解決（_workers/hub-id の /exchange と同じ）
-    const identity = await readHubIdentity(env, identityUid);
+    //   Phase 6 PR 6-15: Firestore ではなく hub-data の内部 API で読む（失敗は 502 upstream で閉じる）
+    let identity = null;
     let accountExists = false;
     let ownAccountExists = false;
-    if (identity && identity.accountUid) {
-      accountExists = await firestoreAccountExists(env, identity.accountUid);
-    } else {
-      ownAccountExists = await firestoreAccountExists(env, identityUid);
+    try {
+      identity = await readHubIdentity(env, identityUid);
+      if (identity && identity.accountUid) {
+        accountExists = await hubAccountExists(env, identity.accountUid);
+      } else {
+        ownAccountExists = await hubAccountExists(env, identityUid);
+      }
+    } catch (e) {
+      return json(502, { error: "upstream" }, origin);
     }
     const resolved = resolveSkUid({ identityUid, identity, accountExists, ownAccountExists });
     if (resolved.action === "deny") {
@@ -645,17 +665,18 @@ async function handleOAuthCallback(request, env, origin, provider) {
     }
   }
 
-  // Firebase Auth で無効化（disabled）されたアカウントにはセッションを出さない（サービスアカウントで localId を引く）
+  // 無効化（disabled）されたアカウントにはセッションを出さない
+  //   Phase 6 PR 6-15: Firebase の accounts:lookup は呼ばず、hub-data の内部 API で hub_identities.status を見る
   //   Phase 6 PR 6-16-B: 新 Auth だけで作った SK Hub Account（hubid_ / sk_ の uid）は Firebase に対応するアカウントが無いので
-  //   問い合わせない（問い合わせると「アカウントが無い」＝ disabled 扱いになり、初回アカウントにログインできない）
+  //   問い合わせない（初回アカウントのログインが通るようにする）
   if (!isNewAuthAccountUid(uid)) {
-    const status = await lookupFirebaseAccountByUid(env, uid);
+    const status = await lookupAccountStatusByUid(env, uid);
     if (!status.ok) {
       if (status.error === "not-configured") return fail("not-configured");
       if (status.error === "invalid-token") return fail("not-linked");
       return fail("upstream");
     }
-    if (!status.found || status.disabled) return fail("disabled");
+    if (status.disabled) return fail("disabled");
   }
 
   const sid = newSessionId();

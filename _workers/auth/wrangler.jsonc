@@ -10,6 +10,11 @@
     { "pattern": "auth.sk-hub.jp", "custom_domain": true }
   ],
   "workers_dev": false,
+  // Phase 6 PR 6-15: data.sk-hub.jp（sk-hub-data）の内部 API をサービスバインディングで呼ぶ（X-Internal-Key = secret INTERNAL_KEY）。
+  //   SK Hub ID（firebase_lazy）の sk_uid の解決と、既存 uid の disabled 確認（hub_identities.status）に使う
+  "services": [
+    { "binding": "DATA", "service": "sk-hub-data" }
+  ],
   // セッション（リフレッシュトークンのハッシュ）を置く D1。schema.sql を適用する
   "d1_databases": [
     {
@@ -26,8 +31,10 @@
     // 移行ブリッジ（/session/exchange）で Firebase の ID トークンを確かめるプロジェクト
     "FIREBASE_PROJECT": "y-filter-systems",
     // SK Hub ID のパスワード照合（案A lazy migration の Firebase 側。_workers/sso と同じウェブ用の API キー。公開してよい値）
+    //   Phase 6 PR 6-15 以降は、移行ブリッジ /session/exchange の disabled 確認と、D1 に無いメールの Firebase 照合にだけ使う
+    //   （未設定でも D1 のパスワード照合・hub-data の読み取り・disabled 確認は動く）
     "FIREBASE_API_KEY": "AIzaSyB4gqzPEPyP0NrEJw33-OTAxUrF48MmiuI",
-    // サービスアカウント（_workers/sso・hub-id と同じ。hub_identities / accounts の読み取りに使う。鍵はシークレット SA_PRIVATE_KEY）
+    // サービスアカウント（_workers/sso・hub-id と同じ。Phase 6 PR 6-15 以降はこの Worker では使わない。後始末で消す）
     "SA_EMAIL": "firebase-adminsdk-fbsvc@y-filter-systems.iam.gserviceaccount.com",
     // OAuth 2.0（Google / GitHub / Microsoft / LINE / Kakao）の公開クライアント ID。
     // リダイレクト URI は https://auth.sk-hub.jp/auth/{google,github,microsoft,line,kakao}/callback
@@ -66,7 +73,10 @@
   },
   // シークレット（npx wrangler secret put …。値は Vault の名前付きシークレットに保存済み・未投入のものもある）:
   //   AUTH_SIGNING_JWK            -- ES256 の署名鍵（秘密 JWK の JSON）
-  //   SA_PRIVATE_KEY              -- サービスアカウントの秘密鍵（Firestore REST の読み取り用。_workers/sso・hub-id と同じ）
+  //   INTERNAL_KEY                -- Phase 6 PR 6-15: data.sk-hub.jp の内部 API 用（sk-hub-data と同じ値。_workers/hub-id・sso・billing 等と同じ）。
+  //                                  未投入のあいだ、/auth/password/login の移行前 SK Hub ID・/session/refresh・OAuth callback などの disabled 確認は 503 not-configured
+  //   SA_PRIVATE_KEY              -- 旧: サービスアカウントの秘密鍵（Firestore REST 読み取り用）。Phase 6 PR 6-15 以降はこの Worker では使わない
+  //                                  （Firebase の鍵の失効・削除は後始末 PR で行う）
   //   GOOGLE_OAUTH_CLIENT_SECRET  -- Google OAuth の client secret（作成済み・vault 保存済み）
   //   GITHUB_OAUTH_CLIENT_SECRET  -- GitHub OAuth App の client secret（作成済み・vault 保存済み）
   //   MICROSOFT_OAUTH_CLIENT_SECRET -- Microsoft OAuth の client secret（Azure アプリ登録のあと）

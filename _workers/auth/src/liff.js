@@ -20,7 +20,7 @@
 import { json, readJson } from "./http.js";
 import { isValidUid, isNewAuthAccountUid, LOGIN_PROVIDERS } from "./claims.js";
 import { findAuthIdentity } from "./identities.js";
-import { lookupFirebaseAccountByUid } from "./account-status.js";
+import { lookupAccountStatusByUid } from "./account-status.js";
 import { issueSessionResponse } from "./session-issue.js";
 
 const LINE_API = "https://api.line.me";
@@ -65,16 +65,17 @@ export async function verifyLiffAccessToken(env, accessToken) {
   return { userId };
 }
 
-// Firebase Auth で無効化（disabled）されたアカウントにはセッションを出さない（OAuth callback と同じ扱い）
+// 無効化（disabled）されたアカウントにはセッションを出さない（OAuth callback と同じ扱い）
+//   Phase 6 PR 6-15: Firebase の accounts:lookup ではなく hub-data の hub_identities.status を見る
 async function accountActive(env, uid) {
   if (isNewAuthAccountUid(uid)) return { ok: true };
-  const status = await lookupFirebaseAccountByUid(env, uid);
+  const status = await lookupAccountStatusByUid(env, uid);
   if (!status.ok) {
     if (status.error === "not-configured") return { ok: false, status: 503, error: "not-configured" };
     if (status.error === "invalid-token") return { ok: false, status: 403, error: "not-linked" };
     return { ok: false, status: 502, error: "upstream" };
   }
-  if (!status.found || status.disabled) return { ok: false, status: 403, error: "disabled" };
+  if (status.disabled) return { ok: false, status: 403, error: "disabled" };
   return { ok: true };
 }
 

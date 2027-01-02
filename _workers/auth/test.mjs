@@ -28,7 +28,7 @@ import {
 } from "./src/mail.js";
 import { REAUTH_WINDOW_SECONDS, METHOD_PROVIDERS, newIdentityUid, verifyLink, resetLink, changeEmailLink } from "./src/account-api.js";
 import { resolveSkUid } from "./src/identity.js";
-import { hasFirestoreAccess } from "./src/firestore.js";
+import { hasDataAccess } from "./src/hub-data.js";
 import {
   OAUTH_PROVIDERS, OAUTH_COOKIE, OAUTH_COOKIE_MAX_AGE, DEFAULT_OAUTH_RETURN_TO,
   oauthProviderConfig, isOAuthProviderConfigured, oauthRedirectUri, validateReturnTo,
@@ -255,10 +255,10 @@ assert.equal(resolveSkUid({ identityUid: "" }).action, "deny");
   assert.equal(timingSafeEqual("abc", "abc"), false);
 }
 
-// Firestore 読み取りの設定チェック
-assert.equal(hasFirestoreAccess({}), false);
-assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k" }), false); // FIREBASE_PROJECT が無い
-assert.equal(hasFirestoreAccess({ SA_EMAIL: "a@b", SA_PRIVATE_KEY: "k", FIREBASE_PROJECT: "proj" }), true);
+// hub-data の内部 API の設定チェック（Phase 6 PR 6-15。INTERNAL_KEY が要る）
+assert.equal(hasDataAccess({}), false);
+assert.equal(hasDataAccess({ INTERNAL_KEY: "" }), false);
+assert.equal(hasDataAccess({ INTERNAL_KEY: "k" }), true);
 
 // ---------- OAuth（Google / GitHub / Microsoft / LINE / Kakao）の純粋な部分 ----------
 assert.deepEqual(OAUTH_PROVIDERS, ["google", "github", "microsoft", "line", "kakao"]);
@@ -808,6 +808,83 @@ console.log("auth claims: all tests passed");
   }
 
   const db = makeFakeD1();
+
+  // ---------- hub-data の内部 API（data.sk-hub.jp）のモック（Phase 6 PR 6-15） ----------
+  //   SK Hub ID の sk_uid 解決と既存 uid の disabled 確認（hub_identities.status）は、Firestore ではなく
+  //   hub-data の内部 API（env.DATA サービスバインディング＋X-Internal-Key: env.INTERNAL_KEY）で読む。
+  //   テストが setFs / setFsDocs で入れる fsDocs（"hub_identities/<uid>"・"accounts/<uid>" → fields）をそのまま中身にする。
+  let fsDocs = new Map(); // パス -> fields（無ければ無し）
+  const fsFields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [
+    k,
+    typeof v === "string" ? { stringValue: v }
+      : typeof v === "boolean" ? { booleanValue: v }
+        : typeof v === "number" ? { integerValue: String(v) }
+          : { nullValue: null }
+  ]));
+  const fsPlain = (fields) => Object.fromEntries(Object.entries(fields || {}).map(([k, v]) => [
+    k,
+    "stringValue" in v ? v.stringValue
+      : "booleanValue" in v ? v.booleanValue === true
+        : "integerValue" in v ? Number(v.integerValue)
+          : null
+  ]));
+  const dataMock = { calls: [] };
+  let dataMode = "ok"; // "ok" | "http-500"（hub-data の障害を再現）
+  const fakeData = {
+    async fetch(url, init = {}) {
+      const u = new URL(String(url));
+      const headers = new Headers((init && init.headers) || undefined);
+      const method = (init && init.method) || "GET";
+      dataMock.calls.push({ method, path: u.pathname + u.search, key: headers.get("X-Internal-Key") || "" });
+      const out = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (headers.get("X-Internal-Key") !== wEnv.INTERNAL_KEY) return out({ error: "forbidden" }, 403);
+      if (dataMode === "http-500") return out({ error: "upstream" }, 500);
+      let m = /^\/internal\/accounts\/([^/]+)$/.exec(u.pathname);
+      if (m && method === "GET") {
+        const uid = decodeURIComponent(m[1]);
+        const f = fsDocs.get("accounts/" + uid);
+        const p = f ? fsPlain(f) : null;
+        return out({ uid, account: p ? { uid, termsVersion: "", termsAgreedAt: 0, createdAt: 0, region: typeof p.region === "string" ? p.region : null, profile: null, settings: null, services: null, noticesSeenAt: null, seen: null } : null });
+      }
+      m = /^\/internal\/identities\/([^/]+)$/.exec(u.pathname);
+      if (m && method === "GET") {
+        const uid = decodeURIComponent(m[1]);
+        const f = fsDocs.get("hub_identities/" + uid);
+        let identity = null;
+        if (f) {
+          const p = fsPlain(f);
+          identity = {
+            identityUid: uid,
+            accountUid: typeof p.accountUid === "string" && p.accountUid ? p.accountUid : null,
+            kind: typeof p.kind === "string" && p.kind ? p.kind : "hub_id",
+            email: typeof p.email === "string" ? p.email : "",
+            emailVerified: p.emailVerified === true,
+            status: typeof p.status === "string" && p.status ? p.status : "active",
+            createdAt: 0, updatedAt: 0, lastSignInAt: null
+          };
+        }
+        return out({ identityUid: uid, identity });
+      }
+      if (u.pathname === "/internal/identities" && method === "GET") {
+        const email = String(u.searchParams.get("email") || "").toLowerCase();
+        const identities = [];
+        for (const [k, f] of fsDocs) {
+          if (!k.startsWith("hub_identities/")) continue;
+          const p = fsPlain(f);
+          if (typeof p.email !== "string" || p.email.toLowerCase() !== email) continue;
+          const uid = k.slice("hub_identities/".length);
+          identities.push({
+            identityUid: uid, accountUid: typeof p.accountUid === "string" && p.accountUid ? p.accountUid : null,
+            kind: typeof p.kind === "string" && p.kind ? p.kind : "hub_id", email: p.email, emailVerified: p.emailVerified === true,
+            status: typeof p.status === "string" && p.status ? p.status : "active", createdAt: 0, updatedAt: 0, lastSignInAt: null
+          });
+        }
+        return out({ identities });
+      }
+      return out({ error: "not-found" }, 404);
+    }
+  };
+
   const wEnv = {
     AUTH_SIGNING_JWK: JSON.stringify(signingJwk),
     AUTH_ISSUER: "https://auth.sk-hub.jp",
@@ -838,30 +915,23 @@ console.log("auth claims: all tests passed");
     RESEND_API_KEY: "re-test-secret-key-DO-NOT-LEAK",
     AUTH_MAIL_FROM: "SK Hub Systems <noreply@sk-hub.jp>",
     AUTH_LINK_BASE: "https://account.sk-hub.jp",
+    // Phase 6 PR 6-15: hub-data の内部 API（data.sk-hub.jp）用のシークレットとサービスバインディング
+    INTERNAL_KEY: "test-internal-key-DO-NOT-LEAK",
+    DATA: fakeData,
     DB: db
   };
 
-  // ---------- パスワードログイン用の外部通信の状態（Firebase signInWithPassword・OAuth・Firestore） ----------
-  const FS_BASE = "https://firestore.googleapis.com/v1/projects/proj/databases/(default)/documents";
+  // ---------- パスワードログイン用の外部通信の状態（Firebase signInWithPassword・OAuth） ----------
   let fbSignInMode = "invalid"; // "ok" | "invalid" | "http-500" | "disabled"
   let fbSignInUser = null; // { uid, email, emailVerified }
   let fbSignInCalls = 0;
   // Firebase アカウントの無効化（disabled）確認（Identity Toolkit の accounts:lookup）の状態
-  const fbDisabledUids = new Set(); // 無効化されたアカウントの uid
-  const fbUsersByEmail = new Map(); // email → uid（移行期間中の Firebase 側の重複確認用。サインアップ・メール変更のテストで使う）
+  const fbDisabledUids = new Set(); // 無効化されたアカウントの uid（/session/exchange の Firebase accounts:lookup 用）
   let fbLookupMode = "ok"; // "ok" | "http-500" | "empty" | "bad-key"
   // 認証メール（Resend。Phase 6 PR 6-11）の記録
   const mailMock = { calls: [], status: 200 };
   let fbLookupCalls = 0;
   let oauthCalls = 0;
-  let fsDocs = new Map(); // パス -> Firestore の fields（無ければ 404）
-  const fsFields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [
-    k,
-    typeof v === "string" ? { stringValue: v }
-      : typeof v === "boolean" ? { booleanValue: v }
-        : typeof v === "number" ? { integerValue: String(v) }
-          : { nullValue: null }
-  ]));
 
   // ---------- OAuth（Google / GitHub / Microsoft）の外部通信の状態 ----------
   //   id_token の署名は Firebase のテスト鍵（fbPair）を使い、JWKS の kid だけプロバイダごとに変える
@@ -1009,23 +1079,8 @@ console.log("auth claims: all tests passed");
       if (!sub) return new Response(JSON.stringify({ error: { message: "INVALID_ID_TOKEN" } }), { status: 400 });
       return new Response(JSON.stringify({ users: [{ localId: sub, disabled: fbDisabledUids.has(sub) }] }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
-    // Firebase アカウントの無効化確認（localId で引く: /session/refresh。サービスアカウントのアクセストークンが必要）
-    //   Phase 6 PR 6-11 からはメール（body.email）でも引く（サインアップ・メール変更の重複確認）
-    if (url === `https://identitytoolkit.googleapis.com/v1/projects/${wEnv.FIREBASE_PROJECT}/accounts:lookup`) {
-      fbLookupCalls++;
-      if (!init.headers || init.headers.Authorization !== "Bearer sa-access-token-for-test") return new Response("{}", { status: 401 });
-      if (fbLookupMode === "http-500") return new Response("{}", { status: 500 });
-      if (fbLookupMode === "empty") return new Response(JSON.stringify({ users: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
-      let reqBody = {};
-      try { reqBody = JSON.parse(init.body) || {}; } catch (e) { reqBody = {}; }
-      if (Array.isArray(reqBody.email)) {
-        const users = reqBody.email.filter((e) => fbUsersByEmail.has(e)).map((e) => ({ localId: fbUsersByEmail.get(e), email: e, disabled: fbDisabledUids.has(fbUsersByEmail.get(e)) }));
-        return new Response(JSON.stringify({ users }), { status: 200, headers: { "Content-Type": "application/json" } });
-      }
-      let ids = [];
-      try { ids = reqBody.localId || []; } catch (e) { ids = []; }
-      return new Response(JSON.stringify({ users: ids.map((id) => ({ localId: id, disabled: fbDisabledUids.has(id) })) }), { status: 200, headers: { "Content-Type": "application/json" } });
-    }
+    // 旧: Firebase アカウントの無効化確認（localId・メールで引く SA の accounts:lookup）は Phase 6 PR 6-15 で撤去した（hub-data の内部 API へ）。
+    //   呼ばれたら下の throw（unexpected fetch）で気づけるようにしてある。
 
     // Resend（認証メール。Phase 6 PR 6-11）
     if (url === "https://api.resend.com/emails") {
@@ -1060,13 +1115,7 @@ console.log("auth claims: all tests passed");
       return new Response(JSON.stringify({ access_token: "sa-access-token-for-test", expires_in: 3600 }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
 
-    // Firestore REST（読み取りだけ）
-    if (url.startsWith(FS_BASE + "/")) {
-      if ((init.headers && init.headers.Authorization) !== "Bearer sa-access-token-for-test") return new Response("{}", { status: 401 });
-      const path = url.slice(FS_BASE.length + 1);
-      if (!fsDocs.has(path)) return new Response(JSON.stringify({ error: { code: 404 } }), { status: 404 });
-      return new Response(JSON.stringify({ name: `projects/proj/databases/(default)/documents/${path}`, fields: fsDocs.get(path) }), { status: 200, headers: { "Content-Type": "application/json" } });
-    }
+    // Firestore REST のモックは Phase 6 PR 6-15 で撤去した（auth Worker は Firestore を読まなくなった。呼ばれたら下の throw で気づける）
 
     throw new Error("unexpected fetch " + url);
   };
@@ -1458,47 +1507,59 @@ console.log("auth claims: all tests passed");
     assert.equal((await r.json()).error, "session-revoked");
   }
 
-  // ---------- session の発行・更新で Firebase の無効化（disabled）を拒否する ----------
+  // ---------- session の発行・更新で無効化（disabled）されたアカウントを拒否する（Phase 6 PR 6-15: D1 の hub_identities.status） ----------
   {
     fbDisabledUids.add("uid-disabled");
     fbLookupCalls = 0;
     // exchange: 無効化されたアカウントの Firebase ID トークン → 403 disabled（セッションは作らない）
+    //   exchange（移行ブリッジ）だけは従来どおり Firebase の accounts:lookup で確かめる
     r = await call("/session/exchange", { origin: O1, token: fbToken("uid-disabled") });
     assert.equal(r.status, 403);
     assert.equal((await r.json()).error, "disabled");
     assert.equal(fbLookupCalls, 1);
     assert.equal(Array.from(db.rows.values()).some((row) => row.uid === "uid-disabled"), false);
-    // refresh: ログイン後に無効化されたアカウント → 403 disabled、セッションは失効
+    // refresh: ログイン後に無効化されたアカウント（hub_identities.status = disabled）→ 403 disabled、セッションは失効
+    //   Firebase の accounts:lookup は呼ばない（fbLookupCalls は増えない）
     r = await call("/session/exchange", { origin: O1, token: fbToken("uid-later-disabled") });
     assert.equal(r.status, 200);
     const lateRt = cookieValueOf(r);
     const lateSid = b64urlJson((await r.json()).access_token.split(".")[1]).sid;
-    fbDisabledUids.add("uid-later-disabled");
+    fsDocs.set("hub_identities/uid-later-disabled", fsFields({ accountUid: "uid-later-disabled", status: "disabled" }));
+    const fbCallsBeforeRefresh = fbLookupCalls;
     r = await call("/session/refresh", { origin: O1, body: { refresh_token: lateRt } });
     assert.equal(r.status, 403);
     assert.equal((await r.json()).error, "disabled");
+    assert.equal(fbLookupCalls, fbCallsBeforeRefresh, "refresh は Firebase の accounts:lookup を呼ばない");
+    assert.ok(dataMock.calls.some((c) => c.method === "GET" && c.path === "/internal/identities/uid-later-disabled" && c.key === wEnv.INTERNAL_KEY),
+      "refresh は hub-data の内部 API（GET /internal/identities/:uid）で disabled を見る");
     assert.match(setCookieOf(r), /Max-Age=0/);
     assert.ok(Array.from(db.rows.values()).find((row) => row.sid === lateSid).revoked_at > 0);
     r = await call("/session/refresh", { origin: O1, body: { refresh_token: lateRt } });
     assert.equal(r.status, 401);
     assert.equal((await r.json()).error, "session-revoked");
-    // Firebase からアカウントが消えている（users が空）→ これも更新させない
-    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-gone") });
+    fsDocs.delete("hub_identities/uid-later-disabled");
+    // hub_identities に行が無い既存 uid はそのまま更新できる（Firebase には問い合わせない）
+    r = await call("/session/exchange", { origin: O1, token: fbToken("uid-not-disabled") });
     assert.equal(r.status, 200);
-    const goneRt = cookieValueOf(r);
-    fbLookupMode = "empty";
-    r = await call("/session/refresh", { origin: O1, body: { refresh_token: goneRt } });
-    assert.equal(r.status, 403);
-    assert.equal((await r.json()).error, "disabled");
-    // 上流の障害は閉じる方向（502 upstream）で、トークンは付け替えない
-    fbLookupMode = "ok";
+    const okRt = cookieValueOf(r);
+    const fbCallsBeforeOk = fbLookupCalls;
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: okRt } });
+    assert.equal(r.status, 200);
+    assert.equal(fbLookupCalls, fbCallsBeforeOk);
+    // hub-data の障害は閉じる方向（502 upstream）で、トークンは付け替えない
     r = await call("/session/exchange", { origin: O1, token: fbToken("uid-upstream") });
     assert.equal(r.status, 200);
     const upRt = cookieValueOf(r);
-    fbLookupMode = "http-500";
+    dataMode = "http-500";
     r = await call("/session/refresh", { origin: O1, body: { refresh_token: upRt } });
     assert.equal(r.status, 502);
     assert.equal((await r.json()).error, "upstream");
+    dataMode = "ok";
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: upRt } });
+    assert.equal(r.status, 200, "502 のあともトークンは生きている（付け替えていない）");
+    const upRt2 = cookieValueOf(r);
+    // exchange の上流障害（Firebase）も従来どおり 502 upstream
+    fbLookupMode = "http-500";
     r = await call("/session/exchange", { origin: O1, token: fbToken("uid-upstream2") });
     assert.equal(r.status, 502);
     fbLookupMode = "ok";
@@ -1507,13 +1568,17 @@ console.log("auth claims: all tests passed");
     r = await call("/session/exchange", { origin: O1, token: fbToken("uid-nokey"), env: noApiKeyEnv });
     assert.equal(r.status, 503);
     assert.equal((await r.json()).error, "not-configured");
-    // refresh は SA（disabled の確認）が無いと 503 not-configured
-    const noSaEnv = { ...wEnv, SA_PRIVATE_KEY: "" };
-    r = await call("/session/refresh", { origin: O1, body: { refresh_token: upRt }, env: noSaEnv });
+    // refresh は SA_PRIVATE_KEY（Firebase）が無くても動く（hub-data の INTERNAL_KEY で disabled を見る）
+    const noSaEnv = { ...wEnv, SA_PRIVATE_KEY: "", SA_EMAIL: "", FIREBASE_PROJECT: "" };
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: upRt2 }, env: noSaEnv });
+    assert.equal(r.status, 200);
+    const noSaRt = cookieValueOf(r);
+    // 逆に hub-data の INTERNAL_KEY が無いと 503 not-configured（disabled 確認を黙って落とさない）
+    const noInternalEnv = { ...wEnv, INTERNAL_KEY: "" };
+    r = await call("/session/refresh", { origin: O1, body: { refresh_token: noSaRt }, env: noInternalEnv });
     assert.equal(r.status, 503);
     assert.equal((await r.json()).error, "not-configured");
     fbDisabledUids.delete("uid-disabled");
-    fbDisabledUids.delete("uid-later-disabled");
   }
 
   // ---------- POST /session/logout ----------
@@ -1767,22 +1832,35 @@ console.log("auth claims: all tests passed");
     assert.equal(r2.status, 403);
     assert.equal((await r2.json()).error, "disabled");
 
-    // 11) D1 に保存済みの人は FIREBASE_API_KEY が無くても D1 だけでログインできる／D1 に無い人は 503 not-configured
+    // 11) D1 に保存済みの人は FIREBASE_API_KEY が無くても D1 だけでログインできる／
+    //     D1 に無い人は（Firebase 照合をスキップして）401 invalid-credentials（Phase 6 PR 6-15）
     setFs({ "accounts/uid-hub1": {} });
     const noFbKeyEnv = { ...wEnv, FIREBASE_API_KEY: "" };
+    fbSignInCalls = 0;
     r2 = await loginCall({ email: "hub1@example.com", password: PW, env: noFbKeyEnv });
     assert.equal(r2.status, 200);
     assert.equal((await r2.json()).migrated, false);
+    assert.equal(fbSignInCalls, 0);
     r2 = await loginCall({ email: "hub10@example.com", password: PW, env: noFbKeyEnv });
-    assert.equal(r2.status, 503);
-    assert.equal((await r2.json()).error, "not-configured");
+    assert.equal(r2.status, 401);
+    assert.equal((await r2.json()).error, "invalid-credentials");
+    assert.equal(fbSignInCalls, 0, "Firebase 未設定なら Firebase には問い合わせない");
 
-    // 12) 設定不足（DB・署名鍵・SA の秘密鍵・SA_EMAIL・FIREBASE_PROJECT）は外部へ問い合わせず 503 not-configured
-    for (const patch of [{ DB: null }, { AUTH_SIGNING_JWK: "" }, { SA_PRIVATE_KEY: "" }, { SA_EMAIL: "" }, { FIREBASE_PROJECT: "" }]) {
+    // 12) 設定不足は外部へ問い合わせず 503 not-configured。
+    //     Phase 6 PR 6-15: SA_PRIVATE_KEY・SA_EMAIL・FIREBASE_PROJECT（Firebase）が無くても、hub-data（INTERNAL_KEY）があれば動く
+    for (const patch of [{ DB: null }, { AUTH_SIGNING_JWK: "" }, { INTERNAL_KEY: "" }]) {
       fbSignInCalls = 0;
+      const dataBefore12 = dataMock.calls.length;
       r2 = await loginCall({ email: "hub1@example.com", password: PW, env: { ...wEnv, ...patch } });
       assert.equal(r2.status, 503, JSON.stringify(Object.keys(patch)));
       assert.equal((await r2.json()).error, "not-configured");
+      assert.equal(fbSignInCalls, 0, JSON.stringify(Object.keys(patch)));
+      assert.equal(dataMock.calls.length, dataBefore12, JSON.stringify(Object.keys(patch)));
+    }
+    for (const patch of [{ SA_PRIVATE_KEY: "" }, { SA_EMAIL: "" }, { FIREBASE_PROJECT: "" }]) {
+      fbSignInCalls = 0;
+      r2 = await loginCall({ email: "hub1@example.com", password: PW, env: { ...wEnv, ...patch } });
+      assert.equal(r2.status, 200, JSON.stringify(Object.keys(patch)));
       assert.equal(fbSignInCalls, 0, JSON.stringify(Object.keys(patch)));
     }
 
@@ -2555,8 +2633,8 @@ console.log("auth claims: all tests passed");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(db.rows.size, rowsBefore);
 
-    // LINE: Firebase で disabled のアカウント → 403 disabled（セッションを作らない）
-    fbDisabledUids.add("uid-line-acct-1");
+    // LINE: 無効化（disabled）されたアカウント（Phase 6 PR 6-15: hub_identities.status = disabled）→ 403 disabled（セッションを作らない）
+    fsDocs.set("hub_identities/uid-line-acct-1", fsFields({ accountUid: "uid-line-acct-1", status: "disabled" }));
     gr = await startCall("line");
     const lineUrl5 = new URL(gr.headers.get("location"));
     oauthMock.lineIdToken = signHs256({
@@ -2568,7 +2646,7 @@ console.log("auth claims: all tests passed");
     assert.equal(res.status, 302);
     assert.equal(cbError(res), "disabled");
     assert.equal(db.rows.size, rowsBefore);
-    fbDisabledUids.delete("uid-line-acct-1");
+    fsDocs.delete("hub_identities/uid-line-acct-1");
 
     // LINE: トークン交換の障害 → 502 upstream／認可コードが違う → 502 upstream
     oauthMock.lineTokenStatus = 500;
@@ -2734,8 +2812,8 @@ console.log("auth claims: all tests passed");
     assert.equal(hasClearedOAuthCookie(res), true);
     assert.equal(db.rows.size, rowsBefore);
 
-    // Kakao: Firebase で disabled のアカウント → 403 disabled（セッションを作らない）
-    fbDisabledUids.add("uid-kakao-acct-1");
+    // Kakao: 無効化（disabled）されたアカウント（Phase 6 PR 6-15: hub_identities.status = disabled）→ 403 disabled（セッションを作らない）
+    fsDocs.set("hub_identities/uid-kakao-acct-1", fsFields({ accountUid: "uid-kakao-acct-1", status: "disabled" }));
     gr = await startCall("kakao");
     const kakaoUrl3 = new URL(gr.headers.get("location"));
     oauthMock.kakaoIdToken = kakaoTokenWith({ nonce: kakaoUrl3.searchParams.get("nonce") });
@@ -2744,7 +2822,7 @@ console.log("auth claims: all tests passed");
     assert.equal(res.status, 302);
     assert.equal(cbError(res), "disabled");
     assert.equal(db.rows.size, rowsBefore);
-    fbDisabledUids.delete("uid-kakao-acct-1");
+    fsDocs.delete("hub_identities/uid-kakao-acct-1");
 
     // Kakao: トークン交換の障害 → 502 upstream
     oauthMock.kakaoTokenStatus = 500;
@@ -3499,14 +3577,26 @@ console.log("auth claims: all tests passed");
     assert.equal(mailMock.calls.length, 1);
     assert.match(lastMail().body.subject, /メールアドレスの確認/);
     assert.notEqual(tokenFromMail(lastMail()), v3a);
-    // Firebase Auth にだけ居るメール（移行途中）→ 作らず 200（本人に知らせ）
-    fbUsersByEmail.set("fbonly@example.com", "uid-fbonly");
-    mailMock.calls.length = 0;
-    r = await call("/auth/password/signup", { origin: O1, body: { email: "fbonly@example.com", password: SU_PASSWORD } });
-    assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
-    assert.equal(Array.from(db.creds.values()).some((c) => c.email === "fbonly@example.com"), false);
-    assert.equal(mailMock.calls.length, 1);
-    fbUsersByEmail.delete("fbonly@example.com");
+    // Phase 6 PR 6-15: サインアップのメール重複は D1（auth_credentials・auth_identities）だけで見る。
+    //   Firebase のメール照合（accounts:lookup）は呼ばない（Firebase の障害でも 502 にならない）
+    {
+      const fbLookupBeforeSignup = fbLookupCalls;
+      mailMock.calls.length = 0;
+      r = await call("/auth/password/signup", { origin: O1, body: { email: "fbonly@example.com", password: SU_PASSWORD } });
+      assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+      assert.equal(fbLookupCalls, fbLookupBeforeSignup, "サインアップは Firebase のメール照合を呼ばない");
+      assert.equal(mailMock.calls.length, 1);
+      const fbOnlyCred = Array.from(db.creds.values()).find((c) => c.email === "fbonly@example.com");
+      assert.ok(fbOnlyCred); assert.equal(fbOnlyCred.source, "signup_pending");
+      // SA・FIREBASE・INTERNAL_KEY が未設定の環境でも、サインアップは D1 だけで 200
+      const bareEnv = { ...wEnv, SA_PRIVATE_KEY: "", SA_EMAIL: "", FIREBASE_PROJECT: "", FIREBASE_API_KEY: "", INTERNAL_KEY: "" };
+      mailMock.calls.length = 0;
+      r = await call("/auth/password/signup", { origin: O1, body: { email: "bare-signup@example.com", password: SU_PASSWORD }, env: bareEnv });
+      assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true });
+      assert.equal(mailMock.calls.length, 1);
+      db.creds.delete(fbOnlyCred.uid);
+      for (const [uid, c] of Array.from(db.creds)) if (c.email === "bare-signup@example.com") db.creds.delete(uid);
+    }
     // メールが送れなかったとき（Resend 500）→ 502 mail-failed で、作った資格情報とトークンは取り消す
     mailMock.status = 500;
     mailMock.calls.length = 0;
@@ -4038,7 +4128,7 @@ console.log("auth claims: all tests passed");
       r = await call("/auth/session/unknown", { origin: O1 });
     } finally { console.error = origError4; }
     const allLoggedNew = loggedNew.join("\n");
-    for (const secret of [wEnv.RESEND_API_KEY, suPassword, "Zz-Log-Leak-New-9911", NEW_EMAIL, "et_" + "z".repeat(43)]) {
+    for (const secret of [wEnv.RESEND_API_KEY, wEnv.INTERNAL_KEY, suPassword, "Zz-Log-Leak-New-9911", NEW_EMAIL, "et_" + "z".repeat(43)]) {
       assert.equal(allLoggedNew.includes(secret), false, "log leak: " + secret);
     }
 
@@ -4151,9 +4241,22 @@ console.log("auth claims: all tests passed");
       assert.equal(mailMock.calls.length, 0, "対応表にあるメールには変更の確認メールを送らない");
       db.identities.delete("github:16-gh");
 
-      // 7) 移行前の SK Hub ID（firebase_lazy）は、これまでどおり SA が無いと 503 not-configured（新規サインアップの受け皿とは分けたまま）
+      // 7) 移行前の SK Hub ID（firebase_lazy）は、Phase 6 PR 6-15 から Firebase（SA_PRIVATE_KEY 等）が無くても
+      //    hub-data（INTERNAL_KEY）だけでログインできる。hub-data の INTERNAL_KEY が無いときは 503 not-configured
+      setFsDocs({
+        "hub_identities/uid-hub1": { accountUid: "uid-hub1", status: "active" },
+        "accounts/uid-hub1": { region: "jp" }
+      });
       r = await call("/auth/password/login", { origin: O1, body: { email: "hub1@example.com", password: "S3cret-Passw0rd!" }, env: noFirebaseEnv });
+      assert.equal(r.status, 200);
+      jb = await r.json();
+      assert.equal(jb.uid, "uid-hub1");
+      assert.equal(jb.login_provider, "hub_id");
+      assert.equal(jb.migrated, false);
+      const noInternalNoFbEnv = { ...noFirebaseEnv, INTERNAL_KEY: "" };
+      r = await call("/auth/password/login", { origin: O1, body: { email: "hub1@example.com", password: "S3cret-Passw0rd!" }, env: noInternalNoFbEnv });
       assert.equal(r.status, 503); assert.equal((await r.json()).error, "not-configured");
+      setFsDocs({});
     }
   }
 
@@ -4429,8 +4532,8 @@ console.log("auth claims: all tests passed");
     assert.equal((await r.json()).error, "mismatch");
     assert.ok(db.rows.size >= sessionsBeforePk);
 
-    // Firebase で disabled のアカウント → 403 disabled（セッションは作らない）
-    fbDisabledUids.add(PK_UID);
+    // 無効化（disabled）のアカウント（hub_identities.status = disabled）→ 403 disabled（セッションは作らない）
+    fsDocs.set(`hub_identities/${PK_UID}`, fsFields({ accountUid: PK_UID, status: "disabled" }));
     const sessionsBeforeDisabled = db.rows.size;
     r = await call("/passkey/login/options", { origin: O1, body: {} });
     lgn = await r.json();
@@ -4438,7 +4541,7 @@ console.log("auth claims: all tests passed");
     assert.equal(r.status, 403);
     assert.equal((await r.json()).error, "disabled");
     assert.equal(db.rows.size, sessionsBeforeDisabled);
-    fbDisabledUids.delete(PK_UID);
+    fsDocs.delete(`hub_identities/${PK_UID}`);
 
     // 期限切れのチャレンジ → 400 expired
     r = await call("/passkey/login/options", { origin: O1, body: {} });
@@ -4563,14 +4666,14 @@ console.log("auth claims: all tests passed");
     assert.equal(r.status, 401);
     assert.equal(liffMock.verifyCalls, 0);
 
-    // disabled のアカウント → 403 disabled
+    // disabled のアカウント（hub_identities.status = disabled）→ 403 disabled
     liffMock.userId = "Uline-user-00000000000000000000000003";
     db.identities.set(`line:${liffMock.userId}`, { provider: "line", subject: liffMock.userId, account_uid: LIFF_UID, email: "", created_at: nowPk(), updated_at: nowPk() });
-    fbDisabledUids.add(LIFF_UID);
+    fsDocs.set(`hub_identities/${LIFF_UID}`, fsFields({ accountUid: LIFF_UID, status: "disabled" }));
     r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken } });
     assert.equal(r.status, 403);
     assert.equal((await r.json()).error, "disabled");
-    fbDisabledUids.delete(LIFF_UID);
+    fsDocs.delete(`hub_identities/${LIFF_UID}`);
 
     // 設定が無い環境（チャネル ID なし）→ 503 not-configured
     r = await call("/auth/liff", { origin: O1, body: { accessToken: liffMock.accessToken }, env: { ...wEnv, LINE_LOGIN_CHANNEL_ID: "", LINE_LIFF_CHANNEL_IDS: "" } });
