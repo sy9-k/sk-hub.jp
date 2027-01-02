@@ -47,6 +47,7 @@ import {
   // Phase 6 PR 6-12-D: パスキー（WebAuthn）と LIFF を新 Auth へ（AUTH_CLIENT_V2 = true のときだけ使う）
   passkeyLoginOptions as authClientPasskeyLoginOptions, verifyPasskeyLogin as authClientVerifyPasskeyLogin,
   passkeyRegisterOptions as authClientPasskeyRegisterOptions, verifyPasskeyRegistration as authClientVerifyPasskeyRegistration,
+  listPasskeys as authClientListPasskeys, deletePasskey as authClientDeletePasskey,
   signInWithLiff as authClientSignInWithLiff
 } from "./auth-client.js";
 import { sessionUserFromMe, usesNewAuthLogin, hubIdCodeFromAuthError, needsLegacyHubIdFallback } from "./account-session.js";
@@ -756,6 +757,26 @@ export async function confirmHubIdEmailChange(token) {
 export async function newAuthMethods() {
   if (!isAuthClientV2()) return null;
   try { return await authClientListMethods(); } catch (err) { return null; }
+}
+
+// 新 Auth のセッションで、登録しているパスキーの一覧（V2 のときだけ）。読めなければ null
+export async function newAuthPasskeys() {
+  if (!isAuthClientV2()) return null;
+  try { return await authClientListPasskeys(); } catch (err) { return null; }
+}
+
+// 新 Auth のセッションで、登録したパスキーを 1 つ外す（DELETE /passkey/:pid・最近の再認証が要る）
+export async function removePasskey(user, pid) {
+  if (!(isAuthClientV2() && user && user.isNewAuthSession)) {
+    throw hubIdCoded("sk/hub-id-link-unavailable", "passkey-unavailable");
+  }
+  try {
+    return await authClientDeletePasskey(pid);
+  } catch (err) {
+    // もう登録されていないパスキーは、専用の知らせにする
+    if (err && err.code === "sk/auth-not-found") throw hubIdCoded("sk/passkey-not-found", "passkey-not-found");
+    throw hubIdCoded(hubIdCodeFromAuthError(err), "unlink-passkey");
+  }
 }
 // SK Hub ID を削除する（Firebase Authentication のユーザー。SK Hub Account のデータは消えない）
 //   Phase 6 PR 6-14: 併用移行（V2）の新しいセッションの人は、新 Auth の DELETE /auth/account を呼ぶ（Auth D1 のデータだけ。SK Hub Account の本体は別）

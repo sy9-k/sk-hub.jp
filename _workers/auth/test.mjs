@@ -682,6 +682,13 @@ console.log("auth claims: all tests passed");
             if (r) { r.counter = counter; r.used_at = usedAt; }
             return { success: true, meta: { changes: r ? 1 : 0 } };
           }
+          // パスキーの管理（DELETE /passkey/:pid）: 自分の 1 行だけ消す
+          if (q.startsWith("DELETE FROM auth_passkeys WHERE id = ? AND uid = ?")) {
+            const [id, uid] = args;
+            const r = passkeys.get(id);
+            if (r && r.uid === uid) { passkeys.delete(id); return { success: true, meta: { changes: 1 } }; }
+            return { success: true, meta: { changes: 0 } };
+          }
           if (q.startsWith("INSERT INTO auth_passkey_challenges (ticket, kind, challenge, rp_id, origin, uid, created_at, expires_at) VALUES")) {
             const [ticket, kind, challenge, rpId, origin, uid, createdAt, expiresAt] = args;
             passkeyChallenges.set(ticket, { ticket, kind, challenge, rp_id: rpId, origin, uid, created_at: createdAt, expires_at: expiresAt });
@@ -722,6 +729,10 @@ console.log("auth claims: all tests passed");
           if (q.includes("FROM auth_credentials WHERE email = ?")) {
             for (const r of creds.values()) if (r.email === args[0]) return { ...r };
             return null;
+          }
+          // パスキーの管理（DELETE /passkey/:pid）: パスワード資格情報の数（last-method の判定）。資格情報の行を返す上の検索より先に見る
+          if (q.startsWith("SELECT COUNT(*) AS n FROM auth_credentials WHERE uid = ?")) {
+            return { n: creds.has(args[0]) ? 1 : 0 };
           }
           if (q.includes("FROM auth_credentials WHERE uid = ?")) {
             const r = creds.get(args[0]);
@@ -778,6 +789,14 @@ console.log("auth claims: all tests passed");
               .filter((r) => r.uid === args[0] && r.rp_id === args[1])
               .sort((a, b) => Number(a.created_at) - Number(b.created_at))
               .map((r) => ({ id: r.id, transports: r.transports }));
+            return { success: true, results: out };
+          }
+          // パスキーの管理（GET /auth/methods の passkeys・DELETE /passkey/:pid）: その人のパスキーを全部
+          if (q.startsWith("SELECT id, name, transports, created_at, used_at FROM auth_passkeys WHERE uid = ? ORDER BY created_at ASC")) {
+            const out = Array.from(passkeys.values())
+              .filter((r) => r.uid === args[0])
+              .sort((a, b) => Number(a.created_at) - Number(b.created_at))
+              .map((r) => ({ id: r.id, name: r.name, transports: r.transports, created_at: r.created_at, used_at: r.used_at }));
             return { success: true, results: out };
           }
           throw new Error("fake-d1: unsupported all: " + q.slice(0, 60));
@@ -4233,6 +4252,63 @@ console.log("auth claims: all tests passed");
     r = await call("/passkey/login/verify", { origin: O1, body: { ticket: lgn.ticket, response: assertionResponse(tAuth, { challenge: lgn.options.challenge, counter: 5 }) } });
     assert.equal(r.status, 400);
     assert.equal((await r.json()).error, "expired");
+
+    // ---------- パスキーの管理（GET /auth/methods の passkeys・DELETE /passkey/:pid） ----------
+    // 一覧: credential ID・公開鍵は外に出さず、削除用の短い id と名前・登録日・最後に使った日だけ返す
+    r = await call("/auth/methods", { method: "GET", origin: O1, token: pkToken });
+    assert.equal(r.status, 200);
+    const pkMethods = await r.json();
+    assert.equal(pkMethods.passkey_count, 1);
+    assert.equal(pkMethods.passkeys.length, 1);
+    const pkPid = pkMethods.passkeys[0].id;
+    assert.match(pkPid, /^[0-9a-f]{16}$/);
+    assert.equal(pkPid, (await sha256Hex(tAuth.credIdB64)).slice(0, 16), "id は credential ID の SHA-256 の先頭 16 桁");
+    assert.equal(pkMethods.passkeys[0].name, "iPhone・Safari");
+    assert.equal(pkMethods.passkeys[0].last_used_at, db.passkeys.get(tAuth.credIdB64).used_at);
+    assert.equal(JSON.stringify(pkMethods).includes(tAuth.credIdB64), false, "credential ID は外に出さない");
+    assert.equal(JSON.stringify(pkMethods).includes(String(pkRow.public_key).slice(0, 16)), false, "公開鍵は外に出さない");
+    // 最近の再認証なし（auth_time が古い）→ 403 reauth-required（外さない）
+    const pkAuthTime = db.rows.get(PK_SID).auth_time;
+    db.rows.get(PK_SID).auth_time = nowPk() - 600;
+    r = await call(`/passkey/${pkPid}`, { method: "DELETE", origin: O1, token: pkToken });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, "reauth-required");
+    assert.ok(db.passkeys.has(tAuth.credIdB64));
+    db.rows.get(PK_SID).auth_time = pkAuthTime;
+    // ほかの人のセッション → 404 not-found（あることを漏らさない）／ 知らない id → 404 not-found
+    r = await call(`/passkey/${pkPid}`, { method: "DELETE", origin: O1, token: otherToken });
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, "not-found");
+    r = await call("/passkey/0123456789abcdef", { method: "DELETE", origin: O1, token: pkToken });
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, "not-found");
+    // id の形が違う → ルートに当たらず 404 not-found ／ GET → 405 method
+    r = await call("/passkey/not-a-pid", { method: "DELETE", origin: O1, token: pkToken });
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, "not-found");
+    r = await call(`/passkey/${pkPid}`, { method: "GET", origin: O1, token: pkToken });
+    assert.equal(r.status, 405);
+    assert.equal((await r.json()).error, "method");
+    // 最後の 1 つのログイン方法（パスキーだけ）は外せない → 409 last-method（行は残る）
+    r = await call(`/passkey/${pkPid}`, { method: "DELETE", origin: O1, token: pkToken });
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).error, "last-method");
+    assert.ok(db.passkeys.has(tAuth.credIdB64));
+    // パスワード資格情報があれば外せる → 200 { ok: true, id }・auth_passkeys から 1 行消える
+    db.creds.set(PK_UID, { uid: PK_UID, email: "pk@example.com", scheme: "pbkdf2", iterations: 1, salt: "s", password_hash: "h", source: "signup", created_at: nowPk(), updated_at: nowPk() });
+    r = await call(`/passkey/${pkPid}`, { method: "DELETE", origin: O1, token: pkToken });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, id: pkPid });
+    assert.equal(db.passkeys.size, 0);
+    // もう一度同じ id → 404 not-found ／ 一覧も 0 件
+    r = await call(`/passkey/${pkPid}`, { method: "DELETE", origin: O1, token: pkToken });
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, "not-found");
+    r = await call("/auth/methods", { method: "GET", origin: O1, token: pkToken });
+    const pkAfter = await r.json();
+    assert.equal(pkAfter.passkey_count, 0);
+    assert.deepEqual(pkAfter.passkeys, []);
+    db.creds.delete(PK_UID);
 
     // ---------- LIFF（POST /auth/liff・/auth/line/liff） ----------
     const LIFF_UID = "uid-line-liff-1";

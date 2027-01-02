@@ -455,3 +455,102 @@ body.brand-shell { font-family: "Google Sans Flex", "Noto Sans JP", "Noto Sans K
   .brand-shell .acct-connect-box { padding: 16px 14px; }
   .brand-shell .acct-connect-actions { flex-direction: column-reverse; gap: 8px; }
 }
+
+/* =====================================================================
+   パスキーでログイン（A案: ミニマル・ワンカード）
+   ログイン前の「パスキー」を押すと、中央に 440px の白いカード（dialog.acct-dialog.acct-pk）を開く。
+   背景は dialog::backdrop（SK Navy 45%）。ボタンは丸い錠剤・角は 28px・1px の線・影は 1 つだけ
+   ===================================================================== */
+.brand-shell dialog.acct-pk, dialog.acct-pk {
+  width: min(440px, calc(100% - 32px));
+  max-width: 440px;
+  padding: 38px 36px 30px;
+  border: 1px solid #d5deee;
+  border-radius: 28px;
+  background: #fff;
+  color: #051766;
+  text-align: center;
+  box-shadow: 0 30px 70px -40px rgba(5, 23, 102, .55);
+  box-sizing: border-box;
+}
+.brand-shell dialog.acct-pk::backdrop, dialog.acct-pk::backdrop { background: rgba(5, 23, 102, .45); backdrop-filter: none; }
+.brand-shell .acct-pk .acct-pk-close {
+  position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
+  color: #52618f; cursor: pointer; font: inherit;
+}
+.brand-shell .acct-pk .acct-pk-close:hover { background: #f3f7fb; color: #051766; }
+.brand-shell .acct-pk .acct-pk-close .msr { font-size: 22px; }
+.brand-shell .acct-pk .acct-pk-tile {
+  width: 64px; height: 64px; margin: 2px auto 18px; border-radius: 14px;
+  display: grid; place-items: center; background: #e1eff9; color: #051766;
+}
+.brand-shell .acct-pk .acct-pk-tile .msr { font-size: 32px; }
+.brand-shell .acct-pk .acct-pk-title {
+  margin: 0 0 8px; padding: 0; color: #051766;
+  font-size: 23px; font-weight: 400; line-height: 1.5; letter-spacing: 0;
+}
+.brand-shell .acct-pk .acct-pk-lead {
+  margin: 0 0 26px; padding: 0; color: #52618f;
+  font-size: 13.5px; font-weight: 300; line-height: 1.9;
+}
+.brand-shell .acct-pk .acct-pk-go {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 52px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: #051766; color: #fff; font: inherit; font-size: 15px; font-weight: 400; line-height: 1;
+  cursor: pointer; box-shadow: none;
+}
+.brand-shell .acct-pk .acct-pk-go:hover:not(:disabled) { background: #0a2288; }
+.brand-shell .acct-pk .acct-pk-go:disabled { opacity: .55; cursor: default; }
+.brand-shell .acct-pk .acct-pk-go:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; }
+.brand-shell .acct-pk .acct-pk-go .msr { font-size: 20px; }
+.brand-shell .acct-pk .acct-pk-next {
+  margin-top: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; text-align: left;
+  border: 1px solid #d5deee; border-radius: 16px; background: #f3f7fb; color: #051766;
+}
+.brand-shell .acct-pk .acct-pk-frame { width: 30px; height: 30px; flex: none; color: #051766; }
+.brand-shell .acct-pk .acct-pk-next b { display: block; font-size: 12.5px; font-weight: 500; line-height: 1.5; }
+.brand-shell .acct-pk .acct-pk-next small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 300; line-height: 1.5; color: #52618f; }
+.brand-shell .acct-pk .acct-pk-msg {
+  margin: 12px 0 0; padding: 0; color: #b3261e; font-size: 12.5px; font-weight: 400; line-height: 1.7; text-align: left;
+}
+.brand-shell .acct-pk .acct-pk-msg[hidden] { display: none; }
+.brand-shell .acct-pk .acct-pk-other { margin: 18px 0 0; padding: 0; font-size: 13px; }
+.brand-shell .acct-pk .acct-pk-link {
+  padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 300;
+  color: #1d6fb8; text-decoration: none; cursor: pointer;
+}
+.brand-shell .acct-pk .acct-pk-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.brand-shell .acct-pk .acct-pk-link:focus-visible { outline: 2px solid #3a9fe0; outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 480px) {
+  .brand-shell dialog.acct-pk, dialog.acct-pk { width: calc(100% - 24px); padding: 32px 22px 26px; border-radius: 24px; }
+}
+
+/* =====================================================================
+   登録しているパスキーの一覧・追加・解除（V2: 新 Auth のセッションのとき）
+   ===================================================================== */
+.brand-shell .acct-pk-mgr {
+  max-width: 760px; margin: 20px 0 0; padding: 22px 24px 20px;
+  border: 1px solid #d5deee; border-radius: 22px; background: #fff; box-sizing: border-box;
+}
+.brand-shell .acct-pk-mgr[hidden] { display: none; }
+.brand-shell .acct-pk-mgr-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand-shell .acct-pk-mgr-head b { display: block; font-weight: 500; font-size: 15px; line-height: 1.5; color: #051766; }
+.brand-shell .acct-pk-mgr-head small { display: block; margin-top: 2px; font-size: 12.5px; color: #52618f; line-height: 1.6; }
+.brand-shell .acct-pk-mgr-head .pill.sm { padding: 8px 24px; font-size: 13px; }
+.brand-shell .acct-pk-items { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid #d5deee; }
+.brand-shell .acct-pk-items li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #d5deee; }
+.brand-shell .acct-pk-items .ai { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: #e1eff9; color: #051766; }
+.brand-shell .acct-pk-items .ai .msr { font-size: 22px; }
+.brand-shell .acct-pk-info { flex: 1; min-width: 0; }
+.brand-shell .acct-pk-info b { display: block; font-weight: 500; font-size: 14px; line-height: 1.5; color: #051766; overflow-wrap: anywhere; }
+.brand-shell .acct-pk-info small { display: block; margin-top: 2px; font-size: 12.5px; color: #52618f; line-height: 1.7; }
+.brand-shell .acct-pk-items .lnk-btn { flex: none; font-size: 13px; color: #1d6fb8; text-decoration: underline; text-underline-offset: 3px; }
+.brand-shell .acct-pk-empty { margin: 14px 0 0; font-size: 13.5px; color: #52618f; line-height: 1.8; }
+.brand-shell .acct-pk-note { margin: 14px 0 0; font-size: 12.5px; color: #52618f; line-height: 1.8; }
+@media (max-width: 560px) {
+  .brand-shell .acct-pk-mgr { padding: 18px 16px 16px; border-radius: 20px; }
+  .brand-shell .acct-pk-mgr-head .pill.sm { width: 100%; justify-content: center; }
+}
+/* モーダルを開いたときは、まずダイアログ自体にフォーカスを当てる（枠は出さない）。Tab で × →「パスキーで続ける」→「別の方法でログイン」へ進める */
+.brand-shell dialog.acct-pk:focus, dialog.acct-pk:focus { outline: none; }

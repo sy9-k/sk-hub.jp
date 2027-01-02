@@ -373,6 +373,8 @@
               <div class="notebox"><span class="ai"><span class="msr msr--fill" aria-hidden="true">lock</span></span><p>SK はログインに使うアカウントのパスワードを保存しません。SK Hub ID のパスワードは Firebase Authentication が管理します。ログインの方法は、いつでも足したり外したりできます。最後の 1 つは外せません。</p></div>
               <h3 class="acct-subtitle gap">ログインの方法</h3>
               <div class="pvs acct-logins" data-acct-logins data-i18n-skip></div>
+              <!-- 登録しているパスキーの一覧・追加・解除（V2: 新 Auth のセッションのときだけ account-page.js が埋める） -->
+              <div class="acct-pk-mgr" data-acct-pk-mgr hidden></div>
               <!-- SK Hub ID のセキュリティ（2026-12-20 の設計 3.3）。連携済みの人は、ここから SK Hub ID の設定（/account/id/settings/）を開く -->
               <h3 class="acct-subtitle gap" id="acct-h-hubid">SK Hub ID のセキュリティ</h3>
               <p class="acct-hubid-lead">SK Hub ID のメールアドレス・パスワード・パスキー、連携している SK Hub Account、SK Hub ID のログイン状態は、SK Hub ID の画面で管理します。</p>
@@ -646,6 +648,28 @@
           <button class="acct-pill acct-pill--danger" value="delete" data-acct-delete-confirm disabled>削除する</button>
         </div>
       </form>
+    </dialog>
+
+    <!-- パスキーでログイン（A案: ミニマル・ワンカード）。ログイン前の「パスキー」を押すと開く（account-page.js）。
+         背景は dialog::backdrop（SK Navy 45%）。「パスキーで続ける」で OS の WebAuthn の確認画面が開く -->
+    <dialog class="acct-dialog acct-pk" data-acct-passkey-dialog aria-labelledby="acct-pk-title" tabindex="-1">
+      <button class="acct-pk-close" type="button" data-acct-pk-close aria-label="閉じる"><span class="msr" aria-hidden="true">close</span></button>
+      <div class="acct-pk-tile" aria-hidden="true"><span class="msr">passkey</span></div>
+      <h2 class="acct-pk-title" id="acct-pk-title">パスキーでログイン</h2>
+      <p class="acct-pk-lead">登録したパスキーで、かんたんにログインできます。</p>
+      <button class="acct-pk-go" type="button" data-acct-pk-continue><span class="msr" aria-hidden="true">passkey</span><span>パスキーで続ける</span></button>
+      <div class="acct-pk-next">
+        <svg class="acct-pk-frame" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 14V9.5A5.5 5.5 0 0 1 9.5 4H14"/><path d="M30 4h4.5A5.5 5.5 0 0 1 40 9.5V14"/><path d="M40 30v4.5a5.5 5.5 0 0 1-5.5 5.5H30"/><path d="M14 40H9.5A5.5 5.5 0 0 1 4 34.5V30"/>
+          <path d="M15.5 16v5"/><path d="M28.5 16v5"/><path d="M22 16v7.5a2.4 2.4 0 0 1-2.4 2.4"/><path d="M15.5 31c1.9 2.3 4.1 3.4 6.5 3.4s4.6-1.1 6.5-3.4"/>
+        </svg>
+        <div>
+          <b data-acct-pk-next-title>つぎに Face ID の確認画面が開きます</b>
+          <small data-acct-pk-next-sub>「sk-hub.jp」でパスキーを使います</small>
+        </div>
+      </div>
+      <p class="acct-pk-msg" data-acct-pk-msg role="alert" hidden></p>
+      <p class="acct-pk-other"><button class="acct-pk-link" type="button" data-acct-pk-other>別の方法でログイン</button></p>
     </dialog>
   </main>
 

@@ -562,8 +562,35 @@ export async function handleRevokeAll(request, env, origin) {
   return json(200, { ok: true }, origin, { "Set-Cookie": refreshCookie("", 0) });
 }
 
+// ---------- パスキーの管理用の id ----------
+// auth_passkeys.id（credential ID）は外に出さず、削除のときだけ使う短い id（SHA-256 の先頭 16 桁の 16 進数）を返す。
+//   同じ credential ID からは常に同じ id になるので、一覧で見せた id をそのまま DELETE /passkey/:id に使える
+export async function passkeyPidOf(credentialId) {
+  return (await sha256Hex(String(credentialId || ""))).slice(0, 16);
+}
+
+// 管理画面（GET /auth/methods）で返す、その人のパスキーの一覧（credential ID・公開鍵は含めない）
+export async function listPasskeysForMethods(env, uid) {
+  const res = await env.DB.prepare(
+    "SELECT id, name, transports, created_at, used_at FROM auth_passkeys WHERE uid = ? ORDER BY created_at ASC"
+  ).bind(uid).all();
+  const rows = (res && Array.isArray(res.results)) ? res.results : [];
+  const list = [];
+  for (const r of rows) {
+    list.push({
+      id: await passkeyPidOf(r.id),
+      name: String(r.name || ""),
+      transports: String(r.transports || "").split(",").filter(Boolean),
+      created_at: Number(r.created_at) || null,
+      last_used_at: Number(r.used_at) || null
+    });
+  }
+  return list;
+}
+
 // ---------- GET /auth/methods ----------
-//   ログイン手段の一覧（SK Hub ID のパスワード＋OAuth の連携）。最後の 1 手段の判定にも使う
+//   ログイン手段の一覧（SK Hub ID のパスワード＋OAuth の連携）と、登録しているパスキーの一覧（passkeys・passkey_count）。最後の 1 手段の判定にも使う
+//   パスキーの一覧は、credential ID・公開鍵を含めない（id は削除用の短いハッシュ）
 export async function handleMethods(request, env, origin) {
   const auth = await authenticate(request, env, origin);
   if (auth.response) return auth.response;
@@ -582,7 +609,13 @@ export async function handleMethods(request, env, origin) {
   for (const it of identities) {
     methods.push({ provider: it.provider, email: normalizeEmail(it.email), linked_at: Number(it.created_at) || null });
   }
-  return json(200, { methods, count: methods.length }, origin);
+  let passkeys = [];
+  try {
+    passkeys = await listPasskeysForMethods(env, principal.uid);
+  } catch (e) {
+    passkeys = []; // パスキーの表が無い環境でも、ほかの手段の一覧は返す
+  }
+  return json(200, { methods, count: methods.length, passkeys, passkey_count: passkeys.length }, origin);
 }
 
 // ---------- DELETE /auth/methods/:provider ----------

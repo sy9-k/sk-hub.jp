@@ -6,7 +6,7 @@ import {
   connectService, disconnectService, externalLoginsOf, externalResult, isConnected, db, deleteLogin, linkLogin, loadExternalLogins, loginsOf, markNoticesSeen,
   REGIONAL_HOST, REGIONS, guessRegion, localRegion, profileOf, regionOf, register, rememberAccount, saveRegion,
   redirectResult, safeNext, saveLanguage, saveProfile, signIn, signInAndLinkPending, signOutAccount, syncSettings, unlinkLogin, watchAccount,
-  signInWithHubId, currentUser, signInWithSkCustomToken
+  signInWithHubId, currentUser, signInWithSkCustomToken, newAuthPasskeys, removePasskey
 } from "/assets/hub/account.js";
 // Artichoke Account の Cookie SSO（サイレント SSO → UID 一致ガードつきブリッジ / SK ログイン済みなら sso-grant → bootstrap）
 import { ARTICHOKE_ACCOUNT_URL, bootArtichokeSso, startArtichokeConnect, syncArtichokeGrant } from "/assets/hub/artichoke-sso.js";
@@ -89,6 +89,8 @@ const t = I18N.t;
 
 let current = { status: "loading", user: null, account: null };
 let busy = false;
+// V2（新 Auth のセッション）のときの、登録しているパスキーの一覧（GET /auth/methods の passkeys）。読めていなければ null
+let newAuthPasskeyList = null;
 
 const errText = (err) => {
   const code = err?.code || "";
@@ -114,6 +116,7 @@ const errText = (err) => {
   if (code === "sk/too-many") return t("パスキーは 10 個まで登録できます。使っていないものを外してください。");
   if (code === "sk/mismatch") return t("このアカウントに登録されているパスキーで確認してください。");
   if (code === "sk/passkey-failed" || code === "sk/failed") return t("パスキーを確かめられませんでした。もう一度お試しください。");
+  if (code === "sk/passkey-not-found") return t("このパスキーは、もう登録されていません。画面を開き直して確認してください。");
   if (code === "sk/hub-id-invalid") return t("メールアドレスかパスワードが違います。");
   if (code === "sk/hub-id-email-invalid") return t("メールアドレスの形が正しくありません。");
   if (code === "sk/hub-id-email-required") return t("メールアドレスを入力してから、もう一度お試しください。");
@@ -458,6 +461,14 @@ function renderView(state) {
   renderPrivacyTiles();
   renderLogins(user);
   renderHubIdSecurity(user);
+  // V2（新 Auth のセッション）では、登録しているパスキーの一覧を新 Auth（GET /auth/methods）から取って並べる
+  if (user && user.isNewAuthSession) {
+    newAuthPasskeyList = null;
+    loadNewAuthPasskeys(user);
+  } else {
+    newAuthPasskeyList = null;
+    renderPasskeyManager(user);
+  }
   // LINE・Kakao は api.sk-hub.jp に問い合わせてから、もう一度並べる
   loadExternalLogins(user).then(() => {
     if (current.user !== user) return;
@@ -509,7 +520,13 @@ function renderLogins(user) {
   const newAuthSession = !!(user && user.isNewAuthSession);
   const keys = availableLogins().concat(linked.filter((k) => !availableLogins().includes(k)));
   box.replaceChildren(...keys.map((key) => {
-    const info = LOGIN_PROVIDERS[key], on = linked.includes(key);
+    const info = LOGIN_PROVIDERS[key];
+    const linkedOn = linked.includes(key);
+    // パスキーは、いくつ登録しているか（V2 では新 Auth の GET /auth/methods の passkeys から数える）
+    const passkeys = key === "passkey"
+      ? (newAuthSession ? (newAuthPasskeyList || []).length : (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0))
+      : 0;
+    const on = linkedOn || (key === "passkey" && newAuthSession && passkeys > 0);
     const row = document.createElement("div");
     row.className = "pv" + (on ? " on" : "");
     const logo = document.createElement("i");
@@ -519,8 +536,6 @@ function renderLogins(user) {
     name.textContent = info.name;
     const state = document.createElement("em");
     state.className = on ? "on" : "";
-    // パスキーは、いくつ登録しているか
-    const passkeys = key === "passkey" ? (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0) : 0;
     state.textContent = key === "passkey" && on ? t("{n} 個登録しています", { n: passkeys }) : on ? t("ログインに使っています") : t("未追加");
     row.append(logo, name, state);
     const acts = document.createElement("div");
@@ -536,6 +551,11 @@ function renderLogins(user) {
       sec.referrerPolicy = "origin";
       sec.textContent = t("セキュリティ");
       row.appendChild(sec);
+    }
+    // V2（新 Auth のセッション）のパスキーは、下の一覧（data-acct-pk-mgr）で追加・解除するので、ここにはボタンを出さない
+    if (key === "passkey" && newAuthSession) {
+      row.appendChild(acts);
+      return row;
     }
     // パスキーは、登録したあとも別の端末の分を足せる（新 Auth のセッションでは追加の口が無いので出さない）
     if (key === "passkey" && on && !newAuthSession) acts.appendChild(loginButton(t("追加"), "", async () => {
@@ -573,6 +593,88 @@ function renderLogins(user) {
     row.appendChild(acts);
     return row;
   }));
+}
+
+// V2（新 Auth のセッション）: 登録しているパスキーの一覧を新 Auth（GET /auth/methods の passkeys）から読み直す
+async function loadNewAuthPasskeys(user) {
+  const list = await newAuthPasskeys();
+  if (current.user !== user) return;
+  newAuthPasskeyList = Array.isArray(list) ? list : [];
+  renderLogins(user);
+  renderPasskeyManager(user);
+  if (current.account) renderSafety(user, current.account);
+}
+
+// 登録しているパスキーの一覧・追加・解除（V2: 新 Auth のセッションのときだけ出す）
+//   passkeys の id は削除用の短いハッシュ（credential ID ではない）。追加は linkLogin(user, "passkey")
+//   （新 Auth の POST /passkey/register/options・verify）、解除は removePasskey(user, id)（DELETE /passkey/:id・最近の再認証が要る）
+function renderPasskeyManager(user) {
+  const box = $("[data-acct-pk-mgr]");
+  if (!box) return;
+  if (!(user && user.isNewAuthSession) || !availableLogins().includes("passkey")) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  const list = newAuthPasskeyList || [];
+  const head = el("div", "acct-pk-mgr-head");
+  const title = document.createElement("div");
+  title.append(el("b", "", t("登録しているパスキー")), el("small", "", t("{n} 個登録しています", { n: list.length })));
+  head.append(title);
+  // パスキーは 1 アカウント 10 個まで（_workers/auth の PASSKEY_MAX と同じ）
+  if (list.length < 10) {
+    const add = el("button", "pill sm solid", t("パスキーを追加"));
+    add.type = "button";
+    add.addEventListener("click", async () => {
+      if (busy) return;
+      setBusy(true, add);
+      try {
+        await linkLogin(current.user, "passkey");
+        await loadNewAuthPasskeys(current.user);
+        message(t("この端末のパスキーを登録しました。次からパスキーでもログインできます。"));
+      } catch (err) {
+        message(errText(err));
+      } finally {
+        setBusy(false, add);
+      }
+    });
+    head.append(add);
+  }
+  box.replaceChildren(head);
+  if (!list.length) {
+    box.append(el("p", "acct-pk-empty", t("パスキーは、まだ登録されていません。「パスキーを追加」から、この端末の Face ID や指紋でログインできるようにできます。")));
+  } else {
+    const ul = el("ul", "acct-pk-items");
+    list.forEach((pk) => {
+      const li = document.createElement("li");
+      const icon = el("span", "ai");
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = '<span class="msr">passkey</span>';
+      const label = pk.name || t("パスキー");
+      const info = el("div", "acct-pk-info");
+      const meta = [t("{date} に登録", { date: formatDate(new Date((Number(pk.created_at) || 0) * 1000)) })];
+      if (pk.last_used_at) meta.push(t("最後に使った日 {date}", { date: formatDate(new Date(Number(pk.last_used_at) * 1000)) }));
+      info.append(el("b", "", label), el("small", "", meta.join(" · ")));
+      const del = el("button", "lnk lnk-btn", t("解除"));
+      del.type = "button";
+      del.addEventListener("click", async () => {
+        if (busy) return;
+        if (!confirm(t("このパスキー「{name}」を外しますか？ 外したあとは、このパスキーではログインできなくなります。", { name: label }))) return;
+        setBusy(true, del);
+        try {
+          await removePasskey(current.user, pk.id);
+          await loadNewAuthPasskeys(current.user);
+          message(t("パスキー「{name}」を外しました。", { name: label }));
+        } catch (err) {
+          message(errText(err));
+          if (err?.code === "sk/passkey-not-found") await loadNewAuthPasskeys(current.user);
+        } finally {
+          setBusy(false, del);
+        }
+      });
+      li.append(icon, info, del);
+      ul.append(li);
+    });
+    box.append(ul);
+  }
+  box.append(el("p", "acct-pk-note", t("パスキーは、この端末の Face ID・指紋・画面ロックの解除で使えます。指紋や顔の情報は端末の外に出ません。")));
 }
 
 // 「サインインとセキュリティ」の小さなボタン（パスキーの「追加」）
@@ -1036,7 +1138,10 @@ function renderSafety(user, account) {
     { done: !!regionOf(account), label: t("地域を設定済み"), href: "#settings" }
   ];
   if (availableLogins().includes("passkey")) {
-    const has = (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0) > 0;
+    const count = user && user.isNewAuthSession
+      ? (newAuthPasskeyList || []).length
+      : (externalLoginsOf(user).find((l) => l.provider === "passkey")?.count || 0);
+    const has = count > 0;
     items.push({ done: has, label: has ? t("パスキーを登録済み") : t("パスキーを登録する"), href: "#security", tag: t("おすすめ") });
   }
   const done = items.filter((i) => i.done).length;
@@ -1639,19 +1744,91 @@ setSigninMode(signinMode, false);
 $("[data-acct-security-lead]").textContent = accountNames.length <= 1 && (accountNames[0] || "Google") === "Google"
   ? t("このアカウントには Google アカウントでログインします。SK がパスワードを発行・保存することはありません。")
   : t("このアカウントには、{names} のアカウントでログインします。SK Hub ID（メール＋パスワード）でもログインでき、そのパスワードは Firebase Authentication が管理します。SK がパスワードを保存することはありません。", { names: accountList });
+// ---------- パスキーでログイン（A案: ミニマル・ワンカード） ----------
+//   ログイン前の「パスキー」を押すと、中央のモーダル（dialog.acct-pk）を開く。主ボタンで signIn("passkey") を呼ぶ。
+//   signIn("passkey") は account.js が分岐する（AUTH_CLIENT_V2 が true なら新 Auth の POST /passkey/login/options・verify、
+//   false のあいだは従来の api.sk-hub.jp のパスキー）。X や「別の方法でログイン」で閉じると、元のログイン画面に戻る。
+//   エラー・キャンセルはモーダルの中で知らせて、もう一度試せるようにする
+const pkDialog = document.querySelector("[data-acct-passkey-dialog]");
+const pkContinue = pkDialog.querySelector("[data-acct-pk-continue]");
+const pkMsg = pkDialog.querySelector("[data-acct-pk-msg]");
+let pkTrigger = null;
+let pkRunning = false;
+// つぎに開く OS の確認画面の呼び名（端末に合わせる。分からなければ汎用）
+function passkeyNextText() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/.test(ua)) return { title: t("つぎに Face ID の確認画面が開きます"), sub: t("「sk-hub.jp」でパスキーを使います") };
+  if (/Macintosh/.test(ua)) return { title: t("つぎに Touch ID の確認画面が開きます"), sub: t("「sk-hub.jp」でパスキーを使います") };
+  if (/Android/.test(ua)) return { title: t("つぎに指紋・顔認証の確認画面が開きます"), sub: t("「sk-hub.jp」でパスキーを使います") };
+  if (/Windows/.test(ua)) return { title: t("つぎに Windows Hello の確認画面が開きます"), sub: t("「sk-hub.jp」でパスキーを使います") };
+  return { title: t("つぎに端末の確認画面が開きます"), sub: t("「sk-hub.jp」でパスキーを使います") };
+}
+function openPasskeyDialog(trigger) {
+  pkTrigger = trigger || null;
+  pkRunning = false;
+  pkContinue.disabled = false;
+  pkMsg.hidden = true;
+  pkMsg.textContent = "";
+  const nx = passkeyNextText();
+  pkDialog.querySelector("[data-acct-pk-next-title]").textContent = nx.title;
+  pkDialog.querySelector("[data-acct-pk-next-sub]").textContent = nx.sub;
+  if (typeof pkDialog.showModal === "function") pkDialog.showModal();
+  else pkDialog.setAttribute("open", "");
+  // まずモーダル自体にフォーカス（枠は出さない）。Tab で × →「パスキーで続ける」→「別の方法でログイン」へ進める
+  try { pkDialog.focus(); } catch (e) { /* そのまま */ }
+}
+function closePasskeyDialog() {
+  if (typeof pkDialog.close === "function" && pkDialog.open) pkDialog.close();
+  else pkDialog.removeAttribute("open");
+}
+pkDialog.addEventListener("close", () => {
+  // 閉じたら、元のログイン画面のパスキーに戻す
+  try { if (pkTrigger && typeof pkTrigger.focus === "function") pkTrigger.focus(); } catch (e) { /* そのまま */ }
+  pkTrigger = null;
+  pkRunning = false;
+  pkContinue.disabled = false;
+});
+pkDialog.querySelector("[data-acct-pk-close]").addEventListener("click", closePasskeyDialog);
+pkDialog.querySelector("[data-acct-pk-other]").addEventListener("click", closePasskeyDialog);
+pkContinue.addEventListener("click", async () => {
+  if (busy || pkRunning) return;
+  pkMsg.hidden = true;
+  pkMsg.textContent = "";
+  pkRunning = true;
+  setBusy(true, pkContinue);
+  $("[data-acct-link]").hidden = true;
+  try {
+    await signIn("passkey");
+    // 成功すると、ログインの状態の見守り（watchAccount）がログイン後の画面に切りかえる
+    closePasskeyDialog();
+  } catch (err) {
+    // キャンセル・失敗はモーダルの中で知らせて、もう一度試せるようにする
+    pkMsg.textContent = err?.code === "sk/cancelled"
+      ? t("ログインをやめました。もう一度試すか、「別の方法でログイン」から選んでください。")
+      : errText(err);
+    pkMsg.hidden = false;
+  } finally {
+    setBusy(false, pkContinue);
+    pkRunning = false;
+  }
+});
+
 root.querySelectorAll("[data-acct-signin]").forEach((btn) => btn.addEventListener("click", async () => {
   if (busy) return;
+  const key = btn.dataset.acctSignin || "google";
+  // パスキーは、いきなり OS の確認画面を出さず、A案の中央のモーダル（「パスキーで続ける」）を開く
+  if (key === "passkey") { openPasskeyDialog(btn); return; }
   // アプリの中の小さなウィンドウでは、ポップアップのログインを使わず、いつものブラウザに切りかえてもらう
-  if (desktopInApp && POPUP_LOGINS.includes(btn.dataset.acctSignin || "google")) {
+  if (desktopInApp && POPUP_LOGINS.includes(key)) {
     location.assign(`http://127.0.0.1:${desktopPort}/switch`);
     return;
   }
   setBusy(true, btn);
   $("[data-acct-link]").hidden = true;
   try {
-    await signIn(btn.dataset.acctSignin || "google");
+    await signIn(key);
   } catch (err) {
-    if (err?.code === "sk/link-needed") showLinkNeeded(btn.dataset.acctSignin || "google", err.others || []);
+    if (err?.code === "sk/link-needed") showLinkNeeded(key, err.others || []);
     else message(errText(err));
   } finally {
     setBusy(false, btn);
